@@ -268,7 +268,7 @@ jobs:
           #[cfg(feature = "danger-skip-tls-verify")]
           compile_error!("legacy TLS qualification requires certificate verification");
           #[doc(hidden)]
-          pub async fn legacy_tls_canary() -> Result<(), Box<dyn std::error::Error>> {
+          pub async fn legacy_tls_canary() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
               use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
               use tokio::io::{AsyncReadExt, AsyncWriteExt};
               use tokio::net::{TcpListener, TcpStream};
@@ -381,7 +381,7 @@ jobs:
                           if !msg.is_close() {return Err("expected close frame".into())}
                       }
                       // Cycle 1 drops the socket without a WebSocket close frame.
-                      Ok::<(), Box<dyn std::error::Error>>(())
+                      Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
                   };
                   let client = async {
                       let (transport, events) = factory.create_transport().await?;
@@ -399,7 +399,7 @@ jobs:
                       if !matches!(events.recv().await?, TransportEvent::Disconnected(_)) {
                           return Err("missing Disconnected event".into());
                       }
-                      Ok::<(), Box<dyn std::error::Error>>(())
+                      Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
                   };
                   tokio::time::timeout(Duration::from_secs(10), async {
                       futures_util::future::try_join(peer, client).await
