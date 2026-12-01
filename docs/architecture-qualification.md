@@ -49,3 +49,12 @@ Only approve implementation after G1–G7. Test on a dedicated sandbox and autho
 * Apple networking/lifecycle: https://developer.apple.com/documentation/technotes/tn3151-choosing-the-right-networking-api
 
 Status: PROPOSED / qualification in progress. No production go/no-go yet.
+
+## P0.9 / P0.10 checkpoint — 2026-12-01
+
+* [P0.8 CI](https://github.com/LMhdez/zapfast-legacy/actions/runs/46753367000): success, with physical TLS validation reported in the project checkpoint. This is not a real WhatsApp server session.
+* [P0.9 first CI](https://github.com/LMhdez/zapfast-legacy/actions/runs/46761798232): failed in the synthetic WSS canary with two E0277 errors converting boxed Send + Sync transport errors. Compiler, host sysroot, ARMv7 target and SDK setup passed. No qualified executable resulted.
+* [P0.9 correction](https://github.com/LMhdez/zapfast-legacy/commit/33711988989b8ab63bbcb89d481e9ee1f545dda2): the three result types in the TLS/WSS diagnostic retain Send + Sync. No change to production transport or certificate validation. [Replacement CI](https://github.com/LMhdez/zapfast-legacy/actions/runs/46762858712) was queued at the first observation. Device execution is required after CI success and artifact verification. The p09 device runner pins that run and commit and requires the three WSS cycle markers, aggregate marker, TLS marker and successful exit. Its new artifact digest is checked against GitHub metadata, not yet independently pinned.
+* P0.10 synthetic persistence fragment exists at qualification/p010-persistence.rs; not compiled or executed. It checks two isolated scopes and opaque session records across a database reopen, not actual Signal session recovery, crash durability or at-rest protection.
+
+P0 completion remains blocked pending physical WSS/abrupt disconnect tests, persistence and restart/crash tests, Noise/Signal protocol checks, authorized real pairing and message round-trip, FFI/UI/media/lifecycle/resource canaries and provenance/licensing review (G1–G7). Keep the existing app and account data untouched. No production go decision.
