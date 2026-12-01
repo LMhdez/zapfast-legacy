@@ -245,13 +245,23 @@ jobs:
           openssl req -new -x509 -sha256 -key "$fixture/ca.pem.key" -subj '/CN=ZapFast diagnostic CA' -days 365 -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -out "$fixture/ca.pem"
           openssl ecparam -name prime256v1 -genkey -noout -out "$fixture/leaf.pem.key"
           openssl req -new -key "$fixture/leaf.pem.key" -subj '/CN=localhost' -out "$fixture/leaf.csr"
-          printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost' > "$fixture/leaf.ext"
+          printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost,IP:127.0.0.1' > "$fixture/leaf.ext"
           openssl x509 -req -in "$fixture/leaf.csr" -CA "$fixture/ca.pem" -CAkey "$fixture/ca.pem.key" -CAcreateserial -days 365 -sha256 -extfile "$fixture/leaf.ext" -out "$fixture/leaf.pem"
           openssl verify -CAfile "$fixture/ca.pem" -verify_hostname localhost "$fixture/leaf.pem" | tee ../out/tls-fixture-verification.txt
           openssl x509 -in "$fixture/ca.pem" -outform DER -out "$fixture/ca.der"
           openssl x509 -in "$fixture/leaf.pem" -outform DER -out "$fixture/leaf.der"
           openssl pkcs8 -topk8 -nocrypt -in "$fixture/leaf.pem.key" -outform DER -out "$fixture/leaf-key.der"
           rm -f "$fixture/"*.pem.key "$fixture/"*.pem "$fixture/"*.csr "$fixture/"*.srl "$fixture/"*.ext
+          # Activate the already-locked upstream WebSocket server feature solely
+          # for the synthetic loopback peer in this diagnostic build.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("transports/tokio-transport/Cargo.toml")
+          s=p.read_text()
+          marker='    "client",\n    "rustls-bring-your-own-connector",'
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,'    "client",\n    "server",\n    "rustls-bring-your-own-connector",',1))
+          PY
           cat >> transports/tokio-transport/src/lib.rs <<'TLS'
           
           // Offline diagnostic only; synthetic CA never enters production roots.
@@ -340,6 +350,63 @@ jobs:
                       Err(e) => return Err(format!("{label}: valid handshake failed: {e}").into()),
                   }
               }
+              // Exercise the real transport factory and read pump over WSS,
+              // keeping the peer on loopback and the synthetic CA scoped to this test.
+              let listener = TcpListener::bind("127.0.0.1:0").await?;
+              let url = format!("wss://{}/ws/chat", listener.local_addr()?);
+              let factory = TokioWebSocketTransportFactory::new()
+                  .with_url(url)
+                  .with_connector(Connector::Rustls(trusted));
+              let acceptor = TlsAcceptor::from(server);
+              for cycle in 0..3 {
+                  eprintln!("P09 WSS begin cycle={cycle}");
+                  let peer = async {
+                      let (socket, _) = listener.accept().await?;
+                      let tls = acceptor.accept(socket).await?;
+                      let (request, mut ws) = tokio_websockets::ServerBuilder::new().accept(tls).await?;
+                      if request.uri().path() != "/ws/chat"
+                          || request.headers().get(http::header::ORIGIN).and_then(|v| v.to_str().ok()) != Some(WHATSAPP_WEB_ORIGIN) {
+                          return Err("WebSocket request metadata mismatch".into());
+                      }
+                      for size in [32usize, 4096] {
+                          let msg = ws.next().await.ok_or("peer stream ended")??;
+                          let expected = vec![(cycle + 1) as u8; size];
+                          if !msg.is_binary() || msg.into_payload().to_vec() != expected {
+                              return Err("peer received incorrect payload".into());
+                          }
+                          ws.send(Message::binary(Bytes::from(vec![(cycle + 11) as u8; size]))).await?;
+                      }
+                      if cycle != 1 {
+                          let msg = ws.next().await.ok_or("missing close frame")??;
+                          if !msg.is_close() {return Err("expected close frame".into())}
+                      }
+                      // Cycle 1 drops the socket without a WebSocket close frame.
+                      Ok::<(), Box<dyn std::error::Error>>(())
+                  };
+                  let client = async {
+                      let (transport, events) = factory.create_transport().await?;
+                      if !matches!(events.recv().await?, TransportEvent::Connected) {
+                          return Err("missing Connected event".into());
+                      }
+                      for size in [32usize, 4096] {
+                          transport.send(Bytes::from(vec![(cycle + 1) as u8; size])).await?;
+                          match events.recv().await? {
+                              TransportEvent::DataReceived(bytes) if bytes.as_ref() == vec![(cycle + 11) as u8; size].as_slice() => {},
+                              _ => return Err("unexpected WebSocket data event".into()),
+                          }
+                      }
+                      if cycle != 1 {transport.disconnect().await;}
+                      if !matches!(events.recv().await?, TransportEvent::Disconnected(_)) {
+                          return Err("missing Disconnected event".into());
+                      }
+                      Ok::<(), Box<dyn std::error::Error>>(())
+                  };
+                  tokio::time::timeout(Duration::from_secs(10), async {
+                      futures_util::future::try_join(peer, client).await
+                  }).await??;
+                  eprintln!("P09 WSS PASS cycle={cycle}");
+              }
+              eprintln!("P09 WSS PASS 3/3");
               Ok(())
           }
           TLS
@@ -475,7 +542,7 @@ jobs:
           mark("        let reads = if read_pool_size > 0 && declined.is_none() {", '        eprintln!("SQL S09 read_pool_size={read_pool_size}");\n        let reads = if read_pool_size > 0 && declined.is_none() {')
           p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
           PY
-          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs > ../out/canary.patch
+          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs transports/tokio-transport/Cargo.toml > ../out/canary.patch
           export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
           extra=()
