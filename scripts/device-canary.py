@@ -19,6 +19,10 @@ import zipfile
 REPO = "LMhdez/zapfast-legacy"
 NATIVE_RUN = 46733194249
 NATIVE_HEAD = "e034274489de7f006b3f897b37fbb11ea87357a8"
+INTEGRATED_RUN = 46737307595
+INTEGRATED_HEAD = "a24b2c23c7de6424a3c2373d8157decb436c096c"
+INTEGRATED_ARTIFACT = 15536279265
+INTEGRATED_DIGEST = "sha256:f36480dee5f6eb30c7ba8b3b2b8d61aa03e94446a752beb975b88c3f2be3a965"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
@@ -33,6 +37,8 @@ if not ssh_args:
     p.error("provide SSH options and root@device after --")
 if a.mode == "native" and a.run != NATIVE_RUN:
     p.error("native control is pinned to P0.6 run 46733194249")
+if a.mode == "integrated" and a.run != INTEGRATED_RUN:
+    p.error("integrated control is pinned to P0.7 run 46737307595")
 ssh = ["ssh", *ssh_args]
 
 def gh(path):
@@ -47,6 +53,8 @@ assert r["path"] == expected_path and r["head_branch"] == "main"
 assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qualified"
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
+else:
+    assert r["head_sha"] == INTEGRATED_HEAD
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -54,6 +62,8 @@ filename = "native-control" if a.mode == "native" else "legacy-arch-probe"
 arts = [x for x in get(f"actions/runs/{a.run}/artifacts")["artifacts"] if x["name"] == name and not x["expired"]]
 assert len(arts) == 1
 art = arts[0]
+if a.mode == "integrated":
+    assert art["id"] == INTEGRATED_ARTIFACT and art["digest"] == INTEGRATED_DIGEST
 assert 0 < art["size_in_bytes"] <= MAX_SIZE
 digest = art["digest"]
 assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
