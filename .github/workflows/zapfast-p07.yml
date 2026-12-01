@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           for spec in \
             '46725666331 62f2d1431166086bccd6b3ef95ac7ba40bb54743' \
-            '46729788657 60754ec45a1b50c865302655e8c13cc6956ec81a'; do
+            '46733194249 e034274489de7f006b3f897b37fbb11ea87357a8'; do
             read -r run sha <<< "$spec"
             r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
             jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main"' <<< "$r" >/dev/null
@@ -53,7 +53,7 @@ jobs:
       - name: Checkout pinned repository source for diagnostics
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 60754ec45a1b50c865302655e8c13cc6956ec81a
+          ref: e034274489de7f006b3f897b37fbb11ea87357a8
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
         shell: bash
@@ -255,6 +255,30 @@ jobs:
           after=before.replace(gate,'#if defined(OPENSSL_APPLE) && defined(OPENSSL_ARM) && !defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n#define OPENSSL_ASM_INCOMPATIBLE\n#endif')
           h.write_text(after)
           pathlib.Path("../out/ring-target.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),"a/include/ring-core/target.h","b/include/ring-core/target.h")))
+          # Poly1305's hand-written NEON assembly is ELF-only. Select the
+          # same-release upstream portable fallback on iOS ARM32, without
+          # changing cipher suites, key checks or verification.
+          p=dest/"src/aead/poly1305.rs"
+          before=p.read_text()
+          cfg='all(target_arch = "arm", target_endian = "little")'
+          assert before.count(cfg)==5, "unexpected Poly1305 dispatch layout"
+          after=before.replace(cfg,'all(target_arch = "arm", target_endian = "little", not(target_os = "ios"))')
+          p.write_text(after)
+          q=dest/"src/aead/poly1305/ffi_arm_neon.rs"
+          qold=q.read_text()
+          assert qold.count(cfg)==1
+          qnew=qold.replace(cfg,'all(target_arch = "arm", target_endian = "little", not(target_os = "ios"))')
+          q.write_text(qnew)
+          # Omit only the two unused NEON Poly1305 files from the iOS ARM build.
+          # This local crate override is scoped to the diagnostic target.
+          build=dest/"build.rs"
+          bold=build.read_text()
+          bnew=bold
+          for line in ['    (&[ARM], "crypto/poly1305/poly1305_arm.c"),\n','    (&[ARM], "crypto/poly1305/poly1305_arm_asm.S"),\n']:
+              assert bnew.count(line)==1, line
+              bnew=bnew.replace(line,"",1)
+          build.write_text(bnew)
+          pathlib.Path("../out/ring-poly1305.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),"a/src/aead/poly1305.rs","b/src/aead/poly1305.rs"))+"".join(difflib.unified_diff(qold.splitlines(True),qnew.splitlines(True),"a/src/aead/poly1305/ffi_arm_neon.rs","b/src/aead/poly1305/ffi_arm_neon.rs"))+"".join(difflib.unified_diff(bold.splitlines(True),bnew.splitlines(True),"a/build.rs","b/build.rs")))
           manifest=pathlib.Path("Cargo.toml")
           text=manifest.read_text()
           assert "[patch.crates-io]" not in text
@@ -288,10 +312,11 @@ jobs:
           python3 - <<'PY'
           import pathlib
           defined={line.split()[-1] for line in pathlib.Path("../out/ring-defined-symbols.txt").read_text().splitlines() if line.split()}
-          expected="""ChaCha20_ctr32_neon ChaCha20_ctr32_nohw bn_mul8x_mont_neon bn_mul_mont_nohw bsaes_ctr32_encrypt_blocks gcm_ghash_neon gcm_gmult_neon gcm_init_neon openssl_poly1305_neon2_addmulmod openssl_poly1305_neon2_blocks sha256_block_data_order_neon sha256_block_data_order_nohw sha512_block_data_order_neon sha512_block_data_order_nohw vpaes_ctr32_encrypt_blocks vpaes_encrypt_key_to_bsaes vpaes_set_encrypt_key""".split()
+          expected="""ChaCha20_ctr32_neon ChaCha20_ctr32_nohw bn_mul8x_mont_neon bn_mul_mont_nohw bsaes_ctr32_encrypt_blocks gcm_ghash_neon gcm_gmult_neon gcm_init_neon sha256_block_data_order_neon sha256_block_data_order_nohw sha512_block_data_order_neon sha512_block_data_order_nohw vpaes_ctr32_encrypt_blocks vpaes_encrypt_key_to_bsaes vpaes_set_encrypt_key""".split()
           missing=[s for s in expected if "_ring_core_0_17_14__"+s not in defined]
           assert not missing, f"missing actual Mach-O assembly definitions: {missing}"
-          print("PASS: all 17 formerly unresolved assembly definitions present")
+          assert not any('openssl_poly1305_neon2_' in x for x in defined), 'unexpected NEON Poly1305 definitions'
+          print("PASS: all 15 remaining assembly definitions present; upstream portable Poly1305 selected")
           PY
 
       - name: Inspect signed executable and actual imported symbols
@@ -418,6 +443,7 @@ jobs:
           llvm-objdump --macho --bind "$bin" > ../out/bindings.txt
           llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
           if grep -q "libsqlite3" ../out/dylibs.txt; then echo "Unexpected system SQLite dependency"; exit 1; fi
+          if grep -q 'openssl_poly1305_neon2_' ../out/imports.txt; then exit 1; fi
           grep -E '(_mach_absolute_time|_gettimeofday|_fcopyfile)' ../out/imports.txt
           for sym in _mach_absolute_time _gettimeofday _fcopyfile; do
             grep -q "$sym" ../out/imports.txt
