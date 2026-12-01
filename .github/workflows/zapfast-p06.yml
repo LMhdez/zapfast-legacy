@@ -197,11 +197,11 @@ jobs:
           assert "ios32" in (dest/"crypto/perlasm/arm-xlate.pl").read_text()
           p=dest/"build.rs"
           old=p.read_text()
-          marker='        AsmTarget {\n            oss: APPLE_ABI,\n            arch: AARCH64,'
-          assert old.count(marker)==1
-          new=old.replace(marker,'        AsmTarget {\n            oss: &["ios"],\n            arch: ARM,\n            perlasm_format: "ios32",\n        },\n'+marker)
+          marker='    AsmTarget {\n        oss: APPLE_ABI,\n        arch: AARCH64,'
+          assert old.count(marker)==1, "unexpected ring AsmTarget source layout"
+          new=old.replace(marker,'    AsmTarget {\n        oss: &["ios"],\n        arch: ARM,\n        perlasm_format: "ios32",\n    },\n'+marker)
           a="let generated_dir = if !is_git {"
-          assert new.count(a)==1
+          assert new.count(a)==1, "unexpected ring generated_dir source layout"
           new=new.replace(a,'let generated_dir = if !is_git && !(target.arch == ARM && target.os == "ios") {')
           p.write_text(new)
           pathlib.Path("../out/ring-ios32.patch").write_text("".join(difflib.unified_diff(old.splitlines(True),new.splitlines(True),"a/build.rs","b/build.rs")))
