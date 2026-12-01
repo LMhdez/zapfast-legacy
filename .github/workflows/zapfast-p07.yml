@@ -262,6 +262,18 @@ jobs:
                   wacore::runtime::blocking(&r, || 6 * 7).await
               });
               if result != 42 {return 4}
+              eprintln!("P07 W01 delayed cross-thread wake test begin");
+              for n in 0..8 {
+                  let got=runtime.block_on(async move {
+                      tokio::task::spawn_blocking(move || {
+                          std::thread::sleep(Duration::from_millis(100));
+                          eprintln!("P07 W02 worker done iteration={n}");
+                          n
+                      }).await
+                  });
+                  if !matches!(got, Ok(value) if value == n) {return 19}
+                  eprintln!("P07 W03 join resumed iteration={n}");
+              }
               eprintln!("P07 06 blocking task passed; TCP loopback begin");
               let Ok(listener)=TcpListener::bind("127.0.0.1:0") else {return 5};
               let Ok(addr)=listener.local_addr() else {return 6};
@@ -425,7 +437,12 @@ jobs:
           p.write_text(updated)
           pathlib.Path("../out/Cargo.patched.lock").write_text(updated)
           PY
-          cargo +1.100.0 rustc "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          # Mio 1.2.3 provides this existing diagnostic switch: preserve kqueue
+          # readiness and use a nonblocking pipe for cross-thread wakeups.
+          # Scope RUSTFLAGS to the explicit ARMv7 target build, not host tools.
+          printf '%s\n' '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-rustflags.txt
+          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          grep -- '--crate-name mio ' ../out/build.log | grep -- '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-build-evidence.txt
           lib=target/armv7-apple-ios/debug/libwhatsapp_rust.a
           test -s "$lib"
           cp "$lib" "$RUNNER_TEMP/p0/engine.a"
