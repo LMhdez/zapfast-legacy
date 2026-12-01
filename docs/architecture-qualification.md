@@ -1,0 +1,50 @@
+# Architecture qualification (P0) — provisional / not approved
+
+Scope: independent native linked-device WhatsApp client for Apple A5 / ARMv7 / iOS 9.3.5. No Raspberry Pi service, browser, original app, hooks, external bridge or production credentials. Synthetic prototypes only; no application development approved until required gates pass. Unofficial protocol access is subject to server changes, account restrictions and terms. iOS 9 is unsupported by Apple and cannot be made generally secure by porting one application.
+
+## Evidence at 2026-12-01
+
+* [P0.1](https://github.com/LMhdez/zapfast-legacy/actions/runs/46702248258): rustc 1.100.0 (0ef1bc386059596dada8fb65b50425aab2ea637a, LLVM 23.1.5) generated Mach-O ARMv7 CPU type 12, subtype 9 with custom Cortex-A9 target; core and std built. Compiler raised min iOS 9 to 10. The probe did not execute.
+* [P0.2](https://github.com/LMhdez/zapfast-legacy/actions/runs/46703993938): actual Oxidezap c0d5bac823da23e23d0b749de947241fb5e67000, locked mobile-core, built unchanged with wacore, Signal, Noise, appstate, binary, protobuf. rlib, not a fully linked executable; iOS 10 only.
+* [P0.3](https://github.com/LMhdez/zapfast-legacy/actions/runs/46713914693): compile synthetic exported C ABI canary invoking upstream HKDF, curve key generation, runtime and loopback TCP; native SDK control using UIKit, AVFoundation, SQLite and Security; strict SDK link diagnostic. Not for deployment while Rust uses iOS 10.
+* [P0.4](https://github.com/LMhdez/zapfast-legacy/actions/runs/46714491731): source-level compiler deployment floor and historical clock API backport for ARMv7 iOS, rebuilding Rust and std. Actual load commands must be iOS 9.0. Not a metadata rewrite; no result yet.
+* P0.5: isolated compilation of bundled SQLite backend and authenticated TLS/WebSocket + HTTP adapters; still diagnostic iOS 10.
+
+## Proposed architecture and decisions
+
+| Layer | Reuse / approach | Acceptance criterion |
+|---|---|---|
+| ABI, compiler, OS | custom ARMv7 Cortex-A9 target; Rust 1.100 backport; pinned Theos cctools and iOS 9 SDK | real armv7 iOS <= 9.3.5 load commands throughout reachable code; no unresolved or unsupported device imports; signed native executable launches |
+| Protocol | Oxidezap MIT, mobile-core; linked-device Web flow, not mobile primary registration | actual pairing with dedicated authorized test account, Noise certificate verification, bidirectional messages, disconnect and resume; no weakening of verification |
+| Runtime | upstream TokioRuntime current-thread with bounded blocking pool if verified, otherwise use upstream Runtime trait with legacy-compatible executor | atomic operations, timers, cancellation, thread lifecycle, backpressure and no hangs on actual A5 |
+| Transport | upstream tokio-transport/rustls/ring and ureq first; alternative vetted WebSocket/TLS adapter via supported iOS APIs or portable TLS library | TLS certificate/hostname verification, trusted roots, rejection of wrong host/untrusted cert, real authenticated WebSocket, bounded HTTP media streaming, reconnect |
+| Persistence | upstream SQLite store with bundled current SQLite; ZapFast archive/model reuse after version and licensing review; Keychain/file protection or audited encrypted DB | transactional migrations, restart and crash recovery, no lost/duplicated records, storage encryption/key management, no secrets in logs; system SQLite alone is not evidence that modern schema works |
+| FFI | narrow C ABI opaque handles, explicit ownership, bounded byte buffers, error/status, worker callbacks to UIKit main thread | real armv7 Objective-C caller, layout/float/64-bit/ownership tests, no cross-boundary unwind or use-after-free |
+| UI / media | UIKit table reuse and native AVFoundation/ImageIO; candidate upstream sticker metadata and bounded media algorithms; legacy code only after source/licensing audit | synthetic conversation scroll, thumbnail bounds, Opus/WebP/MP4/voice preview decode and video/audio playback, correct reuse/cleanup |
+| Lifecycle and privacy | iOS 9 foreground client and reconnect on resume; no assertion of continuous background or push support | actual suspend/resume and network change behavior; separate decision for notifications/background limitations |
+| Resources | real iPad measurements; budgets as engineering targets, not benchmarks | compare same synthetic workload with installed baseline; no jetsam/crashes/leaks; memory, CPU, first render, scroll, sync and media measured; bounded caches and queues |
+
+## Gate order
+
+G1: code generation and pinned dependency graph — partial pass (iOS 10).
+G2: source backport, SDK symbol audit, real signed iOS 9 test executable — not passed.
+G3: physical A5 smoke tests of time, threads, atomicity, random source, RFC 5869 HKDF, loopback and FFI — not passed.
+G4: actual SQLite backend persistence/recovery plus authenticated TLS and transport; invalid peer rejection — not passed.
+G5: synthetic end-to-end protocol and authorized linked-device account acceptance, send/receive, history, restart/reconnect — not passed.
+G6: minimal UI + media/lifecycle/resource canaries; no production app — not passed.
+G7: dependency and license inventory, reproducible build provenance, security limitations and rollback — not passed.
+
+Only approve implementation after G1–G7. Test on a dedicated sandbox and authorized test account, not the existing chat database. No device or production account modifications from CI. No upload of credentials, conversation data or private source. Published canaries are not production software.
+
+## Source evidence
+
+* Rust historical target: https://github.com/rust-lang/rust/blob/1.73.0/compiler/rustc_target/src/spec/armv7_apple_ios.rs
+* Modern ARMv7s target: https://github.com/rust-lang/rust/blob/1.100.0/compiler/rustc_target/src/spec/targets/armv7s_apple_ios.rs
+* Apple OS floor: https://github.com/rust-lang/rust/blob/1.100.0/compiler/rustc_target/src/spec/base/apple/mod.rs
+* Historical time source: https://github.com/rust-lang/rust/blob/1.73.0/library/std/src/sys/unix/time.rs
+* Modern time source: https://github.com/rust-lang/rust/blob/1.100.0/library/std/src/sys/pal/unix/time.rs
+* Oxidezap interfaces: https://github.com/oxidezap/whatsapp-rust/blob/c0d5bac823da23e23d0b749de947241fb5e67000/src/client/builder.rs
+* ZapFast 0.21.3: https://github.com/crmne/zapfast/blob/3b1cb3c96c3a10d67c5be6d223284f5dfb307831/Cargo.toml — its pinned Oxidezap revision 719f29498124acaede51c555c8f1c7a1c423fb3d differs from P0.2. Do not assume API compatibility. model.rs and sticker_meta.rs are candidates; backend uses fastframe Shell, archive uses SQLCipher, UI rendering uses egui, so no direct portability claim.
+* Apple networking/lifecycle: https://developer.apple.com/documentation/technotes/tn3151-choosing-the-right-networking-api
+
+Status: PROPOSED / qualification in progress. No production go/no-go yet.
