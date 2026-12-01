@@ -238,6 +238,111 @@ jobs:
           test -x "$CC_armv7_apple_ios" && test -x "$AR_armv7_apple_ios"
           cd upstream
           cp Cargo.lock ../out/
+          # Ephemeral test PKI. Never add this CA to system or production trust.
+          fixture="$PWD/transports/tokio-transport/src/legacy_tls_fixture"
+          mkdir -p "$fixture"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$fixture/ca.pem.key"
+          openssl req -new -x509 -sha256 -key "$fixture/ca.pem.key" -subj '/CN=ZapFast diagnostic CA' -days 365 -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -out "$fixture/ca.pem"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$fixture/leaf.pem.key"
+          openssl req -new -key "$fixture/leaf.pem.key" -subj '/CN=localhost' -out "$fixture/leaf.csr"
+          printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost' > "$fixture/leaf.ext"
+          openssl x509 -req -in "$fixture/leaf.csr" -CA "$fixture/ca.pem" -CAkey "$fixture/ca.pem.key" -CAcreateserial -days 365 -sha256 -extfile "$fixture/leaf.ext" -out "$fixture/leaf.pem"
+          openssl verify -CAfile "$fixture/ca.pem" -verify_hostname localhost "$fixture/leaf.pem" | tee ../out/tls-fixture-verification.txt
+          openssl x509 -in "$fixture/ca.pem" -outform DER -out "$fixture/ca.der"
+          openssl x509 -in "$fixture/leaf.pem" -outform DER -out "$fixture/leaf.der"
+          openssl pkcs8 -topk8 -nocrypt -in "$fixture/leaf.pem.key" -outform DER -out "$fixture/leaf-key.der"
+          rm -f "$fixture/"*.pem.key "$fixture/"*.pem "$fixture/"*.csr "$fixture/"*.srl "$fixture/"*.ext
+          cat >> transports/tokio-transport/src/lib.rs <<'TLS'
+          
+          // Offline diagnostic only; synthetic CA never enters production roots.
+          #[cfg(feature = "danger-skip-tls-verify")]
+          compile_error!("legacy TLS qualification requires certificate verification");
+          #[doc(hidden)]
+          pub async fn legacy_tls_canary() -> Result<(), Box<dyn std::error::Error>> {
+              use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+              use tokio::io::{AsyncReadExt, AsyncWriteExt};
+              use tokio::net::{TcpListener, TcpStream};
+              use tokio_rustls::{TlsAcceptor, TlsConnector};
+              use std::time::Duration;
+              let provider = rustls::crypto::ring::default_provider();
+              let server = Arc::new(rustls::ServerConfig::builder_with_provider(Arc::new(provider.clone()))
+                  .with_safe_default_protocol_versions()?
+                  .with_no_client_auth()
+                  .with_single_cert(
+                      vec![CertificateDer::from(include_bytes!("legacy_tls_fixture/leaf.der").to_vec())],
+                      PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(include_bytes!("legacy_tls_fixture/leaf-key.der").to_vec())),
+                  )?);
+              let mut roots = rustls::RootCertStore::empty();
+              roots.add(CertificateDer::from(include_bytes!("legacy_tls_fixture/ca.der").to_vec()))?;
+              let trusted = TlsConnector::from(Arc::new(rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+                  .with_safe_default_protocol_versions()?
+                  .with_root_certificates(roots)
+                  .with_no_client_auth()));
+              let Connector::Rustls(default_roots) = default_tls_connector() else {
+                  return Err("unexpected default TLS connector".into());
+              };
+              for (label, connector, host, should_pass) in [
+                  ("trusted-localhost", trusted.clone(), "localhost", true),
+                  ("wrong-hostname", trusted.clone(), "wrong.invalid", false),
+                  ("untrusted-ca-default-roots", default_roots, "localhost", false),
+              ] {
+                  eprintln!("TLS begin {label}");
+                  let listener = TcpListener::bind("127.0.0.1:0").await?;
+                  let addr = listener.local_addr()?;
+                  let acceptor = TlsAcceptor::from(server.clone());
+                  let worker = tokio::spawn(async move {
+                      tokio::time::timeout(Duration::from_secs(8), async move {
+                          let (socket, _) = listener.accept().await?;
+                          let mut tls = acceptor.accept(socket).await?;
+                          let mut data = [0u8; 4];
+                          tls.read_exact(&mut data).await?;
+                          if &data != b"PING" {
+                              return Err(std::io::Error::other("wrong request"));
+                          }
+                          tls.write_all(b"PONG").await?;
+                          tls.flush().await?;
+                          tls.shutdown().await
+                      }).await
+                  });
+                  let socket = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(addr)).await??;
+                  let name = ServerName::try_from(host.to_owned())?;
+                  let result = tokio::time::timeout(Duration::from_secs(8), connector.connect(name, socket)).await?;
+                  match result {
+                      Ok(mut tls) if should_pass => {
+                          let (_, conn) = tls.get_ref();
+                          eprintln!("TLS negotiated {:?} {:?}", conn.protocol_version(), conn.negotiated_cipher_suite());
+                          tokio::time::timeout(Duration::from_secs(5), async {
+                              tls.write_all(b"PING").await?;
+                              tls.flush().await?;
+                              let mut data = [0u8; 4];
+                              tls.read_exact(&mut data).await?;
+                              if &data != b"PONG" {
+                                  return Err(std::io::Error::other("wrong reply"));
+                              }
+                              Ok::<(), std::io::Error>(())
+                          }).await??;
+                          worker.await???;
+                          eprintln!("TLS PASS {label}: encrypted roundtrip");
+                      }
+                      Err(e) if !should_pass => {
+                          let cert_error = e.get_ref().and_then(|err| err.downcast_ref::<rustls::Error>());
+                          if !matches!(cert_error, Some(rustls::Error::InvalidCertificate(_))) {
+                              return Err(format!("{label}: not a certificate rejection: {e:?}").into());
+                          }
+                          eprintln!("TLS PASS {label}: {e}");
+                          // A rejected handshake must not reach the server application.
+                          match worker.await? {
+                              Ok(Err(_)) => {},
+                              _ => return Err(format!("{label}: server did not observe rejection").into()),
+                          }
+                      }
+                      Ok(_) => return Err(format!("{label}: invalid certificate accepted").into()),
+                      Err(e) => return Err(format!("{label}: valid handshake failed: {e}").into()),
+                  }
+              }
+              Ok(())
+          }
+          TLS
           cat >> src/lib.rs <<'RUST'
 
           // Synthetic external ABI canary, not a shipping API.
@@ -274,6 +379,22 @@ jobs:
                   if !matches!(got, Ok(value) if value == n) {return 19}
                   eprintln!("P07 W03 join resumed iteration={n}");
               }
+              eprintln!("P08 W04 bounded wake stress begin");
+              for n in 0..64 {
+                  let got=runtime.block_on(async move {
+                      tokio::task::spawn_blocking(move || {
+                          std::thread::sleep(Duration::from_millis(1+(n%7)));
+                          n
+                      }).await
+                  });
+                  if !matches!(got, Ok(value) if value == n) {return 19}
+              }
+              eprintln!("P08 W05 wake stress PASS 64/64");
+              if let Err(e)=runtime.block_on(whatsapp_rust_tokio_transport::legacy_tls_canary()) {
+                  eprintln!("P08 TLS FAIL: {e:?}");
+                  return 30
+              }
+              eprintln!("P08 TLS PASS 3/3");
               eprintln!("P07 06 blocking task passed; TCP loopback begin");
               let Ok(listener)=TcpListener::bind("127.0.0.1:0") else {return 5};
               let Ok(addr)=listener.local_addr() else {return 6};
@@ -354,7 +475,7 @@ jobs:
           mark("        let reads = if read_pool_size > 0 && declined.is_none() {", '        eprintln!("SQL S09 read_pool_size={read_pool_size}");\n        let reads = if read_pool_size > 0 && declined.is_none() {')
           p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
           PY
-          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs > ../out/canary.patch
+          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs > ../out/canary.patch
           export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
           extra=()
