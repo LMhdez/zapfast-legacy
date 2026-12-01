@@ -287,7 +287,12 @@ jobs:
               let db=dir.join("synthetic.sqlite");
               let Some(db_path)=db.to_str() else {return 14};
               let result=runtime.block_on(async {
-                  let Ok(store)=crate::store::SqliteStore::open(db_path).await else {return 15};
+                  let config=crate::store::SqliteDatabaseConfig::default().with_read_pool_size(0);
+                  let database=match crate::store::SqliteDatabase::open(db_path,config).await {
+                      Ok(db)=>db,
+                      Err(e)=>{eprintln!("P07 SQLite open error: {e}");return 15}
+                  };
+                  let store=database.store(1);
                   eprintln!("P07 09 SQLite opened; persistence begin");
                   let Ok(persistence)=crate::store::persistence_manager::PersistenceManager::new(std::sync::Arc::new(store)).await else {return 16};
                   eprintln!("P07 10 persistence ready; TLS configuration begin");
@@ -317,7 +322,27 @@ jobs:
               result
           }
           RUST
-          git diff -- src/lib.rs > ../out/canary.patch
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("storages/sqlite-storage/src/sqlite_store.rs")
+          s=p.read_text()
+          a=s.index("        let (pool, journal_mode) = crate::pool::spawn_blocking(")
+          b=s.index("        let database_path = parse_database_path(database_url)?;",a)
+          section=s[a:b]
+          def mark(old,new):
+              global section
+              assert section.count(old)==1,old
+              section=section.replace(old,new,1)
+          mark("        let (pool, journal_mode) = crate::pool::spawn_blocking(", '        eprintln!("SQL S01 writer dispatch");\n        let (pool, journal_mode) = crate::pool::spawn_blocking(')
+          mark("                let pool = crate::pool::builder(thread_pool)", '                eprintln!("SQL S02 writer worker entered");\n                let pool = crate::pool::builder(thread_pool)')
+          mark("                let mut conn = pool.get().map_err(connection_error)?;", '                eprintln!("SQL S03 writer pool built");\n                let mut conn = pool.get().map_err(connection_error)?;\n                eprintln!("SQL S04 writer checked out");')
+          mark("                crate::migrations::run_pending(&mut conn)?;", '                eprintln!("SQL S05 WAL set; migrations begin");\n                crate::migrations::run_pending(&mut conn)?;\n                eprintln!("SQL S06 migrations returned");')
+          mark("                Ok((pool, journal_mode))", '                eprintln!("SQL S07 writer worker returning");\n                Ok((pool, journal_mode))')
+          mark("        if let Some(barrier) = commit_barrier {", '        eprintln!("SQL S08 writer join completed");\n        if let Some(barrier) = commit_barrier {')
+          mark("        let reads = if read_pool_size > 0 && declined.is_none() {", '        eprintln!("SQL S09 read_pool_size={read_pool_size}");\n        let reads = if read_pool_size > 0 && declined.is_none() {')
+          p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
+          PY
+          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs > ../out/canary.patch
           export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
           extra=()
