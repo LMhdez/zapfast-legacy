@@ -11,6 +11,7 @@ import plistlib
 import re
 import secrets
 import shlex
+import shutil
 import struct
 import subprocess
 import sys
@@ -33,10 +34,14 @@ P010_ARTIFACT = 15550843226
 P010_DIGEST = "sha256:8d87b5d7cbeec7ebdc29a32915b78ef0ac86ab735a55ae4b2ee0d7aacd200622"
 P011_RUN = 46767586266
 P011_HEAD = "64ee5ea6e5f2e22a4dd8bfa0a5b6d3a68d6f91ed"
+P011_ARTIFACT = 15549739178
+P011_DIGEST = "sha256:f8a41c880f8fcde39722df9f05624b57ae9ad28ed3eb9917d9dc8dff61d52953"
+P012_RUN = 46769455011
+P012_HEAD = "db0546e90d361971cc2b8551616aa309adf5bca8"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -55,6 +60,15 @@ if a.mode == "p010" and a.run != P010_RUN:
     p.error(f"P0.10 is pinned to run {P010_RUN}")
 if a.mode == "p011" and a.run != P011_RUN:
     p.error(f"P0.11 is pinned to run {P011_RUN}")
+if a.mode in ("p012", "p012-live") and a.run != P012_RUN:
+    p.error(f"P0.12 is pinned to run {P012_RUN}")
+if a.mode == "p012-live":
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        p.error("live pairing requires a private interactive terminal; do not pipe or record")
+    if not shutil.which("qrencode") or not shutil.which("timeout"):
+        p.error("live pairing requires qrencode and timeout on the SSH administration host")
+    if input("Dedicated authorized test account only. Type TEST to proceed: ") != "TEST":
+        p.error("live pairing not authorized")
 ssh = ["ssh", *ssh_args]
 
 def gh(path):
@@ -70,7 +84,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -84,6 +98,8 @@ if a.mode == "p09":
     assert art["id"] == P09_ARTIFACT and art["digest"] == P09_DIGEST
 if a.mode == "p010":
     assert art["id"] == P010_ARTIFACT and art["digest"] == P010_DIGEST
+if a.mode == "p011":
+    assert art["id"] == P011_ARTIFACT and art["digest"] == P011_DIGEST
 assert 0 < art["size_in_bytes"] <= MAX_SIZE
 digest = art["digest"]
 assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
@@ -153,15 +169,15 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011"):
+    if a.mode in ("p09", "p010", "p011", "p012", "p012-live"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011"):
+        if a.mode in ("p010", "p011", "p012", "p012-live"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
-        if a.mode == "p011":
+        if a.mode in ("p011", "p012", "p012-live"):
             expected_markers += [b"P011 NOISE transcript PASS",
                                  b"P011 CERT strict rejection PASS 4/4",
                                  b"P011 SIGNAL historical sessions and tamper rejection PASS",
@@ -169,9 +185,47 @@ try:
         lines = result.stdout.splitlines()
         if any(lines.count(marker) != 1 for marker in expected_markers):
             raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
-    print(f"PASS: {a.mode} device canary returned 0 (not full application acceptance)", flush=True)
+    print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
+    if a.mode == "p012-live":
+        finished = False
+        # Both invocations share only this fresh 0700 scratch directory.
+        # Raw QR payload travels only over SSH and stdin of local qrencode.
+        # No raw upstream logs, QR payloads or account identifiers are printed.
+        print("Private live test: scan with the dedicated account's Linked Devices screen.", flush=True)
+        for phase in ("pair", "resume"):
+            live = (f"cd {q(tmp)} && umask 077 && TMPDIR={q(tmp)} HOME={q(tmp)} "
+                    f"ZAPFAST_P012={phase} {q(b)}")
+            cmd = ["timeout", "270s", *ssh, "cd / && su mobile -c " + q(live)]
+            allowed = {"P012 CONNECTING", "P012 AUTHENTICATED", "P012 AUTH FAIL",
+                       "P012 STORE FAIL", "P012 BUILD FAIL", "P012 SHUTDOWN FAIL",
+                       "P012 SHUTDOWN PASS", "P012 PAIR PASS", "P012 RESUME PASS"}
+            seen = set()
+            with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, errors="replace", bufsize=1) as proc:
+                for line in proc.stdout:
+                    line = line.rstrip("\r\n")
+                    if phase == "pair" and line.startswith("P012 PRIVATE_QR "):
+                        payload = line.removeprefix("P012 PRIVATE_QR ")
+                        if 0 < len(payload) <= 4096:
+                            subprocess.run(["qrencode", "-t", "ANSIUTF8", "-o", "-"],
+                                           input=payload.encode(), check=True)
+                            print("Scan QR privately; never share this screen or its content.", flush=True)
+                    elif line in allowed:
+                        seen.add(line)
+                        print(line, flush=True)
+                rc = proc.wait()
+            print(f"P012 {phase} exit={rc}", flush=True)
+            required = {"P012 AUTHENTICATED", "P012 SHUTDOWN PASS", f"P012 {phase.upper()} PASS"}
+            if rc != 0 or not required.issubset(seen):
+                raise RuntimeError(f"P0.12 {phase} did not qualify")
+        finished = True
+        print("PASS: P012 pair and fresh-process resume", flush=True)
+        print("Unlink the diagnostic device from the dedicated phone account.", flush=True)
+        print(f"Private test database retained at {tmp}/p012-private.sqlite; do not upload it.", flush=True)
 finally:
-    if created and finished:
+    if created and a.mode == "p012-live":
+        print(f"Private diagnostic directory retained: {d}; unlink on phone before deleting it.", file=sys.stderr)
+    elif created and finished:
         # Only the unique probe files; never recursively delete device data.
         c = remote(f"rm -f {q(b)}; rmdir {q(tmp)} {q(d)}", timeout=15)
         if c.returncode:
