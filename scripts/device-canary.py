@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""Download a successful CI probe, verify provenance/bytes, then run as mobile.
+No package install, account interaction, or persistent system changes.
+Run from an SSH administration host with authenticated gh and Python 3.
+"""
+import argparse
+import hashlib
+import io
+import json
+import re
+import secrets
+import shlex
+import struct
+import subprocess
+import sys
+import zipfile
+
+REPO = "LMhdez/zapfast-legacy"
+NATIVE_RUN = 46733194249
+NATIVE_HEAD = "e034274489de7f006b3f897b37fbb11ea87357a8"
+MAX_SIZE = 128 * 1024 * 1024
+
+p = argparse.ArgumentParser()
+p.add_argument("mode", choices=["native", "integrated"])
+p.add_argument("run", type=int)
+p.add_argument("ssh_args", nargs=argparse.REMAINDER)
+a = p.parse_args()
+ssh_args = a.ssh_args
+if ssh_args and ssh_args[0] == "--":
+    ssh_args = ssh_args[1:]
+if not ssh_args:
+    p.error("provide SSH options and root@device after --")
+if a.mode == "native" and a.run != NATIVE_RUN:
+    p.error("native control is pinned to P0.6 run 46733194249")
+ssh = ["ssh", *ssh_args]
+
+def gh(path):
+    return subprocess.check_output(["gh", "api", f"repos/{REPO}/{path}"], timeout=180)
+
+def get(path):
+    return json.loads(gh(path))
+
+r = get(f"actions/runs/{a.run}")
+expected_path = f".github/workflows/zapfast-p0{'6' if a.mode == 'native' else '7'}.yml"
+assert r["path"] == expected_path and r["head_branch"] == "main"
+assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qualified"
+if a.mode == "native":
+    assert r["head_sha"] == NATIVE_HEAD
+jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
+assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
+name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
+filename = "native-control" if a.mode == "native" else "legacy-arch-probe"
+arts = [x for x in get(f"actions/runs/{a.run}/artifacts")["artifacts"] if x["name"] == name and not x["expired"]]
+assert len(arts) == 1
+art = arts[0]
+assert 0 < art["size_in_bytes"] <= MAX_SIZE
+digest = art["digest"]
+assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
+raw = gh(f"actions/artifacts/{art['id']}/zip")
+assert hashlib.sha256(raw).hexdigest() == digest[7:], "archive digest mismatch"
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    info = z.getinfo(filename)
+    assert 0 < info.file_size <= MAX_SIZE
+    binary = z.read(info)
+    if a.mode == "integrated":
+        expected = z.read("device-probe.sha256").decode().split()
+        assert expected == [hashlib.sha256(binary).hexdigest(), filename]
+
+# Require an actual signed ARMv7 executable, deployment target 9.0.
+magic, cpu, subtype, kind, ncmd, cmdsize, flags = struct.unpack_from("<7I", binary)
+assert (magic,cpu,subtype & 0xffffff,kind) == (0xfeedface,12,9,2)
+assert 0 < ncmd <= cmdsize // 8 and 28 + cmdsize <= len(binary)
+pos = 28
+versions = []
+signed = False
+for _ in range(ncmd):
+    cmd, size = struct.unpack_from("<II", binary, pos)
+    assert 8 <= size <= 28 + cmdsize - pos
+    if cmd == 0x25:
+        assert size >= 16
+        versions.append(struct.unpack_from("<I", binary, pos + 8)[0])
+    if cmd == 0x32:
+        raise RuntimeError("unexpected modern build version command")
+    if cmd == 0x1d:
+        assert size >= 16
+        offset, count = struct.unpack_from("<II", binary, pos + 8)
+        signed = 0 < offset < offset + count <= len(binary)
+    pos += size
+assert pos == 28 + cmdsize and versions == [0x90000] and signed
+sha = hashlib.sha256(binary).hexdigest()
+print(f"Verified run={a.run} artifact={art['id']} SHA256={sha} bytes={len(binary)}", flush=True)
+
+def remote(command, **kwargs):
+    return subprocess.run([*ssh, command], **kwargs)
+
+# Check exact OS/model without exposing device identifiers or account information.
+pre = remote("uname -m; /usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n hw.machine; "
+             "cat /System/Library/CoreServices/SystemVersion.plist",
+             capture_output=True, text=True, timeout=15, check=True)
+assert "iPad2," in pre.stdout and "9.3.5" in pre.stdout, "unexpected device or OS"
+d = "/private/var/tmp/zapfast-p0-" + secrets.token_hex(12)
+b = d + "/probe"
+tmp = d + "/scratch"
+q = shlex.quote
+created = False
+finished = False
+try:
+    remote(f"umask 077; mkdir {q(d)}", timeout=15, check=True)
+    created = True
+    remote(f"umask 077; cat > {q(b)} && chmod 0555 {q(b)} && mkdir {q(tmp)} && chown mobile {q(tmp)} && chmod 0700 {q(tmp)} && chmod 0711 {q(d)}",
+           input=binary, timeout=180, check=True)
+    copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
+    assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
+    command = f"TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
+    print("Executing as mobile, no real account or messages", flush=True)
+    result = remote("su mobile -c " + q(command), timeout=120)
+    finished = True
+    print(f"device_exit={result.returncode}", flush=True)
+    if result.returncode:
+        raise SystemExit(result.returncode if result.returncode > 0 else 1)
+    print(f"PASS: {a.mode} device canary returned 0 (not full application acceptance)", flush=True)
+finally:
+    if created and finished:
+        # Only the unique probe files; never recursively delete device data.
+        c = remote(f"rm -f {q(b)}; rmdir {q(tmp)} {q(d)}", timeout=15)
+        if c.returncode:
+            print(f"Temporary diagnostics remain: {d}", file=sys.stderr)
+    elif created:
+        print(f"Probe not confirmed stopped; temporary diagnostics retained: {d}", file=sys.stderr)
