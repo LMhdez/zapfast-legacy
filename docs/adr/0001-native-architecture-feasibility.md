@@ -53,3 +53,9 @@ Decision remains provisional until device acceptance. Compilation is necessary b
 - P0.7 run 46733775089 skipped the actual build because P0.4 was still in progress. Do not equate its green gate with a candidate.
 - P0.6 native control alone uses iOS 9.0 Objective-C toolchain and is eligible for isolated physical smoke test after byte/metadata verification. Artifact 15534752667 SHA256 5ba0cedeaeb34333372a0f7a31992481ec0e9d285805c93b142513f3665a8cf3. scripts/device-canary.py introduced at 8468b5ced24bc0adc8b89e5a597bbfe00993f5af: requires successful real build job, checks archive digest, executable metadata and transferred bytes, runs as mobile in unique temporary directory; integrated mode additionally requires genuine P0.7 candidate and executable hash. No physical execution observed yet.
 - P0.4 still in progress when checked. GO for native technical qualification; product implementation not approved pending physical acceptance.
+
+## Checkpoint 2026-12-01 — genuine iOS 9 code generation
+
+- P0.4 [46725666331](https://github.com/LMhdez/zapfast-legacy/actions/runs/46725666331) succeeded at 20:12:39 UTC. Job 142922812605 generated and inspected an ARMv7 Mach-O object with minimum iOS 9.0, rebuilt std and published compiler artifact 15535556116. This establishes target code generation, not execution on A5.
+- P0.7 [46735110643](https://github.com/LMhdez/zapfast-legacy/actions/runs/46735110643) prerequisite gate passed and the real build job 142956848128 started; compiler restoration and target derivation passed. Integrated iOS 9 linkage and physical execution remain separate gates.
+- Physical smoke-test runner revision efeacf652578d89c081116a766922dc88a56baab accepts binary or XML SystemVersion.plist. Runner source has not yet been executed on the device.
