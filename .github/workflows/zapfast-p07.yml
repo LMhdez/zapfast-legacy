@@ -421,6 +421,71 @@ jobs:
           test "$(git -C "$GITHUB_WORKSPACE/qualification-source" rev-parse HEAD)" = 5af43a5faab3cf25c38baab3599ef7e258855fd9
           sha256sum "$fixture_source" > ../out/p010-fixture.sha256
           cat "$fixture_source" >> src/lib.rs
+          # Reuse selected upstream tests from the exact already-pinned revision.
+          # Convert test entrypoints to ordinary diagnostic functions; do not
+          # enable test-util, bypass certificate checks, or change dependencies.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          def fn(src, name):
+              hits = re.findall(r"(?ms)^fn " + re.escape(name) + r"\b.*?^\}", src)
+              assert len(hits) == 1, name
+              return hits[0]
+          noise = Path("wacore/tests/noise_handshake_test.rs").read_text()
+          cert = Path("wacore/noise/tests/cert_chain_verify.rs").read_text()
+          signal = Path("wacore/libsignal/tests/historical_storage.rs").read_text()
+          names = ["verify_server_cert_rejects_fixture_with_zero_signed_certs",
+                   "verify_server_cert_default_is_strict_and_helper_stays_strict",
+                   "verify_server_cert_rejects_when_leaf_key_does_not_match_static",
+                   "verify_server_cert_rejects_unexpected_issuer_serial"]
+          out = ["// Diagnostic extraction from pinned upstream (MIT).",
+                 "mod noise {",
+                 "use wacore::handshake::NoiseHandshake;",
+                 "use wacore_binary::consts::{NOISE_PATTERN_XX, WA_CONN_HEADER};",
+                 fn(noise, "hex_to_bytes"),
+                 fn(noise, "test_full_handshake_flow_with_go_data"),
+                 "pub(super) fn run() { test_full_handshake_flow_with_go_data(); }", "}",
+                 "mod cert {",
+                 "use waproto::protobuf::Message;",
+                 "use waproto::whatsapp::{self as wa, cert_chain::noise_certificate};",
+                 "use wacore::noise as wacore_noise;",
+                 "use wacore_noise::HandshakeUtils;",
+                 fn(cert, "build_zero_signed_chain"),
+                 fn(cert, "build_chain_with_issuer_serial")]
+          out += [fn(cert, n) for n in names]
+          out += ["pub(super) fn run() { " + " ".join(n+"();" for n in names) + " }", "}"]
+          # Keep the original synthetic fixture and selected historical tests.
+          prefix = signal.split("#[test]", 1)[0].replace("wacore_libsignal::{", "wacore::libsignal::{")
+          prefix = prefix.replace("    core,\n", "").replace('include_str!("vectors/historical.json")', 'include_str!("../wacore/libsignal/tests/vectors/historical.json")')
+          out += ["mod signal {", prefix,
+                  fn(signal, "historical_signatures_authenticate_and_reject_mutation"),
+                  fn(signal, "existing_v3_and_v4_sessions_resume_with_exact_historical_ciphertext"),
+                  """fn reject_mutated_ciphertext() {
+                      let all = vectors();
+                      for row in all["pairwise"].as_array().unwrap() {
+                          let mut random = Random::seeded();
+                          let mut receiver = engine::codec::decode_session_record_live(
+                              &RustCrypto, &bytes(row, "receiver_before"), &incarnation()).unwrap();
+                          let mut wire = bytes(row, "first_wire");
+                          let last = wire.len() - 1;
+                          wire[last] ^= 1;
+                          assert!(engine::Engine::new(&RustCrypto, &mut random)
+                              .decrypt(&mut receiver, &wire).is_err());
+                      }
+                  }""",
+                  "pub(super) fn run() { historical_signatures_authenticate_and_reject_mutation(); existing_v3_and_v4_sessions_resume_with_exact_historical_ciphertext(); reject_mutated_ciphertext(); }", "}",
+                  """pub(super) fn run() {
+                      noise::run();
+                      eprintln!("P011 NOISE transcript PASS");
+                      cert::run();
+                      eprintln!("P011 CERT strict rejection PASS 4/4");
+                      signal::run();
+                      eprintln!("P011 SIGNAL historical sessions and tamper rejection PASS");
+                  }"""]
+          Path("src/legacy_p011.rs").write_text("\n".join(out)+"\n")
+          PY
+          cp src/legacy_p011.rs ../out/p011-extracted.rs
+          printf '\nmod legacy_p011;\n' >> src/lib.rs
           cat >> src/lib.rs <<'RUST'
 
           // Synthetic external ABI canary, not a shipping API.
@@ -435,6 +500,8 @@ jobs:
               if key != expected {return 2}
               eprintln!("P07 02 HKDF pass; curve key generation begin");
               std::hint::black_box(wacore::crypto::generate_curve_key_pair());
+              legacy_p011::run();
+              eprintln!("P011 PASS offline protocol vectors");
               eprintln!("P07 03 curve key generated; Tokio runtime begin");
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {return 3};
               eprintln!("P07 04 runtime created; timer begin");
