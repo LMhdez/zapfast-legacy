@@ -6,9 +6,10 @@ Scope: independent native linked-device WhatsApp client for Apple A5 / ARMv7 / i
 
 * [P0.1](https://github.com/LMhdez/zapfast-legacy/actions/runs/46702248258): rustc 1.100.0 (0ef1bc386059596dada8fb65b50425aab2ea637a, LLVM 23.1.5) generated Mach-O ARMv7 CPU type 12, subtype 9 with custom Cortex-A9 target; core and std built. Compiler raised min iOS 9 to 10. The probe did not execute.
 * [P0.2](https://github.com/LMhdez/zapfast-legacy/actions/runs/46703993938): actual Oxidezap c0d5bac823da23e23d0b749de947241fb5e67000, locked mobile-core, built unchanged with wacore, Signal, Noise, appstate, binary, protobuf. rlib, not a fully linked executable; iOS 10 only.
-* [P0.3](https://github.com/LMhdez/zapfast-legacy/actions/runs/46713914693): compile synthetic exported C ABI canary invoking upstream HKDF, curve key generation, runtime and loopback TCP; native SDK control using UIKit, AVFoundation, SQLite and Security; strict SDK link diagnostic. Not for deployment while Rust uses iOS 10.
+* [P0.3](https://github.com/LMhdez/zapfast-legacy/actions/runs/46713914693): compile synthetic exported C ABI canary invoking upstream HKDF, curve key generation, runtime and loopback TCP; native SDK control using UIKit, AVFoundation, SQLite and Security; strict SDK link diagnostic. Completed with strict-link failure; native Objective-C control built Mach-O ARMv7 PIE. Rust static library compiled successfully. The only reported missing SDK symbols in this canary were _clock_gettime and _fclonefileat, both from Rust std. Not for deployment while Rust uses iOS 10.
 * [P0.4](https://github.com/LMhdez/zapfast-legacy/actions/runs/46714491731): source-level compiler deployment floor and historical clock API backport for ARMv7 iOS, rebuilding Rust and std. Actual load commands must be iOS 9.0. Not a metadata rewrite; no result yet.
-* P0.5: isolated compilation of bundled SQLite backend and authenticated TLS/WebSocket + HTTP adapters; still diagnostic iOS 10.
+* [P0.3b](https://github.com/LMhdez/zapfast-legacy/actions/runs/46715061867): std-only source-level backport of both missing APIs, preserving upstream fallback fcopyfile and historical clock operations. Diagnostic iOS 10 codegen; do not deploy.
+* [P0.5 first run](https://github.com/LMhdez/zapfast-legacy/actions/runs/46714732489): both adapter builds reached C dependencies but failed because our find command selected a clang directory. Not an incompatibility finding. Workflow fixed in 4560f0f9263f9f57492ad581c2caf47f461cd80c to use the exact executable and require a Mach-O C control. Still diagnostic iOS 10.
 
 ## Proposed architecture and decisions
 
@@ -44,7 +45,7 @@ Only approve implementation after G1–G7. Test on a dedicated sandbox and autho
 * Historical time source: https://github.com/rust-lang/rust/blob/1.73.0/library/std/src/sys/unix/time.rs
 * Modern time source: https://github.com/rust-lang/rust/blob/1.100.0/library/std/src/sys/pal/unix/time.rs
 * Oxidezap interfaces: https://github.com/oxidezap/whatsapp-rust/blob/c0d5bac823da23e23d0b749de947241fb5e67000/src/client/builder.rs
-* ZapFast 0.21.3: https://github.com/crmne/zapfast/blob/3b1cb3c96c3a10d67c5be6d223284f5dfb307831/Cargo.toml — its pinned Oxidezap revision 719f29498124acaede51c555c8f1c7a1c423fb3d differs from P0.2. Do not assume API compatibility. model.rs and sticker_meta.rs are candidates; backend uses fastframe Shell, archive uses SQLCipher, UI rendering uses egui, so no direct portability claim.
+* ZapFast 0.21.3: https://github.com/crmne/zapfast/blob/3b1cb3c96c3a10d67c5be6d223284f5dfb307831/Cargo.toml — its pinned Oxidezap revision 719f29498124acaede51c555c8f1c7a1c423fb3d differs from P0.2. Do not assume API compatibility. sticker_meta.rs is a strong candidate (serde/serde_json; tests also use unicode-segmentation). model.rs still refers to i18n, settings, markup, UI and fastframe-adjacent app types, so it requires extraction/adaptation. backend uses fastframe Shell, archive uses SQLCipher, UI rendering uses egui, so no direct portability claim.
 * Apple networking/lifecycle: https://developer.apple.com/documentation/technotes/tn3151-choosing-the-right-networking-api
 
 Status: PROPOSED / qualification in progress. No production go/no-go yet.
