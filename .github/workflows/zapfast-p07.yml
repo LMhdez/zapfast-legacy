@@ -1,6 +1,9 @@
 name: ZapFast Legacy P0.7 - genuine iOS 9 integrated device candidate
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p07.yml']
   workflow_run:
     workflows:
       - ZapFast Legacy P0.4 - iOS 9 compiler and clock backport
@@ -75,6 +78,48 @@ jobs:
           rustup toolchain install 1.100.0 --profile minimal
           "$PWD/stage1/bin/rustc" -vV | tee ../out/rust-version.txt
           printf 'LEGACY_RUSTC=%s\nRUSTC=%s\n' "$PWD/stage1/bin/rustc" "$PWD/stage1/bin/rustc" >> "$GITHUB_ENV"
+      - name: Complete host sysroot using the restored compiler
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0/compiler"
+          host=x86_64-unknown-linux-gnu
+          # Bootstrap stage1 was built with library/std, not the complete
+          # sysroot package. Build the missing host crates from the same
+          # exact library source with the same compiler, no compiler rebuild.
+          export CARGO_TARGET_DIR="$PWD/host-target"
+          RUSTFLAGS="-Zforce-unstable-if-unmarked" cargo +1.100.0 build \
+            --manifest-path "$PWD/library/sysroot/Cargo.toml" \
+            --locked --release --target "$host" --features backtrace \
+            2>&1 | tee ../out/host-sysroot-build.log
+          lib="$PWD/stage1/lib/rustlib/$host/lib"
+          deps="$CARGO_TARGET_DIR/$host/release/deps"
+          test -d "$lib" && test -d "$deps"
+          find "$deps" -maxdepth 1 -name 'libproc_macro-*.rlib' -print | tee ../out/host-proc-macro.txt
+          test -s ../out/host-proc-macro.txt
+          # Keep the original host library tree for diagnostics; never mix
+          # different metadata hashes of standard library crates.
+          mv "$lib" "$lib.pre-completion"
+          mkdir "$lib"
+          find "$deps" -maxdepth 1 -type f \( -name '*.rlib' -o -name '*.so' \) -exec cp -t "$lib" {} +
+          # Preserve any native CRT/runtime objects shipped in the old sysroot.
+          for file in "$lib.pre-completion"/*; do
+            case "$file" in *.rlib|*.rmeta|*.so) continue;; esac
+            cp -a "$file" "$lib/"
+          done
+          mkdir -p host-smoke
+          cat > host-smoke/mac.rs <<'RUST'
+          extern crate proc_macro;
+          use proc_macro::TokenStream;
+          #[proc_macro]
+          pub fn answer(_: TokenStream) -> TokenStream { "42".parse().unwrap() }
+          RUST
+          cat > host-smoke/main.rs <<'RUST'
+          fn main() { assert_eq!(mac::answer!(), 42); println!("PASS: host procedural macro executes"); }
+          RUST
+          "$RUSTC" --edition=2024 --crate-name mac --crate-type proc-macro host-smoke/mac.rs -o host-smoke/libmac.so
+          "$RUSTC" --edition=2024 --extern mac="$PWD/host-smoke/libmac.so" host-smoke/main.rs -o host-smoke/smoke
+          host-smoke/smoke | tee ../out/host-proc-macro-test.txt
       - name: Derive ARMv7 A5 target
         shell: bash
         run: |
