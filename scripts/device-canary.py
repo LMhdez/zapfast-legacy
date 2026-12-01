@@ -113,9 +113,9 @@ try:
            input=binary, timeout=180, check=True)
     copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
-    command = f"TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
+    command = f"cd {q(tmp)} && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("su mobile -c " + q(command), timeout=120)
+    result = remote("cd / && su mobile -c " + q(command), timeout=120)
     finished = True
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
