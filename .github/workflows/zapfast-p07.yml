@@ -58,6 +58,12 @@ jobs:
         with:
           ref: e034274489de7f006b3f897b37fbb11ea87357a8
           persist-credentials: false
+      - name: Checkout pinned P0.10 persistence fixture
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5af43a5faab3cf25c38baab3599ef7e258855fd9
+          path: qualification-source
+          persist-credentials: false
       - name: Restore and verify qualified compiler artifact
         shell: bash
         env:
@@ -410,6 +416,11 @@ jobs:
               Ok(())
           }
           TLS
+          printf '\n' >> src/lib.rs
+          fixture_source="$GITHUB_WORKSPACE/qualification-source/qualification/p010-persistence.rs"
+          test "$(git -C "$GITHUB_WORKSPACE/qualification-source" rev-parse HEAD)" = 5af43a5faab3cf25c38baab3599ef7e258855fd9
+          sha256sum "$fixture_source" > ../out/p010-fixture.sha256
+          cat "$fixture_source" >> src/lib.rs
           cat >> src/lib.rs <<'RUST'
 
           // Synthetic external ABI canary, not a shipping API.
@@ -484,6 +495,14 @@ jobs:
               })();
               if !matches!(copied,Ok(true)) {return 13}
               eprintln!("P07 08 file copy passed; SQLite begin");
+              let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
+              if let Err(e)=persistence_result {
+                  eprintln!("P010 FAIL: {e:?}");
+                  drop(runtime);
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 31
+              }
+              eprintln!("P010 PASS isolated scopes and database reopen");
               let db=dir.join("synthetic.sqlite");
               let Some(db_path)=db.to_str() else {return 14};
               let result=runtime.block_on(async {
