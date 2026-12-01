@@ -1,0 +1,154 @@
+name: ZapFast Legacy P0 - modern Rust on ARMv7
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p0.yml']
+permissions:
+  contents: read
+concurrency:
+  group: zapfast-p0
+  cancel-in-progress: true
+jobs:
+  rust-armv7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      RUSTC_BOOTSTRAP: '1'
+      IPHONEOS_DEPLOYMENT_TARGET: '9.0'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Install exact compiler and source component
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/p0/out"
+          rustup toolchain install 1.100.0 --profile minimal --component rust-src
+          rustc +1.100.0 -vV | tee "$RUNNER_TEMP/p0/out/rust-version.txt"
+          rustc +1.100.0 --print target-list | grep apple-ios | tee "$RUNNER_TEMP/p0/out/apple-targets.txt"
+      - name: Derive ARMv7 A5 target
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          rustc +1.100.0 -Z unstable-options --print target-spec-json --target armv7s-apple-ios > out/upstream-armv7s.json
+          python3 - <<'PY'
+          import json, pathlib
+          t=json.loads(pathlib.Path("out/upstream-armv7s.json").read_text())
+          assert t["arch"]=="arm"
+          assert int(t["target-pointer-width"])==32
+          # Layout from historical Rust ARMv7 Apple target (1.73.0).
+          assert t["data-layout"]=="e-m:o-p:32:32-Fi8-f64:32:64-v64:32:64-v128:32:128-a:0:32-n32-S32"
+          t.pop("is-builtin",None)
+          t.pop("metadata",None)
+          t.update({"llvm-target":"armv7-apple-ios","cpu":"cortex-a9","features":"+v7,+vfp3,+neon",
+                    "panic-strategy":"abort"})
+          pathlib.Path("armv7-apple-ios.json").write_text(json.dumps(t,indent=2)+"\n")
+          PY
+          cp armv7-apple-ios.json out/
+          rustc +1.100.0 -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print cfg | tee out/target-cfg.txt
+          rustc +1.100.0 -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print deployment-target | tee out/deployment-target.txt
+      - name: Compile core and C ABI canary
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          mkdir -p core-probe/src
+          cat > core-probe/Cargo.toml <<'EOF'
+          [package]
+          name = "a5-core-probe"
+          version = "0.1.0"
+          edition = "2024"
+          [lib]
+          crate-type = ["rlib"]
+          [profile.release]
+          panic = "abort"
+          EOF
+          cat > core-probe/src/lib.rs <<'EOF'
+          #![no_std]
+          use core::sync::atomic::{AtomicU64, Ordering};
+          static COUNT: AtomicU64 = AtomicU64::new(0);
+          #[unsafe(no_mangle)]
+          pub extern "C" fn a5_probe(x: u32) -> u32 {
+              COUNT.fetch_add(1, Ordering::Relaxed);
+              x.wrapping_mul(3).wrapping_add(7)
+          }
+          EOF
+          cd core-probe
+          extra=()
+          if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          cargo +1.100.0 rustc "${extra[@]}" -Z build-std=core,compiler_builtins --target ../armv7-apple-ios.json --release --lib -- --emit=obj,link
+          obj=$(find target -name 'a5_core_probe-*.o' -print -quit)
+          test -s "$obj"
+          cp "$obj" ../out/a5-core-probe.o
+          file ../out/a5-core-probe.o
+          python3 - ../out/a5-core-probe.o <<'PY'
+          import sys,struct,pathlib
+          b=pathlib.Path(sys.argv[1]).read_bytes()
+          magic,cpu,sub,kind,ncmd=struct.unpack_from("<5I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,1), (hex(magic),cpu,sub,kind)
+          p=28
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25:
+                  v,=struct.unpack_from("<I",b,p+8)
+                  print("LC_VERSION_MIN_IPHONEOS:",f"{v>>16}.{v>>8&255}.{v&255}")
+              if c==0x32:
+                  platform,v=struct.unpack_from("<II",b,p+8)
+                  print("LC_BUILD_VERSION:",platform,f"{v>>16}.{v>>8&255}.{v&255}")
+              p+=n
+          print("PASS: genuine ARMv7 Mach-O object; not device execution")
+          PY
+      - name: Compile std with allocation mutex thread and socket API
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          mkdir -p std-probe/src
+          cat > std-probe/Cargo.toml <<'EOF'
+          [package]
+          name = "a5-std-probe"
+          version = "0.1.0"
+          edition = "2024"
+          [lib]
+          crate-type = ["staticlib"]
+          [profile.release]
+          panic = "abort"
+          EOF
+          cat > std-probe/src/lib.rs <<'EOF'
+          use std::{sync::Mutex, thread, time::Instant, net::TcpStream};
+          static COUNT: Mutex<u32> = Mutex::new(0);
+          #[unsafe(no_mangle)]
+          pub extern "C" fn a5_std_probe(x: u32) -> u32 {
+              let start = Instant::now();
+              let r = thread::spawn(move || {
+                  let v = vec![x, 7];
+                  *COUNT.lock().unwrap() += 1;
+                  v[0].wrapping_mul(3).wrapping_add(v[1])
+              }).join().unwrap();
+              std::hint::black_box(start.elapsed());
+              r
+          }
+          #[unsafe(no_mangle)]
+          pub extern "C" fn a5_net_type_probe() -> usize {
+              std::mem::size_of::<TcpStream>()
+          }
+          EOF
+          cd std-probe
+          extra=()
+          if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          cargo +1.100.0 build "${extra[@]}" -Z build-std=std,panic_abort --target ../armv7-apple-ios.json --release --lib
+          lib=$(find target -name liba5_std_probe.a -print -quit)
+          test -s "$lib"
+          cp "$lib" ../out/
+          sha256sum ../out/liba5_std_probe.a
+          echo 'PASS: compiled std static library; linking and iOS 9 availability not established'
+      - name: Preserve evidence regardless of outcome
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-p0-evidence
+          path: ${{ runner.temp }}/p0/out/
+          retention-days: 7
+          if-no-files-found: warn
