@@ -98,31 +98,44 @@ jobs:
           # Cargo can use a separate build-dir. Obtain the actual rlib paths
           # from compiler-artifact messages instead of assuming target layout.
           python3 - "$lib" "$host" <<'PY'
-          import json,pathlib,shutil,sys
+          import hashlib,json,pathlib,shutil,sys
           lib=pathlib.Path(sys.argv[1])
           host=sys.argv[2]
           files={}
+          by_crate={}
           for line in pathlib.Path("../out/host-sysroot-artifacts.jsonl").read_text().splitlines():
               m=json.loads(line)
               if m.get("reason")!="compiler-artifact": continue
+              crate=m["target"]["name"].replace("-","_")
               for name in m.get("filenames",[]):
                   p=pathlib.Path(name)
-                  if p.suffix not in (".rlib",".so") or host not in p.parts: continue
+                  if p.suffix!=".rlib": continue
                   assert p.is_file(),p
-                  if p.name in files:
-                      assert files[p.name]==p
-                  files[p.name]=p
-          # Top-level outputs may have an unhashed name; sysroot requires
-          # the metadata-bearing dependency artifacts only.
-          files={n:p for n,p in files.items() if "-" in n}
+                  by_crate.setdefault(crate,[]).append(p)
+          # Cargo can report libstd.rlib instead of a hashed file name.
+          # Preserve the compiled crate metadata and provide a conventional
+          # sysroot filename when the Cargo output is unhashed.
+          for crate,paths in sorted(by_crate.items()):
+              paths=list(dict.fromkeys(paths))
+              hashed=[p for p in paths if p.name.startswith("lib"+crate+"-")]
+              if hashed:
+                  paths=hashed
+              assert len(paths)==1,(crate,paths)
+              p=paths[0]
+              name=p.name
+              if name=="lib"+crate+".rlib":
+                  digest=hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+                  name=f"lib{crate}-{digest}.rlib"
+              assert name not in files
+              files[name]=p
+          pathlib.Path("../out/host-sysroot-files.txt").write_text("\n".join(f"{n} <- {p}" for n,p in files.items())+"\n")
           for crate in ("core","alloc","std","proc_macro","test","panic_unwind","panic_abort","compiler_builtins"):
-              matches=[p for n,p in files.items() if n.startswith("lib"+crate+"-") and n.endswith(".rlib")]
+              matches=[p for n,p in files.items() if n.startswith("lib"+crate+"-")]
               assert len(matches)==1,(crate,matches)
-          pathlib.Path("../out/host-sysroot-files.txt").write_text("\n".join(str(p) for p in files.values())+"\n")
           lib.rename(lib.with_name(lib.name+".pre-completion"))
           lib.mkdir()
-          for p in files.values():
-              shutil.copy2(p,lib/p.name)
+          for n,p in files.items():
+              shutil.copy2(p,lib/n)
           PY
           # Preserve any native CRT/runtime objects shipped in the old sysroot.
           for file in "$lib.pre-completion"/*; do
