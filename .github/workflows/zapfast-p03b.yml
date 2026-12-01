@@ -1,0 +1,282 @@
+name: ZapFast Legacy P0.3b - legacy std symbol fixes
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p03b.yml']
+permissions:
+  contents: read
+concurrency:
+  group: zapfast-p03b
+  cancel-in-progress: true
+jobs:
+  rust-armv7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTC_BOOTSTRAP: '1'
+      IPHONEOS_DEPLOYMENT_TARGET: '10.0'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Install exact compiler and source component
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/p0/out"
+          rustup toolchain install 1.100.0 --profile minimal --component rust-src
+          rustc +1.100.0 -vV | tee "$RUNNER_TEMP/p0/out/rust-version.txt"
+          rustc +1.100.0 --print target-list | grep apple-ios | tee "$RUNNER_TEMP/p0/out/apple-targets.txt"
+      - name: Derive ARMv7 A5 target
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          rustc +1.100.0 -Z unstable-options --print target-spec-json --target armv7s-apple-ios > out/upstream-armv7s.json
+          python3 - <<'PY'
+          import json, pathlib
+          t=json.loads(pathlib.Path("out/upstream-armv7s.json").read_text())
+          assert t["arch"]=="arm"
+          assert int(t["target-pointer-width"])==32
+          # Layout from historical Rust ARMv7 Apple target (1.73.0).
+          assert t["data-layout"]=="e-m:o-p:32:32-Fi8-f64:32:64-v64:32:64-v128:32:128-a:0:32-n32-S32"
+          t.pop("is-builtin",None)
+          t.pop("metadata",None)
+          t.update({"llvm-target":"armv7-apple-ios","cpu":"cortex-a9","features":"+v7,+vfp3,+neon",
+                    "panic-strategy":"abort"})
+          pathlib.Path("armv7-apple-ios.json").write_text(json.dumps(t,indent=2)+"\n")
+          PY
+          cp armv7-apple-ios.json out/
+          rustc +1.100.0 -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print cfg | tee out/target-cfg.txt
+          rustc +1.100.0 -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print deployment-target | tee out/deployment-target.txt
+      - name: Backport two proven missing std APIs for diagnostic linkage
+        shell: bash
+        run: |
+          set -euxo pipefail
+          ROOT="$(rustc +1.100.0 --print sysroot)/lib/rustlib/src/rust"
+          cd "$ROOT"
+          python3 - <<'PY'
+          from pathlib import Path
+          # Only the iOS ARM32 platform gets the pre-iOS-10 clock APIs.
+          # Historical implementation reference: Rust 1.73.0 sys/unix/time.rs.
+          p=Path("library/std/src/sys/pal/unix/time.rs")
+          s=p.read_text()
+          a='\n'.join(['        let mut t = MaybeUninit::uninit();','        cvt(unsafe { libc::clock_gettime(clock, t.as_mut_ptr()) }).unwrap();','        let t = unsafe { t.assume_init() };','        Timespec::new(t.tv_sec as i64, t.tv_nsec as i64).unwrap()'])
+          assert s.count(a)==1
+          b='''        #[cfg(all(target_os = "ios", target_arch = "arm"))]
+                  {
+                      if clock == libc::CLOCK_REALTIME {
+                          let mut t = MaybeUninit::<libc::timeval>::uninit();
+                          cvt(unsafe { libc::gettimeofday(t.as_mut_ptr(), core::ptr::null_mut()) }).unwrap();
+                          let t = unsafe { t.assume_init() };
+                          return Timespec::new(t.tv_sec as i64, 1000 * t.tv_usec as i64).unwrap();
+                      }
+                      assert_eq!(clock, libc::CLOCK_UPTIME_RAW, "unqualified legacy clock");
+                      #[repr(C)]
+                      struct MachTimebase { numer: u32, denom: u32 }
+                      unsafe extern "C" {
+                          fn mach_absolute_time() -> u64;
+                          fn mach_timebase_info(info: *mut MachTimebase) -> libc::c_int;
+                      }
+                      let mut info = MachTimebase { numer: 0, denom: 0 };
+                      assert_eq!(unsafe { mach_timebase_info(&mut info) }, 0);
+                      assert!(info.numer != 0 && info.denom != 0);
+                      let ns = u128::from(unsafe { mach_absolute_time() }) *
+                          u128::from(info.numer) / u128::from(info.denom);
+                      return Timespec::new(i64::try_from(ns / 1_000_000_000).unwrap(),
+                                           (ns % 1_000_000_000) as i64).unwrap();
+                  }
+                  #[cfg(not(all(target_os = "ios", target_arch = "arm")))]
+                  {
+                      let mut t = MaybeUninit::uninit();
+                      cvt(unsafe { libc::clock_gettime(clock, t.as_mut_ptr()) }).unwrap();
+                      let t = unsafe { t.assume_init() };
+                      Timespec::new(t.tv_sec as i64, t.tv_nsec as i64).unwrap()
+                  }'''
+          # Whitespace is immaterial to Rust; keep the exact checked replacement.
+          p.write_text(s.replace(a,b))
+          p=Path("library/std/src/sys/fs/unix.rs")
+          s=p.read_text()
+          start=s.index("    let clonefile_result = run_path_with_cstr(to, &|to| {")
+          end=s.index("    // Fall back to using",start)
+          block=s[start:end].rstrip()
+          assert "libc::fclonefileat" in block
+          # HFS+ iOS 9 never supports APFS clonefile. Keep the existing fcopyfile path.
+          s=s[:start]+'    #[cfg(not(all(target_os = "ios", target_arch = "arm")))]\n    {\n'+''.join('    '+line+'\n' if line else '\n' for line in block.splitlines())+'    }\n\n'+s[end:]
+          p.write_text(s)
+          PY
+          sha256sum library/std/src/sys/pal/unix/time.rs library/std/src/sys/fs/unix.rs > "$RUNNER_TEMP/p0/out/patched-std.sha256"
+          cp library/std/src/sys/pal/unix/time.rs "$RUNNER_TEMP/p0/out/patched-time.rs"
+          cp library/std/src/sys/fs/unix.rs "$RUNNER_TEMP/p0/out/patched-fs.rs"
+      - name: Compile real Oxidezap crypto and runtime ABI canary
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          REV=c0d5bac823da23e23d0b749de947241fb5e67000
+          git init upstream
+          git -C upstream remote add origin https://github.com/oxidezap/whatsapp-rust.git
+          git -C upstream fetch --depth=1 origin "$REV"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$REV"
+          git -C upstream rev-parse HEAD > out/upstream-commit.txt
+          cd upstream
+          cat >> src/lib.rs <<'RUST'
+
+          // Synthetic external ABI canary, not a shipping API.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_arch_probe() -> i32 {
+              use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, time::Duration};
+              let salt: Vec<u8> = (0..13).collect();
+              let info: Vec<u8> = (0xf0..=0xf9).collect();
+              let Ok(key) = wacore::crypto::hkdf_sha256(&[0x0b;22],42,Some(&salt),&info) else {return 1};
+              let expected = [0x3c,0xb2,0x5f,0x25,0xfa,0xac,0xd5,0x7a,0x90,0x43,0x4f,0x64,0xd0,0x36,0x2f,0x2a,0x2d,0x2d,0x0a,0x90,0xcf,0x1a,0x5a,0x4c,0x5d,0xb0,0x2d,0x56,0xec,0xc4,0xc5,0xbf,0x34,0x00,0x72,0x08,0xd5,0xb8,0x87,0x18,0x58,0x65];
+              if key != expected {return 2}
+              std::hint::black_box(wacore::crypto::generate_curve_key_pair());
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_time().build() else {return 3};
+              let result = runtime.block_on(async {
+                  let r = crate::TokioRuntime;
+                  crate::Runtime::sleep(&r,Duration::from_millis(5)).await;
+                  wacore::runtime::blocking(&r, || 6 * 7).await
+              });
+              if result != 42 {return 4}
+              let Ok(listener)=TcpListener::bind("127.0.0.1:0") else {return 5};
+              let Ok(addr)=listener.local_addr() else {return 6};
+              let Ok(mut client)=TcpStream::connect_timeout(&addr,Duration::from_secs(2)) else {return 7};
+              let Ok((mut server,_))=listener.accept() else {return 8};
+              if server.set_read_timeout(Some(Duration::from_secs(2))).is_err() {return 9}
+              if client.write_all(b"A5").is_err() {return 10}
+              let mut data=[0u8;2];
+              if server.read_exact(&mut data).is_err() || &data!=b"A5" {return 11}
+              0
+          }
+          RUST
+          git diff -- src/lib.rs > ../out/canary.patch
+          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false
+          target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
+          extra=()
+          if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          cargo +1.100.0 rustc "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          lib=target/armv7-apple-ios/debug/libwhatsapp_rust.a
+          test -s "$lib"
+          cp "$lib" "$RUNNER_TEMP/p0/engine.a"
+          sha256sum "$lib" > ../out/engine.sha256
+      - name: Set up ARMv7 linker and iOS 9.3 SDK from pinned sources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential fakeroot rsync curl perl git libxml2 libtinfo6 xz-utils file llvm
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          git init "$THEOS"
+          git -C "$THEOS" remote add origin https://github.com/theos/theos.git
+          git -C "$THEOS" fetch --depth=1 origin 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          git -C "$THEOS" checkout --detach FETCH_HEAD
+          git -C "$THEOS" submodule update --init --recursive
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz -o toolchain.tar.xz
+          sha256sum toolchain.tar.xz > out/toolchain.sha256
+          tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
+          git init sdk-source
+          git -C sdk-source remote add origin https://github.com/theos/sdks.git
+          git -C sdk-source fetch --depth=1 --filter=blob:none origin 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git -C sdk-source sparse-checkout init --cone
+          git -C sdk-source sparse-checkout set iPhoneOS9.3.sdk
+          git -C sdk-source checkout --detach FETCH_HEAD
+          cp -a sdk-source/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          # Only known reexport omissions from the legacy SDK mirror. No invented
+          # Rust compatibility shims; unresolved imports must stay visible.
+          python3 - "$THEOS/sdks/iPhoneOS9.3.sdk" <<'PY'
+          import pathlib,sys,re
+          d=pathlib.Path(sys.argv[1])/"usr/lib/system"
+          a="[ armv7, armv7s, arm64, i386, x86_64 ]"
+          stub=d/"liblaunch.tbd"
+          if not stub.exists():
+              stub.write_text(f"---\narchs: {a}\nplatform: ios\ninstall-name: /usr/lib/system/liblaunch.dylib\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - archs: {a}\n    symbols: [ ___liblaunch_stub ]\n...\n")
+          p=d/"libsystem_c.tbd"
+          t=p.read_text()
+          missing=[s for s in ("_memset","_memcpy","_memmove","_memcmp","_memchr","_bzero","_strcmp","_strncmp","_strchr","_bcmp") if not re.search(r"(?<![\w])"+s+r"(?=[,\s\]])",t)]
+          if missing:
+              assert t.rstrip().endswith("...")
+              p.write_text(t.rstrip()[:-3]+f"  - archs: {a}\n    symbols: [ "+", ".join(missing)+" ]\n...\n")
+          PY
+      - name: Native control and strict SDK link audit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          mkdir -p native
+          cd native
+          cat > probe.m <<'EOF'
+          #import <Foundation/Foundation.h>
+          #import <UIKit/UIKit.h>
+          #import <AVFoundation/AVFoundation.h>
+          #import <Security/Security.h>
+          #include <sqlite3.h>
+          #include <stdio.h>
+          #ifdef RUST_PROBE
+          extern int legacy_arch_probe(void);
+          #endif
+          int main(void) {
+              @autoreleasepool {
+                  unsigned char random[32];
+                  if (SecRandomCopyBytes(kSecRandomDefault,sizeof(random),random)!=0) return 20;
+                  sqlite3 *db=NULL;
+                  if (sqlite3_open(":memory:",&db)!=SQLITE_OK) return 21;
+                  int rc=sqlite3_exec(db,"CREATE TABLE test(id INTEGER PRIMARY KEY); INSERT INTO test VALUES(1);",NULL,NULL,NULL);
+                  sqlite3_close(db);
+                  if(rc!=SQLITE_OK) return 22;
+                  printf("native control: SQLite=%s UIKit=%s AVFoundation=%s\n",sqlite3_libversion(),[NSStringFromClass([UITableView class]) UTF8String],[NSStringFromClass([AVPlayer class]) UTF8String]);
+          #ifdef RUST_PROBE
+                  rc=legacy_arch_probe();
+                  printf("Rust upstream canary=%d\n",rc);
+                  return rc;
+          #else
+                  return 0;
+          #endif
+              }
+          }
+          EOF
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.0
+          ARCHS := armv7
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := LegacyProbe
+          LegacyProbe_FILES := probe.m
+          LegacyProbe_CFLAGS := -fobjc-arc -O2
+          LegacyProbe_FRAMEWORKS := Foundation UIKit AVFoundation Security CoreFoundation
+          LegacyProbe_LIBRARIES := sqlite3
+          ifeq ($(RUST_PROBE),1)
+          LegacyProbe_CFLAGS += -DRUST_PROBE=1
+          LegacyProbe_LDFLAGS += $(THEOS)/../engine.a
+          endif
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          make -j2 all 2>&1 | tee ../out/native-control.log
+          bin=$(find .theos/obj -name LegacyProbe -type f -print -quit)
+          test -s "$bin"
+          cp "$bin" ../out/native-control
+          file ../out/native-control
+          make clean
+          # iOS 10 Rust object files against iOS 9 SDK strictly for diagnostic
+          # symbol checking. Do not deploy the resulting executable.
+          set +e
+          make -j2 RUST_PROBE=1 all 2>&1 | tee ../out/strict-link.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$rc" > ../out/strict-link.exit
+          test "$rc" -eq 0
+          bin=$(find .theos/obj -name LegacyProbe -type f -print -quit)
+          test -s "$bin"
+          file "$bin" | tee ../out/diagnostic-file.txt
+          llvm-nm --undefined-only "$bin" > ../out/imports.txt
+          echo 'Diagnostic SDK link only; not iOS 9 executable approval.'
+      - name: Preserve evidence regardless of outcome
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-p03b-evidence
+          path: ${{ runner.temp }}/p0/out/
+          retention-days: 7
+          if-no-files-found: warn
