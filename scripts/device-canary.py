@@ -19,10 +19,10 @@ import zipfile
 REPO = "LMhdez/zapfast-legacy"
 NATIVE_RUN = 46733194249
 NATIVE_HEAD = "e034274489de7f006b3f897b37fbb11ea87357a8"
-INTEGRATED_RUN = 46745928642
-INTEGRATED_HEAD = "b81ad2d6970c3f08bbaf9739d03265dc813ffb48"
-INTEGRATED_ARTIFACT = 15541310852
-INTEGRATED_DIGEST = "sha256:a3153517e3c6b1ee193b59a21aaa821ed53817965997332868b4fdc3e211a3dd"
+INTEGRATED_RUN = 46749805406
+INTEGRATED_HEAD = "0646b2e13b1ce9f0f83da3d3897116b8334386ae"
+INTEGRATED_ARTIFACT = 15542662891
+INTEGRATED_DIGEST = "sha256:4c88b219bcadd060304da8c9b7de5e8ed55e9657c6218f4c1064bdb387e2cd85"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
@@ -38,7 +38,7 @@ if not ssh_args:
 if a.mode == "native" and a.run != NATIVE_RUN:
     p.error("native control is pinned to P0.6 run 46733194249")
 if a.mode == "integrated" and a.run != INTEGRATED_RUN:
-    p.error("integrated control is pinned to P0.7 run 46745928642")
+    p.error("integrated control is pinned to P0.7 run 46749805406")
 ssh = ["ssh", *ssh_args]
 
 def gh(path):
