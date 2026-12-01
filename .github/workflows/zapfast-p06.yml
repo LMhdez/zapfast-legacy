@@ -183,6 +183,52 @@ jobs:
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
           extra=()
           if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          # Restore only ring's former iOS ARM32 assembly generation target.
+          # The published crate still contains the original perlasm generators.
+          cargo +1.100.0 fetch --locked
+          python3 - <<'PY'
+          import pathlib,os,shutil,difflib
+          registry=pathlib.Path(os.environ.get("CARGO_HOME",str(pathlib.Path.home()/".cargo")))/"registry/src"
+          roots=list(registry.glob("*/ring-0.17.14"))
+          assert len(roots)==1,roots
+          dest=pathlib.Path("../ring-legacy").resolve()
+          shutil.copytree(roots[0],dest)
+          assert (dest/"crypto/perlasm/arm-xlate.pl").is_file()
+          assert "ios32" in (dest/"crypto/perlasm/arm-xlate.pl").read_text()
+          p=dest/"build.rs"
+          old=p.read_text()
+          marker='        AsmTarget {\n            oss: APPLE_ABI,\n            arch: AARCH64,'
+          assert old.count(marker)==1
+          new=old.replace(marker,'        AsmTarget {\n            oss: &["ios"],\n            arch: ARM,\n            perlasm_format: "ios32",\n        },\n'+marker)
+          a="let generated_dir = if !is_git {"
+          assert new.count(a)==1
+          new=new.replace(a,'let generated_dir = if !is_git && !(target.arch == ARM && target.os == "ios") {')
+          p.write_text(new)
+          pathlib.Path("../out/ring-ios32.patch").write_text("".join(difflib.unified_diff(old.splitlines(True),new.splitlines(True),"a/build.rs","b/build.rs")))
+          manifest=pathlib.Path("Cargo.toml")
+          text=manifest.read_text()
+          assert "[patch.crates-io]" not in text
+          manifest.write_text(text+'\n[patch.crates-io]\nring = { path = "../ring-legacy" }\n')
+          PY
+          cargo +1.100.0 update -p ring@0.17.14 --offline
+          python3 - <<'PY'
+          import pathlib,tomllib
+          old=tomllib.loads(pathlib.Path("../out/Cargo.lock").read_text())
+          new=tomllib.loads(pathlib.Path("Cargo.lock").read_text())
+          def norm(d):
+              result=[]
+              for p in d["package"]:
+                  p=dict(p)
+                  if p["name"]=="ring" and p["version"]=="0.17.14":
+                      p.pop("source",None)
+                      p.pop("checksum",None)
+                  result.append(p)
+              return result
+          assert norm(old)==norm(new), "unexpected dependency resolution change"
+          rings=[p for p in new["package"] if p["name"]=="ring" and p["version"]=="0.17.14"]
+          assert len(rings)==1 and "source" not in rings[0]
+          pathlib.Path("../out/Cargo.patched.lock").write_text(pathlib.Path("Cargo.lock").read_text())
+          PY
           cargo +1.100.0 rustc "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
           lib=target/armv7-apple-ios/debug/libwhatsapp_rust.a
           test -s "$lib"
@@ -308,6 +354,8 @@ jobs:
           test -s "$bin"
           file "$bin" | tee ../out/diagnostic-file.txt
           llvm-nm --undefined-only "$bin" > ../out/imports.txt
+          find "$RUNNER_TEMP/p0/upstream/target" -name '*-ios32.S' -print > ../out/ring-ios32-sources.txt
+          test -s ../out/ring-ios32-sources.txt
           llvm-objdump --macho --bind "$bin" > ../out/bindings.txt
           llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
           if grep -q "libsqlite3" ../out/dylibs.txt; then echo "Unexpected system SQLite dependency"; exit 1; fi
