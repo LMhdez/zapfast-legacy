@@ -1,0 +1,210 @@
+name: ZapFast Legacy P0.4 - iOS 9 compiler and clock backport
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p04.yml']
+permissions:
+  contents: read
+concurrency:
+  group: zapfast-p04
+  cancel-in-progress: true
+jobs:
+  backport:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      IPHONEOS_DEPLOYMENT_TARGET: '9.0'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Fetch and patch exact Rust compiler source
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/p04/out"
+          cd "$RUNNER_TEMP/p04"
+          git clone --depth=1 --branch 1.100.0 https://github.com/rust-lang/rust.git rust
+          cd rust
+          test "$(git rev-parse HEAD)" = 0ef1bc386059596dada8fb65b50425aab2ea637a
+          git rev-parse HEAD > ../out/rust-revision.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("compiler/rustc_target/src/spec/base/apple/mod.rs")
+          s=p.read_text()
+          a='            (Os::MacOs, crate::spec::Arch::AArch64, _) => (11, 0, 0),'
+          assert s.count(a)==1
+          s=s.replace(a,a+'\n            (Os::IOs, crate::spec::Arch::Arm, Env::Unspecified)\n                if target.llvm_target == "armv7-apple-ios" => (9, 0, 0),')
+          p.write_text(s)
+          p=Path("compiler/rustc_session/src/session.rs")
+          s=p.read_text()
+          a='if version < os_min {'
+          assert s.count(a)==1
+          s=s.replace(a,'if version < os_min && version < min {')
+          p.write_text(s)
+          # Only the iOS ARM32 platform gets the pre-iOS-10 clock APIs.
+          # Historical implementation reference: Rust 1.73.0 sys/unix/time.rs.
+          p=Path("library/std/src/sys/pal/unix/time.rs")
+          s=p.read_text()
+          a='\n'.join(['        let mut t = MaybeUninit::uninit();','        cvt(unsafe { libc::clock_gettime(clock, t.as_mut_ptr()) }).unwrap();','        let t = unsafe { t.assume_init() };','        Timespec::new(t.tv_sec as i64, t.tv_nsec as i64).unwrap()'])
+          assert s.count(a)==1
+          b='''        #[cfg(all(target_os = "ios", target_arch = "arm"))]
+                  {
+                      if clock == libc::CLOCK_REALTIME {
+                          let mut t = MaybeUninit::<libc::timeval>::uninit();
+                          cvt(unsafe { libc::gettimeofday(t.as_mut_ptr(), core::ptr::null_mut()) }).unwrap();
+                          let t = unsafe { t.assume_init() };
+                          return Timespec::new(t.tv_sec as i64, 1000 * t.tv_usec as i64).unwrap();
+                      }
+                      assert_eq!(clock, libc::CLOCK_UPTIME_RAW, "unqualified legacy clock");
+                      #[repr(C)]
+                      struct MachTimebase { numer: u32, denom: u32 }
+                      unsafe extern "C" {
+                          fn mach_absolute_time() -> u64;
+                          fn mach_timebase_info(info: *mut MachTimebase) -> libc::c_int;
+                      }
+                      let mut info = MachTimebase { numer: 0, denom: 0 };
+                      assert_eq!(unsafe { mach_timebase_info(&mut info) }, 0);
+                      assert!(info.numer != 0 && info.denom != 0);
+                      let ns = u128::from(unsafe { mach_absolute_time() }) *
+                          u128::from(info.numer) / u128::from(info.denom);
+                      return Timespec::new(i64::try_from(ns / 1_000_000_000).unwrap(),
+                                           (ns % 1_000_000_000) as i64).unwrap();
+                  }
+                  #[cfg(not(all(target_os = "ios", target_arch = "arm")))]
+                  {
+                      let mut t = MaybeUninit::uninit();
+                      cvt(unsafe { libc::clock_gettime(clock, t.as_mut_ptr()) }).unwrap();
+                      let t = unsafe { t.assume_init() };
+                      Timespec::new(t.tv_sec as i64, t.tv_nsec as i64).unwrap()
+                  }'''
+          # Whitespace is immaterial to Rust; keep the exact checked replacement.
+          p.write_text(s.replace(a,b))
+          PY
+          git diff --check
+          git diff -- compiler/rustc_target compiler/rustc_session library/std > ../out/ios9-backport.patch
+          cp ../out/ios9-backport.patch ../out/source-patch.txt
+      - name: Bootstrap stage1 compiler with ARM and X86 LLVM backends
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p04/rust"
+          df -h .
+          free -m
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build python3 curl pkg-config clang lld
+          cat > bootstrap.toml <<'EOF'
+          change-id = "ignore"
+          [llvm]
+          download-ci-llvm = false
+          targets = "X86;ARM"
+          experimental-targets = ""
+          ninja = true
+          link-jobs = 1
+          assertions = false
+          [build]
+          docs = false
+          extended = false
+          jobs = 4
+          [rust]
+          download-rustc = false
+          debug = false
+          debuginfo-level = 0
+          incremental = false
+          EOF
+          cp bootstrap.toml ../out/bootstrap.toml
+          ./x.py build --stage 1 compiler/rustc library/std 2>&1 | tee ../out/bootstrap.log
+          stage="$PWD/build/x86_64-unknown-linux-gnu/stage1"
+          test -x "$stage/bin/rustc"
+          "$stage/bin/rustc" -vV | tee ../out/backported-rustc.txt
+          mkdir -p "$stage/lib/rustlib/src"
+          if [ ! -e "$stage/lib/rustlib/src/rust/library/Cargo.lock" ]; then
+            test ! -e "$stage/lib/rustlib/src/rust"
+            ln -s "$PWD" "$stage/lib/rustlib/src/rust"
+          fi
+          test -f "$stage/lib/rustlib/src/rust/library/Cargo.lock"
+          echo "RUSTC=$stage/bin/rustc" >> "$GITHUB_ENV"
+      - name: Require actual iOS 9 code generation and rebuilt std
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p04"
+          export RUSTC_BOOTSTRAP=1
+          rustup toolchain install 1.100.0 --profile minimal
+          "$RUSTC" -Z unstable-options --print target-spec-json --target armv7s-apple-ios > out/original-target.json
+          python3 - <<'PY'
+          import json,pathlib
+          t=json.loads(pathlib.Path("out/original-target.json").read_text())
+          assert t["arch"]=="arm" and int(t["target-pointer-width"])==32
+          t.pop("is-builtin",None)
+          t.pop("metadata",None)
+          t.update({"llvm-target":"armv7-apple-ios","cpu":"cortex-a9","features":"+v7,+vfp3,+neon","panic-strategy":"abort"})
+          pathlib.Path("armv7-apple-ios.json").write_text(json.dumps(t,indent=2)+"\n")
+          PY
+          cp armv7-apple-ios.json out/
+          "$RUSTC" -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print deployment-target | tee out/deployment-target.txt
+          grep -Eq '(^|[ :])9\.0(\.0)?$' out/deployment-target.txt
+          mkdir -p probe/src
+          cat > probe/Cargo.toml <<'EOF'
+          [package]
+          name = "a5-ios9-probe"
+          version = "0.1.0"
+          edition = "2024"
+          [lib]
+          crate-type = ["staticlib"]
+          [profile.release]
+          panic = "abort"
+          EOF
+          cat > probe/src/lib.rs <<'EOF'
+          use std::{time::{Instant,SystemTime},sync::{Mutex,atomic::{AtomicU64,Ordering}},thread};
+          static COUNT: AtomicU64=AtomicU64::new(0);
+          static VALUE: Mutex<u32>=Mutex::new(0);
+          #[unsafe(no_mangle)]
+          pub extern "C" fn ios9_probe(x:u32)->u32 {
+              let start=Instant::now();
+              std::hint::black_box(SystemTime::now());
+              let r=thread::spawn(move || {
+                  COUNT.fetch_add(1,Ordering::Relaxed);
+                  let v=vec![x,7];
+                  *VALUE.lock().unwrap()+=1;
+                  v[0].wrapping_mul(3).wrapping_add(v[1])
+              }).join().unwrap();
+              std::hint::black_box(start.elapsed());
+              r
+          }
+          EOF
+          cd probe
+          extra=()
+          if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          cargo +1.100.0 rustc "${extra[@]}" -Z build-std=std,panic_abort --target ../armv7-apple-ios.json --release --lib -- --emit=obj,link 2>&1 | tee ../out/ios9-build.log
+          obj=$(find target -name 'a5_ios9_probe-*.o' -print -quit)
+          lib=$(find target -name liba5_ios9_probe.a -print -quit)
+          test -s "$obj" && test -s "$lib"
+          cp "$obj" ../out/ios9-probe.o
+          cp "$lib" ../out/
+          python3 - ../out/ios9-probe.o <<'PY'
+          import pathlib,struct,sys
+          b=pathlib.Path(sys.argv[1]).read_bytes()
+          magic,cpu,sub,kind,ncmd=struct.unpack_from("<5I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,1)
+          p=28
+          versions=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32:
+                  platform,v=struct.unpack_from("<II",b,p+8)
+                  assert platform==2
+                  versions.append(v)
+              p+=n
+          assert versions and all(v==0x90000 for v in versions),versions
+          print("PASS: compiler emitted genuine ARMv7 iOS 9.0 Mach-O; runtime still untested")
+          PY
+      - name: Preserve evidence regardless of outcome
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-p04-evidence
+          path: ${{ runner.temp }}/p04/out/
+          retention-days: 7
+          if-no-files-found: warn
