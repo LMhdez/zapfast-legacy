@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import io
 import json
+import plistlib
 import re
 import secrets
 import shlex
@@ -94,10 +95,11 @@ def remote(command, **kwargs):
     return subprocess.run([*ssh, command], **kwargs)
 
 # Check exact OS/model without exposing device identifiers or account information.
-pre = remote("uname -m; /usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n hw.machine; "
-             "cat /System/Library/CoreServices/SystemVersion.plist",
-             capture_output=True, text=True, timeout=15, check=True)
-assert "iPad2," in pre.stdout and "9.3.5" in pre.stdout, "unexpected device or OS"
+pre = remote("uname -m; /usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n hw.machine",
+             capture_output=True, timeout=15, check=True)
+version = remote("cat /System/Library/CoreServices/SystemVersion.plist",
+                 capture_output=True, timeout=15, check=True)
+assert b"iPad2," in pre.stdout and plistlib.loads(version.stdout)["ProductVersion"] == "9.3.5", "unexpected device or OS"
 d = "/private/var/tmp/zapfast-p0-" + secrets.token_hex(12)
 b = d + "/probe"
 tmp = d + "/scratch"
