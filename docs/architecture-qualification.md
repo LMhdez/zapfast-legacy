@@ -58,3 +58,9 @@ Status: PROPOSED / qualification in progress. No production go/no-go yet.
 * P0.10 synthetic persistence fragment exists at qualification/p010-persistence.rs; not compiled or executed. It checks two isolated scopes and opaque session records across a database reopen, not actual Signal session recovery, crash durability or at-rest protection.
 
 P0 completion remains blocked pending physical WSS/abrupt disconnect tests, persistence and restart/crash tests, Noise/Signal protocol checks, authorized real pairing and message round-trip, FFI/UI/media/lifecycle/resource canaries and provenance/licensing review (G1–G7). Keep the existing app and account data untouched. No production go decision.
+
+## Physical P0.9 acceptance — 2026-12-01 23:02 WET
+
+PASS on iPad 2 / iOS 9.3.5 as mobile, operator-supplied SSH transcript. CI 46762858712 success; artifact 15548623721 (API metadata SHA-256 e37ab96adf51b745ed65f7eb055e27c1467a9e4e1b48131f361a0c626a5657f0); executable 95494352 bytes, SHA-256 bc25b715503fca20a5415fb9d1162d1efe3fca96162cba060b7b7af224d5f74e. TLS 1.3 AES-256-GCM-SHA384, rejection of wrong hostname and unknown CA, three WSS cycles including abrupt socket drop and newly created transport, 64/64 wake stress, SQLite migrations, client construction and clean runtime shutdown; device exit 0. No external WhatsApp session, automatic application-level reconnect or production account interaction demonstrated. Binary size is on disk, not measured RAM usage.
+
+P0.10 integrated in workflow commit d0ebef34062fbbf6ac745f37d4884a7d06f4a78c using pinned fixture 5af43a5faab3cf25c38baab3599ef7e258855fd9. Tests run inside unique scratch directory, before existing client construction. Compilation and physical acceptance pending; clean reopen only, no crash/restart durability, actual Signal sessions or encryption at rest yet. G4 remains partial. No production go decision.
