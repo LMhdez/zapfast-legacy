@@ -244,19 +244,25 @@ jobs:
           #[unsafe(no_mangle)]
           pub extern "C" fn legacy_arch_probe() -> i32 {
               use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, time::Duration};
+              eprintln!("P07 01 HKDF begin");
               let salt: Vec<u8> = (0..13).collect();
               let info: Vec<u8> = (0xf0..=0xf9).collect();
               let Ok(key) = wacore::crypto::hkdf_sha256(&[0x0b;22],42,Some(&salt),&info) else {return 1};
               let expected = [0x3c,0xb2,0x5f,0x25,0xfa,0xac,0xd5,0x7a,0x90,0x43,0x4f,0x64,0xd0,0x36,0x2f,0x2a,0x2d,0x2d,0x0a,0x90,0xcf,0x1a,0x5a,0x4c,0x5d,0xb0,0x2d,0x56,0xec,0xc4,0xc5,0xbf,0x34,0x00,0x72,0x08,0xd5,0xb8,0x87,0x18,0x58,0x65];
               if key != expected {return 2}
+              eprintln!("P07 02 HKDF pass; curve key generation begin");
               std::hint::black_box(wacore::crypto::generate_curve_key_pair());
+              eprintln!("P07 03 curve key generated; Tokio runtime begin");
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {return 3};
+              eprintln!("P07 04 runtime created; timer begin");
               let result = runtime.block_on(async {
                   let r = crate::TokioRuntime;
                   crate::Runtime::sleep(&r,Duration::from_millis(5)).await;
+                  eprintln!("P07 05 timer returned; blocking task begin");
                   wacore::runtime::blocking(&r, || 6 * 7).await
               });
               if result != 42 {return 4}
+              eprintln!("P07 06 blocking task passed; TCP loopback begin");
               let Ok(listener)=TcpListener::bind("127.0.0.1:0") else {return 5};
               let Ok(addr)=listener.local_addr() else {return 6};
               let Ok(mut client)=TcpStream::connect_timeout(&addr,Duration::from_secs(2)) else {return 7};
@@ -267,6 +273,7 @@ jobs:
               if server.read_exact(&mut data).is_err() || &data!=b"A5" {return 11}
               // Force the actual storage, HTTP and WebSocket adapters and the
               // ClientBuilder through monomorphization/linking, not just rlib builds.
+              eprintln!("P07 07 TCP passed; file operations begin");
               let dir=std::env::temp_dir().join(format!("legacy-arch-probe-{}",std::process::id()));
               if std::fs::create_dir(&dir).is_err() {return 12}
               let src=dir.join("source");
@@ -276,14 +283,20 @@ jobs:
                   Ok(std::fs::copy(&src,&dst)?==11 && std::fs::read(&dst)?==b"legacy-copy")
               })();
               if !matches!(copied,Ok(true)) {return 13}
+              eprintln!("P07 08 file copy passed; SQLite begin");
               let db=dir.join("synthetic.sqlite");
               let Some(db_path)=db.to_str() else {return 14};
               let result=runtime.block_on(async {
                   let Ok(store)=crate::store::SqliteStore::open(db_path).await else {return 15};
+                  eprintln!("P07 09 SQLite opened; persistence begin");
                   let Ok(persistence)=crate::store::persistence_manager::PersistenceManager::new(std::sync::Arc::new(store)).await else {return 16};
+                  eprintln!("P07 10 persistence ready; TLS configuration begin");
                   std::hint::black_box(crate::transport::default_tls_connector());
+                  eprintln!("P07 11 TLS configuration created; WebSocket factory begin");
                   let factory=crate::transport::TokioWebSocketTransportFactory::new().with_url("wss://127.0.0.1:1");
+                  eprintln!("P07 12 WebSocket factory created; HTTP client begin");
                   let http=crate::http::UreqHttpClient::new();
+                  eprintln!("P07 13 HTTP client created; client builder begin");
                   let Ok(build)=crate::ClientBuilder::new()
                       .with_runtime(crate::TokioRuntime)
                       .with_persistence_manager(std::sync::Arc::new(persistence))
@@ -291,11 +304,16 @@ jobs:
                       .with_http_client(http)
                       .build().await else {return 17};
                   // No connect(), no real account or messages.
+                  eprintln!("P07 14 client constructed; drop client begin");
                   drop(build);
+                  eprintln!("P07 15 client dropped");
                   0
               });
+              eprintln!("P07 16 client block returned; runtime shutdown begin");
               drop(runtime);
+              eprintln!("P07 17 runtime dropped; cleanup begin");
               let _=std::fs::remove_dir_all(&dir);
+              eprintln!("P07 18 cleanup returned");
               result
           }
           RUST
@@ -418,17 +436,30 @@ jobs:
           extern int legacy_arch_probe(void);
           #endif
           int main(void) {
+              setvbuf(stdout, NULL, _IONBF, 0);
+              fprintf(stderr, "P07 N00 main entered\n");
+              fflush(stderr);
               @autoreleasepool {
+                  fprintf(stderr, "P07 N01 native entropy begin\n");
+                  fflush(stderr);
                   unsigned char random[32];
                   if (SecRandomCopyBytes(kSecRandomDefault,sizeof(random),random)!=0) return 20;
+                  fprintf(stderr, "P07 N02 native entropy returned; SQLite begin\n");
+                  fflush(stderr);
                   sqlite3 *db=NULL;
                   if (sqlite3_open(":memory:",&db)!=SQLITE_OK) return 21;
                   int rc=sqlite3_exec(db,"CREATE TABLE test(id INTEGER PRIMARY KEY); INSERT INTO test VALUES(1);",NULL,NULL,NULL);
                   sqlite3_close(db);
                   if(rc!=SQLITE_OK) return 22;
+                  fprintf(stderr, "P07 N03 SQLite passed; Objective-C class lookup begin\n");
+                  fflush(stderr);
                   printf("native control: SQLite=%s UIKit=%s AVFoundation=%s\n",sqlite3_libversion(),[NSStringFromClass([UITableView class]) UTF8String],[NSStringFromClass([AVPlayer class]) UTF8String]);
           #ifdef RUST_PROBE
+                  fprintf(stderr, "P07 N04 entering Rust canary\n");
+                  fflush(stderr);
                   rc=legacy_arch_probe();
+                  fprintf(stderr, "P07 N05 Rust returned=%d\n", rc);
+                  fflush(stderr);
                   printf("Rust upstream canary=%d\n",rc);
                   return rc;
           #else
