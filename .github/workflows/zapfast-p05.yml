@@ -111,11 +111,17 @@ jobs:
           test "$(git -C upstream rev-parse HEAD)" = "$REV"
           git -C upstream rev-parse HEAD > out/upstream-commit.txt
           export SDKROOT="$RUNNER_TEMP/p0/theos/sdks/iPhoneOS9.3.sdk"
-          CLANG=$(find "$RUNNER_TEMP/p0/theos/toolchain" -name clang -print -quit)
-          test -x "$CLANG"
-          AR=$(find "$RUNNER_TEMP/p0/theos/toolchain" -name llvm-ar -print -quit)
-          if [ -z "$AR" ]; then AR=$(command -v llvm-ar); fi
-          test -x "$AR"
+          TOOLBIN="$RUNNER_TEMP/p0/theos/toolchain/linux/iphone/bin"
+          CLANG="$TOOLBIN/clang"
+          AR="$TOOLBIN/llvm-ar"
+          test -f "$CLANG" && test -x "$CLANG"
+          test -f "$AR" && test -x "$AR"
+          "$CLANG" --version
+          "$AR" --version
+          printf "int probe(void) { return 42; }\n" > cc-probe.c
+          "$CLANG" --target=armv7-apple-ios -miphoneos-version-min=10.0 -isysroot "$SDKROOT" -c cc-probe.c -o cc-probe.o
+          file cc-probe.o | tee out/c-probe.txt
+          grep -q "Mach-O armv7" out/c-probe.txt
           export CC_armv7_apple_ios="$CLANG"
           export AR_armv7_apple_ios="$AR"
           export CFLAGS_armv7_apple_ios="-isysroot $SDKROOT"
