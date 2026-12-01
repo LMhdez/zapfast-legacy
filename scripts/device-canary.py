@@ -29,10 +29,14 @@ P09_ARTIFACT = 15548623721
 P09_DIGEST = "sha256:e37ab96adf51b745ed65f7eb055e27c1467a9e4e1b48131f361a0c626a5657f0"
 P010_RUN = 46765906963
 P010_HEAD = "d0ebef34062fbbf6ac745f37d4884a7d06f4a78c"
+P010_ARTIFACT = 15550843226
+P010_DIGEST = "sha256:8d87b5d7cbeec7ebdc29a32915b78ef0ac86ab735a55ae4b2ee0d7aacd200622"
+P011_RUN = 46767586266
+P011_HEAD = "64ee5ea6e5f2e22a4dd8bfa0a5b6d3a68d6f91ed"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -49,6 +53,8 @@ if a.mode == "p09" and a.run != P09_RUN:
     p.error(f"P0.9 is pinned to run {P09_RUN}")
 if a.mode == "p010" and a.run != P010_RUN:
     p.error(f"P0.10 is pinned to run {P010_RUN}")
+if a.mode == "p011" and a.run != P011_RUN:
+    p.error(f"P0.11 is pinned to run {P011_RUN}")
 ssh = ["ssh", *ssh_args]
 
 def gh(path):
@@ -64,7 +70,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -76,6 +82,8 @@ if a.mode == "integrated":
     assert art["id"] == INTEGRATED_ARTIFACT and art["digest"] == INTEGRATED_DIGEST
 if a.mode == "p09":
     assert art["id"] == P09_ARTIFACT and art["digest"] == P09_DIGEST
+if a.mode == "p010":
+    assert art["id"] == P010_ARTIFACT and art["digest"] == P010_DIGEST
 assert 0 < art["size_in_bytes"] <= MAX_SIZE
 digest = art["digest"]
 assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
@@ -145,14 +153,19 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010"):
+    if a.mode in ("p09", "p010", "p011"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode == "p010":
+        if a.mode in ("p010", "p011"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
+        if a.mode == "p011":
+            expected_markers += [b"P011 NOISE transcript PASS",
+                                 b"P011 CERT strict rejection PASS 4/4",
+                                 b"P011 SIGNAL historical sessions and tamper rejection PASS",
+                                 b"P011 PASS offline protocol vectors"]
         lines = result.stdout.splitlines()
         if any(lines.count(marker) != 1 for marker in expected_markers):
             raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
