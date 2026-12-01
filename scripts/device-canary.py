@@ -23,10 +23,12 @@ INTEGRATED_RUN = 46753367000
 INTEGRATED_HEAD = "e72c808e4c803bd141a3ed12e5243c67f940f7f1"
 INTEGRATED_ARTIFACT = 15545067218
 INTEGRATED_DIGEST = "sha256:9171fe9c7608e1b923adaa9da13695dc5d2559b37fc53a0fa2c1aa0b33cdf0c0"
+P09_RUN = 46762858712
+P09_HEAD = "33711988989b8ab63bbcb89d481e9ee1f545dda2"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated"])
+p.add_argument("mode", choices=["native", "integrated", "p09"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -39,6 +41,8 @@ if a.mode == "native" and a.run != NATIVE_RUN:
     p.error("native control is pinned to P0.6 run 46733194249")
 if a.mode == "integrated" and a.run != INTEGRATED_RUN:
     p.error("integrated control is pinned to P0.7 run 46753367000")
+if a.mode == "p09" and a.run != P09_RUN:
+    p.error(f"P0.9 is pinned to run {P09_RUN}")
 ssh = ["ssh", *ssh_args]
 
 def gh(path):
@@ -54,7 +58,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == INTEGRATED_HEAD
+    assert r["head_sha"] == (P09_HEAD if a.mode == "p09" else INTEGRATED_HEAD)
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -73,7 +77,7 @@ with zipfile.ZipFile(io.BytesIO(raw)) as z:
     info = z.getinfo(filename)
     assert 0 < info.file_size <= MAX_SIZE
     binary = z.read(info)
-    if a.mode == "integrated":
+    if a.mode != "native":
         expected = z.read("device-probe.sha256").decode().split()
         assert expected == [hashlib.sha256(binary).hexdigest(), filename]
 
@@ -125,11 +129,21 @@ try:
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
     command = f"cd {q(tmp)} && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=120)
+    result = remote("cd / && su mobile -c " + q(command), timeout=120,
+                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    sys.stdout.buffer.write(result.stdout)
+    sys.stdout.flush()
     finished = True
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
+    if a.mode == "p09":
+        expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
+                            b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
+                            b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
+        lines = result.stdout.splitlines()
+        if any(lines.count(marker) != 1 for marker in expected_markers):
+            raise RuntimeError("Missing or repeated P0.9 qualification markers")
     print(f"PASS: {a.mode} device canary returned 0 (not full application acceptance)", flush=True)
 finally:
     if created and finished:
