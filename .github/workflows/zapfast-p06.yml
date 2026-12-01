@@ -315,16 +315,7 @@ jobs:
           for sym in _mach_absolute_time _gettimeofday _fcopyfile; do
             grep -q "$sym" ../out/imports.txt
           done
-          if grep -E '(_clock_gettime|_fclonefileat)
-      - name: Preserve evidence regardless of outcome
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: zapfast-p06-evidence
-          path: ${{ runner.temp }}/p0/out/
-          retention-days: 7
-          if-no-files-found: warn
- ../out/imports.txt; then exit 1; fi
+          if grep -E '(_clock_gettime|_fclonefileat)$' ../out/imports.txt; then exit 1; fi
           echo 'PASS: signed executable, integrated SDK linkage, audited real imports. Diagnostic iOS 10 compiler only; DO NOT DEPLOY.'
       - name: Preserve evidence regardless of outcome
         if: always()
