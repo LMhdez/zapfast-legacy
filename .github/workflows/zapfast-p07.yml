@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           for spec in \
             '46725666331 62f2d1431166086bccd6b3ef95ac7ba40bb54743' \
-            '46727686486 8eb9ab243d47ddc8fc24034edfbafc6e0906fe5f'; do
+            '46728110008 d91c919f8685b93bc09defe0da7bac721fd2d74b'; do
             read -r run sha <<< "$spec"
             r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
             jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main"' <<< "$r" >/dev/null
@@ -53,7 +53,7 @@ jobs:
       - name: Checkout pinned repository source for diagnostics
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 8eb9ab243d47ddc8fc24034edfbafc6e0906fe5f
+          ref: d91c919f8685b93bc09defe0da7bac721fd2d74b
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
         shell: bash
@@ -251,24 +251,23 @@ jobs:
           assert "[patch.crates-io]" not in text
           manifest.write_text(text+'\n[patch.crates-io]\nring = { path = "../ring-legacy" }\n')
           PY
-          cargo +1.100.0 update -p ring@0.17.14 --offline
+          # Replace only the exact registry source entry. Cargo --locked below
+          # must accept it, otherwise fail; do not resolve/update other packages.
           python3 - <<'PY'
-          import pathlib,tomllib
-          old=tomllib.loads(pathlib.Path("../out/Cargo.lock").read_text())
-          new=tomllib.loads(pathlib.Path("Cargo.lock").read_text())
-          def norm(d):
-              result=[]
-              for p in d["package"]:
-                  p=dict(p)
-                  if p["name"]=="ring" and p["version"]=="0.17.14":
-                      p.pop("source",None)
-                      p.pop("checksum",None)
-                  result.append(p)
-              return result
-          assert norm(old)==norm(new), "unexpected dependency resolution change"
-          rings=[p for p in new["package"] if p["name"]=="ring" and p["version"]=="0.17.14"]
-          assert len(rings)==1 and "source" not in rings[0]
-          pathlib.Path("../out/Cargo.patched.lock").write_text(pathlib.Path("Cargo.lock").read_text())
+          import pathlib,tomllib,re
+          p=pathlib.Path("Cargo.lock")
+          original=p.read_text()
+          pattern=r'(\[\[package\]\]\nname = "ring"\nversion = "0\.17\.14"\n)source = "registry\+https://github\.com/rust-lang/crates\.io-index"\nchecksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"\n'
+          updated,count=re.subn(pattern,r'\1',original)
+          assert count==1
+          old,new=tomllib.loads(original),tomllib.loads(updated)
+          rings=[pkg for pkg in old["package"] if pkg["name"]=="ring" and pkg["version"]=="0.17.14"]
+          assert len(rings)==1
+          rings[0].pop("source")
+          rings[0].pop("checksum")
+          assert old==new
+          p.write_text(updated)
+          pathlib.Path("../out/Cargo.patched.lock").write_text(updated)
           PY
           cargo +1.100.0 rustc "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
           lib=target/armv7-apple-ios/debug/libwhatsapp_rust.a
