@@ -234,10 +234,11 @@ jobs:
           LegacyProbe_FILES := probe.m
           LegacyProbe_CFLAGS := -fobjc-arc -O2
           LegacyProbe_FRAMEWORKS := Foundation UIKit AVFoundation Security CoreFoundation
-          LegacyProbe_LIBRARIES := sqlite3
           ifeq ($(RUST_PROBE),1)
           LegacyProbe_CFLAGS += -DRUST_PROBE=1
           LegacyProbe_LDFLAGS += $(THEOS)/../engine.a
+          else
+          LegacyProbe_LIBRARIES := sqlite3
           endif
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
@@ -308,6 +309,8 @@ jobs:
           file "$bin" | tee ../out/diagnostic-file.txt
           llvm-nm --undefined-only "$bin" > ../out/imports.txt
           llvm-objdump --macho --bind "$bin" > ../out/bindings.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
+          if grep -q "libsqlite3" ../out/dylibs.txt; then echo "Unexpected system SQLite dependency"; exit 1; fi
           grep -E '(_mach_absolute_time|_gettimeofday|_fcopyfile)' ../out/imports.txt
           for sym in _mach_absolute_time _gettimeofday _fcopyfile; do
             grep -q "$sym" ../out/imports.txt
