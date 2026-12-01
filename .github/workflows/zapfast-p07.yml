@@ -91,17 +91,39 @@ jobs:
           RUSTFLAGS="-Zforce-unstable-if-unmarked" cargo +1.100.0 build \
             --manifest-path "$PWD/library/sysroot/Cargo.toml" \
             --locked --release --target "$host" --features backtrace \
-            2>&1 | tee ../out/host-sysroot-build.log
+            --message-format=json-render-diagnostics \
+            > ../out/host-sysroot-artifacts.jsonl 2> >(tee ../out/host-sysroot-build.log >&2)
           lib="$PWD/stage1/lib/rustlib/$host/lib"
-          deps="$CARGO_TARGET_DIR/$host/release/deps"
-          test -d "$lib" && test -d "$deps"
-          find "$deps" -maxdepth 1 -name 'libproc_macro-*.rlib' -print | tee ../out/host-proc-macro.txt
-          test -s ../out/host-proc-macro.txt
-          # Keep the original host library tree for diagnostics; never mix
-          # different metadata hashes of standard library crates.
-          mv "$lib" "$lib.pre-completion"
-          mkdir "$lib"
-          find "$deps" -maxdepth 1 -type f \( -name '*.rlib' -o -name '*.so' \) -exec cp -t "$lib" {} +
+          test -d "$lib"
+          # Cargo can use a separate build-dir. Obtain the actual rlib paths
+          # from compiler-artifact messages instead of assuming target layout.
+          python3 - "$lib" "$host" <<'PY'
+          import json,pathlib,shutil,sys
+          lib=pathlib.Path(sys.argv[1])
+          host=sys.argv[2]
+          files={}
+          for line in pathlib.Path("../out/host-sysroot-artifacts.jsonl").read_text().splitlines():
+              m=json.loads(line)
+              if m.get("reason")!="compiler-artifact": continue
+              for name in m.get("filenames",[]):
+                  p=pathlib.Path(name)
+                  if p.suffix not in (".rlib",".so") or host not in p.parts: continue
+                  assert p.is_file(),p
+                  if p.name in files:
+                      assert files[p.name]==p
+                  files[p.name]=p
+          # Top-level outputs may have an unhashed name; sysroot requires
+          # the metadata-bearing dependency artifacts only.
+          files={n:p for n,p in files.items() if "-" in n}
+          for crate in ("core","alloc","std","proc_macro","test","panic_unwind","panic_abort","compiler_builtins"):
+              matches=[p for n,p in files.items() if n.startswith("lib"+crate+"-") and n.endswith(".rlib")]
+              assert len(matches)==1,(crate,matches)
+          pathlib.Path("../out/host-sysroot-files.txt").write_text("\n".join(str(p) for p in files.values())+"\n")
+          lib.rename(lib.with_name(lib.name+".pre-completion"))
+          lib.mkdir()
+          for p in files.values():
+              shutil.copy2(p,lib/p.name)
+          PY
           # Preserve any native CRT/runtime objects shipped in the old sysroot.
           for file in "$lib.pre-completion"/*; do
             case "$file" in *.rlib|*.rmeta|*.so) continue;; esac
