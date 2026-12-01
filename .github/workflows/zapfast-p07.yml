@@ -488,6 +488,75 @@ jobs:
           printf '\nmod legacy_p011;\n' >> src/lib.rs
           cat >> src/lib.rs <<'RUST'
 
+          // Explicit opt-in live diagnostic, dedicated test account only.
+          // No application logging, auto-replies, history imports or production DB.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_pair_probe() -> i32 {
+              use std::time::Duration;
+              use crate::prelude::*;
+              let Ok(mode) = std::env::var("ZAPFAST_P012") else { return 40 };
+              if mode != "pair" && mode != "resume" { return 40 }
+              let pair = mode == "pair";
+              let db = std::path::Path::new("p012-private.sqlite");
+              if db.exists() == pair { return 41 }
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 42 };
+              runtime.block_on(async {
+                  let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25),
+                      SqliteStore::open("p012-private.sqlite")).await else {
+                      eprintln!("P012 STORE FAIL");
+                      return 43
+                  };
+                  let (tx, rx) = async_channel::bounded::<bool>(4);
+                  let qr_tx = tx.clone();
+                  let connect_tx = tx.clone();
+                  let logout_tx = tx.clone();
+                  let builder = Bot::builder()
+                      .with_backend(store)
+                      .with_runtime(crate::TokioRuntime)
+                      .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
+                      .with_http_client(crate::http::UreqHttpClient::new())
+                      .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
+                      .skip_history_sync()
+                      .on_qr_code(move |code, _timeout| {
+                          let tx = qr_tx.clone();
+                          async move {
+                              if pair {
+                                  println!("P012 PRIVATE_QR {code}");
+                              } else {
+                                  let _ = tx.try_send(false);
+                              }
+                          }
+                      })
+                      .on_connected(move |_client| {
+                          let tx = connect_tx.clone();
+                          async move { let _ = tx.try_send(true); }
+                      })
+                      .on_logged_out(move |_info| {
+                          let tx = logout_tx.clone();
+                          async move { let _ = tx.try_send(false); }
+                      });
+                  let Ok(Ok(bot)) = tokio::time::timeout(Duration::from_secs(25), builder.build()).await else {
+                      eprintln!("P012 BUILD FAIL");
+                      return 44
+                  };
+                  eprintln!("P012 CONNECTING");
+                  let handle = bot.spawn();
+                  let connected = matches!(tokio::time::timeout(Duration::from_secs(150), rx.recv()).await, Ok(Ok(true)));
+                  if connected {
+                      eprintln!("P012 AUTHENTICATED");
+                  } else {
+                      eprintln!("P012 AUTH FAIL");
+                  }
+                  let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
+                  if !clean { eprintln!("P012 SHUTDOWN FAIL"); return 46 }
+                  eprintln!("P012 SHUTDOWN PASS");
+                  if !connected { return 45 }
+                  if pair { eprintln!("P012 PAIR PASS"); } else { eprintln!("P012 RESUME PASS"); }
+                  0
+              })
+          }
+
           // Synthetic external ABI canary, not a shipping API.
           #[unsafe(no_mangle)]
           pub extern "C" fn legacy_arch_probe() -> i32 {
@@ -748,11 +817,16 @@ jobs:
           #import <Security/Security.h>
           #include <sqlite3.h>
           #include <stdio.h>
+          #include <stdlib.h>
           #ifdef RUST_PROBE
           extern int legacy_arch_probe(void);
+          extern int legacy_pair_probe(void);
           #endif
           int main(void) {
               setvbuf(stdout, NULL, _IONBF, 0);
+          #ifdef RUST_PROBE
+              if (getenv("ZAPFAST_P012") != NULL) return legacy_pair_probe();
+          #endif
               fprintf(stderr, "P07 N00 main entered\n");
               fflush(stderr);
               @autoreleasepool {
