@@ -18,7 +18,7 @@ P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-lega
 |---|---|---|---|
 | P0 | Native foundation and live authentication | Validated within tested scope | P0.7–P0.12 physical PASS; remaining gates carried forward |
 | P1 | End-to-end messaging and reliability | P1.1–P1.5 scoped passes; initial P1.6 baseline | Controlled send/receive, server acknowledgement and delivery/read receipt correlation, valid Signal session reopen, reconnect and crash recovery without message loss/duplication |
-| P2 | Resource budgets and optimization | In progress — P2.1 release candidate | Reproducible physical baseline and comparison, release-profile build, bounded queues/caches, no jetsam or regressions on agreed workload |
+| P2 | Resource budgets and optimization | In progress — P2.1 release offline PASS | Reproducible physical baseline and comparison, release-profile build, bounded queues/caches, no jetsam or regressions on agreed workload |
 | P3 | Stable native Rust/Objective-C boundary | Pending | Narrow versioned C ABI, opaque handles, explicit ownership/cancellation/errors, correct 32-bit layouts, main-thread UI dispatch, leak/UAF checks |
 | P4 | Native UIKit UI | Pending | English-first chat list, conversation, composer, message status, navigation and smooth reuse/scrolling on A5; modern WhatsApp-inspired behavior without requiring modern OS APIs |
 | P5 | History and sync | Pending | Incremental sync with bounded batches, idempotent imports, schema migrations and durable deduplication; no access to existing app database without separate review |
@@ -41,7 +41,7 @@ Apply pragmatic TDD per [ADR-0002](adr/0002-pragmatic-test-driven-development.md
 | P1.3 (self-chat send/receive PASS; receipts pending) | Controlled live exchange | Explicitly authorized account and peer; send one unique synthetic message each way; verify receive content locally and correlate server/delivery/read acknowledgements separately; no auto replies or history import |
 | P1.4 (controlled transport close PASS) | Connectivity recovery | Controlled link interruption of test client only, bounded backoff, reauthentication without new pairing; subsequent unique messages succeed |
 | P1.5 (isolated SIGKILL recovery PASS) | Crash/restart | Fault injection only in isolated fixture/process; distinguish graceful shutdown from abrupt death; verify pending records and counters, no silent duplicate sends or lost accepted inbound messages |
-| P1.6 (initial offline samples collected; wider qualification pending) | Resource and cleanup baseline | Record idle/active RSS, peak RSS if available, CPU time, wall-clock latency, disk bytes, process termination and any jetsam/crash reports; compare repeat runs; unlink test device and clean only verified scratch data |
+| P1.6 (offline baseline repeated and complete; wider qualification pending) | Resource and cleanup baseline | Record idle/active RSS, peak RSS if available, CPU time, wall-clock latency, disk bytes, process termination and any jetsam/crash reports; compare repeat runs; unlink test device and clean only verified scratch data |
 
 Dependencies: P1.1/P1.2 first; no additional real-account test automatically authorized by P0.12. Prefer dedicated authorized test accounts; personal account requires fresh explicit approval and recognition of unofficial-client restrictions. If unavailable, keep live gate blocked and continue offline work. Separate message-send permission and consent of any other participant. No bulk messaging or arbitrary contact enumeration.
 
@@ -57,7 +57,7 @@ Every physical executable candidate: immutable source/lock references, successfu
 
 ## Next action
 
-Begin P2 with a target-scoped optimized-build comparison against the same physical offline fixture, retaining exact inputs and regression gates. P1.5 isolated SIGKILL recovery passed; P1.6 initial offline baseline collected across two invocations. Repeatability, representative live/UI/media resources, crash/jetsam report inspection and cleanup remain open. Delivery/read receipt, ordinary-peer messaging, application message-store integration and wider network faults remain open. Further live account use requires explicit authorization.
+Use the physically qualified P2.1 release profile as the next offline reference; evaluate thin LTO with unchanged checks and fixture before considering fat LTO or stripping. P1.5 isolated SIGKILL recovery passed; P1.6 initial offline baseline collected across two invocations. Repeatability, representative live/UI/media resources, crash/jetsam report inspection and cleanup remain open. Delivery/read receipt, ordinary-peer messaging, application message-store integration and wider network faults remain open. Further live account use requires explicit authorization.
 
 ## P1 candidate — 2026-12-02
 
@@ -114,3 +114,26 @@ PASS for the isolated process-crash durable lease contract. Same CI 46855164365 
 ## P2.1 release-profile experiment — 2026-12-02
 
 Implemented, not yet validated. Workflow commit 7e738fbe27216a6bb989670ab940bec42321ac8e, [CI 46861927609](https://github.com/LMhdez/zapfast-legacy/actions/runs/46861927609), runner commit 7e369c4198049d821a4ba0aace97b565eb7a716b. Reuses identical pinned upstream revision, compiler, Cortex-A9 ARMv7 target, iOS 9.0 deployment target, features, security checks, transport/storage adapters and diagnostic fixtures. Changes Rust build from dev to release, global opt-level 3 with upstream per-package size overrides retained, codegen-units 16, LTO off, strip none, debug 0, incremental false; retains debug assertions and overflow checks and panic abort. The native Objective-C compiler/link path remains unchanged. This is a profile-level experiment with several related codegen changes, not a single-knob attribution of performance. Explicit profile evidence recorded in build-profile.txt; retain actual import, ARM32 assembly symbol, signed executable and checksum checks. Prior dev candidate CI 46855164365 remains immutable and available for matched comparison. Runner mode p2-release pins the new workflow commit, requires all offline regressions and P1.5 crash/recovery, complete native RSS/CPU samples, fresh scratch storage. Disk metrics remain best effort; compare same workload under comparable device conditions, with repeated runs before performance conclusions. Baseline from 10:24/10:28: executable 98149520 bytes, peak observed RSS 12759040 bytes, cumulative prep user CPU 1261179 us, recovery wall time including SSH 1.098 s. No claim of actual optimization gains until physical measurements. No live account interaction. LTO, stripping and other target tuning deferred pending this result; existing Cortex-A9/NEON configuration already qualified. CI in progress; compilation/physical acceptance pending; no release approval.
+
+## Physical P2.1 release-profile comparison — 2026-12-02 11:29 WET
+
+PASS for offline qualification. Operator-supplied paired sequential runs on iPad 2, iOS 9.3.5, using runner 7e369c4198049d821a4ba0aace97b565eb7a716b. Dev reference CI 46855164365, artifact 15591511007, SHA-256 f93d5cd4e3dc60fb979c0cc756e2e7653e6d9fd84e1e2015ecfa62158dd7ff4d. Release CI [46861927609](https://github.com/LMhdez/zapfast-legacy/actions/runs/46861927609), workflow 7e738fbe27216a6bb989670ab940bec42321ac8e, gate job 143393166327 and rust-armv7 job 143393249102 succeeded, artifact 15594993360, archive API SHA-256 74837cd20ab92e01307be036a958e2ce027bd4c6cacbfa970b804e7c50c451eb, executable SHA-256 dfa9ceb2c79ff88b1d278e0a826b80bad8ceff354c92f9ffd64799833a42d6e2. Both candidates passed all offline regression markers, SIGKILL status 137 and fresh-process recovery status 0, same ratchet resumed at counter 64 after last wire counter 5, duplicate rejection and bidirectional exchange 2/2. All five required metrics samples collected for each candidate. No real account activity.
+
+| Metric | Dev | Release |
+|---|---:|---:|
+| Executable bytes | 98149520 | 45917088 |
+| Crash phase startup RSS bytes | 4898816 | 3698688 |
+| Crash stage 1 RSS bytes | 12828672 | 7344128 |
+| Crash stage 2 RSS / peak bytes | 12828672 | 7348224 |
+| Crash phase cumulative user CPU us stages 0/1/2 | 50545 / 1405156 / 1406683 | 52537 / 400848 / 401263 |
+| Recovery startup RSS bytes | 4902912 | 3727360 |
+| Recovery stage 3 RSS / peak bytes | 12054528 | 6721536 |
+| Recovery cumulative user CPU us stages 0/3 | 50948 / 364051 | 81918 / 205382 |
+| Reported system CPU us (all samples) | 0 | 0 |
+| Idle CPU delta us / nominal 2 s | 1527 | 415 |
+| Crash wall time s including SSH | 5.043 | 4.059 |
+| Recovery wall time s including SSH | 1.538 | 2.041 |
+| Crash logical fixture bytes | 1157618 | 1157618 |
+| Recovered logical fixture bytes | 245842 | 245842 |
+
+Relative to the paired dev reference: executable -53.22%, sampled peak RSS -42.72%, cumulative preparation CPU -71.47%, cumulative recovery CPU -43.58%. Recovery wall time increased 32.70%; SSH, scheduling, cache/thermal state and run order uncontrolled, so no attribution to engine. CPU samples cumulative per process; idle percentages approximate nominal window. One paired run, prior dev baseline provides repeat observation but release repeatability and live/UI/media budgets remain open. Fresh synthetic test directories followed normal successful cleanup path; prior retained fixtures and linked session cleanup not verified. P2.1 is preferred offline candidate for subsequent P2.2 Thin LTO experiment; not approved for production or claimed live-equivalent. No change to production security or architecture gates. Avoid exhaustive optimization matrix if gains diminish; prioritize usable application and measurable bottlenecks.
