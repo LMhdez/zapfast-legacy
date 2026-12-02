@@ -1,7 +1,7 @@
 # ADR-0001 — Native ARMv7 client architecture feasibility
 
 Date: 2026-12-01
-Status: Proposed architecture; GO for native technical foundation and further qualification (P0.7 physical PASS); full product implementation/release remains conditional on remaining gates.
+Status: Approved for continued native engineering and offline qualification (P0.12 physical PASS, 2026-12-02); production approval withheld. Historical gate statements below are retained as dated evidence, superseded for current status by the final checkpoint and qualification record.
 
 ## Context and decision
 
@@ -120,3 +120,11 @@ Decision remains provisional until device acceptance. Compilation is necessary b
 - User-reported physical run 46753367000, build job 143022279130, head e72c808e4c803bd141a3ed12e5243c67f940f7f1, artifact 15545067218, archive SHA256 9171fe9c7608e1b923adaa9da13695dc5d2559b37fc53a0fa2c1aa0b33cdf0c0, executable SHA256 abaec67721f3108a1299c46d41198db322dc417fda7215d80e1c3556f3058ba4, 95295808 bytes. Runner 3793fcd759d5f0bf68ecec1e873ef54574fd328f. Executed as mobile, 8/8 and 64/64 delayed joins, TLSv1_3 negotiated TLS13_AES_256_GCM_SHA384, encrypted PING/PONG passed, incorrect hostname rejected with name mismatch and unknown issuer rejected by upstream default roots. All previous SQL and P07 checkpoints passed; device_exit=0.
 - G2 and G5 gain bounded physical concurrency and TLS evidence; not full crypto KAT/ABI qualification, certificate policy coverage or actual service connectivity. No account data, external network traffic or system trust changes in this test. File size is not RSS.
 - P0.9 revision 9e55a2ec453dd9c74de08e97b3561d39c8f5434f extends the TLS fixture with loopback IP SAN and activates the already-locked tokio-websockets server feature only for the diagnostic. Tests actual upstream factory and event pump over WSS, request path and Origin, 32- and 4096-byte binary roundtrips in three cycles, graceful disconnect and abrupt peer drop followed by redial. Same loopback listener and retained factory, bounded ten-second timeout per cycle. Preserves prior tests and trust verification. No external service, no WhatsApp protocol session, no automatic client reconnect claim; redial is explicit via the factory. Build and device results pending. Production must exclude synthetic server fixture and private key.
+
+## Checkpoint 2026-12-02 — live authentication and engineering decision
+
+Decision: retain native ARMv7 Rust/Oxidezap, Tokio, strict TLS/Noise, SQLite and proposed narrow C ABI/UIKit. GO for staged development and qualification in [P0–P8 roadmap](../development-roadmap.md), not a shipping-product approval. No reason to replace the engine or introduce a bridge on the evidence available. Alternatives remain fallback investigations if later gates fail.
+
+Evidence: [P0.12 CI 46837075869](https://github.com/LMhdez/zapfast-legacy/actions/runs/46837075869), artifact 15583033649; physical offline regression, real phone-code linked-device authentication and clean session resume from a separate process all passed. See [qualification record](../architecture-qualification.md) for precise checksums and limits. Live account use was an operator-authorized exception to the dedicated-account preference, not ongoing authorization.
+
+Consequences: preserve pinned toolchain/engine and strict certificate policy, isolate all test and future app state, keep existing application untouched. Implement P1.1/P1.2 offline first; further live testing requires separate authorization. Valid Signal session persistence, send/receive, receipt semantics, abrupt-crash recovery, automatic reconnect, FFI, UI/media/lifecycle, resource budgets, key protection, patch maintainability and dependency/license/release review remain open. No claims of WhatsApp feature parity, background notification support or daily-use safety. Current G1–G7 numbering is canonical in the qualification record; earlier ADR gate numbering is historical.
