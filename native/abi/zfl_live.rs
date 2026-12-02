@@ -268,6 +268,90 @@ pub(crate) fn offline_timer_contract()->bool {
         protected_payload(&text,None) && protected_payload(&Message::default(),Some(86400)) &&
         normalize_setting_time(0).is_none() && normalize_setting_time(-1).is_none()
 }
+// Offline-only metadata extraction using the pinned Oxidezap streaming
+// decoder. Adapted from crmne/zapfast (MIT), worker.rs parse_history and
+// parse_conversation at c50a0d511930b4b56630b4deaa77449f8dc46d4c.
+// Do not retain decoded messages, push names, secrets or media in this layer.
+// A successful chunk is NOT proof of a complete or current account snapshot.
+const HISTORY_COMPRESSED_MAX:usize=256*1024;
+const HISTORY_INFLATED_MAX:u64=2*1024*1024;
+const HISTORY_DIALOG_MAX:usize=64;
+const HISTORY_CONVERSATION_MAX:usize=256*1024;
+#[derive(Debug,PartialEq,Eq)]
+struct HistoryDialog {
+    dialog:String,
+    name:Option<String>,
+    timer:Option<(u32,i64)>,
+}
+fn history_dialog(conv:&waproto::whatsapp::Conversation)->Option<HistoryDialog> {
+    let jid:crate::Jid=conv.id.parse().ok()?;
+    // PN-only until alias and own-account reconciliation are qualified.
+    let dialog=pn_dialog(&jid)?;
+    // Do not surface locked chats or an absent lock state as unlocked.
+    if conv.locked!=Some(false) {return None;}
+    let name=conv.display_name.as_deref().or(conv.name.as_deref())
+        .filter(|s|!s.trim().is_empty() && s.len()<=256 && !s.chars().any(char::is_control))
+        .map(str::to_owned);
+    let timer=conv.ephemeral_expiration.zip(
+        conv.ephemeral_setting_timestamp.and_then(normalize_setting_time));
+    Some(HistoryDialog{dialog,name,timer})
+}
+fn history_metadata(compressed:&[u8])->Result<Vec<HistoryDialog>, &'static str> {
+    if compressed.is_empty() || compressed.len()>HISTORY_COMPRESSED_MAX {return Err("compressed budget");}
+    let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,HISTORY_INFLATED_MAX);
+    let mut out:Vec<HistoryDialog>=Vec::new();
+    let mut scanned=0;
+    while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|"invalid stream")? {
+        scanned+=1;
+        if scanned>HISTORY_DIALOG_MAX || bytes.len()>HISTORY_CONVERSATION_MAX {return Err("conversation budget");}
+        let mut conv=waproto::whatsapp::Conversation::default();
+        waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|"invalid conversation")?;
+        if let Some(row)=history_dialog(&conv) {
+            if let Some(old)=out.iter().find(|r|r.dialog==row.dialog) {
+                if old!=&row {return Err("conflicting duplicate");}
+            }else{out.push(row);}
+        }
+    }
+    // next_conversation_bytes reached clean EOF; no need to decode remainder,
+    // which contains other personal records that this adapter does not use.
+    Ok(out)
+}
+pub(crate) fn offline_history_metadata_contract()->bool {
+    use std::io::Write as _;
+    use waproto::whatsapp::{Conversation,HistorySync};
+    fn compress(h:&HistorySync)->Option<Vec<u8>> {
+        let mut encoder=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+        encoder.write_all(&h.encode_to_vec()).ok()?;
+        encoder.finish().ok()
+    }
+    let mut a=Conversation::default();
+    a.id="15550000001@s.whatsapp.net".into();
+    a.locked=Some(false);
+    a.display_name=Some("Fixture".into());
+    a.ephemeral_expiration=Some(0);
+    a.ephemeral_setting_timestamp=Some(1_700_000_000_000);
+    let mut b=a.clone();b.id="15550000002@s.whatsapp.net".into();
+    b.ephemeral_expiration=None;b.display_name=None;
+    let mut locked=a.clone();locked.id="15550000003@s.whatsapp.net".into();locked.locked=Some(true);
+    let mut unknown_lock=locked.clone();unknown_lock.locked=None;
+    let mut lid=a.clone();lid.id="1234@lid".into();
+    let mut group=a.clone();group.id="1234@g.us".into();
+    let mut h=HistorySync::default();
+    h.conversations=vec![a.clone(),a.clone(),b,locked,unknown_lock,lid,group];
+    let Some(blob)=compress(&h)else{return false;};
+    let Ok(rows)=history_metadata(&blob)else{return false;};
+    if rows.len()!=2 || rows[0].name.as_deref()!=Some("Fixture") ||
+        rows[0].timer!=Some((0,1_700_000_000)) || rows[1].timer.is_some(){return false;}
+    let mut conflict=a.clone();conflict.ephemeral_expiration=Some(86400);
+    h.conversations=vec![a.clone(),conflict];
+    let Some(blob)=compress(&h)else{return false;};
+    if history_metadata(&blob).is_ok(){return false;}
+    h.conversations=vec![a;HISTORY_DIALOG_MAX+1];
+    let Some(blob)=compress(&h)else{return false;};
+    history_metadata(&blob).is_err() &&
+        history_metadata(&[1,2,3]).is_err() &&
+        history_metadata(&vec![0;HISTORY_COMPRESSED_MAX+1]).is_err()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
