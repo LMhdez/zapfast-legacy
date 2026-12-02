@@ -264,7 +264,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _pair=[self button:@"Link new device" selector:@selector(pair)];
     _resume=[self button:@"Resume linked device" selector:@selector(resume)];
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
-    [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refresh) name:StatusChanged object:nil];
+    [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:StatusChanged object:nil];
     [self refresh];
 }
 - (UIButton*)button:(NSString*)title selector:(SEL)action {
@@ -276,6 +276,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _label.frame=CGRectMake(16,12,w,146);_phone.frame=CGRectMake(16,166,w,38);
     _pair.frame=CGRectMake(16,212,w,44);_resume.frame=CGRectMake(16,258,w,44);_stop.frame=CGRectMake(16,304,w,44);
 }
+- (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
     _label.text=[NSString stringWithFormat:@"Experimental self-chat only.\nNo history import; recent text kept in memory only.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
