@@ -16,8 +16,8 @@ import tarfile
 import zipfile
 
 REPO="LMhdez/zapfast-legacy"
-HEAD="c3c75788ac4d58fe4eb97e04f088728150bbce09"
-RUN=46908653745
+HEAD="47bfd0bad3cb50c69aa55b4507fb4e8a54ee27cd"
+RUN=46922049516
 DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
 LIMIT=128*1024*1024
 APPS=(("ZapFastLab","com.lmhdez.zapfast-legacy.lab","UI-SHA256SUMS"),
