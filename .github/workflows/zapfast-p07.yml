@@ -739,9 +739,10 @@ jobs:
               use std::time::Duration;
               use crate::prelude::*;
               let Ok(mode) = std::env::var("ZAPFAST_P012") else { return 40 };
-              if mode != "pair" && mode != "code" && mode != "resume" { return 40 }
+              if mode != "pair" && mode != "code" && mode != "resume" && mode != "self" { return 40 }
               let pair = mode != "resume";
-              let code_mode = mode == "code";
+              let self_mode = mode == "self";
+              let code_mode = mode == "code" || self_mode;
               let phone = if code_mode {
                   let mut input = String::new();
                   if std::io::stdin().read_line(&mut input).is_err() { return 47 }
@@ -749,6 +750,13 @@ jobs:
                   if !(8..=15).contains(&input.len()) || input.starts_with('0')
                       || !input.bytes().all(|b| b.is_ascii_digit()) { return 47 }
                   Some(input.to_owned())
+              } else { None };
+              let challenge = if self_mode {
+                  let mut input = String::new();
+                  if std::io::stdin().read_line(&mut input).is_err() { return 47 }
+                  let input = input.trim();
+                  if input.len() != 12 || !input.bytes().all(|b| b.is_ascii_hexdigit()) { return 47 }
+                  Some(format!("ZFL-{}", input))
               } else { None };
               let db = std::path::Path::new("p012-private.sqlite");
               if db.exists() == pair { return 41 }
@@ -805,6 +813,38 @@ jobs:
                           let tx = logout_tx.clone();
                           async move { let _ = tx.try_send(false); }
                       });
+                  // Accept only the exact synthetic challenge in the authenticated
+                  // account's own chat. No inbound content or identifiers logged.
+                  let (incoming_tx, incoming_rx) = async_channel::bounded::<()>(1);
+                  let (ack_tx, ack_rx) = async_channel::bounded::<(String, bool)>(16);
+                  let (receipt_tx, receipt_rx) = async_channel::bounded::<(String, wacore::types::presence::ReceiptType)>(32);
+                  if let Some(expected) = challenge.clone() {
+                      builder = builder.on_message(move |ctx| {
+                          let tx = incoming_tx.clone();
+                          let matched = ctx.info.source.is_from_me
+                              && !ctx.info.source.is_group
+                              && ctx.message.text_content() == Some(expected.as_str())
+                              && legacy_own_chat(&ctx.client, &ctx.info.source.chat);
+                          async move { if matched { let _ = tx.try_send(()); } }
+                      }).on_event_for(&[EventKind::ServerAck, EventKind::Receipt], move |event, client| {
+                          let at = ack_tx.clone();
+                          let rt = receipt_tx.clone();
+                          async move {
+                              match event.as_ref() {
+                                  Event::ServerAck(a) if a.class.as_deref() == Some("message")
+                                      && a.from.as_ref().is_none_or(|j| legacy_own_chat(&client, j)) => {
+                                      let _ = at.try_send((a.id.clone(), a.error.is_none()));
+                                  }
+                                  Event::Receipt(r) if legacy_own_chat(&client, &r.source.chat) => {
+                                      for id in r.message_ids.iter().take(32) {
+                                          let _ = rt.try_send((id.to_string(), r.r#type.clone()));
+                                      }
+                                  }
+                                  _ => {}
+                              }
+                          }
+                      });
+                  }
                   if let Some(phone_number) = phone {
                       builder = builder.with_pair_code(crate::pair_code::PairCodeOptions {
                           phone_number, ..Default::default()
@@ -826,13 +866,75 @@ jobs:
                   } else {
                       eprintln!("P012 AUTH FAIL");
                   }
+                  let mut self_pass = false;
+                  if connected && self_mode {
+                      let client = handle.client();
+                      let snapshot = client.persistence_manager().get_device_snapshot();
+                      if let (Some(pn), Some(expected)) = (snapshot.pn.as_ref(), challenge.as_ref()) {
+                          use wacore_binary::JidExt as _;
+                          let dest = pn.to_non_ad();
+                          // Destination is derived exclusively from authenticated
+                          // own identity; never a supplied third-party recipient.
+                          let text = format!("ZapFast Legacy iPad test. Reply manually in this self chat with exactly: {expected}");
+                          eprintln!("P13 SEND BEGIN");
+                          match tokio::time::timeout(Duration::from_secs(60), client.send_text(dest, text)).await {
+                              Ok(Ok(sent)) => {
+                                  eprintln!("P13 SEND RETURN PASS");
+                                  eprintln!("P13 PHONE REPLY REQUIRED");
+                                  let start = std::time::Instant::now();
+                                  let mut ack = false;
+                                  let mut nack = false;
+                                  let mut inbound = false;
+                                  let mut delivered = false;
+                                  let mut read = false;
+                                  while start.elapsed() < Duration::from_secs(150) {
+                                      while let Ok((id, accepted)) = ack_rx.try_recv() {
+                                          if id == sent.message_id.as_str() {
+                                              if accepted { ack = true; } else { nack = true; }
+                                          }
+                                      }
+                                      while let Ok((id, kind)) = receipt_rx.try_recv() {
+                                          if id == sent.message_id.as_str() {
+                                              use wacore::types::presence::ReceiptType;
+                                              match kind {
+                                                  ReceiptType::Delivered => delivered = true,
+                                                  ReceiptType::Read | ReceiptType::ReadSelf => read = true,
+                                                  _ => {}
+                                              }
+                                          }
+                                      }
+                                      if incoming_rx.try_recv().is_ok() { inbound = true; }
+                                      if nack || (ack && inbound && (delivered && read || start.elapsed() >= Duration::from_secs(15))) { break; }
+                                      tokio::time::sleep(Duration::from_millis(100)).await;
+                                  }
+                                  eprintln!("{}", if nack { "P13 SERVER NACK" } else if ack { "P13 SERVER ACK PASS" } else { "P13 SERVER ACK NOT OBSERVED" });
+                                  eprintln!("{}", if inbound { "P13 INBOUND PASS" } else { "P13 INBOUND NOT OBSERVED" });
+                                  eprintln!("{}", if delivered { "P13 DELIVERY PASS" } else { "P13 DELIVERY NOT OBSERVED" });
+                                  eprintln!("{}", if read { "P13 READ EVENT OBSERVED" } else { "P13 READ NOT OBSERVED" });
+                                  self_pass = ack && inbound && !nack;
+                              }
+                              _ => eprintln!("P13 SEND FAIL"),
+                          }
+                      } else { eprintln!("P13 OWN IDENTITY FAIL"); }
+                  }
                   let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
                   if !clean { eprintln!("P012 SHUTDOWN FAIL"); return 46 }
                   eprintln!("P012 SHUTDOWN PASS");
                   if !connected { return 45 }
+                  if self_mode {
+                      if self_pass { eprintln!("P13 SELF CHAT PASS"); return 0 }
+                      return 53
+                  }
                   if pair { eprintln!("P012 PAIR PASS"); } else { eprintln!("P012 RESUME PASS"); }
                   0
               })
+          }
+
+          fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
+              use wacore::types::jid::JidExt as _;
+              use wacore_binary::JidExt as _;
+              let own = client.persistence_manager().get_device_snapshot();
+              own.pn.iter().chain(own.lid.iter()).any(|j| j.is_same_chat_as(chat))
           }
 
           // Synthetic external ABI canary, not a shipping API.
