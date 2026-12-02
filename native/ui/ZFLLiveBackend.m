@@ -259,7 +259,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
-            @"uncertain_send":@0,@"errors":@0} mutableCopy];
+            @"uncertain_send":@0,@"errors":@0,@"timer_observed":@0,@"timer_unknown":@0,@"timer_conflict":@0} mutableCopy];
         NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
         _diagnosticPath=[docs stringByAppendingPathComponent:@"zfl-preview-report.plist"];
         [self saveDiagnostics];
@@ -543,6 +543,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
         [self setStatus:@"Send outcome uncertain — no automatic retry"];
+    }else if([kind isEqual:@"timer_observed"]||[kind isEqual:@"timer_unknown"]||[kind isEqual:@"timer_conflict"]){
+        // Aggregate only: no conversation identifiers, timer values or timestamps in diagnostics.
+        [self count:kind];
     }else if([kind isEqual:@"disconnected"]){
         _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
     }else if([kind isEqual:@"error"]){
