@@ -45,10 +45,11 @@ P012_ARTIFACT = 15551463272
 P012_DIGEST = "sha256:2d1e6ae2adbb7fc5fa21226c4c2bb24159d9f32d519a92560cc5db46f798e09f"
 P012_CODE_RUN = 46837075869
 P012_CODE_HEAD = "207f77b655385f4be216bb1ea17855bf015e0485"
+P1_HEAD = "1966a90ce64d23bbef607e9859f7a96b196f217f"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -98,7 +99,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -210,13 +211,15 @@ class PrivateQRHandler(http.server.BaseHTTPRequestHandler):
 try:
     remote(f"umask 077; mkdir {q(d)}", timeout=15, check=True)
     created = True
+    print("Transferring verified executable to iPad", flush=True)
     remote(f"umask 077; cat > {q(b)} && chmod 0555 {q(b)} && mkdir {q(tmp)} && chown mobile {q(tmp)} && chmod 0700 {q(tmp)} && chmod 0711 {q(d)}",
            input=binary, timeout=180, check=True)
+    print("Verifying transferred bytes", flush=True)
     copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
-    command = f"cd {q(tmp)} && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
+    command = f"cd {q(tmp)} && unset ZAPFAST_P012 && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=120,
+    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode == "p1" else 120,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     sys.stdout.buffer.write(result.stdout)
     sys.stdout.flush()
@@ -224,19 +227,28 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code"):
+    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code"):
+        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
-        if a.mode in ("p011", "p012", "p012-live", "p012-code"):
+        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1"):
             expected_markers += [b"P011 NOISE transcript PASS",
                                  b"P011 CERT strict rejection PASS 4/4",
                                  b"P011 SIGNAL historical sessions and tamper rejection PASS",
                                  b"P011 PASS offline protocol vectors"]
+        if a.mode == "p1":
+            expected_markers += [b"P11 IDENTITIES PASS",
+                                 b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
+                                 b"P11 TAMPER STATE UNCHANGED PASS 10/10",
+                                 b"P11 OUT OF ORDER PASS 10/10",
+                                 b"P11 DUPLICATE PASS",
+                                 b"P11 PASS fresh Signal message exchange",
+                                 b"P12 SQLITE genuine session records reopen PASS",
+                                 b"P12 POST REOPEN BIDIRECTIONAL PASS 2/2"]
         lines = result.stdout.splitlines()
         if any(lines.count(marker) != 1 for marker in expected_markers):
             raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
