@@ -104,9 +104,13 @@ PASS for live linked-device authentication and clean process restart. Operator-s
 | G1 | PASS for tested candidate | Repeat target/lock/import checks on each build |
 | G2 | PASS for tested candidate | Maintain compiler backport, signing and provenance |
 | G3 | Bounded core smoke PASS | Wider stress, cancellation and production ABI ownership tests |
-| G4 | Partial | Genuine session durability, abrupt crash recovery, secret protection |
-| G5 | Partial | Real authentication/clean restart PASS; message exchange, receipts, history and automatic network reconnect pending |
+| G4 | Partial — synthetic genuine session clean restart PASS | Production adapter integration, abrupt crash recovery, secret protection |
+| G5 | Partial — live authentication, clean restart and self-chat send/receive PASS | Ordinary-peer exchange and receipts, history and automatic network reconnect pending |
 | G6 | Open | UIKit/FFI, media, lifecycle and resource budgets |
 | G7 | Open | SBOM/license audit, maintained patch set, security and rollback/release evidence |
 
-P1.1/P1.2 offline protocol and storage tests are the next proposed work. See [roadmap](development-roadmap.md). This register supersedes earlier dated gate snapshots; G1–G7 here are canonical, not the historical alternate ADR numbering. No account activity, app installation or further physical test performed in this documentation change.
+P1.1 offline Signal contracts and P1.2 synthetic independent-process clean restart passed; P1.3 bounded live self-chat send/receive passed across two separate probes. P1.4 reconnect remains next. See [roadmap](development-roadmap.md). This register supersedes earlier dated gate snapshots; G1–G7 here are canonical, not the historical alternate ADR numbering. No account activity, app installation or further physical test performed in this documentation change.
+
+## Checkpoint 2026-12-02 — P1.1 through P1.3
+
+See [development roadmap](development-roadmap.md) for physical transcripts summarized with exact artifact provenance. P1.1 fresh Signal message exchange/tamper/out-of-order/duplicate contracts passed (CI 46840391304). P1.2 actual SQLite and synthetic protocol fixture restored identities and genuine sessions in a separate process and continued exchange (CI 46842135274). P1.3 real self-chat outbound send and correlated server ACK passed with phone display confirmed (CI 46844758232); receive-only fresh process using the same linked state authenticated and decrypted one exact challenge, zero observed decryption failures, clean shutdown (CI 46847693326). These are separate runs with isolated diagnostic state, not a simultaneous send/receive load or production application acceptance. G4/G5 remain partial; G6/G7 open. No arbitrary-peer, delivery/read, crash, automatic reconnect or performance acceptance. Existing diagnostic session remains operator-managed; unlink/cleanup not verified. Engineering GO unchanged, no release approval.
