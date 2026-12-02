@@ -67,7 +67,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1ae9550d087b8d661746de4b2286bea1d0677b16
+          ref: f1c6676c99713e31a843122a7c8fba1cac03de69
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1192,6 +1192,8 @@ jobs:
               eprintln!("P61 INLINE MEDIA CONTRACT PASS");
               if !crate::zfl_live::offline_routing_contract() { eprintln!("P46 DIRECT ROUTING CONTRACT FAIL"); return 82; }
               eprintln!("P46 DIRECT ROUTING CONTRACT PASS");
+              if !crate::zfl_live::offline_receipt_contract() { eprintln!("P47 RECEIPT ROUTING CONTRACT FAIL"); return 83; }
+              eprintln!("P47 RECEIPT ROUTING CONTRACT PASS");
               eprintln!("P07 01 HKDF begin");
               let salt: Vec<u8> = (0..13).collect();
               let info: Vec<u8> = (0xf0..=0xf9).collect();
