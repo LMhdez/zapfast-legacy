@@ -80,7 +80,7 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
                     }
                     Event::Receipt(r) if crate::legacy_own_chat(&client,&r.source.chat) => {
                         use wacore::types::presence::ReceiptType;
-                        let status=match r.r#type {ReceiptType::Delivered=>"delivered",ReceiptType::Read|ReceiptType::ReadSelf=>"read event",_=>return};
+                        let status=match &r.r#type {ReceiptType::Delivered=>"delivered",ReceiptType::Read|ReceiptType::ReadSelf=>"read event",_=>return};
                         for id in r.message_ids.iter().take(32) {
                             let id=id.to_string();
                             if id.len()<=256 {emit(&t,&s,json!({"kind":"receipt","id":id,"status":status}));}
