@@ -101,6 +101,45 @@ pub(crate) fn offline_routing_contract() -> bool {
     route("15550000001@lid").is_none() && route("123-456@g.us").is_none() &&
     route("status@broadcast").is_none()
 }
+// Adapted from ZapFast worker.rs on_receipt: own-device read/play events
+// are distinct from the remote recipient's read/play. The preview does not
+// advance earlier messages, send read receipts, or infer group delivery.
+fn receipt_status(kind:&wacore::types::presence::ReceiptType, own_chat:bool,
+                  author_is_own:bool, author_matches:bool) -> Option<&'static str> {
+    use wacore::types::presence::ReceiptType::*;
+    if own_chat {
+        if !author_matches {return None;}
+        return match kind {
+            Delivered | Inactive => Some("own delivery event"),
+            Read | ReadSelf | Sender => Some("own read event"),
+            Played | PlayedSelf => Some("own played event"),
+            _=>None,
+        };
+    }
+    if author_is_own || !author_matches {return None;}
+    match kind {
+        Delivered | Inactive => Some("delivered"),
+        Read => Some("read event"),
+        Played => Some("played event"),
+        _ => None,
+    }
+}
+pub(crate) fn offline_receipt_contract() -> bool {
+    use wacore::types::presence::ReceiptType::*;
+    receipt_status(&Delivered,false,false,true)==Some("delivered") &&
+    receipt_status(&Inactive,false,false,true)==Some("delivered") &&
+    receipt_status(&Read,false,false,true)==Some("read event") &&
+    receipt_status(&Played,false,false,true)==Some("played event") &&
+    receipt_status(&ReadSelf,false,true,true).is_none() &&
+    receipt_status(&ReadSelf,false,false,true).is_none() &&
+    receipt_status(&PlayedSelf,false,false,true).is_none() &&
+    receipt_status(&Delivered,false,true,true).is_none() &&
+    receipt_status(&Read,false,false,false).is_none() &&
+    receipt_status(&Sent,false,false,true).is_none() &&
+    receipt_status(&Retry,false,false,true).is_none() &&
+    receipt_status(&ReadSelf,true,true,true)==Some("own read event") &&
+    receipt_status(&Read,true,false,false).is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
@@ -197,14 +236,29 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 match event.as_ref() {
                     Event::ServerAck(a) if a.class.as_deref()==Some("message")
                         && a.from.as_ref().is_none_or(|j|crate::legacy_own_chat(&client,j)) => {
-                        if a.id.len()<=256 {emit(&t,&s,json!({"kind":"ack","dialog":"self","id":a.id,"accepted":a.error.is_none()}));}
+                        if a.id.is_empty() || a.id.len()>256 {return;}
+                        // No assumed dialog when the wire ACK has no source.
+                        // Only the UI's explicitly submitted local ID may consume it.
+                        if a.from.is_none() {
+                            emit(&t,&s,json!({"kind":"local_ack","id":a.id,"accepted":a.error.is_none()}));
+                        } else {
+                            emit(&t,&s,json!({"kind":"ack","dialog":"self","id":a.id,"accepted":a.error.is_none()}));
+                        }
                     }
-                    Event::Receipt(r) if crate::legacy_own_chat(&client,&r.source.chat) => {
-                        use wacore::types::presence::ReceiptType;
-                        let status=match &r.r#type {ReceiptType::Delivered=>"delivered",ReceiptType::Read|ReceiptType::ReadSelf=>"read event",_=>return};
+                    Event::Receipt(r) => {
+                        let own=crate::legacy_own_chat(&client,&r.source.chat);
+                        if !own && !allow_direct {return;}
+                        if r.source.is_group {return;}
+                        let Some(dialog)=direct_dialog(&client,&r.source.chat).await else {return;};
+                        let Some(author)=direct_dialog(&client,&r.source.sender).await else {return;};
+                        let Some(status)=receipt_status(&r.r#type,dialog=="self",
+                            r.source.is_from_me || author=="self",author==dialog) else {return;};
+                        if s.load(Ordering::Acquire) {return;}
                         for id in r.message_ids.iter().take(32) {
                             let id=id.to_string();
-                            if id.len()<=256 {emit(&t,&s,json!({"kind":"receipt","dialog":"self","id":id,"status":status}));}
+                            if !id.is_empty() && id.len()<=256 {
+                                emit(&t,&s,json!({"kind":"receipt","dialog":dialog,"id":id,"status":status}));
+                            }
                         }
                     }
                     _=>{}
