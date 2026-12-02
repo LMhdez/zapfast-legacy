@@ -7,6 +7,7 @@
 #import "NGMessageCell.h"
 #import "NGChatViewController.h"
 #include <stdint.h>
+#include <mach/mach.h>
 #include <float.h>
 #include <math.h>
 #include <unistd.h>
@@ -874,6 +875,19 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 @end
 
+// Aggregate instrumentation. Never record IDs, text, key material or paths.
+static NSNumber *ZFLDemoRSS(void){
+    mach_task_basic_info_data_t info;
+    mach_msg_type_number_t count=MACH_TASK_BASIC_INFO_COUNT;
+    if(task_info(mach_task_self(),MACH_TASK_BASIC_INFO,(task_info_t)&info,&count)!=KERN_SUCCESS)return @0;
+    return @((unsigned long long)info.resident_size);
+}
+static NSTimeInterval ZFLDemoNow(void){return [NSProcessInfo processInfo].systemUptime;}
+static void ZFLDemoSave(NSDictionary *report,NSString *filename){
+    NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
+    if(docs)[report writeToFile:[docs stringByAppendingPathComponent:filename] atomically:YES];
+}
+
 // Separate read-only backend: no live engine, credentials or session.
 @interface ZFLArchiveDemoBackend : NSObject <NGMessagingBackend>
 @property(nonatomic,strong) NGDialog *dialog;
@@ -883,21 +897,33 @@ NSString *ZFLDisplayText(NGMessage *message) {
 @property(nonatomic,assign) BOOL loading;
 @property(nonatomic,assign) BOOL failed;
 @property(nonatomic,assign) BOOL closed;
+@property(nonatomic,strong) NSMutableDictionary *metrics;
+@property(nonatomic,copy) void (^progress)(void);
+@property(nonatomic,assign) BOOL instrumented;
 - (void)requestOlder;
+- (void)saveMetrics;
 - (void)close;
 @end
 @implementation ZFLArchiveDemoBackend
 - (instancetype)init {
     if((self=[super init])){
         _rows=@[];
+        _metrics=[@{@"schema":@1,@"launch_pid":@(getpid()),@"started_at":@([[NSDate date]timeIntervalSince1970]),
+            @"baseline_rss_bytes":ZFLDemoRSS(),@"pages":@[],@"requests":@0,@"suppressed":@0,
+            @"failures":@0,@"anchor_samples":@0,@"anchor_missing":@0,@"anchor_max_error_points":@0,
+            @"closed":@NO,@"rows_after_close":@0} mutableCopy];
         _dialog=[[NGDialog alloc]initWithIdentifier:@"archive-demo" title:@"Offline history demo"
             avatarLetters:@"DE" accentColorHex:@"128C7E" lastMessageText:@"Synthetic messages"
             lastMessageDate:[NSDate dateWithTimeIntervalSince1970:1700004320] unreadCount:0];
     }
     return self;
 }
+- (void)saveMetrics {
+    if(self.instrumented)ZFLDemoSave(self.metrics,@"zfl-demo-report.plist");
+}
 - (void)notify {
     [[NSNotificationCenter defaultCenter]postNotificationName:Changed object:self];
+    if(self.progress)self.progress();
 }
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {completion(@[self.dialog]);}
 - (void)fetchDialogWithIdentifier:(NSString*)identifier completion:(NGDialogCompletion)completion {
@@ -908,7 +934,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {completion(nil);}
 - (void)requestOlder {
-    if(self.closed||self.loading||self.nextPage>=3||self.rows.count+24>Limit)return;
+    if(![NSThread isMainThread])return;
+    if(self.closed||self.loading||self.nextPage>=3||self.rows.count+24>Limit){
+        self.metrics[@"suppressed"]=@([self.metrics[@"suppressed"] unsignedIntegerValue]+1);
+        [self saveMetrics];return;
+    }
+    self.metrics[@"requests"]=@([self.metrics[@"requests"] unsignedIntegerValue]+1);
+    NSTimeInterval requested=ZFLDemoNow();
     self.loading=YES;self.failed=NO;
     NSUInteger generation=++self.generation,index=self.nextPage;
     [self notify];
@@ -917,7 +949,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
         @autoreleasepool {
             NSMutableData *data=[NSMutableData dataWithLength:32768];
             uint32_t n=0;
+            NSTimeInterval begin=ZFLDemoNow();
             int32_t rc=zfl_archive_demo_page((uint32_t)index,data.mutableBytes,(uint32_t)data.length,&n);
+            NSTimeInterval nativeMS=(ZFLDemoNow()-begin)*1000.0;
             id envelope=nil;
             if(rc==0&&n>0&&n<=data.length){
                 data.length=n;
@@ -934,15 +968,26 @@ NSString *ZFLDisplayText(NGMessage *message) {
                    [envelope[@"rows"] isKindOfClass:[NSArray class]]&&[envelope[@"rows"] count]==24){
                     next=ZFLArchivePrependFixture(strongSelf.rows,envelope[@"rows"],strongSelf.dialog.identifier);
                 }
-                if(next){strongSelf.rows=next;strongSelf.nextPage++;}
-                else strongSelf.failed=YES;
-                [strongSelf notify];
+                if(next){
+                    strongSelf.rows=next;strongSelf.nextPage++;
+                    NSMutableArray *pages=[strongSelf.metrics[@"pages"] mutableCopy];
+                    [pages addObject:@{@"index":@(index),@"rows":@(next.count),@"native_ms":@(nativeMS),
+                        @"completion_ms":@((ZFLDemoNow()-requested)*1000.0),@"rss_bytes":ZFLDemoRSS()}];
+                    strongSelf.metrics[@"pages"]=pages;
+                }else{
+                    strongSelf.failed=YES;
+                    strongSelf.metrics[@"failures"]=@([strongSelf.metrics[@"failures"] unsignedIntegerValue]+1);
+                }
+                [strongSelf saveMetrics];[strongSelf notify];
             });
         }
     });
 }
 - (void)close {
     self.closed=YES;self.generation++;self.loading=NO;self.rows=@[];
+    self.progress=nil;
+    self.metrics[@"closed"]=@YES;self.metrics[@"rows_after_close"]=@(self.rows.count);
+    self.metrics[@"close_rss_bytes"]=ZFLDemoRSS();[self saveMetrics];
 }
 @end
 
@@ -964,6 +1009,15 @@ BOOL ZFLArchiveDemoCanLoad(id backend){
 }
 void ZFLArchiveDemoLoad(id backend){if(ZFLArchiveDemoIsBackend(backend))[backend requestOlder];}
 void ZFLArchiveDemoClose(id backend){if(ZFLArchiveDemoIsBackend(backend))[backend close];}
+void ZFLArchiveDemoAnchor(id backend,BOOL found,CGFloat error){
+    if(!ZFLArchiveDemoIsBackend(backend))return;
+    ZFLArchiveDemoBackend *b=backend;
+    if(!b.instrumented)return;
+    b.metrics[@"anchor_samples"]=@([b.metrics[@"anchor_samples"] unsignedIntegerValue]+1);
+    if(!found||!isfinite(error))b.metrics[@"anchor_missing"]=@([b.metrics[@"anchor_missing"] unsignedIntegerValue]+1);
+    else b.metrics[@"anchor_max_error_points"]=@(MAX([b.metrics[@"anchor_max_error_points"] doubleValue],fabs(error)));
+    [b saveMetrics];
+}
 
 @interface ZFLAccount : UIViewController
 @end
