@@ -18,7 +18,7 @@ P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-lega
 |---|---|---|---|
 | P0 | Native foundation and live authentication | Validated within tested scope | P0.7–P0.12 physical PASS; remaining gates carried forward |
 | P1 | End-to-end messaging and reliability | P1.1–P1.5 scoped passes; initial P1.6 baseline | Controlled send/receive, server acknowledgement and delivery/read receipt correlation, valid Signal session reopen, reconnect and crash recovery without message loss/duplication |
-| P2 | Resource budgets and optimization | In progress — P2.1 release offline PASS; P2.2 Thin LTO candidate | Reproducible physical baseline and comparison, release-profile build, bounded queues/caches, no jetsam or regressions on agreed workload |
+| P2 | Resource budgets and optimization | P2.1/P2.2 offline PASS; Thin LTO preferred; workload budgets pending | Reproducible physical baseline and comparison, release-profile build, bounded queues/caches, no jetsam or regressions on agreed workload |
 | P3 | Stable native Rust/Objective-C boundary | Pending | Narrow versioned C ABI, opaque handles, explicit ownership/cancellation/errors, correct 32-bit layouts, main-thread UI dispatch, leak/UAF checks |
 | P4 | Native UIKit UI | Pending | English-first chat list, conversation, composer, message status, navigation and smooth reuse/scrolling on A5; modern WhatsApp-inspired behavior without requiring modern OS APIs |
 | P5 | History and sync | Pending | Incremental sync with bounded batches, idempotent imports, schema migrations and durable deduplication; no access to existing app database without separate review |
@@ -57,7 +57,7 @@ Every physical executable candidate: immutable source/lock references, successfu
 
 ## Next action
 
-Use the physically qualified P2.1 release profile as the next offline reference; evaluate thin LTO with unchanged checks and fixture before considering fat LTO or stripping. P1.5 isolated SIGKILL recovery passed; P1.6 initial offline baseline collected across two invocations. Repeatability, representative live/UI/media resources, crash/jetsam report inspection and cleanup remain open. Delivery/read receipt, ordinary-peer messaging, application message-store integration and wider network faults remain open. Further live account use requires explicit authorization.
+Use the physically qualified P2.2 Thin LTO profile as preferred offline baseline, P2.1 as fallback. Recommend moving to P3 narrow native ABI rather than exhaustive fat LTO/strip experiments; revisit optimization against representative application workloads. P1.5 isolated SIGKILL recovery passed; P1.6 initial offline baseline collected across two invocations. Repeatability, representative live/UI/media resources, crash/jetsam report inspection and cleanup remain open. Delivery/read receipt, ordinary-peer messaging, application message-store integration and wider network faults remain open. Further live account use requires explicit authorization.
 
 ## P1 candidate — 2026-12-02
 
@@ -145,3 +145,26 @@ Implemented, not yet validated. Workflow commit 49e68e42933cc571bd30054009d1bb6c
 ## P2.2 Thin LTO audit failure and correction — 2026-12-02 11:44 WET
 
 CI [46872004128](https://github.com/LMhdez/zapfast-legacy/actions/runs/46872004128) failed in rust-armv7 job 143428375916. Direct job log confirms Cargo finished optimized release in 5m44s, static archive existed and was copied and hashed; failure occurred in llvm-nm --defined-only archive | grep ring_core_0_17_14__ under pipefail, before the Python definition-set audit and strict executable link. Diagnostic artifact 15599653055 was published, archive digest cac1d733a1ebf28629d5b3a92d3eaa8ef6d6d6a1014df1c74e293e2bb6a3cc0b reported by upload log. Exact stderr was redirected to nm-warnings.txt inside artifact and was not inspected here; cannot distinguish llvm-nm nonzero status from grep no-match using job log alone. LLVM bitcode-reader version incompatibility with LTO is a hypothesis, not a confirmed root cause. Workflow correction 8c8194d04da24a8e4d1b5f86e98c67d7f0c42b54, [CI 46874448580](https://github.com/LMhdez/zapfast-legacy/actions/runs/46874448580), uses documented llvm-nm --no-llvm-bc to inspect native object symbol definitions, retains exact 15-definition requirement and portable Poly1305 exclusion, records tool version and full native symbol output, surfaces stderr and distinguishes scan failure from no matches. No changes to compiler, crypto, target, LTO profile, strict final executable link/import checks or physical gates. Runner commit 9c520d5cb886eda7a6b8ed890adc897ae311256c pins corrected workflow. Corrected CI in progress; no signed Thin LTO executable or physical performance evidence yet. P2.1 remains qualified offline fallback. If correction fails, examine explicit diagnostics; avoid weakening assembly checks or repeating broad tuning without benefit.
+
+## Physical P2.2 Thin LTO acceptance — 2026-12-02 14:11 WET
+
+PASS for offline qualification. Corrected CI [46874448580](https://github.com/LMhdez/zapfast-legacy/actions/runs/46874448580), workflow 8c8194d04da24a8e4d1b5f86e98c67d7f0c42b54, runner 9c520d5cb886eda7a6b8ed890adc897ae311256c; gate job 143436833637 and rust-armv7 job 143436887898 succeeded. Native symbol audit correction passed without weakening assembly definition requirement or final strict link/import checks. Artifact 15599879223, archive API SHA-256 947fd4a65a7b8addc1bb07ef395837e2c88559378bfb248c7dec3ede7370ae28; executable SHA-256 9dbd7e866e910d6f483361b2381b9d4763ec3502c0582f10d55d8d74d228cc6d, size 31087456 bytes. Operator transcript: all prior offline regression markers passed, SIGKILL status 137 and fresh-process recovery exit 0, same sender ratchet resumed at counter 64 after last wire counter 5, duplicate rejection and bidirectional exchange 2/2; all five required resource samples collected. No account activity. Failed initial CI's exact llvm-nm stderr remains unverified; corrected native-symbol inspection resolves the observed blocker.
+
+| Metric | P2.1 release no LTO (11:29) | P2.2 Thin LTO (14:11) |
+|---|---:|---:|
+| Executable bytes | 45917088 | 31087456 |
+| Crash phase startup RSS bytes | 3698688 | 2949120 |
+| Crash stage 1 RSS bytes | 7344128 | 6242304 |
+| Crash stage 2 RSS / peak bytes | 7348224 | 6246400 |
+| Crash cumulative user CPU us stages 0/1/2 | 52537 / 400848 / 401263 | 36956 / 318639 / 319073 |
+| Recovery startup RSS bytes | 3727360 | 2965504 |
+| Recovery stage 3 RSS / peak bytes | 6721536 | 5664768 |
+| Recovery cumulative user CPU us stages 0/3 | 81918 / 205382 | 36791 / 74813 |
+| Reported system CPU us (all samples) | 0 | 0 |
+| Idle CPU delta us / nominal 2 s | 415 | 434 |
+| Crash wall time s including SSH | 4.059 | 2.970 |
+| Recovery wall time s including SSH | 2.041 | 0.650 |
+| Crash logical fixture bytes | 1157618 | 1157618 |
+| Recovered logical fixture bytes | 245842 | 245842 |
+
+Relative to P2.1: executable -32.30%, sampled peak RSS -14.99%, cumulative preparation CPU -20.51%, cumulative recovery CPU -63.57%. Relative to paired dev reference: executable -68.33%, sampled peak RSS -51.31%. These are single-run observations at different times, not a contemporaneous controlled pair; workload identical but device load/cache/thermal state and SSH overhead uncontrolled. Exact executable size comparison is deterministic for the inspected artifacts; runtime deltas need repetition. P2.2 preferred offline baseline; P2.1 immutable fallback. No claim of live-equivalent optimized engine or full-app performance. Recommend deferring additional compiler tuning and proceeding to P3 narrow C ABI; P2 workload budgets, live optimized validation, bounded cache/pool sizing and cleanup remain pending. No production release approval.
