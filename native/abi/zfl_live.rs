@@ -483,7 +483,23 @@ pub(crate) fn offline_history_stage_contract()->bool {
         s.ingest(&b,&no_alias).is_ok()||s.finish(true).is_some(){return false;}
     let mut s=HistoryStage::default();
     for _ in 0..HISTORY_CHUNK_MAX {if s.ingest(&a,&no_alias).is_err(){return false;}}
-    s.ingest(&b,&no_alias).is_err()&&s.finish(true).is_none()
+    if s.ingest(&b,&no_alias).is_ok()||s.finish(true).is_some(){return false;}
+    let mut s=HistoryStage::default();
+    if s.ingest(&a,&no_alias).is_err()||s.ingest(&[1,2,3],&no_alias).is_ok()||
+        s.finish(true).is_some(){return false;}
+    // Total retained route limit includes privacy tombstones, not just names.
+    let mut h=HistorySync::default();
+    for i in 0..HISTORY_DIALOG_MAX {
+        let mut row=Conversation::default();
+        row.id=format!("155501{:05}@s.whatsapp.net",i);
+        row.locked=Some(true);
+        h.conversations.push(row);
+    }
+    let mut enc=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+    if enc.write_all(&h.encode_to_vec()).is_err(){return false;}
+    let Ok(blob)=enc.finish()else{return false;};
+    let mut s=HistoryStage::default();
+    s.ingest(&blob,&no_alias).is_ok()&&s.ingest(&a,&no_alias).is_err()&&s.finish(true).is_none()
 }
 // Versioned history-to-UIKit boundary. Deliberately names only: timer
 // observations are not authoritative, and no content or lock metadata crosses
@@ -519,11 +535,20 @@ fn history_bridge_fixture()->Option<Vec<u8>> {
     missing.id="15550000002@s.whatsapp.net".into();
     missing.display_name=None;
     let mut h=HistorySync::default();
-    h.conversations=vec![a,unseen,own,locked,missing];
+    let mut previously_unlocked=locked.clone();
+    previously_unlocked.locked=Some(false);
+    h.conversations=vec![a,unseen,own,previously_unlocked,missing];
     let mut encoder=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
     encoder.write_all(&h.encode_to_vec()).ok()?;
     let compressed=encoder.finish().ok()?;
-    let rows=history_metadata(&compressed).ok()?;
+    let mut stage=HistoryStage::default();
+    stage.ingest(&compressed,&|_|None).ok()?;
+    h.conversations=vec![locked];
+    let mut encoder=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+    encoder.write_all(&h.encode_to_vec()).ok()?;
+    let compressed=encoder.finish().ok()?;
+    stage.ingest(&compressed,&|_|None).ok()?;
+    let rows=stage.finish(true)?;
     history_names_event(&rows,"15550000004@s.whatsapp.net")
 }
 // Fixed synthetic fixture only: no caller-supplied compressed input, no live
