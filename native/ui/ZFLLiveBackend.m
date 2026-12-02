@@ -107,7 +107,38 @@ CGFloat ZFLInlineHeight(NGMessage *message) {
     if(!image)return 0;
     return ((ZFLLiveMessage*)message).thumbnail?96.0:28.0;
 }
+// Monotonic evidence ordering: a late acknowledgement must not erase a
+// previously observed delivery/read event. Server rejection is stronger than
+// submission/acceptance but not stronger than an observed receipt. These are
+// event labels, not a claim of third-party delivery in self-chat.
+static NSUInteger DeliveryRank(NSString *s) {
+    if([s isEqual:@"Read event"])return 5;
+    if([s isEqual:@"Delivered"])return 4;
+    if([s isEqual:@"Server rejected"])return 3;
+    if([s isEqual:@"Server accepted"])return 2;
+    if([s isEqual:@"Submitted — awaiting server"])return 1;
+    return 0;
+}
+static NSString *MergeDelivery(NSString *old,NSString *next) {
+    if(!next.length)return old;
+    if(!old.length)return next;
+    return DeliveryRank(next)>DeliveryRank(old)?next:old;
+}
+static BOOL DeliveryContract(void) {
+    NSString *submitted=@"Submitted — awaiting server", *ack=@"Server accepted";
+    NSString *nack=@"Server rejected", *delivered=@"Delivered", *read=@"Read event";
+    return [MergeDelivery(nil,ack) isEqual:ack] &&
+        [MergeDelivery(submitted,ack) isEqual:ack] &&
+        [MergeDelivery(ack,nack) isEqual:nack] &&
+        [MergeDelivery(nack,ack) isEqual:nack] &&
+        [MergeDelivery(nack,delivered) isEqual:delivered] &&
+        [MergeDelivery(delivered,nack) isEqual:delivered] &&
+        [MergeDelivery(read,delivered) isEqual:read] &&
+        [MergeDelivery(read,nack) isEqual:read] &&
+        [MergeDelivery(ack,ack) isEqual:ack];
+}
 static BOOL PresentationContract(void) {
+    if(!DeliveryContract())return NO;
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(4,4),YES,1);
     [[UIColor redColor]setFill];UIRectFill(CGRectMake(0,0,4,4));
     UIImage *image=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
@@ -267,21 +298,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     for(ZFLLiveMessage *m in _messages)if([m.identifier isEqualToString:identifier])return m;
     return nil;
 }
-- (NSUInteger)rank:(NSString*)s {
-    if([s isEqual:@"Read event"])return 4;
-    if([s isEqual:@"Delivered"])return 3;
-    if([s isEqual:@"Server accepted"])return 2;
-    if([s isEqual:@"Server rejected"])return 5;
-    return 1;
-}
 - (void)recordStatus:(NSString*)status identifier:(NSString*)identifier {
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256)return;
     ZFLLiveMessage *m=[self find:identifier];
     if(m){
-        if([self rank:status]>=[self rank:m.delivery]){m.delivery=status;[self changed];}
+        NSString *merged=MergeDelivery(m.delivery,status);
+        if(![merged isEqual:m.delivery]){m.delivery=merged;[self changed];}
     }else{
         NSString *old=_early[identifier];
-        if(_early.count<64||old)if(!old||[self rank:status]>=[self rank:old])_early[identifier]=status;
+        if(_early.count<64||old)_early[identifier]=MergeDelivery(old,status);
     }
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
@@ -321,7 +346,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
     NSString *early=_early[identifier];
-    if(early){m.delivery=early;[_early removeObjectForKey:identifier];}
+    if(early){m.delivery=MergeDelivery(m.delivery,early);[_early removeObjectForKey:identifier];}
     return m;
 }
 - (void)event:(NSDictionary*)event {
