@@ -104,12 +104,12 @@ PASS for live linked-device authentication and clean process restart. Operator-s
 | G1 | PASS for tested candidate | Repeat target/lock/import checks on each build |
 | G2 | PASS for tested candidate | Maintain compiler backport, signing and provenance |
 | G3 | Bounded core smoke PASS | Wider stress, cancellation and production ABI ownership tests |
-| G4 | Partial — synthetic genuine session clean restart PASS | Production adapter integration, abrupt crash recovery, secret protection |
+| G4 | Partial — synthetic clean restart and SIGKILL durable counter lease recovery PASS | Production adapter/message ledger integration, transaction and power-loss faults, secret protection |
 | G5 | Partial — live authentication, clean restart, self-chat send/receive and controlled automatic reconnect PASS | Ordinary-peer exchange and receipts, history, abrupt and prolonged network interruptions pending |
 | G6 | Open | UIKit/FFI, media, lifecycle and resource budgets |
 | G7 | Open | SBOM/license audit, maintained patch set, security and rollback/release evidence |
 
-P1.1 offline Signal contracts and P1.2 synthetic independent-process clean restart passed; P1.3 bounded live self-chat send/receive passed across two separate probes. P1.4 controlled transport close and automatic reconnect passed; P1.5 isolated crash recovery remains next. See [roadmap](development-roadmap.md). This register supersedes earlier dated gate snapshots; G1–G7 here are canonical, not the historical alternate ADR numbering. No account activity, app installation or further physical test performed in this documentation change.
+P1.1 offline Signal contracts and P1.2 synthetic independent-process clean restart passed; P1.3 bounded live self-chat send/receive passed across two separate probes. P1.4 controlled transport close and automatic reconnect passed; P1.5 isolated SIGKILL recovery passed; P1.6 initial offline baseline collected, wider measurements pending. P2 controlled optimization comparison next. See [roadmap](development-roadmap.md). This register supersedes earlier dated gate snapshots; G1–G7 here are canonical, not the historical alternate ADR numbering. No account activity, app installation or further physical test performed in this documentation change.
 
 ## Checkpoint 2026-12-02 — P1.1 through P1.3
 
@@ -118,3 +118,7 @@ See [development roadmap](development-roadmap.md) for physical transcripts summa
 ## Checkpoint 2026-12-02 — P1.4
 
 Physical run [46849929983](https://github.com/LMhdez/zapfast-legacy/actions/runs/46849929983) passed all offline regression markers and the bounded live reconnect contract. Same client process received a self-chat challenge, closed its actual WebSocket transport, observed disconnect, authenticated over a distinct transport in 1653 ms, received a second challenge, and shut down cleanly (exit 0). Both challenges decoded; zero observed per-enc failures. Single controlled normal closure, not abrupt TCP loss or prolonged outage. G5 remains partial; G4 crash durability and production storage remain open. No new pairing or intentional outbound chat message. See roadmap for provenance and remaining gates. No production release approval.
+
+## Checkpoint 2026-12-02 — P1.5 / P1.6
+
+Physical CI 46855164365: SIGKILL status 137 after five additional synthetic receives, durable sender lease ceiling 64 and last wire counter 5. Original runner failed in optional disk measurement, not recovery. Corrected host runner resumed same retained fixture, verified exact candidate bytes, restored identities/sessions in distinct process, rejected duplicate ciphertext, resumed same ratchet at counter 64, exchanged two messages and exited 0. P1.5 PASS within isolated committed-write crash scenario. Initial physical offline RSS/CPU/storage samples consolidated across both transcripts in the roadmap; maximum observed RSS 12759040 bytes, recovery wall time including SSH 1.098 s. P1.6 partial; representative and repeatable resource qualification and cleanup pending. G4 remains partial, no transaction/power-loss, production storage or key protection qualification. No production go; P2 next.
