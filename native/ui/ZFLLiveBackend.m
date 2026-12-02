@@ -5,6 +5,7 @@
 #import "NGDialog.h"
 #import "NGMessage.h"
 #import "NGMessageCell.h"
+#import "NGChatViewController.h"
 #include <stdint.h>
 #include <float.h>
 #include <math.h>
@@ -20,6 +21,7 @@ extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
 extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_archive_page_fixture(uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_archive_demo_page(uint32_t,uint8_t*,uint32_t,uint32_t*);
 
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
@@ -198,7 +200,7 @@ static BOOL RoutingContract(void) {
 // Offline page materialization into the actual donor model. Reverse newest
 // first page before prepending; never partially mutate the existing window.
 static NSArray *ZFLArchivePrependFixture(NSArray *current,id page,NSString *dialog) {
-    if(![dialog isEqual:DialogID]||![page isKindOfClass:[NSArray class]]||
+    if((![dialog isEqual:DialogID]&&![dialog isEqual:@"archive-demo"])||![page isKindOfClass:[NSArray class]]||
         [page count]>32||current.count+[page count]>Limit)return nil;
     NSMutableSet *seen=[NSMutableSet set];
     for(NGMessage *m in current)[seen addObject:m.identifier];
@@ -872,12 +874,103 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 @end
 
+// Separate read-only backend: no live engine, credentials or session.
+@interface ZFLArchiveDemoBackend : NSObject <NGMessagingBackend>
+@property(nonatomic,strong) NGDialog *dialog;
+@property(nonatomic,copy) NSArray *rows;
+@property(nonatomic,assign) NSUInteger nextPage;
+@property(nonatomic,assign) NSUInteger generation;
+@property(nonatomic,assign) BOOL loading;
+@property(nonatomic,assign) BOOL failed;
+@property(nonatomic,assign) BOOL closed;
+- (void)requestOlder;
+- (void)close;
+@end
+@implementation ZFLArchiveDemoBackend
+- (instancetype)init {
+    if((self=[super init])){
+        _rows=@[];
+        _dialog=[[NGDialog alloc]initWithIdentifier:@"archive-demo" title:@"Offline history demo"
+            avatarLetters:@"DE" accentColorHex:@"128C7E" lastMessageText:@"Synthetic messages"
+            lastMessageDate:[NSDate dateWithTimeIntervalSince1970:1700004320] unreadCount:0];
+    }
+    return self;
+}
+- (void)notify {
+    [[NSNotificationCenter defaultCenter]postNotificationName:Changed object:self];
+}
+- (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {completion(@[self.dialog]);}
+- (void)fetchDialogWithIdentifier:(NSString*)identifier completion:(NGDialogCompletion)completion {
+    completion([identifier isEqual:self.dialog.identifier]?self.dialog:nil);
+}
+- (void)fetchMessagesForDialogIdentifier:(NSString*)identifier completion:(NGMessagesCompletion)completion {
+    completion([identifier isEqual:self.dialog.identifier]&&!self.closed?self.rows:@[]);
+}
+- (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {completion(nil);}
+- (void)requestOlder {
+    if(self.closed||self.loading||self.nextPage>=3||self.rows.count+24>Limit)return;
+    self.loading=YES;self.failed=NO;
+    NSUInteger generation=++self.generation,index=self.nextPage;
+    [self notify];
+    __weak typeof(self) weakSelf=self;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0), ^{
+        @autoreleasepool {
+            NSMutableData *data=[NSMutableData dataWithLength:32768];
+            uint32_t n=0;
+            int32_t rc=zfl_archive_demo_page((uint32_t)index,data.mutableBytes,(uint32_t)data.length,&n);
+            id envelope=nil;
+            if(rc==0&&n>0&&n<=data.length){
+                data.length=n;
+                envelope=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                ZFLArchiveDemoBackend *strongSelf=weakSelf;
+                if(!strongSelf||strongSelf.closed||strongSelf.generation!=generation)return;
+                strongSelf.loading=NO;
+                NSArray *next=nil;
+                if([envelope isKindOfClass:[NSDictionary class]]&&[envelope count]==5&&
+                   [envelope[@"kind"] isEqual:@"archive_demo"]&&[envelope[@"schema"] isEqual:@1]&&
+                   [envelope[@"index"] isEqual:@(index)]&&[envelope[@"more"] isEqual:@(index<2)]&&
+                   [envelope[@"rows"] isKindOfClass:[NSArray class]]&&[envelope[@"rows"] count]==24){
+                    next=ZFLArchivePrependFixture(strongSelf.rows,envelope[@"rows"],strongSelf.dialog.identifier);
+                }
+                if(next){strongSelf.rows=next;strongSelf.nextPage++;}
+                else strongSelf.failed=YES;
+                [strongSelf notify];
+            });
+        }
+    });
+}
+- (void)close {
+    self.closed=YES;self.generation++;self.loading=NO;self.rows=@[];
+}
+@end
+
+// Narrow hooks called by the existing donor controller. Other backends
+// retain exactly their existing behaviour.
+BOOL ZFLArchiveDemoIsBackend(id backend){return [backend isKindOfClass:[ZFLArchiveDemoBackend class]];}
+NSString *ZFLArchiveDemoStatus(id backend){
+    if(!ZFLArchiveDemoIsBackend(backend))return nil;
+    ZFLArchiveDemoBackend *b=backend;
+    if(b.loading)return @"Loading older messages…";
+    if(b.failed)return @"Load failed — tap Retry";
+    if(b.nextPage>=3)return @"Start of synthetic history";
+    return @"Synthetic only — scroll up for older messages";
+}
+BOOL ZFLArchiveDemoCanLoad(id backend){
+    if(!ZFLArchiveDemoIsBackend(backend))return NO;
+    ZFLArchiveDemoBackend *b=backend;
+    return !b.loading&&!b.closed&&b.nextPage<3;
+}
+void ZFLArchiveDemoLoad(id backend){if(ZFLArchiveDemoIsBackend(backend))[backend requestOlder];}
+void ZFLArchiveDemoClose(id backend){if(ZFLArchiveDemoIsBackend(backend))[backend close];}
+
 @interface ZFLAccount : UIViewController
 @end
 @implementation ZFLAccount {
     UILabel *_label;
     UITextField *_phone;
-    UIButton *_pair,*_resume,*_stop;
+    UIButton *_pair,*_resume,*_stop,*_demo;
     UISwitch *_direct;
     UILabel *_directLabel;
 }
@@ -890,6 +983,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _pair=[self button:@"Link new device" selector:@selector(pair)];
     _resume=[self button:@"Resume linked device" selector:@selector(resume)];
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
+    _demo=[self button:@"Offline history demo" selector:@selector(openArchiveDemo)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
     _directLabel.text=@"Receive direct chats (read-only)";[self.view addSubview:_directLabel];
@@ -905,12 +999,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _label.frame=CGRectMake(16,12,w,146);_phone.frame=CGRectMake(16,166,w,38);
     _pair.frame=CGRectMake(16,212,w,44);_resume.frame=CGRectMake(16,258,w,44);_stop.frame=CGRectMake(16,304,w,44);
     _direct.frame=CGRectMake(16,362,51,31);_directLabel.frame=CGRectMake(78,362,MAX(0,w-62),31);
+    _demo.frame=CGRectMake(16,405,w,44);
 }
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
     _label.text=[NSString stringWithFormat:@"Experimental native client. Sending: self-chat only.\nOptional direct chats: read-only, memory only; no history import.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
-    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;
+    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;
 }
 - (void)pair {
     NSString *number=[_phone.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -937,6 +1032,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [[ZFLLiveBackend shared] start:nil direct:YES];
     }]];
     [self presentViewController:a animated:YES completion:nil];
+}
+- (void)openArchiveDemo {
+    if([ZFLLiveBackend shared].active)return;
+    ZFLArchiveDemoBackend *backend=[[ZFLArchiveDemoBackend alloc]init];
+    NGChatViewController *chat=[[NGChatViewController alloc]initWithDialog:backend.dialog backend:backend];
+    [self.navigationController pushViewController:chat animated:YES];
 }
 - (void)stop {[[ZFLLiveBackend shared] stop];}
 - (void)dealloc {[[NSNotificationCenter defaultCenter]removeObserver:self];}
