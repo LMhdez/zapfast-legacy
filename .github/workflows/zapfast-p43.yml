@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1fae195ee3ad0f5fcca455a868abb62a645d35d0
+          ref: e7d903594a4bca8205515ce7ac25a704e50507a9
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
