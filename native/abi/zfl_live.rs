@@ -769,6 +769,54 @@ pub(crate) fn offline_archive_writer_contract(path:&Path)->bool{
     keys.open(&route,&message,row.timestamp,&row.sealed).is_some_and(|v|v.as_slice()==b"second")&&
         other.open(&route,&message,row.timestamp,&row.sealed).is_none()
 }
+// Return a whole authenticated page or nothing. No partially decrypted
+// page survives an invalid row. Cursors are internal fixture state only.
+struct ArchivePlainRow {
+    seq:i64,
+    timestamp:i64,
+    body:Zeroizing<Vec<u8>>,
+}
+fn fixture_archive_page(db:&mut FixtureArchive,keys:&ArchiveKeys,dialog:&str,
+    watermark:i64,before:(i64,i64),limit:u32)->Option<Vec<ArchivePlainRow>>{
+    let (route,_)=keys.tokens(dialog,"page-fixture")?;
+    let rows=db.page(&route,watermark,before,limit).ok()?;
+    let mut previous=before;
+    let mut plain=Vec::with_capacity(rows.len());
+    for row in rows{
+        if row.seq<=0||row.seq>watermark||(row.timestamp,row.seq)>=previous{return None;}
+        let token:&[u8;32]=row.message_token.as_slice().try_into().ok()?;
+        let body=keys.open(&route,token,row.timestamp,&row.sealed)?;
+        previous=(row.timestamp,row.seq);
+        plain.push(ArchivePlainRow{seq:row.seq,timestamp:row.timestamp,body});
+    }
+    Some(plain)
+}
+pub(crate) fn offline_archive_page_contract(path:&Path)->bool{
+    let Some(keys)=ArchiveKeys::derive(&[0x41;32],&[0x42;32])else{return false;};
+    let Ok(mut db)=FixtureArchive::create(path)else{return false;};
+    for i in 1u8..=35 {
+        if fixture_archive_write(&mut db,&keys,"self",&format!("fixture-{i}"),100,&[i],&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    if fixture_archive_write(&mut db,&keys,"15550000001@s.whatsapp.net","fixture-1",100,b"other",&[36;12])!=FixtureWrite::Inserted{return false;}
+    let Ok(watermark)=db.watermark()else{return false;};
+    let before=(4_102_444_801,i64::MAX);
+    let Some(first)=fixture_archive_page(&mut db,&keys,"self",watermark,before,32)else{return false;};
+    if first.len()!=32||first.iter().enumerate().any(|(i,r)|r.body.as_slice()!=[35-i as u8]){return false;}
+    let Some(last)=first.last()else{return false;};
+    let cursor=(last.timestamp,last.seq);
+    if fixture_archive_write(&mut db,&keys,"self","late-insert",99,b"late",&[37;12])!=FixtureWrite::Inserted{return false;}
+    drop(first);
+    let Some(second)=fixture_archive_page(&mut db,&keys,"self",watermark,cursor,32)else{return false;};
+    if second.len()!=3||second.iter().enumerate().any(|(i,r)|r.body.as_slice()!=[3-i as u8]){return false;}
+    let Some(last)=second.last()else{return false;};
+    if fixture_archive_page(&mut db,&keys,"self",watermark,(last.timestamp,last.seq),32).is_none_or(|v|!v.is_empty())||
+       fixture_archive_page(&mut db,&keys,"self",watermark,before,33).is_some(){return false;}
+    if fixture_archive_page(&mut db,&keys,"15550000001@s.whatsapp.net",watermark,before,32)
+        .is_none_or(|v|v.len()!=1||v[0].body.as_slice()!=b"other"){return false;}
+    // A corrupted row late in a page must invalidate the whole page.
+    if db.corrupt_page_fixture(2).is_err(){return false;}
+    fixture_archive_page(&mut db,&keys,"self",watermark,cursor,32).is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
