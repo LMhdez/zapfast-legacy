@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline SQL contract; synthetic opaque bytes only, no crypto claims."""
 import sqlite3
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -97,6 +98,57 @@ class ArchiveTests(unittest.TestCase):
                  before_seq=MAX_SEQ,limit=32)).fetchall()
         self.assertTrue(any("zfl_archive_page_v1" in p[3] for p in plan),plan)
         self.assertFalse(any("TEMP B-TREE" in p[3] for p in plan),plan)
+
+class NonceLedgerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.path=Path(self.temp.name)/"fixture.sqlite"
+        self.db=self.connect()
+        self.db.executescript((ROOT/"nonce-ledger-v1.sql").read_text())
+
+    def connect(self):
+        db=sqlite3.connect(self.path)
+        db.execute("PRAGMA recursive_triggers=ON")
+        db.execute("PRAGMA synchronous=FULL")
+        return db
+
+    def tearDown(self):
+        self.db.close()
+        self.temp.cleanup()
+
+    def reserve(self, nonce):
+        with self.db:
+            self.db.execute("INSERT INTO zfl_nonce_v1(nonce) VALUES(?)",(nonce,))
+
+    def test_committed_reservation_survives_reopen(self):
+        self.reserve(b"a"*12)
+        self.db.close()
+        self.db=self.connect()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.reserve(b"a"*12)
+        self.reserve(b"b"*12)
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM zfl_nonce_v1").fetchone()[0],2)
+
+    def test_reservation_immutable(self):
+        self.reserve(b"a"*12)
+        for sql in ["DELETE FROM zfl_nonce_v1",
+                    "UPDATE zfl_nonce_v1 SET nonce=zeroblob(12)",
+                    "INSERT OR REPLACE INTO zfl_nonce_v1(nonce) VALUES(x'616161616161616161616161')"]:
+            with self.assertRaises(sqlite3.IntegrityError):
+                with self.db:
+                    self.db.execute(sql)
+
+    def test_invalid_length_and_exhaustion(self):
+        for candidate in [b"",b"x"*11,b"x"*13,"a"*12]:
+            with self.assertRaises(sqlite3.IntegrityError):
+                self.reserve(candidate)
+        self.reserve(b"a"*12)
+        # Fixture only: move sequence to the configured usage ceiling without
+        # materializing a million rows.
+        with self.db:
+            self.db.execute("UPDATE sqlite_sequence SET seq=1048576 WHERE name='zfl_nonce_v1'")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.reserve(b"b"*12)
 
 if __name__=="__main__":
     unittest.main(verbosity=2)
