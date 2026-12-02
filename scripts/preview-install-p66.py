@@ -12,7 +12,7 @@ OLD_BIN="83fc67f6270b6fcd53a24fe56c4bd280cdfb3a83c55b72ffde213be1101e6c9e"
 REPO="LMhdez/zapfast-legacy"
 DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
 LIMIT=128*1024*1024
-NEW=(46973829940,"f826f072c495da9dabd2bf4988bb23572ef35527",None,None)
+NEW=(46973829940,"f826f072c495da9dabd2bf4988bb23572ef35527",15657781890,"sha256:434eea4a6e3135fe9ece073eccfa5def6ff5a2019cf47f6702657e1404fd6118")
 SCHEMES=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}]
 SSH=["ssh","-T","-p","22","-i",os.path.expanduser("~/.ssh/ipad2-revival"),"-o","IdentitiesOnly=yes","-o","HostKeyAlgorithms=+ssh-rsa","-o","HostKeyAlias=[192.168.1.76]:2222","-o","StrictHostKeyChecking=yes","-o","BatchMode=yes","-o","ConnectTimeout=10","root@192.168.1.76"]
 q=shlex.quote
@@ -129,9 +129,11 @@ def staged(path,digest):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("directory",type=Path)
-    p.add_argument("--install",action="store_true",help="replace only exact CI 29 Preview with CI 31")
+    mode=p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--install",action="store_true",help="replace only exact CI 29 Preview with CI 31")
+    mode.add_argument("--stop-pid",type=int,choices=[6036],help="stop the exact observed inactive offline CI 29 Preview; no installation")
     a=p.parse_args()
-    require(a.install,"explicit --install required")
+    require(a.install or a.stop_pid==6036,"explicit operation required")
     root=a.directory
     require(root.is_absolute() and root.parent==Path.home() and re.fullmatch(r"zfl-p66-[a-z0-9_]+",root.name),"unexpected staging directory")
     st=root.lstat()
@@ -140,6 +142,7 @@ def main():
     qualified,manifest=candidate(NEW)
     NEW_IPA=manifest["ipa_sha256"]
     NEW_BIN=manifest["executable_sha256"]
+    require((NEW_IPA,NEW_BIN)==("1a494f58561ee3bcfa269d0da552a280c65a1e6fae8928841f1e7fd007eac169","698901fb6725f96df5e80257db9d1fa4c89b40f4f874db51380c35e2c6fff028"),"candidate differs from operator-verified preflight")
     del qualified
     require(NEW_BIN!=OLD_BIN,"candidate identical to old binary")
     ipa=staged(root/"candidate.ipa",NEW_IPA)
@@ -148,8 +151,48 @@ def main():
     read("command -v appinst",15)
     bundle,data=inventory()
     require(sha(read("cat "+q(bundle+"/"+APP),120))==OLD_BIN,"installed executable not exact old build")
-    empty_session(data);no_request(data);stopped()
+    empty_session(data);no_request(data)
     report_hash=aggregate_report(data)
+    if a.stop_pid is not None:
+        pid=a.stop_pid
+        report_path=q(data+"/Documents/zfl-preview-report.plist")
+        d=plistlib.loads(read("cat "+report_path,15))
+        require(d.get("launch_pid")==pid and type(d.get("started_at")) in (float,int) and abs(d["started_at"]-1796245241.681473)<0.001,"report not the observed offline launch")
+        executable=bundle+"/"+APP
+        alternate=executable.removeprefix("/private")
+        session=q(data+"/Library/Application Support/ZapFastSession")
+        request=q(data+"/Documents/zfl-qualification-request.plist")
+        # No awk, tail or external text processing on the legacy device.
+        command=f"""set -e
+test ! -L {session}
+if test -d {session}; then
+    entries=$(ls -A {session}) || exit 32
+    test -z "$entries"
+else
+    test ! -e {session}
+fi
+test ! -e {request}
+test ! -L {request}
+set -- $(ps -p {pid} -o pid,user,stat,comm)
+test "$#" -eq 8
+test "$5" = "{pid}"
+test "$6" = mobile
+case "$8" in {q(executable)}|{q(alternate)}) ;; *) exit 33 ;; esac
+echo "PASS: exact offline Preview process identified"
+kill -TERM {pid}
+for i in 1 2 3 4 5 6 7 8 9 10; do
+    if ! kill -0 {pid} 2>/dev/null; then exit 0; fi
+    sleep 1
+done
+exit 34
+"""
+        remote(command,timeout=30,check=True)
+        stopped()
+        empty_session(data);no_request(data)
+        require(aggregate_report(data)==report_hash,"offline report changed on stop")
+        print("PASS: Preview stopped; report retained; no installation or screen action",flush=True)
+        return
+    stopped()
     print("PASS: verified old installation, candidate and recovery packages; Preview stopped",flush=True)
     temp="/private/var/tmp/zfl-update-"+secrets.token_hex(12)
     path=temp+"/candidate.ipa"
