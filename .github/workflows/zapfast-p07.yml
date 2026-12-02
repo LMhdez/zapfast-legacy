@@ -587,12 +587,150 @@ jobs:
               eprintln!("P12 SQLITE genuine session records reopen PASS");
               eprintln!("P12 POST REOPEN BIDIRECTIONAL PASS 2/2");
               Ok(())
+          }""",
+          """// P1.2 independent-process restart, offline synthetic identities only.
+          // Uses upstream device rows and genuine Signal store codec. No peer
+          // construction, key generation or prekey exchange in recovery.
+          pub(super) async fn restart(phase: &str)
+              -> Result<(), Box<dyn std::error::Error>> {
+              use crate::store::{SqliteDatabase, SqliteDatabaseConfig};
+              use wacore::store::traits::{DeviceStore, ProtocolStore, SignalStore};
+              use wacore::libsignal::protocol::{PublicKey, SignalMessage};
+              const DB: &str = "p12-restart.sqlite";
+              const WIRE: &str = "p12-consumed.bin";
+              const A: &str = "synthetic-a";
+              const B: &str = "synthetic-b";
+              const A_ROW: &str = "synthetic-a.1";
+              const B_ROW: &str = "synthetic-b.1";
+              let config = SqliteDatabaseConfig::default().with_read_pool_size(0);
+              if phase == "prepare" {
+                  use std::io::Write;
+                  std::fs::OpenOptions::new().write(true).create_new(true).open(DB)?;
+                  let (a, b, ct) = delivered_once(A, B);
+                  let wire = ct.serialize();
+                  let mut file = std::fs::OpenOptions::new()
+                      .write(true).create_new(true).open(WIRE)?;
+                  file.write_all(&wire)?;
+                  file.sync_all()?;
+                  let db = SqliteDatabase::open(DB, config).await?;
+                  let sa = db.provision_device(1).await?;
+                  let sb = db.provision_device(2).await?;
+                  for (store, local, remote, row) in [
+                      (&sa, &a, &b, B_ROW), (&sb, &b, &a, A_ROW)
+                  ] {
+                      let mut device = store.load().await?.ok_or("missing device")?;
+                      let pair = &local.identity_store.identity_key_pair;
+                      device.identity_key = KeyPair::new(*pair.public_key(), pair.private_key().clone());
+                      device.registration_id = local.identity_store.registration_id;
+                      device.signed_pre_key = local.signed_prekey_pair.clone();
+                      device.signed_pre_key_id = 1;
+                      device.signed_pre_key_signature = local.signed_prekey_signature.as_slice()
+                          .try_into().map_err(|_| "bad signature length")?;
+                      store.save(&device).await?;
+                      let known = local.identity_store.identities.get(&remote.address)
+                          .ok_or("missing peer identity")?;
+                      assert!(known == remote.identity_store.identity_key_pair.identity_key());
+                      store.put_identity(row, *known.public_key().public_key_bytes()).await?;
+                      let mut bytes = Vec::new();
+                      local.session_store.0.get(&remote.address).ok_or("missing session")?
+                          .serialize_into_for_store(&mut bytes, &[0xA1; 16]);
+                      store.put_session(row, &bytes).await?;
+                  }
+                  assert!(db.list_devices().await?.len() == 2);
+                  eprintln!("P12 RESTART PREPARE PASS");
+                  return Ok(());
+              }
+              if phase != "recover" { return Err("invalid phase".into()); }
+              if !std::path::Path::new(DB).is_file() { return Err("missing persisted DB".into()); }
+              let db = SqliteDatabase::open(DB, config).await?;
+              assert!(db.list_devices().await?.len() == 2);
+              let sa = db.store(1);
+              let sb = db.store(2);
+              let da = sa.load().await?.ok_or("missing identity A")?;
+              let db_device = sb.load().await?.ok_or("missing identity B")?;
+              let ka = sa.load_identity(B_ROW).await?.ok_or("missing peer B")?;
+              let kb = sb.load_identity(A_ROW).await?.ok_or("missing peer A")?;
+              assert!(da.identity_key.public_key != db_device.identity_key.public_key);
+              assert!(ka == *db_device.identity_key.public_key.public_key_bytes());
+              assert!(kb == *da.identity_key.public_key.public_key_bytes());
+              let aa = ProtocolAddress::new(A, 1u32.into());
+              let ab = ProtocolAddress::new(B, 1u32.into());
+              let mut ia = InMemoryIdentityKeyStore {
+                  identity_key_pair: IdentityKeyPair::new(
+                      IdentityKey::new(da.identity_key.public_key), da.identity_key.private_key.clone()),
+                  registration_id: da.registration_id,
+                  identities: HashMap::from([(ab.clone(), IdentityKey::new(PublicKey::from_djb_public_key_bytes(&ka)?))]),
+              };
+              let mut ib = InMemoryIdentityKeyStore {
+                  identity_key_pair: IdentityKeyPair::new(
+                      IdentityKey::new(db_device.identity_key.public_key), db_device.identity_key.private_key.clone()),
+                  registration_id: db_device.registration_id,
+                  identities: HashMap::from([(aa.clone(), IdentityKey::new(PublicKey::from_djb_public_key_bytes(&kb)?))]),
+              };
+              let mut sessions_a = InMemorySessionStore::default();
+              let mut sessions_b = InMemorySessionStore::default();
+              let a_bytes = sa.get_session(B_ROW).await?.ok_or("missing session A")?;
+              let b_bytes = sb.get_session(A_ROW).await?.ok_or("missing session B")?;
+              sessions_a.0.insert(ab.clone(), SessionRecord::deserialize_for_store(&a_bytes, &[0xB2; 16])?);
+              sessions_b.0.insert(aa.clone(), SessionRecord::deserialize_for_store(&b_bytes, &[0xB2; 16])?);
+              eprintln!("P12 RESTART IDENTITIES AND SESSIONS PASS");
+              let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+              let mut prekeys = InMemoryPreKeyStore::default();
+              let signed = InMemorySignedPreKeyStore::default();
+              let old = SignalMessage::try_from(std::fs::read(WIRE)?.as_slice())?;
+              let consumed = CiphertextMessage::SignalMessage(old);
+              let replay = message_decrypt(&consumed, &aa, &mut sessions_b, &mut ib,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await;
+              assert!(matches!(replay, Err(SignalProtocolError::DuplicatedMessage(_, _))));
+              eprintln!("P12 RESTART DUPLICATE PASS");
+              let ct = message_encrypt(b"after process restart a", &ab, &mut sessions_a, &mut ia).await?;
+              let (CiphertextMessage::SignalMessage(new), CiphertextMessage::SignalMessage(old)) =
+                  (&ct, &consumed) else { return Err("unexpected prekey message".into()); };
+              if new.sender_ratchet_key() == old.sender_ratchet_key() {
+                  assert!(new.counter() > old.counter());
+              }
+              let dec = message_decrypt(&ct, &aa, &mut sessions_b, &mut ib,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await?;
+              assert!(dec.plaintext == b"after process restart a");
+              let ct = message_encrypt(b"after process restart b", &aa, &mut sessions_b, &mut ib).await?;
+              assert!(matches!(&ct, CiphertextMessage::SignalMessage(_)));
+              let dec = message_decrypt(&ct, &ab, &mut sessions_a, &mut ia,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await?;
+              assert!(dec.plaintext == b"after process restart b");
+              eprintln!("P12 RESTART BIDIRECTIONAL PASS 2/2");
+              // Only the two synthetic scope records are updated.
+              for (store, sessions, address, row) in [
+                  (&sa, &sessions_a, &ab, B_ROW), (&sb, &sessions_b, &aa, A_ROW)
+              ] {
+                  let mut bytes = Vec::new();
+                  sessions.0.get(address).ok_or("missing updated session")?
+                      .serialize_into_for_store(&mut bytes, &[0xB2; 16]);
+                  store.put_session(row, &bytes).await?;
+              }
+              eprintln!("P12 RESTART RECOVER PASS");
+              Ok(())
           }"""]
           Path("src/legacy_p11.rs").write_text("\n".join(out)+"\n")
           PY
           cp src/legacy_p11.rs ../out/p11-extracted.rs
           printf '\nmod legacy_p11;\n' >> src/lib.rs
           cat >> src/lib.rs <<'RUST'
+
+          // Offline synthetic restart entrypoint. Does not construct a network client.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_restart_probe() -> i32 {
+              let Ok(phase) = std::env::var("ZAPFAST_P12_RESTART") else { return 50 };
+              if phase != "prepare" && phase != "recover" { return 50 }
+              eprintln!("P12 RESTART PID {}", std::process::id());
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 51 };
+              let result = runtime.block_on(legacy_p11::restart(&phase));
+              drop(runtime);
+              match result {
+                  Ok(()) => 0,
+                  Err(_) => { eprintln!("P12 RESTART FAIL"); 52 }
+              }
+          }
 
           // Explicit opt-in live diagnostic, dedicated test account only.
           // No application logging, auto-replies, history imports or production DB.
@@ -968,10 +1106,12 @@ jobs:
           #ifdef RUST_PROBE
           extern int legacy_arch_probe(void);
           extern int legacy_pair_probe(void);
+          extern int legacy_restart_probe(void);
           #endif
           int main(void) {
               setvbuf(stdout, NULL, _IONBF, 0);
           #ifdef RUST_PROBE
+              if (getenv("ZAPFAST_P12_RESTART") != NULL) return legacy_restart_probe();
               if (getenv("ZAPFAST_P012") != NULL) return legacy_pair_probe();
           #endif
               fprintf(stderr, "P07 N00 main entered\n");
