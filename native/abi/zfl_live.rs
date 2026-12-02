@@ -398,6 +398,59 @@ pub(crate) fn offline_history_metadata_contract()->bool {
         history_metadata(&[1,2,3]).is_err() &&
         history_metadata(&vec![0;HISTORY_COMPRESSED_MAX+1]).is_err()
 }
+// Versioned history-to-UIKit boundary. Deliberately names only: timer
+// observations are not authoritative, and no content or lock metadata crosses
+// this boundary. The caller must supply the independently verified own PN.
+fn history_names_event(rows:&[HistoryDialog],own_pn:&str)->Option<Vec<u8>> {
+    let own:crate::Jid=own_pn.parse().ok()?;
+    let own=pn_dialog(&own)?;
+    if rows.len()>HISTORY_DIALOG_MAX {return None;}
+    let names:Vec<Value>=rows.iter().filter(|row|row.dialog!=own)
+        .map(|row|json!({"dialog":row.dialog,"name":row.name})).collect();
+    let bytes=serde_json::to_vec(&json!({"kind":"history_names","schema":1,"rows":names})).ok()?;
+    (bytes.len()<=MAX_EVENT).then_some(bytes)
+}
+fn history_bridge_fixture()->Option<Vec<u8>> {
+    use std::io::Write as _;
+    use waproto::whatsapp::{Conversation,HistorySync};
+    let mut a=Conversation::default();
+    a.id="15550000001@s.whatsapp.net".into();
+    a.display_name=Some("Fixture A".into());
+    a.locked=Some(false);
+    a.ephemeral_expiration=Some(86400);
+    a.ephemeral_setting_timestamp=Some(1_700_000_000);
+    let mut unseen=a.clone();
+    unseen.id="15550000003@s.whatsapp.net".into();
+    unseen.display_name=Some("Unseen".into());
+    let mut own=a.clone();
+    own.id="15550000004@s.whatsapp.net".into();
+    own.display_name=Some("Own account fixture".into());
+    let mut locked=a.clone();
+    locked.id="15550000005@s.whatsapp.net".into();
+    locked.locked=Some(true);
+    let mut missing=a.clone();
+    missing.id="15550000002@s.whatsapp.net".into();
+    missing.display_name=None;
+    let mut h=HistorySync::default();
+    h.conversations=vec![a,unseen,own,locked,missing];
+    let mut encoder=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+    encoder.write_all(&h.encode_to_vec()).ok()?;
+    let compressed=encoder.finish().ok()?;
+    let rows=history_metadata(&compressed).ok()?;
+    history_names_event(&rows,"15550000004@s.whatsapp.net")
+}
+// Fixed synthetic fixture only: no caller-supplied compressed input, no live
+// handle, network, file access or personal data. Return 2 for insufficient
+// output capacity, with required length; do not write partial output.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_history_fixture(out:*mut u8,cap:u32,n:*mut u32)->i32 {
+    if n.is_null() || out.is_null(){return -1;}
+    let Some(bytes)=history_bridge_fixture()else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
+    0
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
