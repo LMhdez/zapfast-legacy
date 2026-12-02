@@ -49,10 +49,11 @@ P1_HEAD = "1966a90ce64d23bbef607e9859f7a96b196f217f"
 P12_RESTART_HEAD = "25e39a9c7fa3ebf89d83c08f8b90cab5c86d8717"
 P13_HEAD = "4d0590a9ba4619249256db3564224001cec521cf"
 P13_RX_HEAD = "18d5b874afc9846b70ce2b9159f563a4a6c64b83"
+P14_HEAD = "93a42f2b7985a9968cd56bf189ce80c4f211f7f7"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -76,12 +77,15 @@ if a.mode in ("p012", "p012-live") and a.run != P012_RUN:
 phone = None
 challenge = None
 prior = None
-if a.mode == "p13-rx":
+if a.mode in ("p13-rx", "p14-reconnect"):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         p.error("private interactive terminal required")
     print("Existing diagnostic link only; no new pairing or outbound chat message. Normal protocol acknowledgements remain possible. Account restriction risk remains.")
-    if input("Authorize receiving on the existing linked session? Type RECEIVE: ") != "RECEIVE":
-        p.error("receive test not authorized")
+    word = "RECONNECT" if a.mode == "p14-reconnect" else "RECEIVE"
+    if a.mode == "p14-reconnect":
+        print("One deliberate WebSocket closure and bounded automatic reconnect on this client only; two manual self-chat messages from phone.")
+    if input(f"Authorize the existing linked-session test? Type {word}: ") != word:
+        p.error("live test not authorized")
     prior = input("Previous diagnostic directory: ").strip()
     if not re.fullmatch(r"/private/var/tmp/zapfast-p0-[0-9a-f]{24}", prior):
         p.error("invalid diagnostic directory")
@@ -119,7 +123,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -239,7 +243,7 @@ try:
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
     command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx") else 120,
+    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect") else 120,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     sys.stdout.buffer.write(result.stdout)
     sys.stdout.flush()
@@ -247,20 +251,20 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx"):
+    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx"):
+        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
-        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx"):
+        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
             expected_markers += [b"P011 NOISE transcript PASS",
                                  b"P011 CERT strict rejection PASS 4/4",
                                  b"P011 SIGNAL historical sessions and tamper rejection PASS",
                                  b"P011 PASS offline protocol vectors"]
-        if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx"):
+        if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
             expected_markers += [b"P11 IDENTITIES PASS",
                                  b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
                                  b"P11 TAMPER STATE UNCHANGED PASS 10/10",
@@ -304,7 +308,7 @@ try:
         remote("rm -f " + " ".join(q(f) for f in files), timeout=15, check=True)
         finished = True
         print("PASS: P1.2 separate-process identity and Signal session recovery", flush=True)
-    if a.mode == "p13-rx":
+    if a.mode in ("p13-rx", "p14-reconnect"):
         old = prior + "/scratch"
         db = old + "/p012-private.sqlite"
         # Require the known prior diagnostic executable and a non-symlink
@@ -321,13 +325,18 @@ try:
         if hashlib.sha256(old_binary).hexdigest() != "7a1568ac628c7368fbb5ba8c7345f2df29df64937d45ead6e250e40951e5b21d":
             raise RuntimeError("previous diagnostic executable identity mismatch")
         del old_binary
+        reconnect = a.mode == "p14-reconnect"
+        rx_mode = "reconnect" if reconnect else "1"
         live = (f"cd {q(old)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART && umask 077 && "
-                f"TMPDIR={q(old)} HOME={q(old)} ZAPFAST_P13_RX=1 {q(b)}")
-        cmd = ["timeout", "340s", *ssh, "cd / && su mobile -c " + q(live)]
+                f"TMPDIR={q(old)} HOME={q(old)} ZAPFAST_P13_RX={rx_mode} {q(b)}")
+        cmd = ["timeout", "660s" if reconnect else "340s", *ssh, "cd / && su mobile -c " + q(live)]
         allowed = {"P13 RX CONNECTING", "P13 RX AUTHENTICATED", "P13 RX AUTH FAIL",
                    "P13 RX READY", "P13 RX STORE FAIL", "P13 RX BUILD FAIL",
                    "P13 RX SHUTDOWN FAIL", "P13 RX SHUTDOWN PASS",
-                   "P13 RX MATCH NOT OBSERVED", "P13 RX PASS"}
+                   "P13 RX MATCH NOT OBSERVED", "P13 RX PASS",
+                   "P14 BEFORE PASS", "P14 TRANSPORT CUT BEGIN", "P14 DISCONNECTED PASS",
+                   "P14 NEW TRANSPORT PASS", "P14 REAUTHENTICATED PASS", "P14 RECONNECT FAIL",
+                   "P14 AFTER READY", "P14 AFTER PASS", "P14 PASS"}
         seen = set()
         finished = False
         with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -343,16 +352,28 @@ try:
                     if line == "P13 RX READY":
                         print("Send ONLY this text from your phone in your own WhatsApp chat:", flush=True)
                         print("ZFL-" + challenge, flush=True)
+                    elif line == "P14 AFTER READY":
+                        print("Reconnected. Send ONLY this second text in your own chat:", flush=True)
+                        print("ZFL-" + challenge + "-B", flush=True)
+                elif re.fullmatch(r"P14 RECONNECT MS [0-9]+", line):
+                    print(line, flush=True)
                 elif re.fullmatch(r"P13 RX COUNT (decoded|own_chat|own_from_me|exact_any|exact_own|own_filtered|enc_fail|own_enc_fail|decrypted_enc|own_decrypted_enc) [0-9]+", line):
                     print(line, flush=True)
             rc = proc.wait()
         finished = "P13 RX SHUTDOWN PASS" in seen
         print(f"P13 RX exit={rc}", flush=True)
         print("Existing private session remains on device; unlink after test.", flush=True)
-        required = {"P13 RX AUTHENTICATED", "P13 RX READY", "P13 RX SHUTDOWN PASS", "P13 RX PASS"}
+        required = {"P13 RX AUTHENTICATED", "P13 RX READY", "P13 RX SHUTDOWN PASS"}
+        if reconnect:
+            required.update({"P14 BEFORE PASS", "P14 TRANSPORT CUT BEGIN", "P14 DISCONNECTED PASS",
+                             "P14 NEW TRANSPORT PASS", "P14 REAUTHENTICATED PASS", "P14 AFTER READY",
+                             "P14 AFTER PASS", "P14 PASS"})
+        else:
+            required.add("P13 RX PASS")
         if rc != 0 or not required.issubset(seen):
-            raise RuntimeError("P1.3 inbound not qualified; inspect aggregate counts")
-        print("PASS: P1.3 live inbound self-chat", flush=True)
+            raise RuntimeError("Live diagnostic not qualified; inspect aggregate counts")
+        print("PASS: P1.4 automatic reconnect and inbound before/after" if reconnect else
+              "PASS: P1.3 live inbound self-chat", flush=True)
     if a.mode == "p13-self":
         finished = False
         live = (f"cd {q(tmp)} && unset ZAPFAST_P12_RESTART && umask 077 && "
