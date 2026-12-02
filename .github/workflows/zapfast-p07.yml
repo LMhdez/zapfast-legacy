@@ -930,6 +930,121 @@ jobs:
               })
           }
 
+          // Receive-only on an existing, explicitly authorized diagnostic link.
+          // No message send, pairing request, history download or payload logging.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_receive_probe() -> i32 {
+              use crate::prelude::*;
+              use std::{sync::{Arc, atomic::{AtomicU32, Ordering}}, time::Duration};
+              if !std::path::Path::new("p012-private.sqlite").is_file() { return 61 }
+              let mut input = String::new();
+              if std::io::stdin().read_line(&mut input).is_err() { return 62 }
+              let input = input.trim();
+              if input.len() != 12 || !input.bytes().all(|b| b.is_ascii_hexdigit()) { return 62 }
+              let expected = format!("ZFL-{input}");
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 63 };
+              runtime.block_on(async {
+                  let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25),
+                      SqliteStore::open("p012-private.sqlite")).await else {
+                      eprintln!("P13 RX STORE FAIL"); return 64
+                  };
+                  // total decoded, own chat, own from_me, exact text anywhere,
+                  // exact own text, own filtered, decrypt failures, own failures,
+                  // decrypted payloads, own decrypted payloads.
+                  let counts = Arc::new(std::array::from_fn::<_, 10, _>(|_| AtomicU32::new(0)));
+                  let cm = counts.clone();
+                  let ce = counts.clone();
+                  let (auth_tx, auth_rx) = async_channel::bounded::<bool>(4);
+                  let aq = auth_tx.clone();
+                  let al = auth_tx.clone();
+                  let (match_tx, match_rx) = async_channel::bounded::<()>(1);
+                  let builder = Bot::builder()
+                      .with_backend(store)
+                      .with_runtime(crate::TokioRuntime)
+                      .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
+                      .with_http_client(crate::http::UreqHttpClient::new())
+                      .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
+                      .with_presence_policy(crate::features::PresencePolicy::Manual)
+                      .skip_history_sync()
+                      .on_connected(move |_| {
+                          let tx = auth_tx.clone();
+                          async move { let _ = tx.try_send(true); }
+                      })
+                      .on_qr_code(move |_, _| {
+                          let tx = aq.clone();
+                          async move { let _ = tx.try_send(false); }
+                      })
+                      .on_logged_out(move |_| {
+                          let tx = al.clone();
+                          async move { let _ = tx.try_send(false); }
+                      })
+                      .on_message(move |ctx| {
+                          let c = cm.clone();
+                          let tx = match_tx.clone();
+                          let own = !ctx.info.source.is_group
+                              && legacy_own_chat(&ctx.client, &ctx.info.source.chat);
+                          let from_me = ctx.info.source.is_from_me;
+                          let exact = ctx.message.text_content() == Some(expected.as_str());
+                          async move {
+                              c[0].fetch_add(1, Ordering::Relaxed);
+                              if own { c[1].fetch_add(1, Ordering::Relaxed); }
+                              if own && from_me { c[2].fetch_add(1, Ordering::Relaxed); }
+                              if exact { c[3].fetch_add(1, Ordering::Relaxed); }
+                              if own && from_me && exact {
+                                  c[4].fetch_add(1, Ordering::Relaxed);
+                                  let _ = tx.try_send(());
+                              } else if own { c[5].fetch_add(1, Ordering::Relaxed); }
+                          }
+                      })
+                      .on_event_for(&[EventKind::EncDecryptFailed, EventKind::DecryptedPayload], move |event, client| {
+                          let c = ce.clone();
+                          async move {
+                              match event.as_ref() {
+                                  Event::EncDecryptFailed(f) => {
+                                      c[6].fetch_add(1, Ordering::Relaxed);
+                                      if legacy_own_chat(&client, &f.info.source.chat) { c[7].fetch_add(1, Ordering::Relaxed); }
+                                  }
+                                  Event::DecryptedPayload(p) => {
+                                      c[8].fetch_add(1, Ordering::Relaxed);
+                                      if legacy_own_chat(&client, &p.info.source.chat) { c[9].fetch_add(1, Ordering::Relaxed); }
+                                  }
+                                  _ => {}
+                              }
+                          }
+                      });
+                  let Ok(Ok(bot)) = tokio::time::timeout(Duration::from_secs(25), builder.build()).await else {
+                      eprintln!("P13 RX BUILD FAIL"); return 65
+                  };
+                  let client = bot.client();
+                  client.set_auto_reconnect(false);
+                  let lease = client.acquire_decrypted_payload_forwarding();
+                  eprintln!("P13 RX CONNECTING");
+                  let handle = bot.spawn();
+                  let connected = matches!(tokio::time::timeout(Duration::from_secs(90), auth_rx.recv()).await, Ok(Ok(true)));
+                  let matched = if connected {
+                      eprintln!("P13 RX AUTHENTICATED");
+                      eprintln!("P13 RX READY");
+                      matches!(tokio::time::timeout(Duration::from_secs(150), match_rx.recv()).await, Ok(Ok(())))
+                  } else {
+                      eprintln!("P13 RX AUTH FAIL");
+                      false
+                  };
+                  drop(lease);
+                  drop(client);
+                  let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
+                  for (i, label) in ["decoded", "own_chat", "own_from_me", "exact_any", "exact_own",
+                      "own_filtered", "enc_fail", "own_enc_fail", "decrypted_enc", "own_decrypted_enc"].iter().enumerate() {
+                      eprintln!("P13 RX COUNT {} {}", label, counts[i].load(Ordering::Relaxed));
+                  }
+                  if !clean { eprintln!("P13 RX SHUTDOWN FAIL"); return 66 }
+                  eprintln!("P13 RX SHUTDOWN PASS");
+                  if !connected { return 67 }
+                  if matched { eprintln!("P13 RX PASS"); 0 }
+                  else { eprintln!("P13 RX MATCH NOT OBSERVED"); 68 }
+              })
+          }
+
           fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
               use wacore::types::jid::JidExt as _;
               use wacore_binary::JidExt as _;
@@ -1208,12 +1323,14 @@ jobs:
           #ifdef RUST_PROBE
           extern int legacy_arch_probe(void);
           extern int legacy_pair_probe(void);
+          extern int legacy_receive_probe(void);
           extern int legacy_restart_probe(void);
           #endif
           int main(void) {
               setvbuf(stdout, NULL, _IONBF, 0);
           #ifdef RUST_PROBE
               if (getenv("ZAPFAST_P12_RESTART") != NULL) return legacy_restart_probe();
+              if (getenv("ZAPFAST_P13_RX") != NULL) return legacy_receive_probe();
               if (getenv("ZAPFAST_P012") != NULL) return legacy_pair_probe();
           #endif
               fprintf(stderr, "P07 N00 main entered\n");
