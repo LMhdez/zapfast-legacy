@@ -1,0 +1,169 @@
+name: ZapFast Legacy P4.1 - existing Ninegram offline UI ARMv7
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p41.yml']
+permissions:
+  contents: read
+jobs:
+  ninegram-armv7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Prepare offline build
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/p0/out"
+      - name: Set up ARMv7 linker and iOS 9.3 SDK from pinned sources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential fakeroot rsync curl perl git libxml2 libtinfo6 xz-utils file llvm
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          git init "$THEOS"
+          git -C "$THEOS" remote add origin https://github.com/theos/theos.git
+          git -C "$THEOS" fetch --depth=1 origin 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          git -C "$THEOS" checkout --detach FETCH_HEAD
+          git -C "$THEOS" submodule update --init --recursive
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz -o toolchain.tar.xz
+          sha256sum toolchain.tar.xz > out/toolchain.sha256
+          tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
+          git init sdk-source
+          git -C sdk-source remote add origin https://github.com/theos/sdks.git
+          git -C sdk-source fetch --depth=1 --filter=blob:none origin 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git -C sdk-source sparse-checkout init --cone
+          git -C sdk-source sparse-checkout set iPhoneOS9.3.sdk
+          git -C sdk-source checkout --detach FETCH_HEAD
+          cp -a sdk-source/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          # Only known reexport omissions from the legacy SDK mirror. No invented
+          # Rust compatibility shims; unresolved imports must stay visible.
+          python3 - "$THEOS/sdks/iPhoneOS9.3.sdk" <<'PY'
+          import pathlib,sys,re
+          d=pathlib.Path(sys.argv[1])/"usr/lib/system"
+          a="[ armv7, armv7s, arm64, i386, x86_64 ]"
+          stub=d/"liblaunch.tbd"
+          if not stub.exists():
+              stub.write_text(f"---\narchs: {a}\nplatform: ios\ninstall-name: /usr/lib/system/liblaunch.dylib\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - archs: {a}\n    symbols: [ ___liblaunch_stub ]\n...\n")
+          p=d/"libsystem_c.tbd"
+          t=p.read_text()
+          missing=[s for s in ("_memset","_memcpy","_memmove","_memcmp","_memchr","_bzero","_strcmp","_strncmp","_strchr","_bcmp") if not re.search(r"(?<![\w])"+s+r"(?=[,\s\]])",t)]
+          if missing:
+              assert t.rstrip().endswith("...")
+              p.write_text(t.rstrip()[:-3]+f"  - archs: {a}\n    symbols: [ "+", ".join(missing)+" ]\n...\n")
+          PY
+      - name: Fetch and inventory exact licensed donor
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          REV=336fe613098e4cba5f14de50a2d422b3ce1f8f5e
+          git init donor
+          git -C donor remote add origin https://github.com/IlyaBOT/ninegram.git
+          git -C donor fetch --depth=1 origin "$REV"
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = "$REV"
+          printf '%s\n' "$REV" > out/donor-commit.txt
+          git -C donor ls-tree -r HEAD > out/donor-tree.txt
+          git -C theos rev-parse HEAD > out/theos-revision.txt
+          git -C sdk-source rev-parse HEAD > out/sdk-revision.txt
+          cp donor/LICENSE out/Ninegram-LICENSE.txt
+          grep -q 'MIT License' donor/LICENSE
+          cd donor
+          find App Backends Core UI -type f \( -name '*.m' -o -name '*.h' \) -print0 | sort -z | xargs -0 sha256sum > ../out/donor-source.sha256
+          find App Backends Core UI -name '*.m' | sort > ../out/compiled-sources.txt
+          grep -q 'NGMockMessagingBackend alloc' Core/Services/NGServiceContainer.m
+          grep -q 'UISplitViewController alloc' App/NGAppCoordinator.m
+          test -z "$(git status --porcelain)"
+      - name: Compile existing Objective-C sources and sign
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0/donor"
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          # Theos wrapper only: all donor .m/.h files remain unchanged.
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.3
+          ARCHS := armv7
+          FINALPACKAGE := 1
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := NinegramOffline
+          NinegramOffline_FILES := $(shell find App Backends Core UI -name '*.m' | sort)
+          NinegramOffline_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
+          NinegramOffline_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          cp Makefile ../out/Theos-Makefile
+          make -j2 all 2>&1 | tee ../out/build.log
+          if grep -q 'built for newer iOS version' ../out/build.log; then exit 1; fi
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          for p in sorted(pathlib.Path(".theos/obj").rglob("NinegramOffline")):
+              if not p.is_file(): continue
+              b=p.read_bytes()
+              if len(b)>=28 and struct.unpack_from("<4I",b)==(0xfeedface,12,9,2):
+                  print(p)
+                  break
+          else:
+              raise SystemExit("No ARMv7 Mach-O executable")
+          PY
+          )
+          LDID="$(find "$THEOS/toolchain" -type f -name ldid -print -quit)"
+          test -x "$LDID"
+          "$LDID" -S -Hsha1 "$bin"
+          llvm-nm --undefined-only "$bin" > ../out/imports.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
+          llvm-objdump --macho --bind "$bin" > ../out/bindings.txt
+          git diff --exit-code -- App Backends Core UI
+          sha256sum -c ../out/donor-source.sha256
+          dest="$RUNNER_TEMP/p0/package/Payload/NinegramOffline.app"
+          mkdir -p "$dest"
+          install -m755 "$bin" "$dest/NinegramOffline"
+          cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          python3 - "$dest" <<'PY'
+          import pathlib,plistlib,struct,sys
+          root=pathlib.Path(sys.argv[1])
+          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
+          d.update(CFBundleDisplayName="Ninegram Offline",CFBundleExecutable="NinegramOffline",
+              CFBundleIdentifier="com.lmhdez.zapfast-legacy.ui-canary",CFBundleName="NinegramOffline",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
+          b=(root/"NinegramOffline").read_bytes()
+          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          signatures=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signatures.append((offset,length))
+              p+=n
+          assert p==28+sizeofcmds
+          assert versions==[0x90300],versions
+          assert len(signatures)==1
+          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
+          PY
+          python3 - "$RUNNER_TEMP/p0/package" ../out/NinegramOffline.ipa <<'PY'
+          import sys,pathlib,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+          (cd ../out && sha256sum NinegramOffline.ipa > SHA256SUMS)
+      - name: Publish offline UI candidate and evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-p41-ninegram-offline
+          path: ${{ runner.temp }}/p0/out/
+          retention-days: 7
+          if-no-files-found: error
