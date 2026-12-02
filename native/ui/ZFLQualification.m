@@ -31,6 +31,7 @@
     NSUInteger _phase;
     BOOL _active;
     BOOL _mockDone;
+    BOOL _autoStarted;
 }
 - (instancetype)init {
     if ((self=[super init])) {
@@ -51,6 +52,14 @@
     [_button setTitle:@"Run offline tests" forState:UIControlStateNormal];
     [_button addTarget:self action:@selector(runTests) forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_button];
+}
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if(!_autoStarted) {
+        _autoStarted=YES;
+        // Only this independent offline Lab runs automatically, never Preview.
+        [self performSelector:@selector(runTests) withObject:nil afterDelay:0.25];
+    }
 }
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
@@ -80,7 +89,8 @@
 - (void)runTests {
     if (_active || _engine || ![NSThread isMainThread]) return;
     _active=YES; _mockDone=NO; _button.enabled=NO;
-    _report=[@{@"result":@"RUNNING",@"abi_version":@(zfl_abi_version())} mutableCopy];
+    _report=[@{@"result":@"RUNNING",@"abi_version":@(zfl_abi_version()),
+        @"launch_pid":@(getpid()),@"started_at":@([[NSDate date] timeIntervalSince1970])} mutableCopy];
     NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
     _reportPath=[docs stringByAppendingPathComponent:@"zfl-offline-report.plist"];
     [self sample:@"startup_rss_bytes"];
@@ -137,6 +147,7 @@
         if(!_mockDone) return;
         if([_report[@"result"] isEqual:@"FAIL"]) return;
         [self sample:@"final_rss_bytes"];
+        _report[@"finished_at"]=@([[NSDate date] timeIntervalSince1970]);
         _report[@"result"]=@"PASS";
         [self save];
         [_timer invalidate]; _timer=nil;
@@ -177,6 +188,8 @@ void ZFLAttachDiagnostics(UITabBarController *tabs, NGServiceContainer *services
     UINavigationController *nav=[[UINavigationController alloc] initWithRootViewController:vc];
     nav.tabBarItem=vc.tabBarItem;
     tabs.viewControllers=[tabs.viewControllers arrayByAddingObject:nav];
+    // Select the diagnostic tab once for SSH-only launch qualification.
+    tabs.selectedIndex=tabs.viewControllers.count-1;
     [[NSNotificationCenter defaultCenter] addObserverForName:UIApplicationDidReceiveMemoryWarningNotification
         object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note) { [services clearTransientCaches]; }];
 }
