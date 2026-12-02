@@ -1319,16 +1319,15 @@ jobs:
           p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
           PY
           git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs transports/tokio-transport/Cargo.toml > ../out/canary.patch
-          # P2.1: release-profile experiment, keep safety checks and symbol
-          # visibility for the identical qualification fixture. Defer LTO
-          # and stripping until this baseline has passed on real hardware.
+          # P2.2: change only LTO relative to the physically qualified P2.1.
+          # Keep safety checks, codegen units, symbols and fixture unchanged.
           export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
           export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_INCREMENTAL=false
-          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
           export CARGO_PROFILE_RELEASE_STRIP=none
           export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
           printf '%s\n' 'profile=release' 'opt-level=3 (upstream package overrides retained)' \
-            'lto=off' 'codegen-units=16' 'strip=none' 'debug=0' \
+            'lto=thin' 'codegen-units=16' 'strip=none' 'debug=0' \
             'debug-assertions=true' 'overflow-checks=true' 'incremental=false' \
             'panic=abort' 'target=cortex-a9 armv7 iOS 9.0' > ../out/build-profile.txt
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
