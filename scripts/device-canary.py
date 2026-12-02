@@ -55,10 +55,19 @@ P15_HEAD = "84cefef5e87869a1f05634a2f54fe97680bdbd00"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
+p.add_argument("--resume-crash", nargs=4, metavar=("DIR", "PID", "LAST", "CEILING"),
+               help="resume only an observed exit-137 synthetic crash; supply original PID and counters from transcript")
 p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
+resume = a.resume_crash
+if resume:
+    directory, pid, last, ceiling = resume
+    if (a.mode != "p15-crash" or not re.fullmatch(r"/private/var/tmp/zapfast-p0-[0-9a-f]{24}", directory)
+            or not all(re.fullmatch(r"[0-9]{1,10}", v) for v in (pid, last, ceiling))
+            or not (int(pid) > 0 and 0 <= int(last) < int(ceiling) <= 4294967295)):
+        p.error("invalid isolated crash resume arguments")
 ssh_args = a.ssh_args
 if ssh_args and ssh_args[0] == "--":
     ssh_args = ssh_args[1:]
@@ -189,7 +198,7 @@ pre = remote("uname -m; /usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n 
 version = remote("cat /System/Library/CoreServices/SystemVersion.plist",
                  capture_output=True, timeout=15, check=True)
 assert b"iPad2," in pre.stdout and plistlib.loads(version.stdout)["ProductVersion"] == "9.3.5", "unexpected device or OS"
-d = "/private/var/tmp/zapfast-p0-" + secrets.token_hex(12)
+d = resume[0] if resume else "/private/var/tmp/zapfast-p0-" + secrets.token_hex(12)
 b = d + "/probe"
 tmp = d + "/scratch"
 q = shlex.quote
@@ -235,71 +244,98 @@ class PrivateQRHandler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
 try:
-    remote(f"umask 077; mkdir {q(d)}", timeout=15, check=True)
-    created = True
-    print("Transferring verified executable to iPad", flush=True)
-    remote(f"umask 077; cat > {q(b)} && chmod 0555 {q(b)} && mkdir {q(tmp)} && chown mobile {q(tmp)} && chmod 0700 {q(tmp)} && chmod 0711 {q(d)}",
-           input=binary, timeout=180, check=True)
-    print("Verifying transferred bytes", flush=True)
-    copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
-    assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
-    command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
-    print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash") else 120,
-                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    sys.stdout.buffer.write(result.stdout)
-    sys.stdout.flush()
-    finished = True
-    print(f"device_exit={result.returncode}", flush=True)
-    if result.returncode:
-        raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
-        expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
-                            b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
-                            b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
-            expected_markers += [b"P010 DB02 scope isolation PASS",
-                                 b"P010 DB04 identity and opaque session reopen PASS",
-                                 b"P010 PASS isolated scopes and database reopen"]
-        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
-            expected_markers += [b"P011 NOISE transcript PASS",
-                                 b"P011 CERT strict rejection PASS 4/4",
-                                 b"P011 SIGNAL historical sessions and tamper rejection PASS",
-                                 b"P011 PASS offline protocol vectors"]
-        if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
-            expected_markers += [b"P11 IDENTITIES PASS",
-                                 b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
-                                 b"P11 TAMPER STATE UNCHANGED PASS 10/10",
-                                 b"P11 OUT OF ORDER PASS 10/10",
-                                 b"P11 DUPLICATE PASS",
-                                 b"P11 PASS fresh Signal message exchange",
-                                 b"P12 SQLITE genuine session records reopen PASS",
-                                 b"P12 POST REOPEN BIDIRECTIONAL PASS 2/2"]
-        lines = result.stdout.splitlines()
-        if any(lines.count(marker) != 1 for marker in expected_markers):
-            raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
-    print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
+    if resume:
+        checks = [f"test -d {q(d)}", f"test ! -L {q(d)}", f"test -d {q(tmp)}", f"test ! -L {q(tmp)}",
+                  f"test -f {q(b)}", f"test ! -L {q(b)}"]
+        for name in ("p12-restart.sqlite", "p12-consumed.bin"):
+            f = tmp + "/" + name
+            checks += [f"test -f {q(f)}", f"test ! -L {q(f)}"]
+        for suffix in ("-wal", "-shm", "-journal"):
+            checks += [f"test ! -L {q(tmp + '/p12-restart.sqlite' + suffix)}"]
+        remote(" && ".join(checks), timeout=15, check=True)
+        copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
+        if hashlib.sha256(copy).hexdigest() != sha:
+            raise RuntimeError("retained probe does not match verified CI executable")
+        del copy
+        print("Resuming previously observed SIGKILL fixture; no new preparation or database replacement", flush=True)
+    else:
+        remote(f"umask 077; mkdir {q(d)}", timeout=15, check=True)
+        created = True
+        print("Transferring verified executable to iPad", flush=True)
+        remote(f"umask 077; cat > {q(b)} && chmod 0555 {q(b)} && mkdir {q(tmp)} && chown mobile {q(tmp)} && chmod 0700 {q(tmp)} && chmod 0711 {q(d)}",
+               input=binary, timeout=180, check=True)
+        print("Verifying transferred bytes", flush=True)
+        copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
+        assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
+        command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
+        print("Executing as mobile, no real account or messages", flush=True)
+        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash") else 120,
+                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        sys.stdout.buffer.write(result.stdout)
+        sys.stdout.flush()
+        finished = True
+        print(f"device_exit={result.returncode}", flush=True)
+        if result.returncode:
+            raise SystemExit(result.returncode if result.returncode > 0 else 1)
+        if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+            expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
+                                b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
+                                b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
+            if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+                expected_markers += [b"P010 DB02 scope isolation PASS",
+                                     b"P010 DB04 identity and opaque session reopen PASS",
+                                     b"P010 PASS isolated scopes and database reopen"]
+            if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+                expected_markers += [b"P011 NOISE transcript PASS",
+                                     b"P011 CERT strict rejection PASS 4/4",
+                                     b"P011 SIGNAL historical sessions and tamper rejection PASS",
+                                     b"P011 PASS offline protocol vectors"]
+            if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+                expected_markers += [b"P11 IDENTITIES PASS",
+                                     b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
+                                     b"P11 TAMPER STATE UNCHANGED PASS 10/10",
+                                     b"P11 OUT OF ORDER PASS 10/10",
+                                     b"P11 DUPLICATE PASS",
+                                     b"P11 PASS fresh Signal message exchange",
+                                     b"P12 SQLITE genuine session records reopen PASS",
+                                     b"P12 POST REOPEN BIDIRECTIONAL PASS 2/2"]
+            lines = result.stdout.splitlines()
+            if any(lines.count(marker) != 1 for marker in expected_markers):
+                raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
+        print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
     if a.mode == "p15-crash":
         finished = False
-        pids = []
-        values = {}
+        pids = [resume[1].encode()] if resume else []
+        values = {"LAST WIRE COUNTER": int(resume[2]), "LEASE CEILING": int(resume[3])} if resume else {}
         metric_rows = {}
         dbfiles = [tmp + "/p12-restart.sqlite" + suffix for suffix in ("", "-wal", "-shm", "-journal")]
         files = dbfiles + [tmp + "/p12-consumed.bin"]
         def disk_snapshot(label):
             total = 0
-            for f in files:
-                result = remote(f"if test -f {q(f)}; then wc -c < {q(f)}; else echo 0; fi",
-                                timeout=15, check=True, capture_output=True)
-                total += int(result.stdout.strip())
-            print(f"P16 DISK {label} logical_bytes={total}", flush=True)
-        for phase, expected_exit, required in [
+            try:
+                for f in files:
+                    result = remote(f"if test -f {q(f)}; then LC_ALL=C ls -ln {q(f)}; else echo MISSING; fi",
+                                    timeout=15, check=True, capture_output=True)
+                    line = result.stdout.strip()
+                    if line == b"MISSING":
+                        continue
+                    fields = line.split()
+                    if len(fields) < 6 or not fields[0].startswith(b"-") or not fields[4].isdigit():
+                        raise ValueError("unrecognized ls metadata")
+                    total += int(fields[4])
+                print(f"P16 DISK {label} logical_bytes={total}", flush=True)
+            except (subprocess.SubprocessError, OSError, ValueError):
+                print(f"P16 DISK {label} unavailable; continuing qualification", flush=True)
+        if resume:
+            disk_snapshot("retained-crash")
+        phases = [
             ("crash", 137, [b"P15 DURABLE RECEIVER PASS 5/5", b"P15 SIGKILL BEGIN"]),
             ("crash-recover", 0, [b"P12 RESTART IDENTITIES AND SESSIONS PASS",
                                  b"P12 RESTART DUPLICATE PASS", b"P15 COUNTER GAP PASS",
                                  b"P12 RESTART BIDIRECTIONAL PASS 2/2",
                                  b"P12 RESTART RECOVER PASS", b"P15 RECOVERY PASS"]),
-        ]:
+        ]
+        for phase, expected_exit, required in phases[1:] if resume else phases:
             print(f"P15 isolated phase: {phase}", flush=True)
             command = (f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P13_RX && umask 077 && "
                        f"HOME={q(tmp)} TMPDIR={q(tmp)} ZAPFAST_P12_RESTART={phase} {q(b)}; "
@@ -339,7 +375,7 @@ try:
             raise RuntimeError("expected separate process IDs")
         if not (values["LAST WIRE COUNTER"] < values["LEASE CEILING"] == values["RESUMED COUNTER"]):
             raise RuntimeError("counter lease boundary mismatch")
-        print("PASS: P1.5 SIGKILL and durable lease recovery", flush=True)
+        print("PASS: P1.5 SIGKILL and durable lease recovery" + (" (crash evidence from prior operator transcript)" if resume else ""), flush=True)
         required_metrics = {("crash", 0), ("crash", 1), ("crash", 2),
                             ("crash-recover", 0), ("crash-recover", 3)}
         if required_metrics.issubset(metric_rows) and all(metric_rows[k][0] > 0 for k in required_metrics):
@@ -349,7 +385,10 @@ try:
             print("PASS: P1.6 offline resource samples collected", flush=True)
         else:
             print("P16 resource sampling incomplete; crash result remains independent", flush=True)
-        remote("rm -f " + " ".join(q(f) for f in files), timeout=15, check=True)
+        if resume:
+            print(f"Recovered synthetic fixture retained for audit: {d}; do not rerun recovery on advanced state.", flush=True)
+        else:
+            remote("rm -f " + " ".join(q(f) for f in files), timeout=15, check=True)
         finished = True
     if a.mode == "p12-restart":
         finished = False
