@@ -941,7 +941,9 @@ jobs:
               if std::io::stdin().read_line(&mut input).is_err() { return 62 }
               let input = input.trim();
               if input.len() != 12 || !input.bytes().all(|b| b.is_ascii_hexdigit()) { return 62 }
+              let reconnect = std::env::var("ZAPFAST_P13_RX").as_deref() == Ok("reconnect");
               let expected = format!("ZFL-{input}");
+              let after = format!("{expected}-B");
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                   .enable_all().max_blocking_threads(4).build() else { return 63 };
               runtime.block_on(async {
@@ -958,7 +960,8 @@ jobs:
                   let (auth_tx, auth_rx) = async_channel::bounded::<bool>(4);
                   let aq = auth_tx.clone();
                   let al = auth_tx.clone();
-                  let (match_tx, match_rx) = async_channel::bounded::<()>(1);
+                  let (match_tx, match_rx) = async_channel::bounded::<u8>(4);
+                  let (disconnect_tx, disconnect_rx) = async_channel::bounded::<()>(2);
                   let builder = Bot::builder()
                       .with_backend(store)
                       .with_runtime(crate::TokioRuntime)
@@ -985,7 +988,12 @@ jobs:
                           let own = !ctx.info.source.is_group
                               && legacy_own_chat(&ctx.client, &ctx.info.source.chat);
                           let from_me = ctx.info.source.is_from_me;
-                          let exact = ctx.message.text_content() == Some(expected.as_str());
+                          let phase = match ctx.message.text_content() {
+                              Some(text) if text == expected => 1,
+                              Some(text) if reconnect && text == after => 2,
+                              _ => 0,
+                          };
+                          let exact = phase != 0;
                           async move {
                               c[0].fetch_add(1, Ordering::Relaxed);
                               if own { c[1].fetch_add(1, Ordering::Relaxed); }
@@ -993,14 +1001,16 @@ jobs:
                               if exact { c[3].fetch_add(1, Ordering::Relaxed); }
                               if own && from_me && exact {
                                   c[4].fetch_add(1, Ordering::Relaxed);
-                                  let _ = tx.try_send(());
+                                  let _ = tx.try_send(phase);
                               } else if own { c[5].fetch_add(1, Ordering::Relaxed); }
                           }
                       })
-                      .on_event_for(&[EventKind::EncDecryptFailed, EventKind::DecryptedPayload], move |event, client| {
+                      .on_event_for(&[EventKind::EncDecryptFailed, EventKind::DecryptedPayload, EventKind::Disconnected], move |event, client| {
                           let c = ce.clone();
+                          let dt = disconnect_tx.clone();
                           async move {
                               match event.as_ref() {
+                                  Event::Disconnected(_) => { let _ = dt.try_send(()); }
                                   Event::EncDecryptFailed(f) => {
                                       c[6].fetch_add(1, Ordering::Relaxed);
                                       if legacy_own_chat(&client, &f.info.source.chat) { c[7].fetch_add(1, Ordering::Relaxed); }
@@ -1019,17 +1029,66 @@ jobs:
                   let client = bot.client();
                   client.set_auto_reconnect(false);
                   let lease = client.acquire_decrypted_payload_forwarding();
+                  let fail_lease = client.acquire_enc_decrypt_failed_forwarding();
                   eprintln!("P13 RX CONNECTING");
                   let handle = bot.spawn();
                   let connected = matches!(tokio::time::timeout(Duration::from_secs(90), auth_rx.recv()).await, Ok(Ok(true)));
                   let matched = if connected {
                       eprintln!("P13 RX AUTHENTICATED");
                       eprintln!("P13 RX READY");
-                      matches!(tokio::time::timeout(Duration::from_secs(150), match_rx.recv()).await, Ok(Ok(())))
+                      let first = matches!(tokio::time::timeout(Duration::from_secs(150), match_rx.recv()).await, Ok(Ok(1)));
+                      if first && reconnect {
+                          eprintln!("P14 BEFORE PASS");
+                          // Directly close the actual current transport. Do not
+                          // call reconnect(), resume(), connect() or restart the bot.
+                          // Enable retries only for this bounded fault window.
+                          let old = client.transport.lock().await.clone();
+                          let restored = if let Some(old) = old {
+                              while auth_rx.try_recv().is_ok() {}
+                              while disconnect_rx.try_recv().is_ok() {}
+                              let start = std::time::Instant::now();
+                              client.set_auto_reconnect(true);
+                              eprintln!("P14 TRANSPORT CUT BEGIN");
+                              let closed = tokio::time::timeout(Duration::from_secs(10), old.disconnect()).await.is_ok();
+                              let disconnected = closed && matches!(
+                                  tokio::time::timeout(Duration::from_secs(30), disconnect_rx.recv()).await, Ok(Ok(())));
+                              if disconnected { eprintln!("P14 DISCONNECTED PASS"); }
+                              let auth = disconnected && matches!(
+                                  tokio::time::timeout(Duration::from_secs(90), auth_rx.recv()).await, Ok(Ok(true)));
+                              let new = client.transport.lock().await.clone();
+                              let changed = new.as_ref().is_some_and(|new| !Arc::ptr_eq(&old, new));
+                              client.set_auto_reconnect(false);
+                              if auth && changed {
+                                  eprintln!("P14 NEW TRANSPORT PASS");
+                                  eprintln!("P14 RECONNECT MS {}", start.elapsed().as_millis());
+                                  eprintln!("P14 REAUTHENTICATED PASS");
+                                  true
+                              } else { false }
+                          } else { false };
+                          if restored {
+                              eprintln!("P14 AFTER READY");
+                              let second = tokio::time::timeout(Duration::from_secs(150), async {
+                                  loop {
+                                      match match_rx.recv().await {
+                                          Ok(2) => break true,
+                                          Ok(_) => continue,
+                                          Err(_) => break false,
+                                      }
+                                  }
+                              }).await.unwrap_or(false);
+                              if second { eprintln!("P14 AFTER PASS"); }
+                              second
+                          } else {
+                              eprintln!("P14 RECONNECT FAIL");
+                              false
+                          }
+                      } else { first }
                   } else {
                       eprintln!("P13 RX AUTH FAIL");
                       false
                   };
+                  client.set_auto_reconnect(false);
+                  drop(fail_lease);
                   drop(lease);
                   drop(client);
                   let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
@@ -1040,7 +1099,11 @@ jobs:
                   if !clean { eprintln!("P13 RX SHUTDOWN FAIL"); return 66 }
                   eprintln!("P13 RX SHUTDOWN PASS");
                   if !connected { return 67 }
-                  if matched { eprintln!("P13 RX PASS"); 0 }
+                  if matched {
+                      if reconnect { eprintln!("P14 PASS"); }
+                      else { eprintln!("P13 RX PASS"); }
+                      0
+                  }
                   else { eprintln!("P13 RX MATCH NOT OBSERVED"); 68 }
               })
           }
