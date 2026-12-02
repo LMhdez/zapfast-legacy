@@ -277,7 +277,7 @@ const HISTORY_COMPRESSED_MAX:usize=256*1024;
 const HISTORY_INFLATED_MAX:u64=2*1024*1024;
 const HISTORY_DIALOG_MAX:usize=64;
 const HISTORY_CONVERSATION_MAX:usize=256*1024;
-#[derive(Debug,PartialEq,Eq)]
+#[derive(Clone,Debug,PartialEq,Eq)]
 struct HistoryDialog {
     dialog:String,
     name:Option<String>,
@@ -310,6 +310,11 @@ fn history_metadata(compressed:&[u8])->Result<Vec<HistoryDialog>, &'static str> 
 }
 fn history_metadata_with_aliases<F>(compressed:&[u8],verified:&F)->Result<Vec<HistoryDialog>, &'static str>
 where F:Fn(&crate::Jid)->Option<String> {
+    Ok(history_chunk(compressed,verified)?.into_iter().filter_map(|(_,_,row)|row).collect())
+}
+type HistoryChunk=Vec<(String,Option<bool>,Option<HistoryDialog>)>;
+fn history_chunk<F>(compressed:&[u8],verified:&F)->Result<HistoryChunk,&'static str>
+where F:Fn(&crate::Jid)->Option<String> {
     if compressed.is_empty() || compressed.len()>HISTORY_COMPRESSED_MAX {return Err("compressed budget");}
     let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,HISTORY_INFLATED_MAX);
     // Retain a small tombstone for a locked/unknown-lock route as well.
@@ -330,7 +335,7 @@ where F:Fn(&crate::Jid)->Option<String> {
     }
     // next_conversation_bytes reached clean EOF; no need to decode remainder,
     // which contains other personal records that this adapter does not use.
-    Ok(out.into_iter().filter_map(|(_,_,row)|row).collect())
+    Ok(out)
 }
 pub(crate) fn offline_history_metadata_contract()->bool {
     use std::io::Write as _;
@@ -397,6 +402,88 @@ pub(crate) fn offline_history_metadata_contract()->bool {
     history_metadata(&blob).is_err() &&
         history_metadata(&[1,2,3]).is_err() &&
         history_metadata(&vec![0;HISTORY_COMPRESSED_MAX+1]).is_err()
+}
+// Bounded transaction for one explicitly identified history transfer.
+// No progress=100 or transport EOF alone implies authoritative account state.
+// Callers must separately establish transfer identity and completion.
+// A rejected chunk poisons the transaction rather than publishing a prefix.
+const HISTORY_CHUNK_MAX:usize=16;
+#[derive(Default)]
+struct HistoryStage {
+    chunks:usize,
+    failed:bool,
+    rows:HistoryChunk,
+}
+impl HistoryStage {
+    fn ingest<F>(&mut self,compressed:&[u8],verified:&F)->Result<(),&'static str>
+    where F:Fn(&crate::Jid)->Option<String> {
+        if self.failed {return Err("stage failed");}
+        let result=self.merge(compressed,verified);
+        if result.is_err(){self.rows.clear();self.failed=true;}
+        result
+    }
+    fn merge<F>(&mut self,compressed:&[u8],verified:&F)->Result<(),&'static str>
+    where F:Fn(&crate::Jid)->Option<String> {
+        if self.chunks>=HISTORY_CHUNK_MAX{return Err("chunk budget");}
+        let incoming=history_chunk(compressed,verified)?;
+        let mut next=self.rows.clone();
+        for (route,lock,row) in incoming {
+            if let Some(old)=next.iter_mut().find(|(id,_,_)|id==&route) {
+                // A locked or unknown observation dominates the whole
+                // transfer regardless of order. No implicit unlock.
+                if old.1!=Some(false)||lock!=Some(false){
+                    old.1=if old.1==Some(true)||lock==Some(true){Some(true)}else{None};
+                    old.2=None;
+                }else if old.2!=row {
+                    return Err("cross-chunk conflict");
+                }
+            }else{
+                if next.len()>=HISTORY_DIALOG_MAX{return Err("stage dialog budget");}
+                next.push((route,lock,row));
+            }
+        }
+        self.rows=next;self.chunks+=1;Ok(())
+    }
+    fn finish(self,complete:bool)->Option<Vec<HistoryDialog>> {
+        if self.failed||!complete||self.chunks==0{return None;}
+        Some(self.rows.into_iter().filter_map(|(_,_,row)|row).collect())
+    }
+}
+pub(crate) fn offline_history_stage_contract()->bool {
+    use std::io::Write as _;
+    use waproto::whatsapp::{Conversation,HistorySync};
+    fn chunk(id:&str,lock:Option<bool>,name:&str)->Option<Vec<u8>> {
+        let mut c=Conversation::default();c.id=id.into();c.locked=lock;c.display_name=Some(name.into());
+        let mut h=HistorySync::default();h.conversations=vec![c];
+        let mut enc=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+        enc.write_all(&h.encode_to_vec()).ok()?;enc.finish().ok()
+    }
+    let id="15550000001@s.whatsapp.net";
+    let other="15550000002@s.whatsapp.net";
+    let Some(a)=chunk(id,Some(false),"A")else{return false;};
+    let Some(locked)=chunk(id,Some(true),"A")else{return false;};
+    let Some(unknown)=chunk(id,None,"A")else{return false;};
+    let Some(b)=chunk(other,Some(false),"B")else{return false;};
+    let Some(conflict)=chunk(id,Some(false),"Different")else{return false;};
+    let no_alias=|_:&crate::Jid|None;
+    for denied in [&locked,&unknown] {
+        for sequence in [[&a,denied,&b],[denied,&a,&b]]{
+            let mut s=HistoryStage::default();
+            for bytes in sequence {if s.ingest(bytes,&no_alias).is_err(){return false;}}
+            if s.finish(true).is_none_or(|rows|rows.len()!=1||rows[0].dialog!=other){return false;}
+        }
+    }
+    let mut s=HistoryStage::default();
+    if s.ingest(&a,&no_alias).is_err()||s.ingest(&a,&no_alias).is_err()||
+        s.finish(true).is_none_or(|r|r.len()!=1){return false;}
+    let mut s=HistoryStage::default();
+    if s.ingest(&a,&no_alias).is_err()||s.finish(false).is_some(){return false;}
+    let mut s=HistoryStage::default();
+    if s.ingest(&a,&no_alias).is_err()||s.ingest(&conflict,&no_alias).is_ok()||
+        s.ingest(&b,&no_alias).is_ok()||s.finish(true).is_some(){return false;}
+    let mut s=HistoryStage::default();
+    for _ in 0..HISTORY_CHUNK_MAX {if s.ingest(&a,&no_alias).is_err(){return false;}}
+    s.ingest(&b,&no_alias).is_err()&&s.finish(true).is_none()
 }
 // Versioned history-to-UIKit boundary. Deliberately names only: timer
 // observations are not authoritative, and no content or lock metadata crosses
