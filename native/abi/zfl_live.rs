@@ -54,18 +54,19 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
 // Pure offline acceptance with synthetic payloads, no network or disk.
 // Use real generated protobuf types, including forbidden view-once fields.
 pub(crate) fn offline_media_contract() -> bool {
-    use waproto::whatsapp::{Message,message::{ImageMessage,AudioMessage}};
+    use waproto::whatsapp::Message;
     let mut m=Message::default();
-    m.image_message=waproto::protobuf::MessageField::some(ImageMessage {
-        jpeg_thumbnail:Some(vec![0xff,0xd8,0xff,0].into()),
-        ..Default::default()
-    });
+    m.image_message.modify(|image|image.jpeg_thumbnail=Some(vec![0xff,0xd8,0xff,0].into()));
     let Some(v)=inline_media(&m)else{return false;};
     if v["type"]!="photo"||v["thumb"]!=STANDARD.encode([0xff,0xd8,0xff,0]) {return false;}
     m.image_message.modify(|image|image.view_once=Some(true));
     if inline_media(&m).is_some(){return false;}
     m=Message::default();
-    m.audio_message=waproto::protobuf::MessageField::some(AudioMessage {seconds:Some(12),ptt:Some(true),waveform:Some(vec![0,20,80,40].into()),..Default::default()});
+    m.audio_message.modify(|audio| {
+        audio.seconds=Some(12);
+        audio.ptt=Some(true);
+        audio.waveform=Some(vec![0,20,80,40].into());
+    });
     let Some(v)=inline_media(&m)else{return false;};
     v["type"]=="voice"&&v["duration"]==12&&v["waveform"]==STANDARD.encode([0,20,80,40])
         &&thumbnail(Some(&vec![0xff;MAX_THUMB+1])).is_none()
