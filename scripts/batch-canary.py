@@ -16,18 +16,21 @@ import tarfile
 import zipfile
 
 REPO="LMhdez/zapfast-legacy"
-HEAD="47bfd0bad3cb50c69aa55b4507fb4e8a54ee27cd"
-RUN=46922049516
+RUNS={46922049516:"47bfd0bad3cb50c69aa55b4507fb4e8a54ee27cd",
+      46922955147:"fbac357b9f5421de1731e02fe4bf7786b09af427"}
 DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
 LIMIT=128*1024*1024
 APPS=(("ZapFastLab","com.lmhdez.zapfast-legacy.lab","UI-SHA256SUMS"),
       ("ZapFastPreview","com.lmhdez.zapfast-legacy.preview","PREVIEW-SHA256SUMS"))
 p=argparse.ArgumentParser()
+p.add_argument("--run",type=int,choices=tuple(RUNS),default=46922955147)
 g=p.add_mutually_exclusive_group()
 g.add_argument("--install",action="store_true")
-g.add_argument("--report",action="store_true",help="read the offline Lab aggregate report only")
+g.add_argument("--report",action="store_true",help="read only aggregate Lab and Preview reports")
 p.add_argument("ssh_args",nargs=argparse.REMAINDER)
 a=p.parse_args()
+RUN=a.run
+HEAD=RUNS[RUN]
 ssh=a.ssh_args[1:] if a.ssh_args and a.ssh_args[0]=="--" else a.ssh_args
 if bool(ssh)!=bool(a.install or a.report): p.error("provide SSH options after -- only for install/report")
 
@@ -56,20 +59,39 @@ def plists(command):
 
 if a.report:
     target()
-    roots=[]
+    roots={bid:[] for _,bid,_ in APPS}
     for name,d in plists("cd / && tar -cf - private/var/mobile/Containers/Data/Application/*/.com.apple.mobile_container_manager.metadata.plist"):
-        if d.get("MCMMetadataIdentifier")==APPS[0][1]:
+        bid=d.get("MCMMetadataIdentifier")
+        if bid in roots:
             require(re.fullmatch(r"private/var/mobile/Containers/Data/Application/[0-9A-Fa-f-]+/\.com\.apple\.mobile_container_manager\.metadata\.plist",name),"unexpected data path")
-            roots.append("/"+name.rsplit("/",1)[0])
-    require(len(roots)==1,"lab data container not uniquely identified")
-    path=roots[0]+"/Documents/zfl-offline-report.plist"
-    report=plistlib.loads(read_remote(f"test -f {q(path)} && test ! -L {q(path)} && cat {q(path)}",20))
+            roots[bid].append("/"+name.rsplit("/",1)[0])
+    def report_for(bid,filename):
+        require(len(roots[bid])==1,"data container not uniquely identified")
+        path=roots[bid][0]+"/Documents/"+filename
+        # The report consists only of numeric counters and fixed status strings.
+        raw=read_remote(f"test -f {q(path)} && test ! -L {q(path)} && cat {q(path)}",20)
+        require(len(raw)<=32768,"oversized diagnostic report")
+        return plistlib.loads(raw)
+    report=report_for(APPS[0][1],"zfl-offline-report.plist")
     keys=("result","failure","abi_version","startup_rss_bytes","engine_ready_rss_bytes","final_rss_bytes",
           "engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")
+    print("=== OFFLINE LAB ===")
     print(json.dumps({k:report[k] for k in keys if k in report},indent=2))
-    require(report.get("result")=="PASS" and report.get("abi_version")==1 and all(report.get(k) is True for k in
-            ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")),"lab qualification not complete")
-    print("PASS: offline UIKit/engine diagnostics; visual and live acceptance separate.")
+    ok=report.get("result")=="PASS" and report.get("abi_version")==1 and all(report.get(k) is True for k in
+            ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip"))
+    if RUN==46922955147:
+        print("=== PREVIEW AGGREGATE (current application launch) ===")
+        try:
+            preview=report_for(APPS[1][1],"zfl-preview-report.plist")
+        except subprocess.CalledProcessError:
+            print("Preview report not available; launch Preview first.")
+            preview={}
+        keys=("presentation_contract","connected","submitted","inbound_text","inbound_media","server_ack",
+              "server_nack","receipt_events","clean_shutdown","uncertain_send","errors")
+        print(json.dumps({k:preview[k] for k in keys if k in preview and type(preview[k]) in (int,bool)},indent=2))
+        ok=ok and preview.get("presentation_contract") is True
+    require(ok,"offline Lab or local presentation qualification not complete")
+    print("PASS: offline UIKit/engine diagnostics and requested local presentation contract; visual and live acceptance separate.")
     raise SystemExit(0)
 
 run=get(f"actions/runs/{RUN}")
