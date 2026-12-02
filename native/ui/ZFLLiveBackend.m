@@ -428,6 +428,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         text=description;
     }
     ZFLLiveMessage *m=[self find:key];
+    if(m&&m.isOutgoing!=outgoing)return nil;
     if(!m){
         NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
         NSDate *date=stamp&&stamp.doubleValue>0&&stamp.doubleValue<4102444800.0?
@@ -439,7 +440,6 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
-    if(m.isOutgoing!=outgoing)return nil;
     NSString *early=[self takeStatus:key];
     if(m.isOutgoing&&early)m.delivery=MergeDelivery(m.delivery,early);
     if(submitted&&m.isOutgoing){
@@ -488,6 +488,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self rememberStatus:@"Delivered" key:stale];
     [self pruneEarlyAt:[NSProcessInfo processInfo].systemUptime+3601];
     ok=ok&&_early[stale]==nil;
+    for(NSUInteger i=0;i<80;i++)
+        [self rememberStatus:@"Delivered" key:MessageKey(a,[NSString stringWithFormat:@"cap-%lu",(unsigned long)i])];
+    ok=ok&&_early.count==64&&_early[MessageKey(a,@"cap-79")]!=nil;
     __block NSUInteger ac=0,bc=0,dc=0;
     [self fetchMessagesForDialogIdentifier:a completion:^(NSArray<NGMessage *> *rows){ac=rows.count;}];
     [self fetchMessagesForDialogIdentifier:b completion:^(NSArray<NGMessage *> *rows){bc=rows.count;}];
@@ -515,8 +518,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if(completion)completion(m);
         [self changed];
     }else if([kind isEqual:@"ack"]){
-        [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
-        [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
+        if(SelfEventKey(event)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
+            [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
+            [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
+        }
     }else if([kind isEqual:@"local_ack"]){
         if([event[@"accepted"] isKindOfClass:[NSNumber class]]){
             [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
