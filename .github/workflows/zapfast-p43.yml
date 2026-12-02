@@ -80,7 +80,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 501556e24aa5295a681db009bd4d66f37f73cf01
+          ref: d2ee5744e9ac203de2f12eb58bfc73266dccfd33
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1215,6 +1215,8 @@ jobs:
               eprintln!("P50 HISTORY METADATA CONTRACT PASS");
               if !crate::zfl_live::offline_history_stage_contract() { eprintln!("P54 HISTORY STAGE CONTRACT FAIL"); return 87; }
               eprintln!("P54 HISTORY STAGE CONTRACT PASS");
+              if !crate::zfl_live::offline_history_transfer_contract() { eprintln!("P55 HISTORY TRANSFER CONTRACT FAIL"); return 88; }
+              eprintln!("P55 HISTORY TRANSFER CONTRACT PASS");
               eprintln!("P07 01 HKDF begin");
               let salt: Vec<u8> = (0..13).collect();
               let info: Vec<u8> = (0xf0..=0xf9).collect();
