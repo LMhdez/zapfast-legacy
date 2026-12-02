@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 860706514cc6d9b643990abe3ec3f8cefe3b1048
+          ref: 71829f4ac5057b2f1f04a93a14b45448a7ff5d26
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1903,7 +1903,22 @@ jobs:
           )
           LDID="$(find "$THEOS/toolchain" -type f -name ldid -print -quit)"
           test -x "$LDID"
-          "$LDID" -S -Hsha1 "$bin"
+          # Minimal experimental ad-hoc entitlement for the Preview's own
+          # Keychain group. No Apple team identity, wildcard or platform access.
+          python3 - <<'PY'
+          import pathlib,plistlib
+          p=pathlib.Path("../out/preview-requested-entitlements.plist")
+          p.write_bytes(plistlib.dumps({"keychain-access-groups":["com.lmhdez.zapfast-legacy.preview"]}))
+          PY
+          "$LDID" -S../out/preview-requested-entitlements.plist -Hsha1 "$bin"
+          "$LDID" -e "$bin" > ../out/preview-signed-entitlements.plist
+          python3 - <<'PY'
+          import pathlib,plistlib
+          p=pathlib.Path("../out")
+          expected={"keychain-access-groups":["com.lmhdez.zapfast-legacy.preview"]}
+          assert plistlib.loads((p/"preview-requested-entitlements.plist").read_bytes())==expected
+          assert plistlib.loads((p/"preview-signed-entitlements.plist").read_bytes())==expected
+          PY
           llvm-nm --undefined-only "$bin" > ../out/preview-imports.txt
           llvm-objdump --macho --dylibs-used "$bin" > ../out/preview-dylibs.txt
           llvm-objdump --macho --bind "$bin" > ../out/preview-bindings.txt
