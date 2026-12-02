@@ -6,6 +6,8 @@
 #import "NGMessage.h"
 #import "NGMessageCell.h"
 #include <stdint.h>
+#include <float.h>
+#include <math.h>
 #include <unistd.h>
 #include <string.h>
 
@@ -17,6 +19,7 @@ extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
 extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_archive_page_fixture(uint8_t*,uint32_t,uint32_t*);
 
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
@@ -191,6 +194,60 @@ static BOOL RoutingContract(void) {
 @end
 @implementation ZFLLiveMessage
 @end
+
+// Offline page materialization into the actual donor model. Reverse newest
+// first page before prepending; never partially mutate the existing window.
+static NSArray *ZFLArchivePrependFixture(NSArray *current,id page,NSString *dialog) {
+    if(![dialog isEqual:DialogID]||![page isKindOfClass:[NSArray class]]||
+        [page count]>32||current.count+[page count]>Limit)return nil;
+    NSMutableSet *seen=[NSMutableSet set];
+    for(NGMessage *m in current)[seen addObject:m.identifier];
+    NSMutableArray *older=[NSMutableArray array];
+    NSTimeInterval previous=DBL_MAX;
+    for(id row in page){
+        if(![row isKindOfClass:[NSDictionary class]]||[row count]!=4)return nil;
+        NSString *identifier=row[@"id"],*text=row[@"text"];
+        NSNumber *timestamp=row[@"timestamp"],*outgoing=row[@"outgoing"];
+        if(![identifier isKindOfClass:[NSString class]]||!identifier.length||identifier.length>256||
+            [seen containsObject:identifier]||![text isKindOfClass:[NSString class]]||
+            [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096||
+            ![timestamp isKindOfClass:[NSNumber class]]||
+            CFGetTypeID((__bridge CFTypeRef)timestamp)==CFBooleanGetTypeID()||
+            ![outgoing isKindOfClass:[NSNumber class]]||
+            CFGetTypeID((__bridge CFTypeRef)outgoing)!=CFBooleanGetTypeID())return nil;
+        double t=timestamp.doubleValue;
+        if(!isfinite(t)||t<1||t>4102444800||floor(t)!=t||t>previous)return nil;
+        previous=t;
+        NSDate *date=[NSDate dateWithTimeIntervalSince1970:t];
+        ZFLLiveMessage *m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:dialog
+            text:text date:date outgoing:outgoing.boolValue];
+        m.routeKey=MessageKey(dialog,identifier);
+        [seen addObject:identifier];[older addObject:m];
+    }
+    if(older.count&&current.count&&
+        [[(NGMessage*)older.firstObject date] compare:[(NGMessage*)current.firstObject date]]==NSOrderedDescending)return nil;
+    NSMutableArray *next=[NSMutableArray arrayWithArray:[[older reverseObjectEnumerator] allObjects]];
+    [next addObjectsFromArray:current];return [next copy];
+}
+static BOOL ZFLArchivePageUIContract(void) {
+    uint8_t sentinel=0x5a;uint32_t n=0,written=0;
+    if(zfl_archive_page_fixture(&sentinel,1,&n)!=2||sentinel!=0x5a||n<=1||n>32768)return NO;
+    NSMutableData *data=[NSMutableData dataWithLength:n];
+    if(zfl_archive_page_fixture(data.mutableBytes,n,&written)!=0||written!=n)return NO;
+    id e=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if(![e isKindOfClass:[NSDictionary class]]||[e count]!=4||
+        ![e[@"kind"] isEqual:@"archive_fixture"]||![e[@"schema"] isEqual:@1]||
+        ![e[@"dialog"] isEqual:DialogID])return NO;
+    NSArray *pages=e[@"pages"];
+    if(![pages isKindOfClass:[NSArray class]]||pages.count!=2)return NO;
+    NSArray *first=ZFLArchivePrependFixture(@[],pages[0],DialogID);
+    if(first.count!=3||![[first.firstObject identifier] isEqual:@"archive-3"])return NO;
+    NSArray *all=ZFLArchivePrependFixture(first,pages[1],DialogID);
+    if(all.count!=5||![[all.firstObject identifier] isEqual:@"archive-1"]||
+        ![[all.lastObject identifier] isEqual:@"archive-5"]||all[2]!=first[0])return NO;
+    return ZFLArchivePrependFixture(all,pages[1],DialogID)==nil&&
+        ZFLArchivePrependFixture(first,pages[1],@"other")==nil;
+}
 
 // No full attachment fetch or persistent decoded cache. Bound compressed
 // bytes, decoded dimensions, cached bytes and displayed waveform samples.
@@ -378,7 +435,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _historyNames=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
-        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
             @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
