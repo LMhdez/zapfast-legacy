@@ -36,8 +36,8 @@ Apply pragmatic TDD per [ADR-0002](adr/0002-pragmatic-test-driven-development.md
 
 | ID | Proposed task | Required evidence |
 |---|---|---|
-| P1.1 | Offline synthetic message exchange using pinned upstream protocol APIs | Two isolated identities; fresh session establishment, encryption/decryption, tamper rejection and no plaintext or secret logging |
-| P1.2 | Durable session and message storage | Serialize genuine session state; reopen in a separate process, verify next-message decrypt and counter handling; transactional schema and idempotent message IDs |
+| P1.1 (PASS) | Offline synthetic message exchange using pinned upstream protocol APIs | Two isolated identities; fresh session establishment, encryption/decryption, tamper rejection and no plaintext or secret logging |
+| P1.2 (partial PASS) | Durable session and message storage | Serialize genuine session state; reopen in a separate process, verify next-message decrypt and counter handling; transactional schema and idempotent message IDs |
 | P1.3 | Controlled live exchange | Explicitly authorized account and peer; send one unique synthetic message each way; verify receive content locally and correlate server/delivery/read acknowledgements separately; no auto replies or history import |
 | P1.4 | Connectivity recovery | Controlled link interruption of test client only, bounded backoff, reauthentication without new pairing; subsequent unique messages succeed |
 | P1.5 | Crash/restart | Fault injection only in isolated fixture/process; distinguish graceful shutdown from abrupt death; verify pending records and counters, no silent duplicate sends or lost accepted inbound messages |
@@ -57,8 +57,12 @@ Every physical executable candidate: immutable source/lock references, successfu
 
 ## Next action
 
-Implement P1.1 and P1.2 as isolated upstream-based canaries with the existing qualified ARMv7 build chain. Record exact inputs, expected outputs, tests and provenance. P1.3 remains conditional on authorization and passing offline prerequisites.
+Complete P1.2 with synthetic identity and genuine Signal session restoration in a separate process, followed by message exchange. P1.3 remains conditional on authorization and passing offline prerequisites.
 
 ## P1 candidate — 2026-12-02
 
 Implemented offline candidate, not yet qualified. Workflow commit 1966a90ce64d23bbef607e9859f7a96b196f217f, [CI 46840391304](https://github.com/LMhdez/zapfast-legacy/actions/runs/46840391304), runner commit 9b0c9548989edf40862bc987230071da7a4ed21e. Reuses selected MIT upstream session_divergence contracts at the pinned Oxidezap revision: independently generated identities, fresh prekey session and 20 bidirectional messages, 10 MAC failures with byte-identical receiver state, 10 out-of-order deliveries, and duplicate-message classification (not log-level behavior). In-memory test peer trust is fixture-only. The synchronous fixture driver rejects unexpected suspension. P1.2 initial test serializes genuine session records using the upstream store codec, writes distinct SQLite scopes, closes/reopens database, reloads records with a new incarnation, then exchanges two additional messages. Synthetic identities remain in memory; this is not fresh-process storage acceptance, production adapter identity integration, message database or crash recovery. No new dependencies, no actual account interaction. Runner mode p1 checks exact workflow commit, real successful build, archive digest, executable hash/ABI and all P0/P1 markers. CI in progress when recorded; physical result pending. Existing runner supports one-command validation from Pi; no new permanent infrastructure. P1.3 remains pending.
+
+## Physical P1.1 and initial P1.2 acceptance — 2026-12-02 08:29 WET
+
+Operator-supplied SSH transcript: CI 46840391304 success (gate 143319221692, rust-armv7 143319276399); artifact 15585345413, API archive SHA-256 dccbb827b59871835f6eb4174ab9e3c33eec8d1425d91ccc3b27dbb311d5a78d; executable 97459152 bytes, SHA-256 eee72b0521132025304e8ad0d4f369f7f99ec078ca8c6c4a5f9a39e77cc46238. Device transfer verified and executed as mobile on iPad 2/iOS 9.3.5. P11 IDENTITIES PASS; fresh session bidirectional 20/20; tamper state unchanged 10/10; out of order 10/10; duplicate classification PASS. P12 SQLITE genuine session records reopen PASS and post-reopen bidirectional 2/2. All previous offline regression markers passed; device_exit=0. P1.1 PASS for specified offline contracts; P1.2 partial PASS for serialized genuine session records in SQLite and same-process reload, not durable identity restoration or full process restart/crash acceptance. No live account interaction; no real messages, receipt semantics, message-store integration or performance measurements. P1.3 not yet authorized or tested. Next: separate-process recovery of synthetic identities and sessions; retain minimal test infrastructure.
