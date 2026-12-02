@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
+#import <Security/Security.h>
 #import "NGMessagingBackend.h"
 #import "NGDialog.h"
 #import "NGMessage.h"
@@ -21,6 +22,125 @@ static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
 static NSString *const DialogID=@"self";
 static const NSUInteger Limit=200;
+
+// Archive master key policy. The archive ID is a non-secret 32-byte
+// identifier from separately validated archive metadata. No automatic creation
+// on resume, no update/delete, no fallback to session credentials.
+typedef OSStatus (^ZFLKeyRead)(NSData *,uint8_t *);
+typedef OSStatus (^ZFLKeyAdd)(NSData *,const uint8_t *);
+typedef BOOL (^ZFLRandom)(uint8_t *,size_t);
+static void ZFLWipe(void *p,size_t n) {
+    volatile uint8_t *b=(volatile uint8_t *)p;
+    while(n--) *b++=0;
+}
+static BOOL ZFLSystemRandom(uint8_t *out,size_t n) {
+    if(!out||!n||n>32)return NO;
+    if(SecRandomCopyBytes(kSecRandomDefault,n,out)==0)return YES;
+    ZFLWipe(out,n);return NO;
+}
+static NSDictionary *ZFLArchiveKeyQuery(NSData *archiveID) {
+    if(![archiveID isKindOfClass:[NSData class]]||archiveID.length!=32)return nil;
+    const uint8_t *bytes=archiveID.bytes;
+    NSMutableString *account=[NSMutableString stringWithCapacity:64];
+    for(NSUInteger i=0;i<32;i++)[account appendFormat:@"%02x",(unsigned)bytes[i]];
+    return @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService:@"com.lmhdez.zapfast-legacy.archive.v1",
+        (__bridge id)kSecAttrAccount:account,
+        (__bridge id)kSecAttrSynchronizable:@NO};
+}
+static OSStatus ZFLArchiveKeyRead(NSData *archiveID,uint8_t *out) {
+    NSDictionary *base=ZFLArchiveKeyQuery(archiveID);
+    if(!base||!out)return errSecParam;
+    ZFLWipe(out,32);
+    NSMutableDictionary *q=[base mutableCopy];
+    q[(__bridge id)kSecReturnAttributes]=@YES;
+    q[(__bridge id)kSecReturnData]=@YES;
+    q[(__bridge id)kSecMatchLimit]=(__bridge id)kSecMatchLimitOne;
+    CFTypeRef result=NULL;
+    OSStatus status=SecItemCopyMatching((__bridge CFDictionaryRef)q,&result);
+    id item=CFBridgingRelease(result);
+    if(status!=errSecSuccess)return status;
+    if(![item isKindOfClass:[NSDictionary class]]||
+        ![item[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly])return errSecDecode;
+    NSData *value=item[(__bridge id)kSecValueData];
+    if(![value isKindOfClass:[NSData class]]||value.length!=32)return errSecDecode;
+    memcpy(out,value.bytes,32);return errSecSuccess;
+}
+static OSStatus ZFLArchiveKeyAdd(NSData *archiveID,const uint8_t *key) {
+    NSDictionary *base=ZFLArchiveKeyQuery(archiveID);
+    if(!base||!key)return errSecParam;
+    NSMutableDictionary *q=[base mutableCopy];
+    q[(__bridge id)kSecAttrAccessible]=(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
+    // Own mutable copy is scrubbed after the synchronous Security call.
+    NSMutableData *value=[NSMutableData dataWithBytes:key length:32];
+    q[(__bridge id)kSecValueData]=value;
+    OSStatus status=SecItemAdd((__bridge CFDictionaryRef)q,NULL);
+    ZFLWipe(value.mutableBytes,value.length);
+    return status;
+}
+// createNew must be a separate explicit provisioning operation after
+// validating that no archive exists. If an item already exists, reject
+// provisioning. Resume must never generate a replacement for a missing key.
+static OSStatus ZFLArchiveKeyAcquire(NSData *archiveID,BOOL createNew,
+    ZFLKeyRead read,ZFLKeyAdd add,ZFLRandom random,uint8_t *out) {
+    if(!out)return errSecParam;
+    ZFLWipe(out,32);
+    if(!ZFLArchiveKeyQuery(archiveID)||!read||!add||!random)return errSecParam;
+    OSStatus status=read(archiveID,out);
+    if(status==errSecSuccess&&!createNew)return status;
+    ZFLWipe(out,32);
+    if(status==errSecSuccess)return errSecDuplicateItem;
+    if(status!=errSecItemNotFound||!createNew)return status;
+    if(!random(out,32)){ZFLWipe(out,32);return errSecNotAvailable;}
+    status=add(archiveID,out);
+    if(status!=errSecSuccess)ZFLWipe(out,32);
+    return status;
+}
+// Adapter is deliberately not called by startup or live session.
+static __attribute__((unused)) OSStatus ZFLArchiveKeychainAcquire(NSData *archiveID,BOOL createNew,uint8_t *out) {
+    return ZFLArchiveKeyAcquire(archiveID,createNew,
+        ^OSStatus(NSData *a,uint8_t *k){return ZFLArchiveKeyRead(a,k);},
+        ^OSStatus(NSData *a,const uint8_t *k){return ZFLArchiveKeyAdd(a,k);},
+        ^BOOL(uint8_t *k,size_t n){return ZFLSystemRandom(k,n);},out);
+}
+static BOOL ZFLArchiveKeyPolicyContract(void) {
+    NSData *archiveID=[NSMutableData dataWithLength:32];
+    uint8_t key[32]={0};
+    __block OSStatus readStatus=errSecItemNotFound,addStatus=errSecSuccess;
+    __block BOOL rngOK=YES;
+    __block NSUInteger reads=0,adds=0,randoms=0;
+    ZFLKeyRead read=^OSStatus(NSData *a,uint8_t *k){
+        reads++;memset(k,0x33,32);return readStatus;
+    };
+    ZFLKeyAdd add=^OSStatus(NSData *a,const uint8_t *k){
+        adds++;return k[0]==0x55?addStatus:errSecParam;
+    };
+    ZFLRandom random=^BOOL(uint8_t *k,size_t n){
+        randoms++;memset(k,0x55,n);return rngOK;
+    };
+    BOOL ok=ZFLArchiveKeyAcquire(archiveID,NO,read,add,random,key)==errSecItemNotFound&&
+        key[0]==0&&reads==1&&adds==0&&randoms==0;
+    readStatus=errSecInteractionNotAllowed;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,YES,read,add,random,key)==errSecInteractionNotAllowed&&
+        key[0]==0&&adds==0&&randoms==0;
+    readStatus=errSecSuccess;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,NO,read,add,random,key)==errSecSuccess&&key[0]==0x33;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,YES,read,add,random,key)==errSecDuplicateItem&&
+        key[0]==0&&adds==0&&randoms==0;
+    readStatus=errSecItemNotFound;rngOK=NO;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,YES,read,add,random,key)==errSecNotAvailable&&
+        key[0]==0&&adds==0&&randoms==1;
+    rngOK=YES;addStatus=errSecDuplicateItem;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,YES,read,add,random,key)==errSecDuplicateItem&&
+        key[0]==0&&adds==1&&randoms==2;
+    addStatus=errSecSuccess;
+    ok=ok&&ZFLArchiveKeyAcquire(archiveID,YES,read,add,random,key)==errSecSuccess&&
+        key[0]==0x55&&adds==2&&randoms==3;
+    ZFLWipe(key,sizeof(key));
+    ok=ok&&ZFLArchiveKeyAcquire([NSData data],YES,read,add,random,key)==errSecParam&&key[0]==0;
+    return ok;
+}
+
 
 // Keep conversation and message identity separate; no ambiguous concatenation.
 static NSArray *MessageKey(id dialog,id identifier) {
@@ -258,7 +378,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _historyNames=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
-        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
             @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
