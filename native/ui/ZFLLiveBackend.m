@@ -63,6 +63,7 @@ static BOOL RoutingContract(void) {
 
 @interface ZFLLiveMessage : NGMessage
 @property(nonatomic,copy) NSArray *routeKey;
+@property(nonatomic,assign) BOOL localSubmitted;
 @property(nonatomic,copy) NSString *delivery;
 @property(nonatomic,strong) NSData *thumbnail;
 @property(nonatomic,strong) NSData *waveform;
@@ -153,8 +154,9 @@ CGFloat ZFLInlineHeight(NGMessage *message) {
 // submission/acceptance but not stronger than an observed receipt. These are
 // event labels, not a claim of third-party delivery in self-chat.
 static NSUInteger DeliveryRank(NSString *s) {
-    if([s isEqual:@"Read event"])return 5;
-    if([s isEqual:@"Delivered"])return 4;
+    if([s isEqual:@"Played event"]||[s isEqual:@"Own played event"])return 6;
+    if([s isEqual:@"Read event"]||[s isEqual:@"Own read event"])return 5;
+    if([s isEqual:@"Delivered"]||[s isEqual:@"Own delivery event"])return 4;
     if([s isEqual:@"Server rejected"])return 3;
     if([s isEqual:@"Server accepted"])return 2;
     if([s isEqual:@"Submitted — awaiting server"])return 1;
@@ -228,7 +230,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     zfl_live *_engine;
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
-    NSMutableDictionary<NSArray *,NSString *> *_early;
+    NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
     NSString *_session;
     NSString *_status;
@@ -342,17 +344,59 @@ NSString *ZFLDisplayText(NGMessage *message) {
     for(ZFLLiveMessage *m in _messages)if([m.routeKey isEqual:key])return m;
     return nil;
 }
+// Adapted from ZapFast worker/early_events.rs: bounded waiting events,
+// monotonic age, oldest-first eviction. No durable message archive yet.
+- (void)pruneEarlyAt:(NSTimeInterval)now {
+    for(NSArray *key in [_early.allKeys copy]){
+        NSNumber *at=_early[key][@"at"];
+        if(!at||now-at.doubleValue>=3600.0)[_early removeObjectForKey:key];
+    }
+}
+- (void)rememberStatus:(NSString*)status key:(NSArray*)key {
+    if(!key||!status.length)return;
+    NSTimeInterval now=[NSProcessInfo processInfo].systemUptime;
+    [self pruneEarlyAt:now];
+    NSDictionary *old=_early[key];
+    if(!old&&_early.count>=64){
+        NSArray *oldest=nil;
+        double first=now;
+        for(NSArray *k in _early){
+            double at=[_early[k][@"at"] doubleValue];
+            if(!oldest||at<first){oldest=k;first=at;}
+        }
+        if(oldest)[_early removeObjectForKey:oldest];
+    }
+    _early[key]=@{@"status":MergeDelivery(old[@"status"],status),@"at":old[@"at"]?:@(now)};
+}
+- (NSString*)takeStatus:(NSArray*)key {
+    [self pruneEarlyAt:[NSProcessInfo processInfo].systemUptime];
+    NSString *status=_early[key][@"status"];
+    [_early removeObjectForKey:key];return status;
+}
+- (void)clearLocalEarly {
+    for(NSArray *key in [_early.allKeys copy])
+        if([key[0] isEqual:@"local"]) [_early removeObjectForKey:key];
+}
+- (void)applyStatus:(NSString*)status message:(ZFLLiveMessage*)m {
+    if(!m.isOutgoing)return;
+    NSString *merged=MergeDelivery(m.delivery,status);
+    if(![merged isEqual:m.delivery]){m.delivery=merged;[self changed];}
+}
 - (void)recordStatus:(NSString*)status event:(NSDictionary*)event {
-    NSArray *key=SelfEventKey(event);
+    NSArray *key=EventKey(event);
+    if(!key||(![key[0] isEqual:DialogID]&&!_allowDirect))return;
+    ZFLLiveMessage *m=[self find:key];
+    if(m)[self applyStatus:status message:m];
+    else [self rememberStatus:status key:key];
+}
+- (void)recordLocalAck:(NSString*)status identifier:(id)identifier {
+    NSArray *key=MessageKey(DialogID,identifier);
     if(!key)return;
     ZFLLiveMessage *m=[self find:key];
-    if(m){
-        NSString *merged=MergeDelivery(m.delivery,status);
-        if(![merged isEqual:m.delivery]){m.delivery=merged;[self changed];}
-    }else{
-        NSString *old=_early[key];
-        if(_early.count<64||old)_early[key]=MergeDelivery(old,status);
-    }
+    if(m.localSubmitted){[self applyStatus:status message:m];return;}
+    // An ACK without a source cannot be attributed to a phone-synced row.
+    // Wait only during an explicit outstanding local submission.
+    if(_pending)[self rememberStatus:status key:MessageKey(@"local",identifier)];
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
     NSArray *key=EventKey(event);
@@ -395,8 +439,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
-    NSString *early=_early[key];
-    if(early){m.delivery=MergeDelivery(m.delivery,early);[_early removeObjectForKey:key];}
+    if(m.isOutgoing!=outgoing)return nil;
+    NSString *early=[self takeStatus:key];
+    if(m.isOutgoing&&early)m.delivery=MergeDelivery(m.delivery,early);
+    if(submitted&&m.isOutgoing){
+        m.localSubmitted=YES;
+        NSString *local=[self takeStatus:MessageKey(@"local",identifier)];
+        if(local)m.delivery=MergeDelivery(m.delivery,local);
+    }
     return m;
 }
 // Exercise the actual in-memory store without opening an engine or touching
@@ -415,11 +465,34 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [self record:incoming submitted:NO]==ma&&_messages.count==2&&
         [self record:synced submitted:YES]==nil&&
         [self record:@{@"dialog":@"self",@"id":@"invalid",@"outgoing":@NO,@"text":@"X"} submitted:NO]==nil;
+    [self recordStatus:@"Read event" event:incoming];
+    ok=ok&&ma.delivery==nil;
+    [self recordStatus:@"Delivered" event:synced];
+    [self recordStatus:@"Played event" event:synced];
+    [self recordStatus:@"Read event" event:synced];
+    ok=ok&&[mb.delivery isEqual:@"Played event"];
+    NSDictionary *late=@{@"dialog":b,@"id":@"late",@"outgoing":@YES,@"text":@"Late"};
+    [self recordStatus:@"Read event" event:late];
+    ZFLLiveMessage *ml=[self record:late submitted:NO];
+    ok=ok&&[ml.delivery isEqual:@"Read event"];
+    NSDictionary *echo=@{@"dialog":@"self",@"id":@"echo",@"outgoing":@YES,@"text":@"Echo"};
+    ZFLLiveMessage *me=[self record:echo submitted:NO];
+    [self recordLocalAck:@"Server accepted" identifier:@"echo"];
+    ok=ok&&[me.delivery isEqual:@"Synced from phone"];
+    _pending=[^(NGMessage *unused){} copy];
+    [self recordLocalAck:@"Server accepted" identifier:@"echo"];
+    ok=ok&&[me.delivery isEqual:@"Synced from phone"];
+    [self record:echo submitted:YES];_pending=nil;[self clearLocalEarly];
+    ok=ok&&me.localSubmitted&&[me.delivery isEqual:@"Server accepted"];
+    NSArray *stale=MessageKey(a,@"stale");
+    [self rememberStatus:@"Delivered" key:stale];
+    [self pruneEarlyAt:[NSProcessInfo processInfo].systemUptime+3601];
+    ok=ok&&_early[stale]==nil;
     __block NSUInteger ac=0,bc=0,dc=0;
     [self fetchMessagesForDialogIdentifier:a completion:^(NSArray<NGMessage *> *rows){ac=rows.count;}];
     [self fetchMessagesForDialogIdentifier:b completion:^(NSArray<NGMessage *> *rows){bc=rows.count;}];
     [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *rows){dc=rows.count;}];
-    ok=ok&&ac==1&&bc==1&&dc==3;
+    ok=ok&&ac==1&&bc==2&&dc==3;
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
 }
@@ -438,20 +511,28 @@ NSString *ZFLDisplayText(NGMessage *message) {
     }else if([kind isEqual:@"submitted"]){
         ZFLLiveMessage *m=[self record:event submitted:YES];
         if(m)[self count:@"submitted"];
-        NGMessageCompletion completion=_pending;_pending=nil;
+        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];
         if(completion)completion(m);
         [self changed];
     }else if([kind isEqual:@"ack"]){
         [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
         [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
+    }else if([kind isEqual:@"local_ack"]){
+        if([event[@"accepted"] isKindOfClass:[NSNumber class]]){
+            [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
+            [self recordLocalAck:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" identifier:event[@"id"]];
+        }
     }else if([kind isEqual:@"receipt"]){
         [self count:@"receipt_events"];
-        NSString *s=event[@"status"];
-        if([s isEqual:@"delivered"]||[s isEqual:@"read event"])
-            [self recordStatus:[s isEqual:@"delivered"]?@"Delivered":@"Read event" event:event];
+        NSDictionary *labels=@{@"delivered":@"Delivered",@"read event":@"Read event",
+            @"played event":@"Played event",@"own delivery event":@"Own delivery event",
+            @"own read event":@"Own read event",@"own played event":@"Own played event"};
+        NSString *s=[event[@"status"] isKindOfClass:[NSString class]]?labels[event[@"status"]]:nil;
+        BOOL own=[event[@"dialog"] isEqual:DialogID];
+        if(s&&own==[s hasPrefix:@"Own "])[self recordStatus:s event:event];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
-        NGMessageCompletion completion=_pending;_pending=nil;if(completion)completion(nil);
+        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
         [self setStatus:@"Send outcome uncertain — no automatic retry"];
     }else if([kind isEqual:@"disconnected"]){
         _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
@@ -481,7 +562,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc==2)return;
     if(_engine)return;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
-    NGMessageCompletion completion=_pending;_pending=nil;if(completion)completion(nil);
+    NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
     [self endBackground];[self changed];
     // Ensure account UI observes the handle becoming available.
