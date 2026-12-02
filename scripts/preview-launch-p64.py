@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Launch only the verified CI 29 Preview through SpringBoard.
-No reinstall, unlock, account action, injected code or daemon. Sleep display
+No reinstall, account action, injected code or daemon. Optional explicit
+passcode-free wake via the previously qualified uiopen prefs: path. Sleep display
 with the qualified helper after an attempted launch. Verify exact
 temporary launcher and remove it after use. Negative results are not PASS.
 """
@@ -13,6 +14,7 @@ APPS=(
     ("preview","ZapFastPreview","com.lmhdez.zapfast-legacy.preview","zfl-preview-report.plist"),
 )
 p=argparse.ArgumentParser()
+p.add_argument("--wake-passcode-free",action="store_true",help="operator confirms this iPad still has no passcode; use previously qualified uiopen prefs: before launch")
 p.add_argument("ssh_args",nargs=argparse.REMAINDER)
 a=p.parse_args()
 ssh=a.ssh_args[1:] if a.ssh_args and a.ssh_args[0]=="--" else a.ssh_args
@@ -107,6 +109,8 @@ def empty_session():
     require(read(f'if test -L {path}; then exit 31; elif test -d {path}; then entries=$(ls -A {path}) || exit 32; test -z "$entries"; else test ! -e {path}; fi && echo EMPTY',15).strip()==b"EMPTY","session directory not empty")
 empty_session()
 require(snapshot("ZapFastPreview")==[],"Preview already running or process inventory unavailable")
+if a.wake_passcode_free:
+    read("command -v uiopen",15)
 sleep_display,sleep_binary=prepare_teardown()
 attempted=False
 root="/private/var/tmp/zfl-launch-"+secrets.token_hex(12)
@@ -122,6 +126,16 @@ try:
         # No process kill, no activation of a potentially existing live session.
         require(snapshot(app)==[],"Preview process present or inventory unavailable")
         empty_session()
+        if a.wake_passcode_free:
+            # This is the operator-authorized ordinary URL request on this
+            # passcode-free iPad. No passcode entry or security setting change.
+            # Treat even a failed request as an attempted foreground action.
+            attempted=True
+            print("Requesting Settings foreground on passcode-free iPad",flush=True)
+            remote("uiopen "+q("prefs:"),timeout=20,check=True)
+            time.sleep(2)
+            empty_session()
+            require(snapshot(app)==[],"unexpected Preview process before launch")
         started=int(read("date +%s",15).strip())
         print(f"=== {app}: SpringBoard bundle-ID request as mobile ===",flush=True)
         attempted=True
