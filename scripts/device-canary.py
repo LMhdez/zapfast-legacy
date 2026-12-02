@@ -292,7 +292,7 @@ try:
         if a.mode == "p63-archive":
             command = f"cd {q(tmp)} && unset ZAPFAST_P3_ABI ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME={q(tmp)} {q(b)}"
         print("Executing as mobile, no real account or messages", flush=True)
-        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi") else 120,
+        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive") else 120,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sys.stdout.buffer.write(result.stdout)
         sys.stdout.flush()
