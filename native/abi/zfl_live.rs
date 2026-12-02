@@ -857,6 +857,51 @@ pub unsafe extern "C" fn zfl_archive_page_fixture(out:*mut u8,cap:u32,n:*mut u32
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
     0
 }
+// Interactive synthetic history only. Reconstruct the tiny deterministic
+// fixture per request, so no native handle or database survives the screen.
+// This is not a production cursor or nonce allocator.
+fn archive_demo_page(index:u32)->Option<Vec<u8>>{
+    if index>=3{return None;}
+    let keys=ArchiveKeys::derive(&[0x61;32],&[0x62;32])?;
+    let mut db=FixtureArchive::memory_fixture().ok()?;
+    for i in 1u8..=72 {
+        let id=format!("demo-{i}");
+        let text=format!("Synthetic history message {i} — offline archive");
+        let body=serde_json::to_vec(&json!({"id":id,"text":text,"outgoing":i%2==0})).ok()?;
+        if fixture_archive_write(&mut db,&keys,"self",&id,1_700_000_000+i64::from(i)*60,&body,&[i;12])!=FixtureWrite::Inserted{return None;}
+    }
+    let watermark=db.watermark().ok()?;
+    let mut before=(4_102_444_801,i64::MAX);
+    // Walk the actual indexed cursors, not OFFSET.
+    for step in 0..=index {
+        let rows=fixture_archive_page(&mut db,&keys,"self",watermark,before,24)?;
+        if rows.len()!=24{return None;}
+        let last=rows.last()?;
+        before=(last.timestamp,last.seq);
+        if step==index{
+            let mut out=Vec::new();
+            for row in rows{
+                let value:Value=serde_json::from_slice(&row.body).ok()?;
+                let id=value.get("id")?.as_str()?;
+                let text=value.get("text")?.as_str()?;
+                let outgoing=value.get("outgoing")?.as_bool()?;
+                out.push(json!({"id":id,"text":text,"outgoing":outgoing,"timestamp":row.timestamp}));
+            }
+            let bytes=serde_json::to_vec(&json!({"kind":"archive_demo","schema":1,"index":index,"more":index<2,"rows":out})).ok()?;
+            return (bytes.len()<=MAX_EVENT).then_some(bytes);
+        }
+    }
+    None
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_archive_demo_page(index:u32,out:*mut u8,cap:u32,n:*mut u32)->i32{
+    if n.is_null()||out.is_null()||index>=3{return -1;}
+    let Some(bytes)=archive_demo_page(index)else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
+    0
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
