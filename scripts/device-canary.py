@@ -6,6 +6,8 @@ Run from an SSH administration host with authenticated gh and Python 3.
 import argparse
 import hashlib
 import io
+import http.server
+import threading
 import json
 import plistlib
 import re
@@ -38,6 +40,8 @@ P011_ARTIFACT = 15549739178
 P011_DIGEST = "sha256:f8a41c880f8fcde39722df9f05624b57ae9ad28ed3eb9917d9dc8dff61d52953"
 P012_RUN = 46769455011
 P012_HEAD = "db0546e90d361971cc2b8551616aa309adf5bca8"
+P012_ARTIFACT = 15551463272
+P012_DIGEST = "sha256:2d1e6ae2adbb7fc5fa21226c4c2bb24159d9f32d519a92560cc5db46f798e09f"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
@@ -100,6 +104,8 @@ if a.mode == "p010":
     assert art["id"] == P010_ARTIFACT and art["digest"] == P010_DIGEST
 if a.mode == "p011":
     assert art["id"] == P011_ARTIFACT and art["digest"] == P011_DIGEST
+if a.mode in ("p012", "p012-live"):
+    assert art["id"] == P012_ARTIFACT and art["digest"] == P012_DIGEST
 assert 0 < art["size_in_bytes"] <= MAX_SIZE
 digest = art["digest"]
 assert re.fullmatch(r"sha256:[0-9a-f]{64}", digest)
@@ -152,6 +158,45 @@ tmp = d + "/scratch"
 q = shlex.quote
 created = False
 finished = False
+qr_server = None
+qr_thread = None
+qr_png = None
+qr_path = "/" + secrets.token_urlsafe(24)
+
+class PrivateQRHandler(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def do_GET(self):
+        if self.headers.get("Host") != "127.0.0.1:8765":
+            self.send_error(403)
+            return
+        png = qr_png
+        if self.path == qr_path:
+            image = '<img src="' + qr_path + '/qr.png" alt="Pairing QR">' if png else '<p>Waiting for pairing challenge...</p>'
+            body = ('<!doctype html><html><head><meta charset="utf-8">'
+                    '<meta http-equiv="refresh" content="2">'
+                    '<title>ZapFast Legacy - private pairing</title>'
+                    '<style>body{background:white;color:black;text-align:center;font:18px sans-serif}'
+                    'img{width:min(90vw,520px);height:auto;image-rendering:pixelated}</style>'
+                    '</head><body><h2>ZapFast Legacy - private pairing</h2>'
+                    + image + '<p>Scan using your authorized test account. Do not share.</p></body></html>').encode()
+            content_type = "text/html; charset=utf-8"
+        elif self.path == qr_path + "/qr.png" and png:
+            body, content_type = png, "image/png"
+        else:
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(body)
+
 try:
     remote(f"umask 077; mkdir {q(d)}", timeout=15, check=True)
     created = True
@@ -191,7 +236,12 @@ try:
         # Both invocations share only this fresh 0700 scratch directory.
         # Raw QR payload travels only over SSH and stdin of local qrencode.
         # No raw upstream logs, QR payloads or account identifiers are printed.
-        print("Private live test: scan with the dedicated account's Linked Devices screen.", flush=True)
+        qr_server = http.server.ThreadingHTTPServer(("127.0.0.1", 8765), PrivateQRHandler)
+        qr_thread = threading.Thread(target=qr_server.serve_forever, daemon=True)
+        qr_thread.start()
+        print("Private browser QR (SSH tunnel required):", flush=True)
+        print("http://127.0.0.1:8765" + qr_path, flush=True)
+        print("Open this URL in your computer browser. Scan with the dedicated account.", flush=True)
         for phase in ("pair", "resume"):
             live = (f"cd {q(tmp)} && umask 077 && TMPDIR={q(tmp)} HOME={q(tmp)} "
                     f"ZAPFAST_P012={phase} {q(b)}")
@@ -207,13 +257,19 @@ try:
                     if phase == "pair" and line.startswith("P012 PRIVATE_QR "):
                         payload = line.removeprefix("P012 PRIVATE_QR ")
                         if 0 < len(payload) <= 4096:
-                            subprocess.run(["qrencode", "-t", "ANSIUTF8", "-o", "-"],
-                                           input=payload.encode(), check=True)
-                            print("Scan QR privately; never share this screen or its content.", flush=True)
+                            qr_png = subprocess.run(
+                                ["qrencode", "-t", "PNG", "-s", "8", "-m", "4", "-o", "-"],
+                                input=payload.encode(), stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, check=True, timeout=5).stdout
+                            assert qr_png.startswith(b"\x89PNG\r\n\x1a\n")
+                            print("P012 QR READY (browser refreshed automatically)", flush=True)
                     elif line in allowed:
+                        if line in ("P012 AUTHENTICATED", "P012 AUTH FAIL", "P012 SHUTDOWN FAIL"):
+                            qr_png = None
                         seen.add(line)
                         print(line, flush=True)
                 rc = proc.wait()
+            qr_png = None
             print(f"P012 {phase} exit={rc}", flush=True)
             required = {"P012 AUTHENTICATED", "P012 SHUTDOWN PASS", f"P012 {phase.upper()} PASS"}
             if rc != 0 or not required.issubset(seen):
@@ -223,6 +279,11 @@ try:
         print("Unlink the diagnostic device from the dedicated phone account.", flush=True)
         print(f"Private test database retained at {tmp}/p012-private.sqlite; do not upload it.", flush=True)
 finally:
+    qr_png = None
+    if qr_server is not None:
+        if qr_thread is not None and qr_thread.is_alive():
+            qr_server.shutdown()
+        qr_server.server_close()
     if created and a.mode == "p012-live":
         print(f"Private diagnostic directory retained: {d}; unlink on phone before deleting it.", file=sys.stderr)
     elif created and finished:
