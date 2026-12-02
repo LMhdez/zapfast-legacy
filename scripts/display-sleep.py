@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Temporary display-sleep request; no persistent device changes."""
-hashlib, io, json, plistlib, re, secrets, shlex, struct, subprocess, zipfile
+import hashlib, io, json, plistlib, re, secrets, shlex, struct, subprocess, zipfile
 
 REPO="LMhdez/zapfast-legacy"
 HEAD="2cd8d6fbce146d7d29905f576c3649ee07c5e7c8"
