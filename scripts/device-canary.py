@@ -47,10 +47,11 @@ P012_CODE_RUN = 46837075869
 P012_CODE_HEAD = "207f77b655385f4be216bb1ea17855bf015e0485"
 P1_HEAD = "1966a90ce64d23bbef607e9859f7a96b196f217f"
 P12_RESTART_HEAD = "25e39a9c7fa3ebf89d83c08f8b90cab5c86d8717"
+P13_HEAD = "4d0590a9ba4619249256db3564224001cec521cf"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -72,17 +73,23 @@ if a.mode == "p011" and a.run != P011_RUN:
 if a.mode in ("p012", "p012-live") and a.run != P012_RUN:
     p.error(f"P0.12 is pinned to run {P012_RUN}")
 phone = None
+challenge = None
 if a.mode == "p012-code" and a.run != P012_CODE_RUN:
     p.error(f"Phone-code pairing is pinned to run {P012_CODE_RUN}")
-if a.mode in ("p012-live", "p012-code"):
+if a.mode in ("p012-live", "p012-code", "p13-self"):
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         p.error("live pairing requires a private interactive terminal; do not pipe or record")
     if not shutil.which("timeout") or (a.mode == "p012-live" and not shutil.which("qrencode")):
         p.error("live pairing requires qrencode and timeout on the SSH administration host")
-    if input("Dedicated authorized test account only. Type TEST to proceed: ") != "TEST":
+    if a.mode == "p13-self":
+        print("Unofficial client: personal account may be restricted. Fresh diagnostic link; one synthetic message to own chat only; manual reply on phone. Other incoming traffic may receive normal protocol acknowledgements. Unlink afterwards.")
+        if input("Authorize this specific account and self-chat send? Type SELF: ") != "SELF":
+            p.error("live self-chat not authorized")
+        challenge = secrets.token_hex(6)
+    elif input("Dedicated authorized test account only. Type TEST to proceed: ") != "TEST":
         p.error("live pairing not authorized")
-    if a.mode == "p012-code":
-        phone = getpass.getpass("Test account international phone number (digits, country code, no +): ")
+    if a.mode in ("p012-code", "p13-self"):
+        phone = getpass.getpass("Authorized account international phone number (digits, country code, no +): ")
         if not re.fullmatch(r"[1-9][0-9]{7,14}", phone):
             p.error("invalid international phone number")
 ssh = ["ssh", *ssh_args]
@@ -100,7 +107,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -220,7 +227,7 @@ try:
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
     command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart") else 120,
+    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self") else 120,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     sys.stdout.buffer.write(result.stdout)
     sys.stdout.flush()
@@ -228,20 +235,20 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart"):
+    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart"):
+        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
-        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart"):
+        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self"):
             expected_markers += [b"P011 NOISE transcript PASS",
                                  b"P011 CERT strict rejection PASS 4/4",
                                  b"P011 SIGNAL historical sessions and tamper rejection PASS",
                                  b"P011 PASS offline protocol vectors"]
-        if a.mode in ("p1", "p12-restart"):
+        if a.mode in ("p1", "p12-restart", "p13-self"):
             expected_markers += [b"P11 IDENTITIES PASS",
                                  b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
                                  b"P11 TAMPER STATE UNCHANGED PASS 10/10",
@@ -285,6 +292,50 @@ try:
         remote("rm -f " + " ".join(q(f) for f in files), timeout=15, check=True)
         finished = True
         print("PASS: P1.2 separate-process identity and Signal session recovery", flush=True)
+    if a.mode == "p13-self":
+        finished = False
+        live = (f"cd {q(tmp)} && unset ZAPFAST_P12_RESTART && umask 077 && "
+                f"TMPDIR={q(tmp)} HOME={q(tmp)} ZAPFAST_P012=self {q(b)}")
+        cmd = ["timeout", "560s", *ssh, "cd / && su mobile -c " + q(live)]
+        allowed = {"P012 CONNECTING", "P012 AUTHENTICATED", "P012 AUTH FAIL",
+                   "P012 AUTH TIMEOUT", "P012 AUTH NEGATIVE", "P012 CODE REQUEST FAIL",
+                   "P012 STORE FAIL", "P012 BUILD FAIL", "P012 SHUTDOWN FAIL", "P012 SHUTDOWN PASS",
+                   "P13 SEND BEGIN", "P13 SEND RETURN PASS", "P13 PHONE REPLY REQUIRED",
+                   "P13 SEND FAIL", "P13 OWN IDENTITY FAIL", "P13 SERVER NACK",
+                   "P13 SERVER ACK PASS", "P13 SERVER ACK NOT OBSERVED",
+                   "P13 INBOUND PASS", "P13 INBOUND NOT OBSERVED",
+                   "P13 DELIVERY PASS", "P13 DELIVERY NOT OBSERVED",
+                   "P13 READ EVENT OBSERVED", "P13 READ NOT OBSERVED", "P13 SELF CHAT PASS"}
+        seen = set()
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.STDOUT, text=True, errors="replace", bufsize=1) as proc:
+            proc.stdin.write(phone + "\n" + challenge + "\n")
+            proc.stdin.flush()
+            phone = challenge = None
+            proc.stdin.close()
+            for line in proc.stdout:
+                line = line.rstrip("\r\n")
+                if line.startswith("P012 PRIVATE_CODE "):
+                    code = line.removeprefix("P012 PRIVATE_CODE ")
+                    if re.fullmatch(r"[1-9ABCDEFGHJKLMNPQRSTVWXYZ]{8}", code):
+                        print("Private pairing code: " + code[:4] + "-" + code[4:], flush=True)
+                        print("WhatsApp > Linked devices > Link a device > Link with phone number instead.", flush=True)
+                elif re.fullmatch(r"P012 CODE TTL [0-9]+", line):
+                    print(line, flush=True)
+                elif line in allowed:
+                    seen.add(line)
+                    print(line, flush=True)
+                    if line == "P13 PHONE REPLY REQUIRED":
+                        print("Open your own WhatsApp chat on the phone and manually send exactly the reply requested in the iPad test message.", flush=True)
+            rc = proc.wait()
+        print(f"P13 self exit={rc}", flush=True)
+        required = {"P012 AUTHENTICATED", "P012 SHUTDOWN PASS", "P13 SEND RETURN PASS",
+                    "P13 SERVER ACK PASS", "P13 INBOUND PASS", "P13 SELF CHAT PASS"}
+        if rc != 0 or not required.issubset(seen):
+            raise RuntimeError("P1.3 self-chat did not fully qualify; do not retry blindly")
+        finished = True
+        print("PASS: P1.3 live self-chat send, server ack and inbound", flush=True)
+        print("Unlink the diagnostic device from WhatsApp. Delivery/read events are reported separately.", flush=True)
     if a.mode == "p012-code":
         finished = False
         for phase in ("code", "resume"):
@@ -377,7 +428,7 @@ finally:
         if qr_thread is not None and qr_thread.is_alive():
             qr_server.shutdown()
         qr_server.server_close()
-    if created and a.mode in ("p012-live", "p012-code"):
+    if created and a.mode in ("p012-live", "p012-code", "p13-self"):
         print(f"Private diagnostic directory retained: {d}; unlink on phone before deleting it.", file=sys.stderr)
     elif created and finished:
         # Only the unique probe files; never recursively delete device data.
