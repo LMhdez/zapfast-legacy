@@ -603,10 +603,16 @@ jobs:
               const A_ROW: &str = "synthetic-a.1";
               const B_ROW: &str = "synthetic-b.1";
               let config = SqliteDatabaseConfig::default().with_read_pool_size(0);
-              if phase == "prepare" {
+              let crash = phase == "crash" || phase == "crash-recover";
+              unsafe extern "C" {
+                  fn legacy_p15_metrics(stage: i32);
+                  fn legacy_p15_kill() -> !;
+              }
+              if crash { unsafe { legacy_p15_metrics(0); } }
+              if phase == "prepare" || phase == "crash" {
                   use std::io::Write;
                   std::fs::OpenOptions::new().write(true).create_new(true).open(DB)?;
-                  let (a, b, ct) = delivered_once(A, B);
+                  let (mut a, mut b, ct) = delivered_once(A, B);
                   let wire = ct.serialize();
                   let mut file = std::fs::OpenOptions::new()
                       .write(true).create_new(true).open(WIRE)?;
@@ -637,10 +643,54 @@ jobs:
                       store.put_session(row, &bytes).await?;
                   }
                   assert!(db.list_devices().await?.len() == 2);
+                  if crash {
+                      // Sender A's stored record stays at the published lease.
+                      // Receiver B durably consumes five more wire counters.
+                      // The sender's volatile progress is deliberately lost.
+                      let record = a.session_store.0.get_mut(&b.address).ok_or("missing sender")?;
+                      let ceiling = record.reserved_sender_chain_index();
+                      assert!(ceiling > 5);
+                      record.clear_pending_reservation();
+                      let CiphertextMessage::SignalMessage(first) = &ct else { return Err("not whisper".into()); };
+                      let key = *first.sender_ratchet_key();
+                      let mut previous = first.counter();
+                      let mut last_wire = Vec::new();
+                      for _ in 0..5 {
+                          let packet = send(&mut a, &b.address, b"synthetic before crash");
+                          let CiphertextMessage::SignalMessage(msg) = &packet else { return Err("not whisper".into()); };
+                          assert!(msg.sender_ratchet_key() == &key);
+                          assert!(msg.counter() > previous && msg.counter() < ceiling);
+                          previous = msg.counter();
+                          assert!(!a.session_store.0.get(&b.address).unwrap().has_pending_reservation());
+                          assert!(receive(&mut b, &a.address, &packet)? == b"synthetic before crash");
+                          last_wire = packet.serialize().to_vec();
+                      }
+                      let mut receiver = Vec::new();
+                      b.session_store.0.get(&a.address).unwrap()
+                          .serialize_into_for_store(&mut receiver, &[0xA1; 16]);
+                      sb.put_session(A_ROW, &receiver).await?;
+                      let mut last = std::fs::OpenOptions::new().write(true).truncate(true).open(WIRE)?;
+                      last.write_all(&last_wire)?;
+                      last.sync_all()?;
+                      // Verify sender's durable snapshot was NOT advanced.
+                      let persisted = sa.get_session(B_ROW).await?.ok_or("missing sender snapshot")?;
+                      let stored = SessionRecord::deserialize_for_store(&persisted, &[0xA1; 16])?;
+                      assert_eq!(stored.reserved_sender_chain_index(), ceiling);
+                      eprintln!("P15 DURABLE RECEIVER PASS 5/5");
+                      eprintln!("P15 LEASE CEILING {}", ceiling);
+                      eprintln!("P15 LAST WIRE COUNTER {}", previous);
+                      unsafe { legacy_p15_metrics(1); }
+                      tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                      unsafe { legacy_p15_metrics(2); }
+                      eprintln!("P15 SIGKILL BEGIN");
+                      // Keep the database/runtime alive until kernel termination.
+                      std::hint::black_box((&db, &sa, &sb, &a, &b));
+                      unsafe { legacy_p15_kill(); }
+                  }
                   eprintln!("P12 RESTART PREPARE PASS");
                   return Ok(());
               }
-              if phase != "recover" { return Err("invalid phase".into()); }
+              if phase != "recover" && phase != "crash-recover" { return Err("invalid phase".into()); }
               if !std::path::Path::new(DB).is_file() { return Err("missing persisted DB".into()); }
               let db = SqliteDatabase::open(DB, config).await?;
               assert!(db.list_devices().await?.len() == 2);
@@ -686,7 +736,12 @@ jobs:
               let ct = message_encrypt(b"after process restart a", &ab, &mut sessions_a, &mut ia).await?;
               let (CiphertextMessage::SignalMessage(new), CiphertextMessage::SignalMessage(old)) =
                   (&ct, &consumed) else { return Err("unexpected prekey message".into()); };
-              if new.sender_ratchet_key() == old.sender_ratchet_key() {
+              if crash {
+                  assert!(new.sender_ratchet_key() == old.sender_ratchet_key());
+                  assert!(new.counter() > old.counter());
+                  eprintln!("P15 RESUMED COUNTER {}", new.counter());
+                  eprintln!("P15 COUNTER GAP PASS");
+              } else if new.sender_ratchet_key() == old.sender_ratchet_key() {
                   assert!(new.counter() > old.counter());
               }
               let dec = message_decrypt(&ct, &aa, &mut sessions_b, &mut ib,
@@ -708,6 +763,7 @@ jobs:
                   store.put_session(row, &bytes).await?;
               }
               eprintln!("P12 RESTART RECOVER PASS");
+              if crash { unsafe { legacy_p15_metrics(3); } eprintln!("P15 RECOVERY PASS"); }
               Ok(())
           }"""]
           Path("src/legacy_p11.rs").write_text("\n".join(out)+"\n")
@@ -720,7 +776,7 @@ jobs:
           #[unsafe(no_mangle)]
           pub extern "C" fn legacy_restart_probe() -> i32 {
               let Ok(phase) = std::env::var("ZAPFAST_P12_RESTART") else { return 50 };
-              if phase != "prepare" && phase != "recover" { return 50 }
+              if !matches!(phase.as_str(), "prepare" | "recover" | "crash" | "crash-recover") { return 50 }
               eprintln!("P12 RESTART PID {}", std::process::id());
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                   .enable_all().max_blocking_threads(4).build() else { return 51 };
@@ -1383,7 +1439,31 @@ jobs:
           #include <sqlite3.h>
           #include <stdio.h>
           #include <stdlib.h>
+          #include <sys/resource.h>
+          #include <mach/mach.h>
+          #include <signal.h>
+          #include <unistd.h>
           #ifdef RUST_PROBE
+          void legacy_p15_metrics(int stage) {
+              struct rusage usage;
+              mach_task_basic_info_data_t info;
+              mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+              kern_return_t rc = task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                  (task_info_t)&info, &count);
+              if (getrusage(RUSAGE_SELF, &usage) != 0 || rc != KERN_SUCCESS) {
+                  fprintf(stderr, "P16 METRICS UNAVAILABLE stage=%d\n", stage);
+                  return;
+              }
+              unsigned long long user = (unsigned long long)usage.ru_utime.tv_sec * 1000000ULL + usage.ru_utime.tv_usec;
+              unsigned long long sys = (unsigned long long)usage.ru_stime.tv_sec * 1000000ULL + usage.ru_stime.tv_usec;
+              fprintf(stderr, "P16 METRICS stage=%d rss_bytes=%llu peak_rss_bytes=%llu user_us=%llu sys_us=%llu\n",
+                  stage, (unsigned long long)info.resident_size, (unsigned long long)usage.ru_maxrss, user, sys);
+              fflush(stderr);
+          }
+          __attribute__((noreturn)) void legacy_p15_kill(void) {
+              kill(getpid(), SIGKILL);
+              _exit(99);
+          }
           extern int legacy_arch_probe(void);
           extern int legacy_pair_probe(void);
           extern int legacy_receive_probe(void);
