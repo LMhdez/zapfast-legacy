@@ -1,0 +1,86 @@
+name: ZapFast Legacy P6 - reuse upstream sticker metadata
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/zapfast-media-reuse.yml'
+      - 'native/media/sticker_adapter.rs'
+permissions:
+  contents: read
+jobs:
+  sticker-donor:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Fetch and verify exact MIT donor; prepare isolated test crate
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/sticker/src" "$RUNNER_TEMP/sticker-evidence"
+          cd "$RUNNER_TEMP/sticker"
+          git init donor
+          git -C donor remote add origin https://github.com/crmne/zapfast.git
+          git -C donor fetch --depth=1 origin c50a0d511930b4b56630b4deaa77449f8dc46d4c
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = c50a0d511930b4b56630b4deaa77449f8dc46d4c
+          test "$(git -C donor hash-object src/sticker_meta.rs)" = c8410dc84044d213441c4c86b23f4b5c3712d92e
+          test "$(git -C donor hash-object LICENSE)" = 78b2f8209980c6d6c30fdca8dbcb8a0eb32932d8
+          cp donor/LICENSE "$RUNNER_TEMP/sticker-evidence/ZapFast-LICENSE.txt"
+          cp donor/src/sticker_meta.rs src/sticker_meta.rs
+          cp "$GITHUB_WORKSPACE/native/media/sticker_adapter.rs" src/lib.rs
+          # Local compatibility fix: TIFF offsets are u32 from an untrusted
+          # buffer; checked range construction also holds on 32-bit targets.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/sticker_meta.rs')
+          s=p.read_text()
+          for n in (2,4):
+              old=f'tiff.get(at..at + {n})?'
+              assert s.count(old)==1
+              s=s.replace(old,f'tiff.get(at..at.checked_add({n})?)?')
+          p.write_text(s)
+          PY
+          diff -u donor/src/sticker_meta.rs src/sticker_meta.rs > "$RUNNER_TEMP/sticker-evidence/compatibility.patch" || test "$?" -eq 1
+          cp src/lib.rs src/sticker_meta.rs "$RUNNER_TEMP/sticker-evidence/"
+          cat > Cargo.toml <<'TOML'
+          [package]
+          name = "zapfast-legacy-sticker-qualification"
+          version = "0.1.0"
+          edition = "2024"
+          [dependencies]
+          serde = { version = "=1.0.229", features = ["derive"] }
+          serde_json = "=1.0.154"
+          unicode-segmentation = "=1.13.3"
+          [dev-dependencies]
+          image = { version = "=0.25.10", default-features = false, features = ["webp"] }
+          [profile.release]
+          overflow-checks = true
+          debug-assertions = true
+          TOML
+          cp Cargo.toml "$RUNNER_TEMP/sticker-evidence/"
+      - name: Run existing upstream tests and bounded adapter tests on 64-bit and 32-bit
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc-multilib
+          rustup toolchain install 1.98.0 --profile minimal
+          rustup target add --toolchain 1.98.0 i686-unknown-linux-gnu
+          cd "$RUNNER_TEMP/sticker"
+          rustc +1.98.0 --version --verbose > "$RUNNER_TEMP/sticker-evidence/compiler.txt"
+          cargo +1.98.0 generate-lockfile
+          cp Cargo.lock "$RUNNER_TEMP/sticker-evidence/"
+          for target in x86_64-unknown-linux-gnu i686-unknown-linux-gnu; do
+            cargo +1.98.0 test --locked --release --target "$target" 2>&1 | tee "$RUNNER_TEMP/sticker-evidence/$target.log"
+          done
+      - name: Preserve source provenance and test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-sticker-reuse-evidence
+          path: ${{ runner.temp }}/sticker-evidence/
+          retention-days: 30
