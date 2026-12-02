@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 78867aabc178d0a02c381ae63c8c362801644a2c
+          ref: 594183f1ff71e957dff53f1deb25c5a0f3a8ca34
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -268,6 +268,13 @@ jobs:
           cp "$ABI/zfl_abi.rs" src/zfl_abi.rs
           cp "$GITHUB_WORKSPACE/ui-source/native/abi/zfl_live.rs" src/zfl_live.rs
           cp src/zfl_live.rs ../out/
+          archive="$GITHUB_WORKSPACE/ui-source/native/archive"
+          storage=storages/sqlite-storage/src
+          cp "$archive/zfl_archive_db.rs" "$storage/"
+          cp "$archive/schema-v1.sql" "$storage/zfl-schema-v1.sql"
+          cp "$archive/nonce-ledger-v1.sql" "$storage/zfl-nonce-v1.sql"
+          cp "$archive/zfl_archive_db.rs" "$archive/schema-v1.sql" "$archive/nonce-ledger-v1.sql" ../out/
+          printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
           printf '\nmod zfl_live;\n' >> src/lib.rs
           cp "$ABI/"* ../out/
           printf '\nmod zfl_abi;\n' >> src/lib.rs
@@ -1291,6 +1298,12 @@ jobs:
                   Ok(std::fs::copy(&src,&dst)?==11 && std::fs::read(&dst)?==b"legacy-copy")
               })();
               if !matches!(copied,Ok(true)) {return 13}
+              if !crate::zfl_live::offline_archive_writer_contract(&dir.join("p59-fixture.sqlite")) {
+                  eprintln!("P59 ARCHIVE WRITER CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 90;
+              }
+              eprintln!("P59 ARCHIVE WRITER CONTRACT PASS");
               eprintln!("P07 08 file copy passed; SQLite begin");
               let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
               if let Err(e)=persistence_result {
