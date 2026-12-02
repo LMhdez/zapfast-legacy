@@ -25,27 +25,27 @@ fn bounded_caption(s: Option<&str>) -> Option<&str> {
 // Only direct, non-expiring media fields. Never expose a URL, media key,
 // digest, view-once wrapper, or full attachment. Missing data stays missing.
 fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
-    if msg.view_once_message.is_some() || msg.view_once_message_v2.is_some()
-        || msg.view_once_message_v2_extension.is_some() || msg.ephemeral_message.is_some() {
+    if msg.view_once_message.is_set() || msg.view_once_message_v2.is_set()
+        || msg.view_once_message_v2_extension.is_set() || msg.ephemeral_message.is_set() {
         return None;
     }
-    if let Some(m)=msg.image_message.as_ref() {
+    if let Some(m)=msg.image_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
         return Some(json!({"type":"photo","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref())}));
     }
-    if let Some(m)=msg.video_message.as_ref() {
+    if let Some(m)=msg.video_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
         return Some(json!({"type":"video","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"duration":m.seconds.filter(|v|*v<=86400)}));
     }
-    if let Some(m)=msg.audio_message.as_ref() {
+    if let Some(m)=msg.audio_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
         let wave=m.waveform.as_deref().filter(|b|!b.is_empty()&&b.len()<=256).map(|b|STANDARD.encode(b));
         return Some(json!({"type":if m.ptt.unwrap_or(false) {"voice"} else {"audio"},"duration":m.seconds.filter(|v|*v<=86400),"waveform":wave}));
     }
-    if let Some(m)=msg.sticker_message.as_ref() {
+    if let Some(m)=msg.sticker_message.as_option() {
         return Some(json!({"type":"sticker","thumb":thumbnail(m.png_thumbnail.as_deref()),"animated":m.is_animated.unwrap_or(false)}));
     }
-    if let Some(m)=msg.document_message.as_ref() {
+    if let Some(m)=msg.document_message.as_option() {
         return Some(json!({"type":"document","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"filename":bounded_caption(m.file_name.as_deref())}));
     }
     None
@@ -56,16 +56,16 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
 pub(crate) fn offline_media_contract() -> bool {
     use waproto::whatsapp::{Message,message::{ImageMessage,AudioMessage}};
     let mut m=Message::default();
-    m.image_message=Some(Box::new(ImageMessage {
+    m.image_message=waproto::protobuf::MessageField::some(ImageMessage {
         jpeg_thumbnail:Some(vec![0xff,0xd8,0xff,0].into()),
         ..Default::default()
-    }));
+    });
     let Some(v)=inline_media(&m)else{return false;};
     if v["type"]!="photo"||v["thumb"]!=STANDARD.encode([0xff,0xd8,0xff,0]) {return false;}
-    if let Some(image)=m.image_message.as_mut() {image.view_once=Some(true);}
+    m.image_message.modify(|image|image.view_once=Some(true));
     if inline_media(&m).is_some(){return false;}
     m=Message::default();
-    m.audio_message=Some(Box::new(AudioMessage {seconds:Some(12),ptt:Some(true),waveform:Some(vec![0,20,80,40].into()),..Default::default()}));
+    m.audio_message=waproto::protobuf::MessageField::some(AudioMessage {seconds:Some(12),ptt:Some(true),waveform:Some(vec![0,20,80,40].into()),..Default::default()});
     let Some(v)=inline_media(&m)else{return false;};
     v["type"]=="voice"&&v["duration"]==12&&v["waveform"]==STANDARD.encode([0,20,80,40])
         &&thumbnail(Some(&vec![0xff;MAX_THUMB+1])).is_none()
@@ -124,16 +124,16 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
             let valid=ctx.info.source.is_from_me && !ctx.info.source.is_group
                 && crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat)
                 && ctx.ephemeral_expiration.unwrap_or(0)==0
-                && ctx.message.view_once_message.is_none()
-                && ctx.message.view_once_message_v2.is_none()
-                && ctx.message.view_once_message_v2_extension.is_none()
-                && ctx.message.ephemeral_message.is_none();
+                && ctx.message.view_once_message.is_unset()
+                && ctx.message.view_once_message_v2.is_unset()
+                && ctx.message.view_once_message_v2_extension.is_unset()
+                && ctx.message.ephemeral_message.is_unset();
             let item=if valid {
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
                 if id.len()>256 {None} else if let Some(media)=inline_media(&ctx.message) {
                     Some(json!({"kind":"message","id":id,"text":"","timestamp":timestamp,"media":media}))
-                } else if ctx.message.image_message.is_some()||ctx.message.video_message.is_some()||ctx.message.audio_message.is_some() {
+                } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
                     // A rejected direct media (e.g. view-once) must not fall through to its caption.
                     None
                 } else {
