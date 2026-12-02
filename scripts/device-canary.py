@@ -62,12 +62,16 @@ P61_HEAD = "fbac357b9f5421de1731e02fe4bf7786b09af427"
 P62_RUN = 46925013790
 P62_HEAD = "8e0c189cd63e6b6a39fbebafd40b56195fa890fe"
 P43_HEADS = {P43_RUN: P43_HEAD, P61_RUN: P61_HEAD, P62_RUN: P62_HEAD}
+P63_RUN = 46956961758
+P63_HEAD = "f8128b56c18569b2959cbac9447b5ad27ae0131d"
+P63_ARTIFACT = 15647226694
+P63_DIGEST = "sha256:6b4962fd95b914c2be8f30f0dfd8fb234bbe3811c2cd04e1c558d4d0d0a098e4"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
 p.add_argument("--resume-crash", nargs=4, metavar=("DIR", "PID", "LAST", "CEILING"),
                help="resume only an observed exit-137 synthetic crash; supply original PID and counters from transcript")
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -83,6 +87,10 @@ if ssh_args and ssh_args[0] == "--":
     ssh_args = ssh_args[1:]
 if not ssh_args:
     p.error("provide SSH options and root@device after --")
+if a.mode == "p63-archive" and a.run != P63_RUN:
+    p.error(f"P6.3 archive is pinned to run {P63_RUN}")
+if a.mode == "p63-archive" and resume:
+    p.error("P6.3 never resumes an existing directory")
 if a.mode == "native" and a.run != NATIVE_RUN:
     p.error("native control is pinned to P0.6 run 46733194249")
 if a.mode == "integrated" and a.run != INTEGRATED_RUN:
@@ -138,14 +146,14 @@ def get(path):
     return json.loads(gh(path))
 
 r = get(f"actions/runs/{a.run}")
-batch = a.mode == "p3-abi" and a.run in P43_HEADS
+batch = (a.mode == "p3-abi" and a.run in P43_HEADS) or a.mode == "p63-archive"
 expected_path = ".github/workflows/zapfast-p43.yml" if batch else f".github/workflows/zapfast-p0{'6' if a.mode == 'native' else '7'}.yml"
 assert r["path"] == expected_path and r["head_branch"] == "main"
 assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qualified"
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD, "p2-thin": P2_THIN_HEAD, "p3-abi": P43_HEADS[a.run] if batch else P31_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD, "p2-thin": P2_THIN_HEAD, "p3-abi": P43_HEADS.get(a.run, P31_HEAD), "p63-archive": P63_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p43-evidence" if batch else "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -153,6 +161,8 @@ filename = "native-control" if a.mode == "native" else "legacy-arch-probe"
 arts = [x for x in get(f"actions/runs/{a.run}/artifacts")["artifacts"] if x["name"] == name and not x["expired"]]
 assert len(arts) == 1
 art = arts[0]
+if a.mode == "p63-archive":
+    assert art["id"] == P63_ARTIFACT and art["digest"] == P63_DIGEST
 if a.mode == "integrated":
     assert art["id"] == INTEGRATED_ARTIFACT and art["digest"] == INTEGRATED_DIGEST
 if a.mode == "p09":
@@ -279,6 +289,8 @@ try:
         copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
         assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
         command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
+        if a.mode == "p63-archive":
+            command = f"cd {q(tmp)} && unset ZAPFAST_P3_ABI ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME={q(tmp)} {q(b)}"
         print("Executing as mobile, no real account or messages", flush=True)
         result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi") else 120,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -315,6 +327,16 @@ try:
             lines = result.stdout.splitlines()
             if any(lines.count(marker) != 1 for marker in expected_markers):
                 raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
+        if a.mode == "p63-archive":
+            expected = [b"P61 INLINE MEDIA CONTRACT PASS", b"P46 DIRECT ROUTING CONTRACT PASS",
+                        b"P47 RECEIPT ROUTING CONTRACT PASS", b"P48 OUTBOUND CORRELATION CONTRACT PASS",
+                        b"P49 TIMER OBSERVATION CONTRACT PASS", b"P50 HISTORY METADATA CONTRACT PASS",
+                        b"P54 HISTORY STAGE CONTRACT PASS", b"P55 HISTORY TRANSFER CONTRACT PASS",
+                        b"P57 ARCHIVE CRYPTO CONTRACT PASS", b"P59 ARCHIVE WRITER CONTRACT PASS",
+                        b"P60 ARCHIVE PAGE CONTRACT PASS", b"P07 18 cleanup returned"]
+            lines = result.stdout.splitlines()
+            if any(lines.count(marker) != 1 for marker in expected):
+                raise RuntimeError("Missing or repeated P6.3 qualification markers")
         print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
     if a.mode in ("p15-crash", "p2-release", "p2-thin", "p3-abi"):
         finished = False
