@@ -283,38 +283,54 @@ struct HistoryDialog {
     name:Option<String>,
     timer:Option<(u32,i64)>,
 }
-fn history_dialog(conv:&waproto::whatsapp::Conversation)->Option<HistoryDialog> {
-    let jid:crate::Jid=conv.id.parse().ok()?;
-    // PN-only until alias and own-account reconciliation are qualified.
-    let dialog=pn_dialog(&jid)?;
-    // Do not surface locked chats or an absent lock state as unlocked.
+// LID resolution is permitted only through a caller-supplied verified
+// mapping. A history row cannot authenticate its own PN/LID assertion.
+// The current offline entrypoint supplies no mappings.
+fn history_route<F>(raw:&str,verified:&F)->Option<String>
+where F:Fn(&crate::Jid)->Option<String> {
+    let jid:crate::Jid=raw.parse().ok()?;
+    if let Some(pn)=pn_dialog(&jid){return Some(pn);}
+    if !jid.is_lid(){return None;}
+    let mapped=verified(&jid)?;
+    let pn:crate::Jid=mapped.parse().ok()?;
+    pn_dialog(&pn)
+}
+fn history_dialog(conv:&waproto::whatsapp::Conversation,dialog:String)->Option<HistoryDialog> {
     if conv.locked!=Some(false) {return None;}
-    let name=conv.display_name.as_deref().or(conv.name.as_deref())
-        .filter(|s|!s.trim().is_empty() && s.len()<=256 && !s.chars().any(char::is_control))
+    let safe=|s:&&str|!s.trim().is_empty() && s.len()<=256 && !s.chars().any(char::is_control);
+    let name=conv.display_name.as_deref().filter(safe)
+        .or_else(||conv.name.as_deref().filter(safe))
         .map(str::to_owned);
     let timer=conv.ephemeral_expiration.zip(
         conv.ephemeral_setting_timestamp.and_then(normalize_setting_time));
     Some(HistoryDialog{dialog,name,timer})
 }
 fn history_metadata(compressed:&[u8])->Result<Vec<HistoryDialog>, &'static str> {
+    history_metadata_with_aliases(compressed,&|_|None)
+}
+fn history_metadata_with_aliases<F>(compressed:&[u8],verified:&F)->Result<Vec<HistoryDialog>, &'static str>
+where F:Fn(&crate::Jid)->Option<String> {
     if compressed.is_empty() || compressed.len()>HISTORY_COMPRESSED_MAX {return Err("compressed budget");}
     let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,HISTORY_INFLATED_MAX);
-    let mut out:Vec<HistoryDialog>=Vec::new();
+    // Retain a small tombstone for a locked/unknown-lock route as well.
+    // Otherwise an unlocked duplicate could bypass the privacy exclusion.
+    let mut out:Vec<(String,Option<bool>,Option<HistoryDialog>)>=Vec::new();
     let mut scanned=0;
     while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|"invalid stream")? {
         scanned+=1;
         if scanned>HISTORY_DIALOG_MAX || bytes.len()>HISTORY_CONVERSATION_MAX {return Err("conversation budget");}
         let mut conv=waproto::whatsapp::Conversation::default();
         waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|"invalid conversation")?;
-        if let Some(row)=history_dialog(&conv) {
-            if let Some(old)=out.iter().find(|r|r.dialog==row.dialog) {
-                if old!=&row {return Err("conflicting duplicate");}
-            }else{out.push(row);}
+        if let Some(route)=history_route(&conv.id,verified) {
+            let row=history_dialog(&conv,route.clone());
+            if let Some(old)=out.iter().find(|(id,_,_)|id==&route) {
+                if old.1!=conv.locked || old.2!=row {return Err("conflicting duplicate");}
+            }else{out.push((route,conv.locked,row));}
         }
     }
     // next_conversation_bytes reached clean EOF; no need to decode remainder,
     // which contains other personal records that this adapter does not use.
-    Ok(out)
+    Ok(out.into_iter().filter_map(|(_,_,row)|row).collect())
 }
 pub(crate) fn offline_history_metadata_contract()->bool {
     use std::io::Write as _;
@@ -337,6 +353,7 @@ pub(crate) fn offline_history_metadata_contract()->bool {
     let mut lid=a.clone();lid.id="1234@lid".into();
     let mut group=a.clone();group.id="1234@g.us".into();
     let mut h=HistorySync::default();
+    unknown_lock.id="15550000004@s.whatsapp.net".into();
     h.conversations=vec![a.clone(),a.clone(),b,locked,unknown_lock,lid,group];
     let Some(blob)=compress(&h)else{return false;};
     let Ok(rows)=history_metadata(&blob)else{return false;};
@@ -346,6 +363,35 @@ pub(crate) fn offline_history_metadata_contract()->bool {
     h.conversations=vec![a.clone(),conflict];
     let Some(blob)=compress(&h)else{return false;};
     if history_metadata(&blob).is_ok(){return false;}
+    // A conflicting lock state must not admit metadata, in either order.
+    let mut locked=a.clone();locked.locked=Some(true);
+    for conversations in [vec![a.clone(),locked.clone()],vec![locked.clone(),a.clone()]] {
+        h.conversations=conversations;
+        let Some(blob)=compress(&h)else{return false;};
+        if history_metadata(&blob).is_ok(){return false;}
+    }
+    let mut alias=a.clone();alias.id="1234@lid".into();
+    h.conversations=vec![a.clone(),alias.clone()];
+    let Some(blob)=compress(&h)else{return false;};
+    let verified=|jid:&crate::Jid| (jid.to_non_ad_string()=="1234@lid").then(||"15550000001@s.whatsapp.net".to_owned());
+    if history_metadata_with_aliases(&blob,&verified).ok().is_none_or(|v|v.len()!=1){return false;}
+    alias.locked=Some(true);
+    h.conversations=vec![a.clone(),alias];
+    let Some(blob)=compress(&h)else{return false;};
+    if history_metadata_with_aliases(&blob,&verified).is_ok(){return false;}
+    let mut big=a.clone();big.display_name=Some("x".repeat(HISTORY_CONVERSATION_MAX+1));
+    h.conversations=vec![big];
+    let Some(blob)=compress(&h)else{return false;};
+    if history_metadata(&blob)!=Err("conversation budget"){return false;}
+    // An oversized non-conversation field tests the inflater independently.
+    h.conversations.clear();
+    h.pushnames=vec![{
+        let mut p=waproto::whatsapp::Pushname::default();
+        p.pushname=Some("x".repeat(HISTORY_INFLATED_MAX as usize+1));p
+    }];
+    let Some(blob)=compress(&h)else{return false;};
+    if history_metadata(&blob).is_ok(){return false;}
+    h.pushnames.clear();
     h.conversations=vec![a;HISTORY_DIALOG_MAX+1];
     let Some(blob)=compress(&h)else{return false;};
     history_metadata(&blob).is_err() &&
