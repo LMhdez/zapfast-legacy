@@ -1,6 +1,8 @@
-# Architecture qualification (P0) — provisional / not approved
+# Architecture qualification (P0) — engineering GO / production not approved
 
-Scope: independent native linked-device WhatsApp client for Apple A5 / ARMv7 / iOS 9.3.5. No Raspberry Pi service, browser, original app, hooks, external bridge or production credentials. Synthetic prototypes only; no application development approved until required gates pass. Unofficial protocol access is subject to server changes, account restrictions and terms. iOS 9 is unsupported by Apple and cannot be made generally secure by porting one application.
+**Current status (2026-12-02):** P0.7–P0.12 physically validated within tested scope, including real authentication and clean session resume. Staged native engineering approved; release gates remain open. See [development roadmap](development-roadmap.md) and [ADR-0001](adr/0001-native-architecture-feasibility.md). Earlier checkpoint statuses are historical.
+
+Scope: independent native linked-device WhatsApp client for Apple A5 / ARMv7 / iOS 9.3.5. No Raspberry Pi protocol service, browser client, original app hooks or external bridge. Synthetic qualification first; live tests only with explicit authorization and isolated state. No credentials in published evidence. Unofficial protocol access is subject to server changes, account restrictions and terms. iOS 9 is unsupported by Apple and cannot be made generally secure by porting one application.
 
 ## Evidence at 2026-12-01
 
@@ -94,3 +96,17 @@ Operator reports terminal QR is not reliably readable. Runner commit 897d49c9925
 PASS for live linked-device authentication and clean process restart. Operator-supplied SSH transcript and report of linked device visible in the official phone app. Workflow commit 207f77b655385f4be216bb1ea17855bf015e0485; runner commit 61c320c629eb9dc732498b788e2a586f696245ce; [CI 46837075869](https://github.com/LMhdez/zapfast-legacy/actions/runs/46837075869) success; artifact 15583033649 (API metadata SHA-256 2642c669fd5306ab7d82dc27b3f56b245d6914e2babe46d517a0cad2a1c7f115); executable 97105056 bytes, SHA-256 0b1f065d03f282052a230620fa599f6d7bef141094c665c25f3c6c045fa24bbc. All offline regressions passed on iPad 2, iOS 9.3.5, as mobile. Phone-code pairing returned AUTHENTICATED, SHUTDOWN PASS, PAIR PASS, exit 0. Second fresh process returned AUTHENTICATED, SHUTDOWN PASS, RESUME PASS, exit 0, without another pairing. No certificate bypass. Operator opted to use their personal account rather than the intended dedicated account; no account identifiers, pairing codes, session credentials or private paths retained in this record. Session unlink and isolated database cleanup remain operator tasks; no further personal-account live tests automatically authorized. No production go decision.
 
 **Feasibility decision:** GO for continued native client engineering and offline qualification; not production approval. Core compatibility, real linked-device authentication and clean session resume are demonstrated. G4 remains partial (crash durability and valid session storage), G5 partial (real send/receive, reconnect after network interruption), G6/G7 open (UI/FFI, media, lifecycle/resource budget, provenance/licenses and release/rollback). Existing app and its database remain outside test scope. Do not equate this successful diagnostic with a shipping application.
+
+## Current gate register and transition to P1 — 2026-12-02
+
+| Gate | Current state | Remaining evidence |
+|---|---|---|
+| G1 | PASS for tested candidate | Repeat target/lock/import checks on each build |
+| G2 | PASS for tested candidate | Maintain compiler backport, signing and provenance |
+| G3 | Bounded core smoke PASS | Wider stress, cancellation and production ABI ownership tests |
+| G4 | Partial | Genuine session durability, abrupt crash recovery, secret protection |
+| G5 | Partial | Real authentication/clean restart PASS; message exchange, receipts, history and automatic network reconnect pending |
+| G6 | Open | UIKit/FFI, media, lifecycle and resource budgets |
+| G7 | Open | SBOM/license audit, maintained patch set, security and rollback/release evidence |
+
+P1.1/P1.2 offline protocol and storage tests are the next proposed work. See [roadmap](development-roadmap.md). This register supersedes earlier dated gate snapshots; G1–G7 here are canonical, not the historical alternate ADR numbering. No account activity, app installation or further physical test performed in this documentation change.
