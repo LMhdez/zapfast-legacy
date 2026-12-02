@@ -29,6 +29,14 @@ struct Count {
 }
 pub struct FixtureArchive {db:SqliteConnection}
 impl FixtureArchive {
+    // Synthetic UI fixture only: never opens a file or session database.
+    pub fn memory_fixture()->Result<Self,()>{
+        let mut db=SqliteConnection::establish(":memory:").map_err(|_|())?;
+        db.batch_execute("PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
+        db.batch_execute(include_str!("zfl-schema-v1.sql")).map_err(|_|())?;
+        db.batch_execute(include_str!("zfl-nonce-v1.sql")).map_err(|_|())?;
+        Ok(Self{db})
+    }
     // Caller supplies an isolated diagnostic directory, never a session DB.
     pub fn create(path:&Path)->Result<Self,()>{
         use std::os::unix::fs::OpenOptionsExt;
