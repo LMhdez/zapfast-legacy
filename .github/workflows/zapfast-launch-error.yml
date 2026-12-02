@@ -1,0 +1,128 @@
+name: ZapFast Legacy - read-only launch error decoder
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-launch-error.yml']
+permissions:
+  contents: read
+jobs:
+  launcher:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout exact diagnostic source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ed414035aebc7d6e9b7acac09503a093b05c5b3b
+          persist-credentials: false
+      - name: Prepare offline build
+        shell: bash
+        run: mkdir -p "$RUNNER_TEMP/p0/out"
+      - name: Set up ARMv7 linker and iOS 9.3 SDK from pinned sources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential fakeroot rsync curl perl git libxml2 libtinfo6 xz-utils file llvm
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          git init "$THEOS"
+          git -C "$THEOS" remote add origin https://github.com/theos/theos.git
+          git -C "$THEOS" fetch --depth=1 origin 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          git -C "$THEOS" checkout --detach FETCH_HEAD
+          git -C "$THEOS" submodule update --init --recursive
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz -o toolchain.tar.xz
+          sha256sum toolchain.tar.xz > out/toolchain.sha256
+          tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
+          git init sdk-source
+          git -C sdk-source remote add origin https://github.com/theos/sdks.git
+          git -C sdk-source fetch --depth=1 --filter=blob:none origin 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git -C sdk-source sparse-checkout init --cone
+          git -C sdk-source sparse-checkout set iPhoneOS9.3.sdk
+          git -C sdk-source checkout --detach FETCH_HEAD
+          cp -a sdk-source/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          # Only known reexport omissions from the legacy SDK mirror. No invented
+          # Rust compatibility shims; unresolved imports must stay visible.
+          python3 - "$THEOS/sdks/iPhoneOS9.3.sdk" <<'PY'
+          import pathlib,sys,re
+          d=pathlib.Path(sys.argv[1])/"usr/lib/system"
+          a="[ armv7, armv7s, arm64, i386, x86_64 ]"
+          stub=d/"liblaunch.tbd"
+          if not stub.exists():
+              stub.write_text(f"---\narchs: {a}\nplatform: ios\ninstall-name: /usr/lib/system/liblaunch.dylib\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - archs: {a}\n    symbols: [ ___liblaunch_stub ]\n...\n")
+          p=d/"libsystem_c.tbd"
+          t=p.read_text()
+          missing=[s for s in ("_memset","_memcpy","_memmove","_memcmp","_memchr","_bzero","_strcmp","_strncmp","_strchr","_bcmp") if not re.search(r"(?<![\w])"+s+r"(?=[,\s\]])",t)]
+          if missing:
+              assert t.rstrip().endswith("...")
+              p.write_text(t.rstrip()[:-3]+f"  - archs: {a}\n    symbols: [ "+", ".join(missing)+" ]\n...\n")
+          PY
+      - name: Build read-only error decoder
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          mkdir launcher
+          cd launcher
+          cp "$GITHUB_WORKSPACE/native/ui/zfl-launch-error.m" .
+          cp zfl-launch-error.m ../out/
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.3
+          ARCHS := armv7
+          FINALPACKAGE := 1
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := ZFLError
+          ZFLError_FILES := zfl-launch-error.m
+          ZFLError_CFLAGS := -fobjc-arc -O2 -Werror=unguarded-availability
+          ZFLError_FRAMEWORKS := Foundation CoreFoundation
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          make -j2 all 2>&1 | tee ../out/build.log
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          for p in sorted(pathlib.Path(".theos/obj").rglob("ZFLError")):
+              if p.is_file():
+                  b=p.read_bytes()
+                  if len(b)>=28 and struct.unpack_from("<4I",b)==(0xfeedface,12,9,2):
+                      print(p)
+                      break
+          else:
+              raise SystemExit("No ARMv7 executable")
+          PY
+          )
+          LDID="$(find "$THEOS/toolchain" -type f -name ldid -print -quit)"
+          test -x "$LDID"
+          "$LDID" -S -Hsha1 "$bin"
+          install -m755 "$bin" ../out/ZFLError
+          llvm-nm --undefined-only "$bin" > ../out/imports.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
+          python3 - <<'PY'
+          import pathlib,struct
+          b=pathlib.Path("../out/ZFLError").read_bytes()
+          magic,cpu,sub,kind,ncmd,size,flags=struct.unpack_from("<7I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28; version=[]; signed=0
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=28+size-p
+              if c==0x25:version.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32:raise AssertionError("unexpected modern load command")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signed+=1
+              p+=n
+          assert p==28+size and version==[0x90300] and signed==1
+          PY
+          (cd ../out && sha256sum ZFLError > SHA256SUMS)
+      - name: Publish launcher and evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-launch-error
+          path: ${{ runner.temp }}/p0/out/
+          retention-days: 7
+          if-no-files-found: error
