@@ -1319,7 +1319,18 @@ jobs:
           p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
           PY
           git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs transports/tokio-transport/Cargo.toml > ../out/canary.patch
-          export CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_INCREMENTAL=false
+          # P2.1: release-profile experiment, keep safety checks and symbol
+          # visibility for the identical qualification fixture. Defer LTO
+          # and stripping until this baseline has passed on real hardware.
+          export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+          export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_INCREMENTAL=false
+          export CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          export CARGO_PROFILE_RELEASE_STRIP=none
+          export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
+          printf '%s\n' 'profile=release' 'opt-level=3 (upstream package overrides retained)' \
+            'lto=off' 'codegen-units=16' 'strip=none' 'debug=0' \
+            'debug-assertions=true' 'overflow-checks=true' 'incremental=false' \
+            'panic=abort' 'target=cortex-a9 armv7 iOS 9.0' > ../out/build-profile.txt
           target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
           extra=()
           if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
@@ -1405,9 +1416,9 @@ jobs:
           # readiness and use a nonblocking pipe for cross-thread wakeups.
           # Scope RUSTFLAGS to the explicit ARMv7 target build, not host tools.
           printf '%s\n' '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-rustflags.txt
-          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
           grep -- '--crate-name mio ' ../out/build.log | grep -- '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-build-evidence.txt
-          lib=target/armv7-apple-ios/debug/libwhatsapp_rust.a
+          lib=target/armv7-apple-ios/release/libwhatsapp_rust.a
           test -s "$lib"
           cp "$lib" "$RUNNER_TEMP/p0/engine.a"
           sha256sum "$lib" > ../out/engine.sha256
