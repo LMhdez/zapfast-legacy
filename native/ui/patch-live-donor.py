@@ -40,15 +40,64 @@ patch("UI/Chat/NGChatViewController.m", [
         name:@"ZFLLiveMessagesChanged" object:self.backend];
     [self reloadMessages];
 }'''),
+    ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
+@property (nonatomic, assign) NSUInteger reloadGeneration;'''),
     ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note { [self reloadMessages]; }
 
+// Preserve the first visible message identity and pixel offset across
+// section rebuilds, not the old index path or total content height.
+- (NSIndexPath *)zflIndexPathForIdentifier:(NSString *)identifier {
+    if(!identifier.length)return nil;
+    NSUInteger section=0;
+    for(NSArray *rows in self.sectionedMessages){
+        NSUInteger row=0;
+        for(NGMessage *message in rows){
+            if([message.identifier isEqual:identifier])
+                return [NSIndexPath indexPathForRow:row inSection:section];
+            row++;
+        }
+        section++;
+    }
+    return nil;
+}
 - (void)reloadMessages {'''),
-    ('        weakSelf.messages = messages;', '''        UITableView *table=weakSelf.tableView;
+    ('    __weak typeof(self) weakSelf = self;\n    [self.backend fetchMessagesForDialogIdentifier:', '''    NSUInteger generation=++self.reloadGeneration;
+    NSString *dialogID=[self.dialog.identifier copy];
+    __weak typeof(self) weakSelf = self;
+    [self.backend fetchMessagesForDialogIdentifier:'''),
+    ('        weakSelf.messages = messages;', '''        if(!weakSelf||generation!=weakSelf.reloadGeneration||
+           ![dialogID isEqual:weakSelf.dialog.identifier])return;
+        UITableView *table=weakSelf.tableView;
         BOOL stick=!weakSelf.hasScrolledToBottom ||
             (table.contentSize.height-CGRectGetMaxY(table.bounds)<80.0);
+        NSString *anchorID=nil;
+        CGFloat anchorDelta=0;
+        if(!stick){
+            NSIndexPath *first=[[table.indexPathsForVisibleRows
+                sortedArrayUsingSelector:@selector(compare:)] firstObject];
+            if(first&&first.section<weakSelf.sectionedMessages.count){
+                NSArray *rows=weakSelf.sectionedMessages[first.section];
+                if(first.row<rows.count){
+                    NGMessage *anchor=rows[first.row];
+                    anchorID=[anchor.identifier copy];
+                    anchorDelta=table.contentOffset.y-CGRectGetMinY([table rectForRowAtIndexPath:first]);
+                }
+            }
+        }
         weakSelf.messages = messages;'''),
     ('        [weakSelf scrollToBottomAnimated:NO];\n        weakSelf.hasScrolledToBottom = YES;',
-     '        if(stick) [weakSelf scrollToBottomAnimated:NO];\n        weakSelf.hasScrolledToBottom = YES;'),
+     '''        if(stick) [weakSelf scrollToBottomAnimated:NO];
+        else if(anchorID){
+            [table layoutIfNeeded];
+            NSIndexPath *path=[weakSelf zflIndexPathForIdentifier:anchorID];
+            if(path){
+                CGFloat minY=-table.contentInset.top;
+                CGFloat maxY=MAX(minY,table.contentSize.height-CGRectGetHeight(table.bounds)+table.contentInset.bottom);
+                CGFloat y=CGRectGetMinY([table rectForRowAtIndexPath:path])+anchorDelta;
+                [table setContentOffset:CGPointMake(table.contentOffset.x,MAX(minY,MIN(maxY,y))) animated:NO];
+            }
+        }
+        weakSelf.hasScrolledToBottom = YES;'''),
     ('''        if (message == nil) {
             return;
         }
