@@ -43,6 +43,17 @@ def check_macho(binary):
     require(pos==28+cmdsize and versions==[0x90300] and signed==1,"deployment or signature mismatch")
 
 
+def expected_der():
+    # Procursus ldid: SET of SEQUENCE(key UTF8String, value).
+    # Array: SEQUENCE of UTF8String. Compare the entire canonical payload.
+    def tlv(tag,value):
+        n=len(value)
+        length=bytes([n]) if n<128 else bytes([0x80+((n.bit_length()+7)//8)])+n.to_bytes((n.bit_length()+7)//8,"big")
+        return bytes([tag])+length+value
+    key=tlv(0x0c,b"keychain-access-groups")
+    group=tlv(0x0c,b"com.lmhdez.zapfast-legacy.preview")
+    return tlv(0x31,tlv(0x30,key+tlv(0x30,group)))
+
 def signed_entitlements(binary):
     # Read the actual embedded XML entitlement blob from the signature.
     # This is static inspection, not proof that iOS accepts the signature.
@@ -57,17 +68,24 @@ def signed_entitlements(binary):
     require(signature is not None and len(signature)>=12,"missing signature")
     magic,length,count=struct.unpack_from(">III",signature)
     require(magic==0xfade0cc0 and 12+8*count<=length<=len(signature) and count<=64,"invalid signature superblob")
-    ent=[]
+    ent=[];der=[];slots=set();ranges=[]
     for i in range(count):
         slot,off=struct.unpack_from(">II",signature,12+8*i)
+        require(slot not in slots,"duplicate signature slot")
+        slots.add(slot)
         require(12+8*count<=off<=length-8,"invalid signature slot")
         kind,size=struct.unpack_from(">II",signature,off)
         require(8<=size<=length-off,"invalid signature blob")
+        require(all(off+size<=a or off>=b for a,b in ranges),"overlapping signature blobs")
+        ranges.append((off,off+size))
         if slot==5:
             require(kind==0xfade7171,"wrong XML entitlement blob")
             ent.append(plistlib.loads(signature[off+8:off+size]))
-        require(slot!=7,"unexpected DER entitlement slot")
+        if slot==7:
+            require(kind==0xfade7172,"wrong DER entitlement blob")
+            der.append(signature[off+8:off+size])
     require(len(ent)==1,"expected one XML entitlement blob")
+    require(len(der)==1 and der[0]==expected_der(),"DER entitlement payload differs from exact allowed group")
     return ent[0]
 
 def candidate(pin):
@@ -107,12 +125,39 @@ def candidate(pin):
     if run==NEW[0]:
         require(signed_entitlements(binary)==ENTITLEMENTS,"actual embedded entitlement mismatch")
         result["embedded_entitlements"]=ENTITLEMENTS
+        result["embedded_der_matches_xml"]=True
     return ipa,result
+
+def self_test():
+    # Synthetic Mach-O signature superblob; no network or device.
+    xml=plistlib.dumps(ENTITLEMENTS)
+    der=expected_der()
+    def image(x,d,duplicate=False):
+        a=struct.pack(">II",0xfade7171,8+len(x))+x
+        b=struct.pack(">II",0xfade7172,8+len(d))+d
+        count=3 if duplicate else 2
+        off=12+8*count
+        idx=struct.pack(">IIII",5,off,7,off+len(a))
+        if duplicate:idx+=struct.pack(">II",7,off+len(a))
+        blob=struct.pack(">III",0xfade0cc0,off+len(a)+len(b),count)+idx+a+b
+        return struct.pack("<7I",0xfeedface,12,9,2,1,16,0)+struct.pack("<4I",0x1d,16,44,len(blob))+blob
+    require(signed_entitlements(image(xml,der))==ENTITLEMENTS,"positive fixture failed")
+    for x,d,dup in ((xml,der+bytes([0]),False),(xml,der.replace(b"preview",b"PREVIEW"),False),(xml,der,True)):
+        try:signed_entitlements(image(x,d,dup))
+        except RuntimeError:continue
+        raise RuntimeError("negative fixture accepted")
+    require(signed_entitlements(image(plistlib.dumps({"unexpected":True}),der))!=ENTITLEMENTS,"XML mismatch fixture failed")
+    print("PASS: synthetic XML/DER signature fixtures (1 positive, 4 negative)")
 
 def main():
     p=argparse.ArgumentParser()
+    p.add_argument("--self-test",action="store_true")
     p.add_argument("ssh_args",nargs=argparse.REMAINDER)
-    args=p.parse_args().ssh_args
+    options=p.parse_args()
+    if options.self_test:
+        require(not options.ssh_args,"self-test cannot use SSH")
+        self_test();return
+    args=options.ssh_args
     if args and args[0]=="--": args=args[1:]
     if not args: p.error("provide SSH options after --")
     q=shlex.quote
