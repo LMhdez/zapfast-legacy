@@ -180,6 +180,94 @@ pub(crate) fn offline_outbound_contract()->bool {
         l.resolve("m1",None,now+ACK_TTL).is_none() &&
         l.register("fresh","self",now+ACK_TTL)
 }
+// Timer semantics adapted from ZapFast worker.rs and archive.rs at
+// c50a0d511930b4b56630b4deaa77449f8dc46d4c (MIT).
+// Observations are session-local and advisory: no initial history snapshot
+// or completeness guarantee exists, so none grants permission to send.
+const TIMER_LIMIT:usize=64;
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum TimerSignal {
+    NotSetting,
+    UnknownSetting,
+    Setting{seconds:u32,at:i64},
+}
+fn normalize_setting_time(at:i64)->Option<i64> {
+    let at=if at>100_000_000_000 {at/1000}else{at};
+    (at>0 && at<4_102_444_800).then_some(at)
+}
+fn timer_signal(msg:&waproto::whatsapp::Message)->TimerSignal {
+    use wacore::proto_helpers::MessageExt as _;
+    use waproto::whatsapp::message::protocol_message::Type;
+    if msg.is_view_once() {return TimerSignal::NotSetting;}
+    let Some(p)=msg.get_base_message().protocol_message.as_option() else {return TimerSignal::NotSetting;};
+    if p.r#type!=Some(Type::EPHEMERAL_SETTING) {return TimerSignal::NotSetting;}
+    match (p.ephemeral_expiration,p.ephemeral_setting_timestamp.and_then(normalize_setting_time)) {
+        (Some(seconds),Some(at))=>TimerSignal::Setting{seconds,at},
+        _=>TimerSignal::UnknownSetting,
+    }
+}
+fn protected_payload(msg:&waproto::whatsapp::Message,stanza_expiration:Option<u32>)->bool {
+    use wacore::proto_helpers::MessageExt as _;
+    stanza_expiration.unwrap_or(0)>0 || msg.is_ephemeral() || msg.is_view_once() ||
+        msg.get_ephemeral_expiration().is_some() ||
+        msg.get_base_message().get_ephemeral_expiration().is_some()
+}
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+struct TimerObservation { at:i64, seconds:Option<u32> }
+#[derive(Default)]
+struct TimerObservations {
+    rows:std::collections::VecDeque<(String,TimerObservation)>,
+}
+impl TimerObservations {
+    fn observe(&mut self,dialog:&str,signal:TimerSignal)->Option<TimerObservation> {
+        if dialog.is_empty() || dialog.len()>256 {return None;}
+        let TimerSignal::Setting{seconds,at}=signal else {return None;};
+        let next=if let Some(index)=self.rows.iter().position(|(d,_)|d==dialog) {
+            let old=self.rows[index].1;
+            if at<old.at {return None;}
+            let next=TimerObservation{at,seconds:if at==old.at && old.seconds!=Some(seconds) {None}else{Some(seconds)}};
+            if next==old {return None;}
+            self.rows.remove(index);
+            next
+        }else{
+            if self.rows.len()>=TIMER_LIMIT {self.rows.pop_front();}
+            TimerObservation{at,seconds:Some(seconds)}
+        };
+        self.rows.push_back((dialog.to_owned(),next));
+        Some(next)
+    }
+}
+pub(crate) fn offline_timer_contract()->bool {
+    use waproto::whatsapp::{Message,message::protocol_message::Type};
+    let mut m=Message::default();
+    if timer_signal(&m)!=TimerSignal::NotSetting || protected_payload(&m,None) {return false;}
+    m.protocol_message.modify(|p|p.r#type=Some(Type::EPHEMERAL_SETTING));
+    if timer_signal(&m)!=TimerSignal::UnknownSetting {return false;}
+    m.protocol_message.modify(|p|{
+        p.ephemeral_expiration=Some(0);
+        p.ephemeral_setting_timestamp=Some(1_700_000_000_000);
+    });
+    let signal=timer_signal(&m);
+    if signal!=(TimerSignal::Setting{seconds:0,at:1_700_000_000}) {return false;}
+    let mut rows=TimerObservations::default();
+    let a="15550000001@s.whatsapp.net";
+    let b="15550000002@s.whatsapp.net";
+    if rows.observe(a,signal).and_then(|v|v.seconds)!=Some(0) ||
+        rows.observe(a,signal).is_some() ||
+        rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_699_999_999}).is_some() ||
+        rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_000}).is_none_or(|v|v.seconds.is_some()) ||
+        rows.observe(a,signal).is_some() ||
+        rows.observe(b,TimerSignal::Setting{seconds:604800,at:1_700_000_001}).and_then(|v|v.seconds)!=Some(604800) ||
+        rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_002}).and_then(|v|v.seconds)!=Some(86400) {return false;}
+    for i in 0..TIMER_LIMIT {
+        if rows.observe(&format!("fixture-{i}"),signal).is_none() {return false;}
+    }
+    let mut text=Message::default();
+    text.extended_text_message.modify(|m|m.context_info.modify(|ctx|ctx.expiration=Some(86400)));
+    rows.rows.len()==TIMER_LIMIT && !rows.rows.iter().any(|(d,_)|d==a||d==b) &&
+        protected_payload(&text,None) && protected_payload(&Message::default(),Some(86400)) &&
+        normalize_setting_time(0).is_none() && normalize_setting_time(-1).is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
@@ -214,6 +302,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let kt=tx.clone(); let ks=stop.clone();
     let ledger=Arc::new(std::sync::Mutex::new(OutboundLedger::default()));
     let ack_ledger=ledger.clone();
+    let timers=Arc::new(std::sync::Mutex::new(TimerObservations::default()));
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -231,17 +320,15 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         .on_connected(move |_| { let t=at.clone(); async move { let _=t.try_send(true); } })
         .on_logged_out(move |_| { let t=lt.clone(); async move { let _=t.try_send(false); } })
         .on_message(move |ctx| {
-            let t=mt.clone(); let s=ms.clone();
+            let t=mt.clone(); let s=ms.clone(); let timers=timers.clone();
             let own=crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat);
             let outgoing=ctx.info.source.is_from_me;
-            let valid=!ctx.info.source.is_group
+            let scope=!ctx.info.source.is_group
                 && ((own && outgoing) || (!own && allow_direct &&
-                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid())))
-                && ctx.ephemeral_expiration.unwrap_or(0)==0
-                && ctx.message.view_once_message.is_unset()
-                && ctx.message.view_once_message_v2.is_unset()
-                && ctx.message.view_once_message_v2_extension.is_unset()
-                && ctx.message.ephemeral_message.is_unset();
+                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid())));
+            let timer=if scope {timer_signal(&ctx.message)}else{TimerSignal::NotSetting};
+            let valid=scope && timer==TimerSignal::NotSetting &&
+                !protected_payload(&ctx.message,ctx.ephemeral_expiration);
             let chat=ctx.info.source.chat.clone();
             let client=ctx.client.clone();
             let item=if valid {
@@ -258,6 +345,18 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             } else {None};
             async move {
+                if timer!=TimerSignal::NotSetting {
+                    if s.load(Ordering::Acquire) {return;}
+                    let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    if let Some(dialog)=dialog {
+                        if timer==TimerSignal::UnknownSetting {
+                            emit(&t,&s,json!({"kind":"timer_unknown"}));
+                        }else if let Some(next)=timers.lock().ok().and_then(|mut rows|rows.observe(&dialog,timer)){
+                            emit(&t,&s,json!({"kind":if next.seconds.is_some() {"timer_observed"}else{"timer_conflict"}}));
+                        }
+                    }
+                    return;
+                }
                 if let Some(mut item)=item {
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
