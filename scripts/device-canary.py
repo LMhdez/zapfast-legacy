@@ -57,6 +57,9 @@ P2_THIN_HEAD = "8c8194d04da24a8e4d1b5f86e98c67d7f0c42b54"
 P31_HEAD = "22059d1ec1338aa8bb91b0990cf133d6f90a18dd"
 P43_RUN = 46922049516
 P43_HEAD = "47bfd0bad3cb50c69aa55b4507fb4e8a54ee27cd"
+P61_RUN = 46922955147
+P61_HEAD = "fbac357b9f5421de1731e02fe4bf7786b09af427"
+P43_HEADS = {P43_RUN: P43_HEAD, P61_RUN: P61_HEAD}
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
@@ -133,14 +136,14 @@ def get(path):
     return json.loads(gh(path))
 
 r = get(f"actions/runs/{a.run}")
-batch = a.mode == "p3-abi" and a.run == P43_RUN
+batch = a.mode == "p3-abi" and a.run in P43_HEADS
 expected_path = ".github/workflows/zapfast-p43.yml" if batch else f".github/workflows/zapfast-p0{'6' if a.mode == 'native' else '7'}.yml"
 assert r["path"] == expected_path and r["head_branch"] == "main"
 assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qualified"
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD, "p2-thin": P2_THIN_HEAD, "p3-abi": P43_HEAD if batch else P31_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD, "p2-thin": P2_THIN_HEAD, "p3-abi": P43_HEADS[a.run] if batch else P31_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p43-evidence" if batch else "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -305,6 +308,8 @@ try:
                                      b"P11 PASS fresh Signal message exchange",
                                      b"P12 SQLITE genuine session records reopen PASS",
                                      b"P12 POST REOPEN BIDIRECTIONAL PASS 2/2"]
+            if batch and a.run == P61_RUN:
+                expected_markers.append(b"P61 INLINE MEDIA CONTRACT PASS")
             lines = result.stdout.splitlines()
             if any(lines.count(marker) != 1 for marker in expected_markers):
                 raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
