@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b35270109a5e3b6a60e075716dd5d206a230a16c
+          ref: 207445d40bfc1b7bd46d88cd3965e3d9c9a588e6
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1919,7 +1919,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
