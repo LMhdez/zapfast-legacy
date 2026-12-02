@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 71829f4ac5057b2f1f04a93a14b45448a7ff5d26
+          ref: 9150255079103823b162fe949eb3d1ec2f2f0dac
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1311,6 +1311,12 @@ jobs:
                   return 91;
               }
               eprintln!("P60 ARCHIVE PAGE CONTRACT PASS");
+              if !crate::zfl_live::offline_archive_persistence_contract(&dir) {
+                  eprintln!("P68 ARCHIVE PERSISTENCE CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 92;
+              }
+              eprintln!("P68 ARCHIVE PERSISTENCE CONTRACT PASS");
               eprintln!("P07 08 file copy passed; SQLite begin");
               let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
               if let Err(e)=persistence_result {
@@ -1934,7 +1940,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
