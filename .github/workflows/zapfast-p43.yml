@@ -1,0 +1,1885 @@
+name: ZapFast Legacy P4.3 - integrated offline UIKit and native engine
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/zapfast-p43.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: zapfast-p43
+  cancel-in-progress: false
+jobs:
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Require both exact prerequisite runs to succeed
+        id: check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for spec in \
+            '46725666331 62f2d1431166086bccd6b3ef95ac7ba40bb54743' \
+            '46733194249 e034274489de7f006b3f897b37fbb11ea87357a8'; do
+            read -r run sha <<< "$spec"
+            r=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+            jq -e --arg sha "$sha" '.head_sha == $sha and .head_branch == "main"' <<< "$r" >/dev/null
+            if ! jq -e '.status == "completed" and .conclusion == "success"' <<< "$r" >/dev/null; then
+              echo "Not qualified: $run"
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+  rust-armv7:
+    needs: gate
+    if: needs.gate.outputs.ready == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RUSTC_BOOTSTRAP: '1'
+      IPHONEOS_DEPLOYMENT_TARGET: '9.0'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - name: Checkout pinned repository source for diagnostics
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: e034274489de7f006b3f897b37fbb11ea87357a8
+          persist-credentials: false
+      - name: Checkout pinned P0.10 persistence fixture
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 5af43a5faab3cf25c38baab3599ef7e258855fd9
+          path: qualification-source
+          persist-credentials: false
+      - name: Checkout pinned native ABI sources
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 58c53c633fcc4a935969bbeb09bc994512884f4b
+          path: abi-source
+          persist-credentials: false
+      - name: Checkout pinned integrated UI qualification source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 58af9b90eca8c1652df60a8c8aada17255fb7596
+          path: ui-source
+          persist-credentials: false
+      - name: Restore and verify qualified compiler artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euxo pipefail
+          mkdir -p "$RUNNER_TEMP/p0/out" "$RUNNER_TEMP/p0/compiler"
+          cd "$RUNNER_TEMP/p0/compiler"
+          gh run download 46725666331 --repo "$GITHUB_REPOSITORY" --name zapfast-p04-compiler --dir .
+          sha256sum -c out/compiler-artifacts.sha256
+          tar -xzf stage1.tar.gz
+          tar -xzf library.tar.gz
+          mkdir -p stage1/lib/rustlib/src
+          ln -s "$PWD" stage1/lib/rustlib/src/rust
+          test -x stage1/bin/rustc
+          test -f stage1/lib/rustlib/src/rust/library/Cargo.lock
+          grep -q 'unsupported legacy clock id' library/std/src/sys/pal/unix/time.rs
+          rustup toolchain install 1.100.0 --profile minimal
+          "$PWD/stage1/bin/rustc" -vV | tee ../out/rust-version.txt
+          printf 'LEGACY_RUSTC=%s\nRUSTC=%s\n' "$PWD/stage1/bin/rustc" "$PWD/stage1/bin/rustc" >> "$GITHUB_ENV"
+      - name: Complete host sysroot using the restored compiler
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0/compiler"
+          host=x86_64-unknown-linux-gnu
+          # Bootstrap stage1 was built with library/std, not the complete
+          # sysroot package. Build the missing host crates from the same
+          # exact library source with the same compiler, no compiler rebuild.
+          export CARGO_TARGET_DIR="$PWD/host-target"
+          RUSTFLAGS="-Zforce-unstable-if-unmarked" cargo +1.100.0 build \
+            --manifest-path "$PWD/library/sysroot/Cargo.toml" \
+            --locked --release --target "$host" --features backtrace \
+            --message-format=json-render-diagnostics \
+            > ../out/host-sysroot-artifacts.jsonl 2> >(tee ../out/host-sysroot-build.log >&2)
+          lib="$PWD/stage1/lib/rustlib/$host/lib"
+          test -d "$lib"
+          # Cargo can use a separate build-dir. Obtain the actual rlib paths
+          # from compiler-artifact messages instead of assuming target layout.
+          python3 - "$lib" "$host" <<'PY'
+          import hashlib,json,pathlib,shutil,sys
+          lib=pathlib.Path(sys.argv[1])
+          host=sys.argv[2]
+          files={}
+          by_crate={}
+          for line in pathlib.Path("../out/host-sysroot-artifacts.jsonl").read_text().splitlines():
+              m=json.loads(line)
+              if m.get("reason")!="compiler-artifact": continue
+              crate=m["target"]["name"].replace("-","_")
+              for name in m.get("filenames",[]):
+                  p=pathlib.Path(name)
+                  if p.suffix!=".rlib": continue
+                  assert p.is_file(),p
+                  by_crate.setdefault(crate,[]).append(p)
+          # Cargo can report libstd.rlib instead of a hashed file name.
+          # Preserve the compiled crate metadata and provide a conventional
+          # sysroot filename when the Cargo output is unhashed.
+          for crate,paths in sorted(by_crate.items()):
+              paths=list(dict.fromkeys(paths))
+              hashed=[p for p in paths if p.name.startswith("lib"+crate+"-")]
+              if hashed:
+                  paths=hashed
+              assert len(paths)==1,(crate,paths)
+              p=paths[0]
+              name=p.name
+              if name=="lib"+crate+".rlib":
+                  digest=hashlib.sha256(p.read_bytes()).hexdigest()[:16]
+                  name=f"lib{crate}-{digest}.rlib"
+              assert name not in files
+              files[name]=p
+          pathlib.Path("../out/host-sysroot-files.txt").write_text("\n".join(f"{n} <- {p}" for n,p in files.items())+"\n")
+          for crate in ("core","alloc","std","proc_macro","test","panic_unwind","panic_abort","compiler_builtins"):
+              matches=[p for n,p in files.items() if n.startswith("lib"+crate+"-")]
+              assert len(matches)==1,(crate,matches)
+          lib.rename(lib.with_name(lib.name+".pre-completion"))
+          lib.mkdir()
+          for n,p in files.items():
+              shutil.copy2(p,lib/n)
+          PY
+          # Preserve any native CRT/runtime objects shipped in the old sysroot.
+          for file in "$lib.pre-completion"/*; do
+            case "$file" in *.rlib|*.rmeta|*.so) continue;; esac
+            cp -a "$file" "$lib/"
+          done
+          mkdir -p host-smoke
+          cat > host-smoke/mac.rs <<'RUST'
+          extern crate proc_macro;
+          use proc_macro::TokenStream;
+          #[proc_macro]
+          pub fn answer(_: TokenStream) -> TokenStream { "42".parse().unwrap() }
+          RUST
+          cat > host-smoke/main.rs <<'RUST'
+          fn main() { assert_eq!(mac::answer!(), 42); println!("PASS: host procedural macro executes"); }
+          RUST
+          "$RUSTC" --edition=2024 --crate-name mac --crate-type proc-macro host-smoke/mac.rs -o host-smoke/libmac.so
+          "$RUSTC" --edition=2024 --extern mac="$PWD/host-smoke/libmac.so" host-smoke/main.rs -o host-smoke/smoke
+          host-smoke/smoke | tee ../out/host-proc-macro-test.txt
+      - name: Derive ARMv7 A5 target
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          "$LEGACY_RUSTC" -Z unstable-options --print target-spec-json --target armv7s-apple-ios > out/upstream-armv7s.json
+          python3 - <<'PY'
+          import json, pathlib
+          t=json.loads(pathlib.Path("out/upstream-armv7s.json").read_text())
+          assert t["arch"]=="arm"
+          assert int(t["target-pointer-width"])==32
+          # Layout from historical Rust ARMv7 Apple target (1.73.0).
+          assert t["data-layout"]=="e-m:o-p:32:32-Fi8-f64:32:64-v64:32:64-v128:32:128-a:0:32-n32-S32"
+          t.pop("is-builtin",None)
+          t.pop("metadata",None)
+          t.update({"llvm-target":"armv7-apple-ios","cpu":"cortex-a9","features":"+v7,+vfp3,+neon",
+                    "panic-strategy":"abort"})
+          pathlib.Path("armv7-apple-ios.json").write_text(json.dumps(t,indent=2)+"\n")
+          PY
+          cp armv7-apple-ios.json out/
+          "$LEGACY_RUSTC" -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print cfg | tee out/target-cfg.txt
+          "$LEGACY_RUSTC" -Z unstable-options --target "$PWD/armv7-apple-ios.json" --print deployment-target | tee out/deployment-target.txt
+          grep -Eq '^IPHONEOS_DEPLOYMENT_TARGET=9\.0(\.0)?$' out/deployment-target.txt
+      - name: Set up ARMv7 linker and iOS 9.3 SDK from pinned sources
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends build-essential fakeroot rsync curl perl git libxml2 libtinfo6 xz-utils file llvm
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          git init "$THEOS"
+          git -C "$THEOS" remote add origin https://github.com/theos/theos.git
+          git -C "$THEOS" fetch --depth=1 origin 8167f59de02fd32cf45b16bfcb1330dfa5c9974c
+          git -C "$THEOS" checkout --detach FETCH_HEAD
+          git -C "$THEOS" submodule update --init --recursive
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz -o toolchain.tar.xz
+          sha256sum toolchain.tar.xz > out/toolchain.sha256
+          tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
+          git init sdk-source
+          git -C sdk-source remote add origin https://github.com/theos/sdks.git
+          git -C sdk-source fetch --depth=1 --filter=blob:none origin 0222fd5413cf4b9af096f37b4621afa2688572f7
+          git -C sdk-source sparse-checkout init --cone
+          git -C sdk-source sparse-checkout set iPhoneOS9.3.sdk
+          git -C sdk-source checkout --detach FETCH_HEAD
+          cp -a sdk-source/iPhoneOS9.3.sdk "$THEOS/sdks/"
+          # Only known reexport omissions from the legacy SDK mirror. No invented
+          # Rust compatibility shims; unresolved imports must stay visible.
+          python3 - "$THEOS/sdks/iPhoneOS9.3.sdk" <<'PY'
+          import pathlib,sys,re
+          d=pathlib.Path(sys.argv[1])/"usr/lib/system"
+          a="[ armv7, armv7s, arm64, i386, x86_64 ]"
+          stub=d/"liblaunch.tbd"
+          if not stub.exists():
+              stub.write_text(f"---\narchs: {a}\nplatform: ios\ninstall-name: /usr/lib/system/liblaunch.dylib\ncurrent-version: 1\ncompatibility-version: 1\nexports:\n  - archs: {a}\n    symbols: [ ___liblaunch_stub ]\n...\n")
+          p=d/"libsystem_c.tbd"
+          t=p.read_text()
+          missing=[s for s in ("_memset","_memcpy","_memmove","_memcmp","_memchr","_bzero","_strcmp","_strncmp","_strchr","_bcmp") if not re.search(r"(?<![\w])"+s+r"(?=[,\s\]])",t)]
+          if missing:
+              assert t.rstrip().endswith("...")
+              p.write_text(t.rstrip()[:-3]+f"  - archs: {a}\n    symbols: [ "+", ".join(missing)+" ]\n...\n")
+          PY
+      - name: Compile integrated upstream client and all selected adapters
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          REV=c0d5bac823da23e23d0b749de947241fb5e67000
+          git init upstream
+          git -C upstream remote add origin https://github.com/oxidezap/whatsapp-rust.git
+          git -C upstream fetch --depth=1 origin "$REV"
+          git -C upstream checkout --detach FETCH_HEAD
+          test "$(git -C upstream rev-parse HEAD)" = "$REV"
+          git -C upstream rev-parse HEAD > out/upstream-commit.txt
+          export SDKROOT="$RUNNER_TEMP/p0/theos/sdks/iPhoneOS9.3.sdk"
+          TOOLBIN="$RUNNER_TEMP/p0/theos/toolchain/linux/iphone/bin"
+          export CC_armv7_apple_ios="$TOOLBIN/clang"
+          export AR_armv7_apple_ios="$TOOLBIN/llvm-ar"
+          export CFLAGS_armv7_apple_ios="-isysroot $SDKROOT"
+          test -x "$CC_armv7_apple_ios" && test -x "$AR_armv7_apple_ios"
+          cd upstream
+          ABI="$GITHUB_WORKSPACE/abi-source/native/abi"
+          cp "$ABI/zfl_abi.rs" src/zfl_abi.rs
+          cp "$ABI/"* ../out/
+          printf '\nmod zfl_abi;\n' >> src/lib.rs
+          cp Cargo.lock ../out/
+          # Ephemeral test PKI. Never add this CA to system or production trust.
+          fixture="$PWD/transports/tokio-transport/src/legacy_tls_fixture"
+          mkdir -p "$fixture"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$fixture/ca.pem.key"
+          openssl req -new -x509 -sha256 -key "$fixture/ca.pem.key" -subj '/CN=ZapFast diagnostic CA' -days 365 -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' -out "$fixture/ca.pem"
+          openssl ecparam -name prime256v1 -genkey -noout -out "$fixture/leaf.pem.key"
+          openssl req -new -key "$fixture/leaf.pem.key" -subj '/CN=localhost' -out "$fixture/leaf.csr"
+          printf '%s\n' 'basicConstraints=critical,CA:FALSE' 'keyUsage=critical,digitalSignature' 'extendedKeyUsage=serverAuth' 'subjectAltName=DNS:localhost,IP:127.0.0.1' > "$fixture/leaf.ext"
+          openssl x509 -req -in "$fixture/leaf.csr" -CA "$fixture/ca.pem" -CAkey "$fixture/ca.pem.key" -CAcreateserial -days 365 -sha256 -extfile "$fixture/leaf.ext" -out "$fixture/leaf.pem"
+          openssl verify -CAfile "$fixture/ca.pem" -verify_hostname localhost "$fixture/leaf.pem" | tee ../out/tls-fixture-verification.txt
+          openssl x509 -in "$fixture/ca.pem" -outform DER -out "$fixture/ca.der"
+          openssl x509 -in "$fixture/leaf.pem" -outform DER -out "$fixture/leaf.der"
+          openssl pkcs8 -topk8 -nocrypt -in "$fixture/leaf.pem.key" -outform DER -out "$fixture/leaf-key.der"
+          rm -f "$fixture/"*.pem.key "$fixture/"*.pem "$fixture/"*.csr "$fixture/"*.srl "$fixture/"*.ext
+          # Activate the already-locked upstream WebSocket server feature solely
+          # for the synthetic loopback peer in this diagnostic build.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("transports/tokio-transport/Cargo.toml")
+          s=p.read_text()
+          marker='    "client",\n    "rustls-bring-your-own-connector",'
+          assert s.count(marker)==1
+          p.write_text(s.replace(marker,'    "client",\n    "server",\n    "rustls-bring-your-own-connector",',1))
+          PY
+          cat >> transports/tokio-transport/src/lib.rs <<'TLS'
+          
+          // Offline diagnostic only; synthetic CA never enters production roots.
+          #[cfg(feature = "danger-skip-tls-verify")]
+          compile_error!("legacy TLS qualification requires certificate verification");
+          #[doc(hidden)]
+          pub async fn legacy_tls_canary() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+              use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName};
+              use tokio::io::{AsyncReadExt, AsyncWriteExt};
+              use tokio::net::{TcpListener, TcpStream};
+              use tokio_rustls::{TlsAcceptor, TlsConnector};
+              use std::time::Duration;
+              let provider = rustls::crypto::ring::default_provider();
+              let server = Arc::new(rustls::ServerConfig::builder_with_provider(Arc::new(provider.clone()))
+                  .with_safe_default_protocol_versions()?
+                  .with_no_client_auth()
+                  .with_single_cert(
+                      vec![CertificateDer::from(include_bytes!("legacy_tls_fixture/leaf.der").to_vec())],
+                      PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(include_bytes!("legacy_tls_fixture/leaf-key.der").to_vec())),
+                  )?);
+              let mut roots = rustls::RootCertStore::empty();
+              roots.add(CertificateDer::from(include_bytes!("legacy_tls_fixture/ca.der").to_vec()))?;
+              let trusted = TlsConnector::from(Arc::new(rustls::ClientConfig::builder_with_provider(Arc::new(provider))
+                  .with_safe_default_protocol_versions()?
+                  .with_root_certificates(roots)
+                  .with_no_client_auth()));
+              let Connector::Rustls(default_roots) = default_tls_connector() else {
+                  return Err("unexpected default TLS connector".into());
+              };
+              for (label, connector, host, should_pass) in [
+                  ("trusted-localhost", trusted.clone(), "localhost", true),
+                  ("wrong-hostname", trusted.clone(), "wrong.invalid", false),
+                  ("untrusted-ca-default-roots", default_roots, "localhost", false),
+              ] {
+                  eprintln!("TLS begin {label}");
+                  let listener = TcpListener::bind("127.0.0.1:0").await?;
+                  let addr = listener.local_addr()?;
+                  let acceptor = TlsAcceptor::from(server.clone());
+                  let worker = tokio::spawn(async move {
+                      tokio::time::timeout(Duration::from_secs(8), async move {
+                          let (socket, _) = listener.accept().await?;
+                          let mut tls = acceptor.accept(socket).await?;
+                          let mut data = [0u8; 4];
+                          tls.read_exact(&mut data).await?;
+                          if &data != b"PING" {
+                              return Err(std::io::Error::other("wrong request"));
+                          }
+                          tls.write_all(b"PONG").await?;
+                          tls.flush().await?;
+                          tls.shutdown().await
+                      }).await
+                  });
+                  let socket = tokio::time::timeout(Duration::from_secs(5), TcpStream::connect(addr)).await??;
+                  let name = ServerName::try_from(host.to_owned())?;
+                  let result = tokio::time::timeout(Duration::from_secs(8), connector.connect(name, socket)).await?;
+                  match result {
+                      Ok(mut tls) if should_pass => {
+                          let (_, conn) = tls.get_ref();
+                          eprintln!("TLS negotiated {:?} {:?}", conn.protocol_version(), conn.negotiated_cipher_suite());
+                          tokio::time::timeout(Duration::from_secs(5), async {
+                              tls.write_all(b"PING").await?;
+                              tls.flush().await?;
+                              let mut data = [0u8; 4];
+                              tls.read_exact(&mut data).await?;
+                              if &data != b"PONG" {
+                                  return Err(std::io::Error::other("wrong reply"));
+                              }
+                              Ok::<(), std::io::Error>(())
+                          }).await??;
+                          worker.await???;
+                          eprintln!("TLS PASS {label}: encrypted roundtrip");
+                      }
+                      Err(e) if !should_pass => {
+                          let cert_error = e.get_ref().and_then(|err| err.downcast_ref::<rustls::Error>());
+                          if !matches!(cert_error, Some(rustls::Error::InvalidCertificate(_))) {
+                              return Err(format!("{label}: not a certificate rejection: {e:?}").into());
+                          }
+                          eprintln!("TLS PASS {label}: {e}");
+                          // A rejected handshake must not reach the server application.
+                          match worker.await? {
+                              Ok(Err(_)) => {},
+                              _ => return Err(format!("{label}: server did not observe rejection").into()),
+                          }
+                      }
+                      Ok(_) => return Err(format!("{label}: invalid certificate accepted").into()),
+                      Err(e) => return Err(format!("{label}: valid handshake failed: {e}").into()),
+                  }
+              }
+              // Exercise the real transport factory and read pump over WSS,
+              // keeping the peer on loopback and the synthetic CA scoped to this test.
+              let listener = TcpListener::bind("127.0.0.1:0").await?;
+              let url = format!("wss://{}/ws/chat", listener.local_addr()?);
+              let factory = TokioWebSocketTransportFactory::new()
+                  .with_url(url)
+                  .with_connector(Connector::Rustls(trusted));
+              let acceptor = TlsAcceptor::from(server);
+              for cycle in 0..3 {
+                  eprintln!("P09 WSS begin cycle={cycle}");
+                  let peer = async {
+                      let (socket, _) = listener.accept().await?;
+                      let tls = acceptor.accept(socket).await?;
+                      let (request, mut ws) = tokio_websockets::ServerBuilder::new().accept(tls).await?;
+                      if request.uri().path() != "/ws/chat"
+                          || request.headers().get(http::header::ORIGIN).and_then(|v| v.to_str().ok()) != Some(WHATSAPP_WEB_ORIGIN) {
+                          return Err("WebSocket request metadata mismatch".into());
+                      }
+                      for size in [32usize, 4096] {
+                          let msg = ws.next().await.ok_or("peer stream ended")??;
+                          let expected = vec![(cycle + 1) as u8; size];
+                          if !msg.is_binary() || msg.into_payload().to_vec() != expected {
+                              return Err("peer received incorrect payload".into());
+                          }
+                          ws.send(Message::binary(Bytes::from(vec![(cycle + 11) as u8; size]))).await?;
+                      }
+                      if cycle != 1 {
+                          let msg = ws.next().await.ok_or("missing close frame")??;
+                          if !msg.is_close() {return Err("expected close frame".into())}
+                      }
+                      // Cycle 1 drops the socket without a WebSocket close frame.
+                      Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+                  };
+                  let client = async {
+                      let (transport, events) = factory.create_transport().await?;
+                      if !matches!(events.recv().await?, TransportEvent::Connected) {
+                          return Err("missing Connected event".into());
+                      }
+                      for size in [32usize, 4096] {
+                          transport.send(Bytes::from(vec![(cycle + 1) as u8; size])).await?;
+                          match events.recv().await? {
+                              TransportEvent::DataReceived(bytes) if bytes.as_ref() == vec![(cycle + 11) as u8; size].as_slice() => {},
+                              _ => return Err("unexpected WebSocket data event".into()),
+                          }
+                      }
+                      if cycle != 1 {transport.disconnect().await;}
+                      if !matches!(events.recv().await?, TransportEvent::Disconnected(_)) {
+                          return Err("missing Disconnected event".into());
+                      }
+                      Ok::<(), Box<dyn std::error::Error + Send + Sync>>(())
+                  };
+                  tokio::time::timeout(Duration::from_secs(10), async {
+                      futures_util::future::try_join(peer, client).await
+                  }).await??;
+                  eprintln!("P09 WSS PASS cycle={cycle}");
+              }
+              eprintln!("P09 WSS PASS 3/3");
+              Ok(())
+          }
+          TLS
+          printf '\n' >> src/lib.rs
+          fixture_source="$GITHUB_WORKSPACE/qualification-source/qualification/p010-persistence.rs"
+          test "$(git -C "$GITHUB_WORKSPACE/qualification-source" rev-parse HEAD)" = 5af43a5faab3cf25c38baab3599ef7e258855fd9
+          sha256sum "$fixture_source" > ../out/p010-fixture.sha256
+          cat "$fixture_source" >> src/lib.rs
+          # Reuse selected upstream tests from the exact already-pinned revision.
+          # Convert test entrypoints to ordinary diagnostic functions; do not
+          # enable test-util, bypass certificate checks, or change dependencies.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          def fn(src, name):
+              hits = re.findall(r"(?ms)^fn " + re.escape(name) + r"\b.*?^\}", src)
+              assert len(hits) == 1, name
+              return hits[0]
+          noise = Path("wacore/tests/noise_handshake_test.rs").read_text()
+          cert = Path("wacore/noise/tests/cert_chain_verify.rs").read_text()
+          signal = Path("wacore/libsignal/tests/historical_storage.rs").read_text()
+          names = ["verify_server_cert_rejects_fixture_with_zero_signed_certs",
+                   "verify_server_cert_default_is_strict_and_helper_stays_strict",
+                   "verify_server_cert_rejects_when_leaf_key_does_not_match_static",
+                   "verify_server_cert_rejects_unexpected_issuer_serial"]
+          out = ["// Diagnostic extraction from pinned upstream (MIT).",
+                 "mod noise {",
+                 "use wacore::handshake::NoiseHandshake;",
+                 "use wacore_binary::consts::{NOISE_PATTERN_XX, WA_CONN_HEADER};",
+                 fn(noise, "hex_to_bytes"),
+                 fn(noise, "test_full_handshake_flow_with_go_data"),
+                 "pub(super) fn run() { test_full_handshake_flow_with_go_data(); }", "}",
+                 "mod cert {",
+                 "use waproto::protobuf::Message;",
+                 "use waproto::whatsapp::{self as wa, cert_chain::noise_certificate};",
+                 "use wacore::noise as wacore_noise;",
+                 "use wacore_noise::HandshakeUtils;",
+                 fn(cert, "build_zero_signed_chain"),
+                 fn(cert, "build_chain_with_issuer_serial")]
+          out += [fn(cert, n) for n in names]
+          out += ["pub(super) fn run() { " + " ".join(n+"();" for n in names) + " }", "}"]
+          # Keep the original synthetic fixture and selected historical tests.
+          prefix = signal.split("#[test]", 1)[0].replace("wacore_libsignal::{", "wacore::libsignal::{")
+          prefix = prefix.replace("    core,\n", "").replace('include_str!("vectors/historical.json")', 'include_str!("../wacore/libsignal/tests/vectors/historical.json")')
+          out += ["mod signal {", prefix,
+                  fn(signal, "historical_signatures_authenticate_and_reject_mutation"),
+                  fn(signal, "existing_v3_and_v4_sessions_resume_with_exact_historical_ciphertext"),
+                  """fn reject_mutated_ciphertext() {
+                      let all = vectors();
+                      for row in all["pairwise"].as_array().unwrap() {
+                          let mut random = Random::seeded();
+                          let mut receiver = engine::codec::decode_session_record_live(
+                              &RustCrypto, &bytes(row, "receiver_before"), &incarnation()).unwrap();
+                          let mut wire = bytes(row, "first_wire");
+                          let last = wire.len() - 1;
+                          wire[last] ^= 1;
+                          assert!(engine::Engine::new(&RustCrypto, &mut random)
+                              .decrypt(&mut receiver, &wire).is_err());
+                      }
+                  }""",
+                  "pub(super) fn run() { historical_signatures_authenticate_and_reject_mutation(); existing_v3_and_v4_sessions_resume_with_exact_historical_ciphertext(); reject_mutated_ciphertext(); }", "}",
+                  """pub(super) fn run() {
+                      noise::run();
+                      eprintln!("P011 NOISE transcript PASS");
+                      cert::run();
+                      eprintln!("P011 CERT strict rejection PASS 4/4");
+                      signal::run();
+                      eprintln!("P011 SIGNAL historical sessions and tamper rejection PASS");
+                  }"""]
+          Path("src/legacy_p011.rs").write_text("\n".join(out)+"\n")
+          PY
+          cp src/legacy_p011.rs ../out/p011-extracted.rs
+          printf '\nmod legacy_p011;\n' >> src/lib.rs
+          # P1.1: extract the upstream in-memory peer fixture and selected
+          # production-port contracts. No test-util or new dependencies.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("wacore/libsignal/tests/contracts/session_divergence.rs").read_text()
+          def fn(name):
+              hits = re.findall(r"(?ms)^fn " + re.escape(name) + r"\b.*?^\}", source)
+              assert len(hits) == 1, name
+              return hits[0]
+          prefix = source.split("// ---- scenarios", 1)[0]
+          assert "fn establish(" in prefix
+          prefix = prefix.replace("wacore_libsignal::", "wacore::libsignal::")
+          prefix = prefix.replace("futures::executor::block_on", "ready")
+          prefix = prefix.replace("#![allow(clippy::too_many_lines)]", "")
+          # These stores have no I/O. Require immediate completion rather than
+          # adding an executor feature or nesting a Tokio runtime.
+          helper = """fn ready<F: std::future::Future>(f: F) -> F::Output {
+              let mut f = std::pin::pin!(f);
+              let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+              match f.as_mut().poll(&mut cx) {
+                  std::task::Poll::Ready(value) => value,
+                  std::task::Poll::Pending => panic!("in-memory fixture unexpectedly suspended"),
+              }
+          }"""
+          names = ["baseline_dm_ping_pong", "failed_mac_must_not_advance_receiver_chain",
+                   "out_of_order_within_chain", "delivered_once", "replay"]
+          out = ["// Diagnostic only. Pinned upstream fixture (MIT); not production trust policy.",
+                 prefix, helper]
+          out += [fn(n).replace("wacore_libsignal::", "wacore::libsignal::") for n in names]
+          out += ["""pub(super) fn run() {
+              let a = Peer::new("synthetic-a", 1);
+              let b = Peer::new("synthetic-b", 1);
+              assert!(a.identity_store.identity_key_pair.identity_key().serialize()
+                  != b.identity_store.identity_key_pair.identity_key().serialize());
+              eprintln!("P11 IDENTITIES PASS");
+              baseline_dm_ping_pong();
+              eprintln!("P11 FRESH SESSION BIDIRECTIONAL PASS 20/20");
+              failed_mac_must_not_advance_receiver_chain();
+              eprintln!("P11 TAMPER STATE UNCHANGED PASS 10/10");
+              out_of_order_within_chain();
+              eprintln!("P11 OUT OF ORDER PASS 10/10");
+              let (a, mut b, ct) = delivered_once("synthetic-a", "synthetic-b");
+              assert!(matches!(replay(&mut b, &a.address, &ct),
+                  SignalProtocolError::DuplicatedMessage(_, _)));
+              eprintln!("P11 DUPLICATE PASS");
+              eprintln!("P11 PASS fresh Signal message exchange");
+          }""",
+          """// P1.2 initial storage test: real session records in two SQLite
+          // scopes, close/reopen and continued message exchange. The peer
+          // identities remain in memory; this is not process-crash recovery.
+          pub(super) async fn sqlite_roundtrip(path: &std::path::Path)
+              -> Result<(), Box<dyn std::error::Error>> {
+              use crate::store::{SqliteDatabase, SqliteDatabaseConfig};
+              use wacore::store::traits::{ProtocolStore, SignalStore};
+              let mut a = Peer::new("synthetic-a", 1);
+              let mut b = Peer::new("synthetic-b", 1);
+              establish(&mut a, &mut b);
+              let reply = send(&mut b, &a.address, b"before reopen");
+              assert!(receive(&mut a, &b.address, &reply)? == b"before reopen");
+              let encode = |peer: &Peer, remote: &ProtocolAddress| {
+                  let mut bytes = Vec::new();
+                  peer.session_store.0.get(remote).unwrap()
+                      .serialize_into_for_store(&mut bytes, &[0xA1; 16]);
+                  bytes
+              };
+              let aa = encode(&a, &b.address);
+              let bb = encode(&b, &a.address);
+              assert!(!aa.is_empty() && !bb.is_empty() && aa != bb);
+              std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+              let url = path.to_str().ok_or("non-UTF8 fixture path")?;
+              let config = || SqliteDatabaseConfig::default().with_read_pool_size(0);
+              const ADDRESS: &str = "15550000001.1";
+              let scope = {
+                  let db = SqliteDatabase::open(url, config()).await?;
+                  let first = db.provision_device(1).await?;
+                  let second = db.create_device().await?;
+                  assert_ne!(second.device_id(), 1);
+                  first.put_session(ADDRESS, &aa).await?;
+                  second.put_session(ADDRESS, &bb).await?;
+                  second.device_id()
+              };
+              a.session_store.0.clear();
+              b.session_store.0.clear();
+              {
+                  let db = SqliteDatabase::open(url, config()).await?;
+                  let aa2 = db.store(1).get_session(ADDRESS).await?.ok_or("first missing")?;
+                  let bb2 = db.store(scope).get_session(ADDRESS).await?.ok_or("second missing")?;
+                  assert!(aa2 == aa && bb2 == bb);
+                  a.session_store.0.insert(b.address.clone(),
+                      SessionRecord::deserialize_for_store(&aa2, &[0xB2; 16])?);
+                  b.session_store.0.insert(a.address.clone(),
+                      SessionRecord::deserialize_for_store(&bb2, &[0xB2; 16])?);
+              }
+              let ct = send(&mut a, &b.address, b"after reopen a");
+              assert!(receive(&mut b, &a.address, &ct)? == b"after reopen a");
+              let ct = send(&mut b, &a.address, b"after reopen b");
+              assert!(receive(&mut a, &b.address, &ct)? == b"after reopen b");
+              eprintln!("P12 SQLITE genuine session records reopen PASS");
+              eprintln!("P12 POST REOPEN BIDIRECTIONAL PASS 2/2");
+              Ok(())
+          }""",
+          """// P1.2 independent-process restart, offline synthetic identities only.
+          // Uses upstream device rows and genuine Signal store codec. No peer
+          // construction, key generation or prekey exchange in recovery.
+          pub(super) async fn restart(phase: &str)
+              -> Result<(), Box<dyn std::error::Error>> {
+              use crate::store::{SqliteDatabase, SqliteDatabaseConfig};
+              use wacore::store::traits::{DeviceStore, ProtocolStore, SignalStore};
+              use wacore::libsignal::protocol::{PublicKey, SignalMessage};
+              const DB: &str = "p12-restart.sqlite";
+              const WIRE: &str = "p12-consumed.bin";
+              const A: &str = "synthetic-a";
+              const B: &str = "synthetic-b";
+              const A_ROW: &str = "synthetic-a.1";
+              const B_ROW: &str = "synthetic-b.1";
+              let config = SqliteDatabaseConfig::default().with_read_pool_size(0);
+              let crash = phase == "crash" || phase == "crash-recover";
+              unsafe extern "C" {
+                  fn legacy_p15_metrics(stage: i32);
+                  fn legacy_p15_kill() -> !;
+              }
+              if crash { unsafe { legacy_p15_metrics(0); } }
+              if phase == "prepare" || phase == "crash" {
+                  use std::io::Write;
+                  std::fs::OpenOptions::new().write(true).create_new(true).open(DB)?;
+                  let (mut a, mut b, ct) = delivered_once(A, B);
+                  let wire = ct.serialize();
+                  let mut file = std::fs::OpenOptions::new()
+                      .write(true).create_new(true).open(WIRE)?;
+                  file.write_all(&wire)?;
+                  file.sync_all()?;
+                  let db = SqliteDatabase::open(DB, config).await?;
+                  let sa = db.provision_device(1).await?;
+                  let sb = db.provision_device(2).await?;
+                  for (store, local, remote, row) in [
+                      (&sa, &a, &b, B_ROW), (&sb, &b, &a, A_ROW)
+                  ] {
+                      let mut device = store.load().await?.ok_or("missing device")?;
+                      let pair = &local.identity_store.identity_key_pair;
+                      device.identity_key = KeyPair::new(*pair.public_key(), pair.private_key().clone());
+                      device.registration_id = local.identity_store.registration_id;
+                      device.signed_pre_key = local.signed_prekey_pair.clone();
+                      device.signed_pre_key_id = 1;
+                      device.signed_pre_key_signature = local.signed_prekey_signature.as_slice()
+                          .try_into().map_err(|_| "bad signature length")?;
+                      store.save(&device).await?;
+                      let known = local.identity_store.identities.get(&remote.address)
+                          .ok_or("missing peer identity")?;
+                      assert!(known == remote.identity_store.identity_key_pair.identity_key());
+                      store.put_identity(row, *known.public_key().public_key_bytes()).await?;
+                      let mut bytes = Vec::new();
+                      local.session_store.0.get(&remote.address).ok_or("missing session")?
+                          .serialize_into_for_store(&mut bytes, &[0xA1; 16]);
+                      store.put_session(row, &bytes).await?;
+                  }
+                  assert!(db.list_devices().await?.len() == 2);
+                  if crash {
+                      // Sender A's stored record stays at the published lease.
+                      // Receiver B durably consumes five more wire counters.
+                      // The sender's volatile progress is deliberately lost.
+                      let record = a.session_store.0.get_mut(&b.address).ok_or("missing sender")?;
+                      let ceiling = record.reserved_sender_chain_index();
+                      assert!(ceiling > 5);
+                      record.clear_pending_reservation();
+                      let CiphertextMessage::SignalMessage(first) = &ct else { return Err("not whisper".into()); };
+                      let key = *first.sender_ratchet_key();
+                      let mut previous = first.counter();
+                      let mut last_wire = Vec::new();
+                      for _ in 0..5 {
+                          let packet = send(&mut a, &b.address, b"synthetic before crash");
+                          let CiphertextMessage::SignalMessage(msg) = &packet else { return Err("not whisper".into()); };
+                          assert!(msg.sender_ratchet_key() == &key);
+                          assert!(msg.counter() > previous && msg.counter() < ceiling);
+                          previous = msg.counter();
+                          assert!(!a.session_store.0.get(&b.address).unwrap().has_pending_reservation());
+                          assert!(receive(&mut b, &a.address, &packet)? == b"synthetic before crash");
+                          last_wire = packet.serialize().to_vec();
+                      }
+                      let mut receiver = Vec::new();
+                      b.session_store.0.get(&a.address).unwrap()
+                          .serialize_into_for_store(&mut receiver, &[0xA1; 16]);
+                      sb.put_session(A_ROW, &receiver).await?;
+                      let mut last = std::fs::OpenOptions::new().write(true).truncate(true).open(WIRE)?;
+                      last.write_all(&last_wire)?;
+                      last.sync_all()?;
+                      // Verify sender's durable snapshot was NOT advanced.
+                      let persisted = sa.get_session(B_ROW).await?.ok_or("missing sender snapshot")?;
+                      let stored = SessionRecord::deserialize_for_store(&persisted, &[0xA1; 16])?;
+                      assert_eq!(stored.reserved_sender_chain_index(), ceiling);
+                      eprintln!("P15 DURABLE RECEIVER PASS 5/5");
+                      eprintln!("P15 LEASE CEILING {}", ceiling);
+                      eprintln!("P15 LAST WIRE COUNTER {}", previous);
+                      unsafe { legacy_p15_metrics(1); }
+                      tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                      unsafe { legacy_p15_metrics(2); }
+                      eprintln!("P15 SIGKILL BEGIN");
+                      // Keep the database/runtime alive until kernel termination.
+                      std::hint::black_box((&db, &sa, &sb, &a, &b));
+                      unsafe { legacy_p15_kill(); }
+                  }
+                  eprintln!("P12 RESTART PREPARE PASS");
+                  return Ok(());
+              }
+              if phase != "recover" && phase != "crash-recover" { return Err("invalid phase".into()); }
+              if !std::path::Path::new(DB).is_file() { return Err("missing persisted DB".into()); }
+              let db = SqliteDatabase::open(DB, config).await?;
+              assert!(db.list_devices().await?.len() == 2);
+              let sa = db.store(1);
+              let sb = db.store(2);
+              let da = sa.load().await?.ok_or("missing identity A")?;
+              let db_device = sb.load().await?.ok_or("missing identity B")?;
+              let ka = sa.load_identity(B_ROW).await?.ok_or("missing peer B")?;
+              let kb = sb.load_identity(A_ROW).await?.ok_or("missing peer A")?;
+              assert!(da.identity_key.public_key != db_device.identity_key.public_key);
+              assert!(ka == *db_device.identity_key.public_key.public_key_bytes());
+              assert!(kb == *da.identity_key.public_key.public_key_bytes());
+              let aa = ProtocolAddress::new(A, 1u32.into());
+              let ab = ProtocolAddress::new(B, 1u32.into());
+              let mut ia = InMemoryIdentityKeyStore {
+                  identity_key_pair: IdentityKeyPair::new(
+                      IdentityKey::new(da.identity_key.public_key), da.identity_key.private_key.clone()),
+                  registration_id: da.registration_id,
+                  identities: HashMap::from([(ab.clone(), IdentityKey::new(PublicKey::from_djb_public_key_bytes(&ka)?))]),
+              };
+              let mut ib = InMemoryIdentityKeyStore {
+                  identity_key_pair: IdentityKeyPair::new(
+                      IdentityKey::new(db_device.identity_key.public_key), db_device.identity_key.private_key.clone()),
+                  registration_id: db_device.registration_id,
+                  identities: HashMap::from([(aa.clone(), IdentityKey::new(PublicKey::from_djb_public_key_bytes(&kb)?))]),
+              };
+              let mut sessions_a = InMemorySessionStore::default();
+              let mut sessions_b = InMemorySessionStore::default();
+              let a_bytes = sa.get_session(B_ROW).await?.ok_or("missing session A")?;
+              let b_bytes = sb.get_session(A_ROW).await?.ok_or("missing session B")?;
+              sessions_a.0.insert(ab.clone(), SessionRecord::deserialize_for_store(&a_bytes, &[0xB2; 16])?);
+              sessions_b.0.insert(aa.clone(), SessionRecord::deserialize_for_store(&b_bytes, &[0xB2; 16])?);
+              eprintln!("P12 RESTART IDENTITIES AND SESSIONS PASS");
+              let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+              let mut prekeys = InMemoryPreKeyStore::default();
+              let signed = InMemorySignedPreKeyStore::default();
+              let old = SignalMessage::try_from(std::fs::read(WIRE)?.as_slice())?;
+              let consumed = CiphertextMessage::SignalMessage(old);
+              let replay = message_decrypt(&consumed, &aa, &mut sessions_b, &mut ib,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await;
+              assert!(matches!(replay, Err(SignalProtocolError::DuplicatedMessage(_, _))));
+              eprintln!("P12 RESTART DUPLICATE PASS");
+              let ct = message_encrypt(b"after process restart a", &ab, &mut sessions_a, &mut ia).await?;
+              let (CiphertextMessage::SignalMessage(new), CiphertextMessage::SignalMessage(old)) =
+                  (&ct, &consumed) else { return Err("unexpected prekey message".into()); };
+              if crash {
+                  assert!(new.sender_ratchet_key() == old.sender_ratchet_key());
+                  assert!(new.counter() > old.counter());
+                  eprintln!("P15 RESUMED COUNTER {}", new.counter());
+                  eprintln!("P15 COUNTER GAP PASS");
+              } else if new.sender_ratchet_key() == old.sender_ratchet_key() {
+                  assert!(new.counter() > old.counter());
+              }
+              let dec = message_decrypt(&ct, &aa, &mut sessions_b, &mut ib,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await?;
+              assert!(dec.plaintext == b"after process restart a");
+              let ct = message_encrypt(b"after process restart b", &aa, &mut sessions_b, &mut ib).await?;
+              assert!(matches!(&ct, CiphertextMessage::SignalMessage(_)));
+              let dec = message_decrypt(&ct, &ab, &mut sessions_a, &mut ia,
+                  &mut prekeys, &signed, &mut rng, UsePQRatchet::No).await?;
+              assert!(dec.plaintext == b"after process restart b");
+              eprintln!("P12 RESTART BIDIRECTIONAL PASS 2/2");
+              // Only the two synthetic scope records are updated.
+              for (store, sessions, address, row) in [
+                  (&sa, &sessions_a, &ab, B_ROW), (&sb, &sessions_b, &aa, A_ROW)
+              ] {
+                  let mut bytes = Vec::new();
+                  sessions.0.get(address).ok_or("missing updated session")?
+                      .serialize_into_for_store(&mut bytes, &[0xB2; 16]);
+                  store.put_session(row, &bytes).await?;
+              }
+              eprintln!("P12 RESTART RECOVER PASS");
+              if crash { unsafe { legacy_p15_metrics(3); } eprintln!("P15 RECOVERY PASS"); }
+              Ok(())
+          }"""]
+          Path("src/legacy_p11.rs").write_text("\n".join(out)+"\n")
+          PY
+          cp src/legacy_p11.rs ../out/p11-extracted.rs
+          printf '\nmod legacy_p11;\n' >> src/lib.rs
+          cat >> src/lib.rs <<'RUST'
+
+          // Offline synthetic restart entrypoint. Does not construct a network client.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_restart_probe() -> i32 {
+              let Ok(phase) = std::env::var("ZAPFAST_P12_RESTART") else { return 50 };
+              if !matches!(phase.as_str(), "prepare" | "recover" | "crash" | "crash-recover") { return 50 }
+              eprintln!("P12 RESTART PID {}", std::process::id());
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 51 };
+              let result = runtime.block_on(legacy_p11::restart(&phase));
+              drop(runtime);
+              match result {
+                  Ok(()) => 0,
+                  Err(_) => { eprintln!("P12 RESTART FAIL"); 52 }
+              }
+          }
+
+          // Explicit opt-in live diagnostic, dedicated test account only.
+          // No application logging, auto-replies, history imports or production DB.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_pair_probe() -> i32 {
+              use std::time::Duration;
+              use crate::prelude::*;
+              let Ok(mode) = std::env::var("ZAPFAST_P012") else { return 40 };
+              if mode != "pair" && mode != "code" && mode != "resume" && mode != "self" { return 40 }
+              let pair = mode != "resume";
+              let self_mode = mode == "self";
+              let code_mode = mode == "code" || self_mode;
+              let phone = if code_mode {
+                  let mut input = String::new();
+                  if std::io::stdin().read_line(&mut input).is_err() { return 47 }
+                  let input = input.trim();
+                  if !(8..=15).contains(&input.len()) || input.starts_with('0')
+                      || !input.bytes().all(|b| b.is_ascii_digit()) { return 47 }
+                  Some(input.to_owned())
+              } else { None };
+              let challenge = if self_mode {
+                  let mut input = String::new();
+                  if std::io::stdin().read_line(&mut input).is_err() { return 47 }
+                  let input = input.trim();
+                  if input.len() != 12 || !input.bytes().all(|b| b.is_ascii_hexdigit()) { return 47 }
+                  Some(format!("ZFL-{}", input))
+              } else { None };
+              let db = std::path::Path::new("p012-private.sqlite");
+              if db.exists() == pair { return 41 }
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 42 };
+              runtime.block_on(async {
+                  let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25),
+                      SqliteStore::open("p012-private.sqlite")).await else {
+                      eprintln!("P012 STORE FAIL");
+                      return 43
+                  };
+                  let (tx, rx) = async_channel::bounded::<bool>(4);
+                  let error_tx = tx.clone();
+                  let qr_tx = tx.clone();
+                  let connect_tx = tx.clone();
+                  let logout_tx = tx.clone();
+                  let mut builder = Bot::builder()
+                      .with_backend(store)
+                      .with_runtime(crate::TokioRuntime)
+                      .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
+                      .with_http_client(crate::http::UreqHttpClient::new())
+                      .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
+                      .skip_history_sync()
+                      .on_qr_code(move |code, _timeout| {
+                          let tx = qr_tx.clone();
+                          async move {
+                              if pair && !code_mode {
+                                  println!("P012 PRIVATE_QR {code}");
+                              } else if !pair {
+                                  let _ = tx.try_send(false);
+                              }
+                          }
+                      })
+                      .on_pair_code(move |code, timeout| async move {
+                          if code_mode {
+                              println!("P012 PRIVATE_CODE {code}");
+                              eprintln!("P012 CODE TTL {}", timeout.as_secs());
+                          }
+                      })
+                      .on_pair_code_error(move |_error, _client| {
+                          let tx = error_tx.clone();
+                          async move {
+                              if code_mode {
+                                  eprintln!("P012 CODE REQUEST FAIL");
+                                  let _ = tx.try_send(false);
+                              }
+                          }
+                      })
+                      .on_connected(move |_client| {
+                          let tx = connect_tx.clone();
+                          async move { let _ = tx.try_send(true); }
+                      })
+                      .on_logged_out(move |_info| {
+                          let tx = logout_tx.clone();
+                          async move { let _ = tx.try_send(false); }
+                      });
+                  // Accept only the exact synthetic challenge in the authenticated
+                  // account's own chat. No inbound content or identifiers logged.
+                  let (incoming_tx, incoming_rx) = async_channel::bounded::<()>(1);
+                  let (ack_tx, ack_rx) = async_channel::bounded::<(String, bool)>(16);
+                  let (receipt_tx, receipt_rx) = async_channel::bounded::<(String, wacore::types::presence::ReceiptType)>(32);
+                  if let Some(expected) = challenge.clone() {
+                      builder = builder.on_message(move |ctx| {
+                          let tx = incoming_tx.clone();
+                          let matched = ctx.info.source.is_from_me
+                              && !ctx.info.source.is_group
+                              && ctx.message.text_content() == Some(expected.as_str())
+                              && legacy_own_chat(&ctx.client, &ctx.info.source.chat);
+                          async move { if matched { let _ = tx.try_send(()); } }
+                      }).on_event_for(&[EventKind::ServerAck, EventKind::Receipt], move |event, client| {
+                          let at = ack_tx.clone();
+                          let rt = receipt_tx.clone();
+                          async move {
+                              match event.as_ref() {
+                                  Event::ServerAck(a) if a.class.as_deref() == Some("message")
+                                      && a.from.as_ref().is_none_or(|j| legacy_own_chat(&client, j)) => {
+                                      let _ = at.try_send((a.id.clone(), a.error.is_none()));
+                                  }
+                                  Event::Receipt(r) if legacy_own_chat(&client, &r.source.chat) => {
+                                      for id in r.message_ids.iter().take(32) {
+                                          let _ = rt.try_send((id.to_string(), r.r#type.clone()));
+                                      }
+                                  }
+                                  _ => {}
+                              }
+                          }
+                      });
+                  }
+                  if let Some(phone_number) = phone {
+                      builder = builder.with_pair_code(crate::pair_code::PairCodeOptions {
+                          phone_number, ..Default::default()
+                      });
+                  }
+                  let Ok(Ok(bot)) = tokio::time::timeout(Duration::from_secs(25), builder.build()).await else {
+                      eprintln!("P012 BUILD FAIL");
+                      return 44
+                  };
+                  eprintln!("P012 CONNECTING");
+                  let handle = bot.spawn();
+                  let connected = match tokio::time::timeout(Duration::from_secs(if code_mode { 240 } else { 150 }), rx.recv()).await {
+                      Ok(Ok(true)) => true,
+                      Err(_) => { eprintln!("P012 AUTH TIMEOUT"); false },
+                      _ => { eprintln!("P012 AUTH NEGATIVE"); false }
+                  };
+                  if connected {
+                      eprintln!("P012 AUTHENTICATED");
+                  } else {
+                      eprintln!("P012 AUTH FAIL");
+                  }
+                  let mut self_pass = false;
+                  if connected && self_mode {
+                      let client = handle.client();
+                      let snapshot = client.persistence_manager().get_device_snapshot();
+                      if let (Some(pn), Some(expected)) = (snapshot.pn.as_ref(), challenge.as_ref()) {
+                          use wacore_binary::JidExt as _;
+                          let dest = pn.to_non_ad();
+                          // Destination is derived exclusively from authenticated
+                          // own identity; never a supplied third-party recipient.
+                          let text = format!("ZapFast Legacy iPad test. Reply manually in this self chat with exactly: {expected}");
+                          eprintln!("P13 SEND BEGIN");
+                          match tokio::time::timeout(Duration::from_secs(60), client.send_text(dest, text)).await {
+                              Ok(Ok(sent)) => {
+                                  eprintln!("P13 SEND RETURN PASS");
+                                  eprintln!("P13 PHONE REPLY REQUIRED");
+                                  let start = std::time::Instant::now();
+                                  let mut ack = false;
+                                  let mut nack = false;
+                                  let mut inbound = false;
+                                  let mut delivered = false;
+                                  let mut read = false;
+                                  while start.elapsed() < Duration::from_secs(150) {
+                                      while let Ok((id, accepted)) = ack_rx.try_recv() {
+                                          if id == sent.message_id.as_str() {
+                                              if accepted { ack = true; } else { nack = true; }
+                                          }
+                                      }
+                                      while let Ok((id, kind)) = receipt_rx.try_recv() {
+                                          if id == sent.message_id.as_str() {
+                                              use wacore::types::presence::ReceiptType;
+                                              match kind {
+                                                  ReceiptType::Delivered => delivered = true,
+                                                  ReceiptType::Read | ReceiptType::ReadSelf => read = true,
+                                                  _ => {}
+                                              }
+                                          }
+                                      }
+                                      if incoming_rx.try_recv().is_ok() { inbound = true; }
+                                      if nack || (ack && inbound && (delivered && read || start.elapsed() >= Duration::from_secs(15))) { break; }
+                                      tokio::time::sleep(Duration::from_millis(100)).await;
+                                  }
+                                  eprintln!("{}", if nack { "P13 SERVER NACK" } else if ack { "P13 SERVER ACK PASS" } else { "P13 SERVER ACK NOT OBSERVED" });
+                                  eprintln!("{}", if inbound { "P13 INBOUND PASS" } else { "P13 INBOUND NOT OBSERVED" });
+                                  eprintln!("{}", if delivered { "P13 DELIVERY PASS" } else { "P13 DELIVERY NOT OBSERVED" });
+                                  eprintln!("{}", if read { "P13 READ EVENT OBSERVED" } else { "P13 READ NOT OBSERVED" });
+                                  self_pass = ack && inbound && !nack;
+                              }
+                              _ => eprintln!("P13 SEND FAIL"),
+                          }
+                      } else { eprintln!("P13 OWN IDENTITY FAIL"); }
+                  }
+                  let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
+                  if !clean { eprintln!("P012 SHUTDOWN FAIL"); return 46 }
+                  eprintln!("P012 SHUTDOWN PASS");
+                  if !connected { return 45 }
+                  if self_mode {
+                      if self_pass { eprintln!("P13 SELF CHAT PASS"); return 0 }
+                      return 53
+                  }
+                  if pair { eprintln!("P012 PAIR PASS"); } else { eprintln!("P012 RESUME PASS"); }
+                  0
+              })
+          }
+
+          // Receive-only on an existing, explicitly authorized diagnostic link.
+          // No message send, pairing request, history download or payload logging.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_receive_probe() -> i32 {
+              use crate::prelude::*;
+              use std::{sync::{Arc, atomic::{AtomicU32, Ordering}}, time::Duration};
+              if !std::path::Path::new("p012-private.sqlite").is_file() { return 61 }
+              let mut input = String::new();
+              if std::io::stdin().read_line(&mut input).is_err() { return 62 }
+              let input = input.trim();
+              if input.len() != 12 || !input.bytes().all(|b| b.is_ascii_hexdigit()) { return 62 }
+              let reconnect = std::env::var("ZAPFAST_P13_RX").as_deref() == Ok("reconnect");
+              let expected = format!("ZFL-{input}");
+              let after = format!("{expected}-B");
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
+                  .enable_all().max_blocking_threads(4).build() else { return 63 };
+              runtime.block_on(async {
+                  let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25),
+                      SqliteStore::open("p012-private.sqlite")).await else {
+                      eprintln!("P13 RX STORE FAIL"); return 64
+                  };
+                  // total decoded, own chat, own from_me, exact text anywhere,
+                  // exact own text, own filtered, decrypt failures, own failures,
+                  // decrypted payloads, own decrypted payloads.
+                  let counts = Arc::new(std::array::from_fn::<_, 10, _>(|_| AtomicU32::new(0)));
+                  let cm = counts.clone();
+                  let ce = counts.clone();
+                  let (auth_tx, auth_rx) = async_channel::bounded::<bool>(4);
+                  let aq = auth_tx.clone();
+                  let al = auth_tx.clone();
+                  let (match_tx, match_rx) = async_channel::bounded::<u8>(4);
+                  let (disconnect_tx, disconnect_rx) = async_channel::bounded::<()>(2);
+                  let builder = Bot::builder()
+                      .with_backend(store)
+                      .with_runtime(crate::TokioRuntime)
+                      .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
+                      .with_http_client(crate::http::UreqHttpClient::new())
+                      .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
+                      .with_presence_policy(crate::features::PresencePolicy::Manual)
+                      .skip_history_sync()
+                      .on_connected(move |_| {
+                          let tx = auth_tx.clone();
+                          async move { let _ = tx.try_send(true); }
+                      })
+                      .on_qr_code(move |_, _| {
+                          let tx = aq.clone();
+                          async move { let _ = tx.try_send(false); }
+                      })
+                      .on_logged_out(move |_| {
+                          let tx = al.clone();
+                          async move { let _ = tx.try_send(false); }
+                      })
+                      .on_message(move |ctx| {
+                          let c = cm.clone();
+                          let tx = match_tx.clone();
+                          let own = !ctx.info.source.is_group
+                              && legacy_own_chat(&ctx.client, &ctx.info.source.chat);
+                          let from_me = ctx.info.source.is_from_me;
+                          let phase = match ctx.message.text_content() {
+                              Some(text) if text == expected => 1,
+                              Some(text) if reconnect && text == after => 2,
+                              _ => 0,
+                          };
+                          let exact = phase != 0;
+                          async move {
+                              c[0].fetch_add(1, Ordering::Relaxed);
+                              if own { c[1].fetch_add(1, Ordering::Relaxed); }
+                              if own && from_me { c[2].fetch_add(1, Ordering::Relaxed); }
+                              if exact { c[3].fetch_add(1, Ordering::Relaxed); }
+                              if own && from_me && exact {
+                                  c[4].fetch_add(1, Ordering::Relaxed);
+                                  let _ = tx.try_send(phase);
+                              } else if own { c[5].fetch_add(1, Ordering::Relaxed); }
+                          }
+                      })
+                      .on_event_for(&[EventKind::EncDecryptFailed, EventKind::DecryptedPayload, EventKind::Disconnected], move |event, client| {
+                          let c = ce.clone();
+                          let dt = disconnect_tx.clone();
+                          async move {
+                              match event.as_ref() {
+                                  Event::Disconnected(_) => { let _ = dt.try_send(()); }
+                                  Event::EncDecryptFailed(f) => {
+                                      c[6].fetch_add(1, Ordering::Relaxed);
+                                      if legacy_own_chat(&client, &f.info.source.chat) { c[7].fetch_add(1, Ordering::Relaxed); }
+                                  }
+                                  Event::DecryptedPayload(p) => {
+                                      c[8].fetch_add(1, Ordering::Relaxed);
+                                      if legacy_own_chat(&client, &p.info.source.chat) { c[9].fetch_add(1, Ordering::Relaxed); }
+                                  }
+                                  _ => {}
+                              }
+                          }
+                      });
+                  let Ok(Ok(bot)) = tokio::time::timeout(Duration::from_secs(25), builder.build()).await else {
+                      eprintln!("P13 RX BUILD FAIL"); return 65
+                  };
+                  let client = bot.client();
+                  client.set_auto_reconnect(false);
+                  let lease = client.acquire_decrypted_payload_forwarding();
+                  let fail_lease = client.acquire_enc_decrypt_failed_forwarding();
+                  eprintln!("P13 RX CONNECTING");
+                  let handle = bot.spawn();
+                  let connected = matches!(tokio::time::timeout(Duration::from_secs(90), auth_rx.recv()).await, Ok(Ok(true)));
+                  let matched = if connected {
+                      eprintln!("P13 RX AUTHENTICATED");
+                      eprintln!("P13 RX READY");
+                      let first = matches!(tokio::time::timeout(Duration::from_secs(150), match_rx.recv()).await, Ok(Ok(1)));
+                      if first && reconnect {
+                          eprintln!("P14 BEFORE PASS");
+                          // Directly close the actual current transport. Do not
+                          // call reconnect(), resume(), connect() or restart the bot.
+                          // Enable retries only for this bounded fault window.
+                          let old = client.transport.lock().await.clone();
+                          let restored = if let Some(old) = old {
+                              while auth_rx.try_recv().is_ok() {}
+                              while disconnect_rx.try_recv().is_ok() {}
+                              let start = std::time::Instant::now();
+                              client.set_auto_reconnect(true);
+                              eprintln!("P14 TRANSPORT CUT BEGIN");
+                              let closed = tokio::time::timeout(Duration::from_secs(10), old.disconnect()).await.is_ok();
+                              let disconnected = closed && matches!(
+                                  tokio::time::timeout(Duration::from_secs(30), disconnect_rx.recv()).await, Ok(Ok(())));
+                              if disconnected { eprintln!("P14 DISCONNECTED PASS"); }
+                              let auth = disconnected && matches!(
+                                  tokio::time::timeout(Duration::from_secs(90), auth_rx.recv()).await, Ok(Ok(true)));
+                              let new = client.transport.lock().await.clone();
+                              let changed = new.as_ref().is_some_and(|new| !Arc::ptr_eq(&old, new));
+                              client.set_auto_reconnect(false);
+                              if auth && changed {
+                                  eprintln!("P14 NEW TRANSPORT PASS");
+                                  eprintln!("P14 RECONNECT MS {}", start.elapsed().as_millis());
+                                  eprintln!("P14 REAUTHENTICATED PASS");
+                                  true
+                              } else { false }
+                          } else { false };
+                          if restored {
+                              eprintln!("P14 AFTER READY");
+                              let second = tokio::time::timeout(Duration::from_secs(150), async {
+                                  loop {
+                                      match match_rx.recv().await {
+                                          Ok(2) => break true,
+                                          Ok(_) => continue,
+                                          Err(_) => break false,
+                                      }
+                                  }
+                              }).await.unwrap_or(false);
+                              if second { eprintln!("P14 AFTER PASS"); }
+                              second
+                          } else {
+                              eprintln!("P14 RECONNECT FAIL");
+                              false
+                          }
+                      } else { first }
+                  } else {
+                      eprintln!("P13 RX AUTH FAIL");
+                      false
+                  };
+                  client.set_auto_reconnect(false);
+                  drop(fail_lease);
+                  drop(lease);
+                  drop(client);
+                  let clean = matches!(tokio::time::timeout(Duration::from_secs(30), handle.shutdown()).await, Ok(report) if report.is_clean());
+                  for (i, label) in ["decoded", "own_chat", "own_from_me", "exact_any", "exact_own",
+                      "own_filtered", "enc_fail", "own_enc_fail", "decrypted_enc", "own_decrypted_enc"].iter().enumerate() {
+                      eprintln!("P13 RX COUNT {} {}", label, counts[i].load(Ordering::Relaxed));
+                  }
+                  if !clean { eprintln!("P13 RX SHUTDOWN FAIL"); return 66 }
+                  eprintln!("P13 RX SHUTDOWN PASS");
+                  if !connected { return 67 }
+                  if matched {
+                      if reconnect { eprintln!("P14 PASS"); }
+                      else { eprintln!("P13 RX PASS"); }
+                      0
+                  }
+                  else { eprintln!("P13 RX MATCH NOT OBSERVED"); 68 }
+              })
+          }
+
+          fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
+              use wacore::types::jid::JidExt as _;
+              use wacore_binary::JidExt as _;
+              let own = client.persistence_manager().get_device_snapshot();
+              own.pn.iter().chain(own.lid.iter()).any(|j| j.is_same_chat_as(chat))
+          }
+
+          // Synthetic external ABI canary, not a shipping API.
+          #[unsafe(no_mangle)]
+          pub extern "C" fn legacy_arch_probe() -> i32 {
+              use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, time::Duration};
+              eprintln!("P07 01 HKDF begin");
+              let salt: Vec<u8> = (0..13).collect();
+              let info: Vec<u8> = (0xf0..=0xf9).collect();
+              let Ok(key) = wacore::crypto::hkdf_sha256(&[0x0b;22],42,Some(&salt),&info) else {return 1};
+              let expected = [0x3c,0xb2,0x5f,0x25,0xfa,0xac,0xd5,0x7a,0x90,0x43,0x4f,0x64,0xd0,0x36,0x2f,0x2a,0x2d,0x2d,0x0a,0x90,0xcf,0x1a,0x5a,0x4c,0x5d,0xb0,0x2d,0x56,0xec,0xc4,0xc5,0xbf,0x34,0x00,0x72,0x08,0xd5,0xb8,0x87,0x18,0x58,0x65];
+              if key != expected {return 2}
+              eprintln!("P07 02 HKDF pass; curve key generation begin");
+              std::hint::black_box(wacore::crypto::generate_curve_key_pair());
+              legacy_p011::run();
+              eprintln!("P011 PASS offline protocol vectors");
+              legacy_p11::run();
+              eprintln!("P07 03 curve key generated; Tokio runtime begin");
+              let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {return 3};
+              eprintln!("P07 04 runtime created; timer begin");
+              let result = runtime.block_on(async {
+                  let r = crate::TokioRuntime;
+                  crate::Runtime::sleep(&r,Duration::from_millis(5)).await;
+                  eprintln!("P07 05 timer returned; blocking task begin");
+                  wacore::runtime::blocking(&r, || 6 * 7).await
+              });
+              if result != 42 {return 4}
+              eprintln!("P07 W01 delayed cross-thread wake test begin");
+              for n in 0..8 {
+                  let got=runtime.block_on(async move {
+                      tokio::task::spawn_blocking(move || {
+                          std::thread::sleep(Duration::from_millis(100));
+                          eprintln!("P07 W02 worker done iteration={n}");
+                          n
+                      }).await
+                  });
+                  if !matches!(got, Ok(value) if value == n) {return 19}
+                  eprintln!("P07 W03 join resumed iteration={n}");
+              }
+              eprintln!("P08 W04 bounded wake stress begin");
+              for n in 0..64 {
+                  let got=runtime.block_on(async move {
+                      tokio::task::spawn_blocking(move || {
+                          std::thread::sleep(Duration::from_millis(1+(n%7)));
+                          n
+                      }).await
+                  });
+                  if !matches!(got, Ok(value) if value == n) {return 19}
+              }
+              eprintln!("P08 W05 wake stress PASS 64/64");
+              if let Err(e)=runtime.block_on(whatsapp_rust_tokio_transport::legacy_tls_canary()) {
+                  eprintln!("P08 TLS FAIL: {e:?}");
+                  return 30
+              }
+              eprintln!("P08 TLS PASS 3/3");
+              eprintln!("P07 06 blocking task passed; TCP loopback begin");
+              let Ok(listener)=TcpListener::bind("127.0.0.1:0") else {return 5};
+              let Ok(addr)=listener.local_addr() else {return 6};
+              let Ok(mut client)=TcpStream::connect_timeout(&addr,Duration::from_secs(2)) else {return 7};
+              let Ok((mut server,_))=listener.accept() else {return 8};
+              if server.set_read_timeout(Some(Duration::from_secs(2))).is_err() {return 9}
+              if client.write_all(b"A5").is_err() {return 10}
+              let mut data=[0u8;2];
+              if server.read_exact(&mut data).is_err() || &data!=b"A5" {return 11}
+              // Force the actual storage, HTTP and WebSocket adapters and the
+              // ClientBuilder through monomorphization/linking, not just rlib builds.
+              eprintln!("P07 07 TCP passed; file operations begin");
+              let dir=std::env::temp_dir().join(format!("legacy-arch-probe-{}",std::process::id()));
+              if std::fs::create_dir(&dir).is_err() {return 12}
+              let src=dir.join("source");
+              let dst=dir.join("copy");
+              let copied=(|| -> std::io::Result<bool> {
+                  std::fs::write(&src,b"legacy-copy")?;
+                  Ok(std::fs::copy(&src,&dst)?==11 && std::fs::read(&dst)?==b"legacy-copy")
+              })();
+              if !matches!(copied,Ok(true)) {return 13}
+              eprintln!("P07 08 file copy passed; SQLite begin");
+              let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
+              if let Err(e)=persistence_result {
+                  eprintln!("P010 FAIL: {e:?}");
+                  drop(runtime);
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 31
+              }
+              eprintln!("P010 PASS isolated scopes and database reopen");
+              if let Err(e) = runtime.block_on(legacy_p11::sqlite_roundtrip(&dir.join("p12-sessions.sqlite"))) {
+                  eprintln!("P12 FAIL: {e:?}");
+                  drop(runtime);
+                  let _ = std::fs::remove_dir_all(&dir);
+                  return 32
+              }
+              let db=dir.join("synthetic.sqlite");
+              let Some(db_path)=db.to_str() else {return 14};
+              let result=runtime.block_on(async {
+                  let config=crate::store::SqliteDatabaseConfig::default().with_read_pool_size(0);
+                  let database=match crate::store::SqliteDatabase::open(db_path,config).await {
+                      Ok(db)=>db,
+                      Err(e)=>{eprintln!("P07 SQLite open error: {e}");return 15}
+                  };
+                  let store=database.store(1);
+                  eprintln!("P07 09 SQLite opened; persistence begin");
+                  let Ok(persistence)=crate::store::persistence_manager::PersistenceManager::new(std::sync::Arc::new(store)).await else {return 16};
+                  eprintln!("P07 10 persistence ready; TLS configuration begin");
+                  std::hint::black_box(crate::transport::default_tls_connector());
+                  eprintln!("P07 11 TLS configuration created; WebSocket factory begin");
+                  let factory=crate::transport::TokioWebSocketTransportFactory::new().with_url("wss://127.0.0.1:1");
+                  eprintln!("P07 12 WebSocket factory created; HTTP client begin");
+                  let http=crate::http::UreqHttpClient::new();
+                  eprintln!("P07 13 HTTP client created; client builder begin");
+                  let Ok(build)=crate::ClientBuilder::new()
+                      .with_runtime(crate::TokioRuntime)
+                      .with_persistence_manager(std::sync::Arc::new(persistence))
+                      .with_transport_factory(factory)
+                      .with_http_client(http)
+                      .build().await else {return 17};
+                  // No connect(), no real account or messages.
+                  eprintln!("P07 14 client constructed; drop client begin");
+                  drop(build);
+                  eprintln!("P07 15 client dropped");
+                  0
+              });
+              eprintln!("P07 16 client block returned; runtime shutdown begin");
+              drop(runtime);
+              eprintln!("P07 17 runtime dropped; cleanup begin");
+              let _=std::fs::remove_dir_all(&dir);
+              eprintln!("P07 18 cleanup returned");
+              result
+          }
+          RUST
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("storages/sqlite-storage/src/sqlite_store.rs")
+          s=p.read_text()
+          a=s.index("        let (pool, journal_mode) = crate::pool::spawn_blocking(")
+          b=s.index("        let database_path = parse_database_path(database_url)?;",a)
+          section=s[a:b]
+          def mark(old,new):
+              global section
+              assert section.count(old)==1,old
+              section=section.replace(old,new,1)
+          mark("        let (pool, journal_mode) = crate::pool::spawn_blocking(", '        eprintln!("SQL S01 writer dispatch");\n        let (pool, journal_mode) = crate::pool::spawn_blocking(')
+          mark("                let pool = crate::pool::builder(thread_pool)", '                eprintln!("SQL S02 writer worker entered");\n                let pool = crate::pool::builder(thread_pool)')
+          mark("                let mut conn = pool.get().map_err(connection_error)?;", '                eprintln!("SQL S03 writer pool built");\n                let mut conn = pool.get().map_err(connection_error)?;\n                eprintln!("SQL S04 writer checked out");')
+          mark("                crate::migrations::run_pending(&mut conn)?;", '                eprintln!("SQL S05 WAL set; migrations begin");\n                crate::migrations::run_pending(&mut conn)?;\n                eprintln!("SQL S06 migrations returned");')
+          mark("                Ok((pool, journal_mode))", '                eprintln!("SQL S07 writer worker returning");\n                Ok((pool, journal_mode))')
+          mark("        if let Some(barrier) = commit_barrier {", '        eprintln!("SQL S08 writer join completed");\n        if let Some(barrier) = commit_barrier {')
+          mark("        let reads = if read_pool_size > 0 && declined.is_none() {", '        eprintln!("SQL S09 read_pool_size={read_pool_size}");\n        let reads = if read_pool_size > 0 && declined.is_none() {')
+          p.write_text(s[:a]+section+'        eprintln!("SQL S10 pools ready");\n'+s[b:])
+          PY
+          git diff -- src/lib.rs storages/sqlite-storage/src/sqlite_store.rs transports/tokio-transport/src/lib.rs transports/tokio-transport/Cargo.toml > ../out/canary.patch
+          # P2.2: change only LTO relative to the physically qualified P2.1.
+          # Keep safety checks, codegen units, symbols and fixture unchanged.
+          export CARGO_PROFILE_RELEASE_OPT_LEVEL=3
+          export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_INCREMENTAL=false
+          export CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16
+          export CARGO_PROFILE_RELEASE_STRIP=none
+          export CARGO_PROFILE_RELEASE_DEBUG_ASSERTIONS=true CARGO_PROFILE_RELEASE_OVERFLOW_CHECKS=true
+          printf '%s\n' 'profile=release' 'opt-level=3 (upstream package overrides retained)' \
+            'lto=thin' 'codegen-units=16' 'strip=none' 'debug=0' \
+            'debug-assertions=true' 'overflow-checks=true' 'incremental=false' \
+            'panic=abort' 'target=cortex-a9 armv7 iOS 9.0' > ../out/build-profile.txt
+          target="$RUNNER_TEMP/p0/armv7-apple-ios.json"
+          extra=()
+          if cargo +1.100.0 -Z help | grep -q json-target-spec; then extra+=(-Z json-target-spec); fi
+          # Restore only ring's former iOS ARM32 assembly generation target.
+          # The published crate still contains the original perlasm generators.
+          cargo +1.100.0 fetch --locked
+          python3 - <<'PY'
+          import pathlib,os,shutil,difflib
+          registry=pathlib.Path(os.environ.get("CARGO_HOME",str(pathlib.Path.home()/".cargo")))/"registry/src"
+          roots=list(registry.glob("*/ring-0.17.14"))
+          assert len(roots)==1,roots
+          dest=pathlib.Path("../ring-legacy").resolve()
+          shutil.copytree(roots[0],dest)
+          assert (dest/"crypto/perlasm/arm-xlate.pl").is_file()
+          assert "ios32" in (dest/"crypto/perlasm/arm-xlate.pl").read_text()
+          p=dest/"build.rs"
+          old=p.read_text()
+          marker='    AsmTarget {\n        oss: APPLE_ABI,\n        arch: AARCH64,'
+          assert old.count(marker)==1, "unexpected ring AsmTarget source layout"
+          new=old.replace(marker,'    AsmTarget {\n        oss: &["ios"],\n        arch: ARM,\n        perlasm_format: "ios32",\n    },\n'+marker)
+          a="let generated_dir = if !is_git {"
+          assert new.count(a)==1, "unexpected ring generated_dir source layout"
+          new=new.replace(a,'let generated_dir = if !is_git && !(target.arch == ARM && target.os == "ios") {')
+          p.write_text(new)
+          pathlib.Path("../out/ring-ios32.patch").write_text("".join(difflib.unified_diff(old.splitlines(True),new.splitlines(True),"a/build.rs","b/build.rs")))
+          # Apple ARM32 was explicitly disabled in target.h in this release.
+          # Restore only this platform gate, retaining sanitizer/other guards.
+          h=dest/"include/ring-core/target.h"
+          before=h.read_text()
+          gate='#if defined(OPENSSL_APPLE) && defined(OPENSSL_ARM)\n#define OPENSSL_ASM_INCOMPATIBLE\n#endif'
+          assert before.count(gate)==1, "unexpected ring target.h platform guard"
+          after=before.replace(gate,'#if defined(OPENSSL_APPLE) && defined(OPENSSL_ARM) && !defined(__ENVIRONMENT_IPHONE_OS_VERSION_MIN_REQUIRED__)\n#define OPENSSL_ASM_INCOMPATIBLE\n#endif')
+          h.write_text(after)
+          pathlib.Path("../out/ring-target.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),"a/include/ring-core/target.h","b/include/ring-core/target.h")))
+          # Poly1305's hand-written NEON assembly is ELF-only. Select the
+          # same-release upstream portable fallback on iOS ARM32, without
+          # changing cipher suites, key checks or verification.
+          p=dest/"src/aead/poly1305.rs"
+          before=p.read_text()
+          cfg='all(target_arch = "arm", target_endian = "little")'
+          assert before.count(cfg)==5, "unexpected Poly1305 dispatch layout"
+          after=before.replace(cfg,'all(target_arch = "arm", target_endian = "little", not(target_os = "ios"))')
+          p.write_text(after)
+          q=dest/"src/aead/poly1305/ffi_arm_neon.rs"
+          qold=q.read_text()
+          assert qold.count(cfg)==1
+          qnew=qold.replace(cfg,'all(target_arch = "arm", target_endian = "little", not(target_os = "ios"))')
+          q.write_text(qnew)
+          # Omit only the two unused NEON Poly1305 files from the iOS ARM build.
+          # This local crate override is scoped to the diagnostic target.
+          build=dest/"build.rs"
+          bold=build.read_text()
+          bnew=bold
+          for line in ['    (&[ARM], "crypto/poly1305/poly1305_arm.c"),\n','    (&[ARM], "crypto/poly1305/poly1305_arm_asm.S"),\n']:
+              assert bnew.count(line)==1, line
+              bnew=bnew.replace(line,"",1)
+          build.write_text(bnew)
+          pathlib.Path("../out/ring-poly1305.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),"a/src/aead/poly1305.rs","b/src/aead/poly1305.rs"))+"".join(difflib.unified_diff(qold.splitlines(True),qnew.splitlines(True),"a/src/aead/poly1305/ffi_arm_neon.rs","b/src/aead/poly1305/ffi_arm_neon.rs"))+"".join(difflib.unified_diff(bold.splitlines(True),bnew.splitlines(True),"a/build.rs","b/build.rs")))
+          manifest=pathlib.Path("Cargo.toml")
+          text=manifest.read_text()
+          assert "[patch.crates-io]" not in text
+          manifest.write_text(text+'\n[patch.crates-io]\nring = { path = "../ring-legacy" }\n')
+          PY
+          # Replace only the exact registry source entry. Cargo --locked below
+          # must accept it, otherwise fail; do not resolve/update other packages.
+          python3 - <<'PY'
+          import pathlib,tomllib,re
+          p=pathlib.Path("Cargo.lock")
+          original=p.read_text()
+          pattern=r'(\[\[package\]\]\nname = "ring"\nversion = "0\.17\.14"\n)source = "registry\+https://github\.com/rust-lang/crates\.io-index"\nchecksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"\n'
+          updated,count=re.subn(pattern,r'\1',original)
+          assert count==1
+          old,new=tomllib.loads(original),tomllib.loads(updated)
+          rings=[pkg for pkg in old["package"] if pkg["name"]=="ring" and pkg["version"]=="0.17.14"]
+          assert len(rings)==1
+          rings[0].pop("source")
+          rings[0].pop("checksum")
+          assert old==new
+          p.write_text(updated)
+          pathlib.Path("../out/Cargo.patched.lock").write_text(updated)
+          PY
+          # Mio 1.2.3 provides this existing diagnostic switch: preserve kqueue
+          # readiness and use a nonblocking pipe for cross-thread wakeups.
+          # Scope RUSTFLAGS to the explicit ARMv7 target build, not host tools.
+          printf '%s\n' '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-rustflags.txt
+          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          grep -- '--crate-name mio ' ../out/build.log | grep -- '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-build-evidence.txt
+          lib=target/armv7-apple-ios/release/libwhatsapp_rust.a
+          test -s "$lib"
+          cp "$lib" "$RUNNER_TEMP/p0/engine.a"
+          sha256sum "$lib" > ../out/engine.sha256
+          # Audit native object symbols, not LLVM IR. Thin LTO may embed IR
+          # from the backported rustc's LLVM, newer than the host llvm-nm.
+          # Keep the actual 15-definition requirement and final strict link.
+          llvm-nm --version > ../out/nm-version.txt
+          if ! llvm-nm --no-llvm-bc --defined-only "$lib" > ../out/native-defined-symbols.txt 2>../out/nm-warnings.txt; then
+            cat ../out/nm-warnings.txt >&2
+            exit 1
+          fi
+          if ! grep 'ring_core_0_17_14__' ../out/native-defined-symbols.txt > ../out/ring-defined-symbols.txt; then
+            cat ../out/nm-warnings.txt >&2
+            echo "No native ring definitions in the integrated archive" >&2
+            exit 1
+          fi
+          python3 - <<'PY'
+          import pathlib
+          defined={line.split()[-1] for line in pathlib.Path("../out/ring-defined-symbols.txt").read_text().splitlines() if line.split()}
+          expected="""ChaCha20_ctr32_neon ChaCha20_ctr32_nohw bn_mul8x_mont_neon bn_mul_mont_nohw bsaes_ctr32_encrypt_blocks gcm_ghash_neon gcm_gmult_neon gcm_init_neon sha256_block_data_order_neon sha256_block_data_order_nohw sha512_block_data_order_neon sha512_block_data_order_nohw vpaes_ctr32_encrypt_blocks vpaes_encrypt_key_to_bsaes vpaes_set_encrypt_key""".split()
+          missing=[s for s in expected if "_ring_core_0_17_14__"+s not in defined]
+          assert not missing, f"missing actual Mach-O assembly definitions: {missing}"
+          assert not any('openssl_poly1305_neon2_' in x for x in defined), 'unexpected NEON Poly1305 definitions'
+          print("PASS: all 15 remaining assembly definitions present; upstream portable Poly1305 selected")
+          PY
+
+      - name: Inspect signed executable and actual imported symbols
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          mkdir -p native
+          cd native
+          cat > probe.m <<'EOF'
+          #import <Foundation/Foundation.h>
+          #import <UIKit/UIKit.h>
+          #import <AVFoundation/AVFoundation.h>
+          #import <Security/Security.h>
+          #include <sqlite3.h>
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <sys/resource.h>
+          #include <mach/mach.h>
+          #include <signal.h>
+          #include <unistd.h>
+          #ifdef RUST_PROBE
+          void legacy_p15_metrics(int stage) {
+              struct rusage usage;
+              mach_task_basic_info_data_t info;
+              mach_msg_type_number_t count = MACH_TASK_BASIC_INFO_COUNT;
+              kern_return_t rc = task_info(mach_task_self(), MACH_TASK_BASIC_INFO,
+                  (task_info_t)&info, &count);
+              if (getrusage(RUSAGE_SELF, &usage) != 0 || rc != KERN_SUCCESS) {
+                  fprintf(stderr, "P16 METRICS UNAVAILABLE stage=%d\n", stage);
+                  return;
+              }
+              unsigned long long user = (unsigned long long)usage.ru_utime.tv_sec * 1000000ULL + usage.ru_utime.tv_usec;
+              unsigned long long sys = (unsigned long long)usage.ru_stime.tv_sec * 1000000ULL + usage.ru_stime.tv_usec;
+              fprintf(stderr, "P16 METRICS stage=%d rss_bytes=%llu peak_rss_bytes=%llu user_us=%llu sys_us=%llu\n",
+                  stage, (unsigned long long)info.resident_size, (unsigned long long)usage.ru_maxrss, user, sys);
+              fflush(stderr);
+          }
+          __attribute__((noreturn)) void legacy_p15_kill(void) {
+              kill(getpid(), SIGKILL);
+              _exit(99);
+          }
+          extern int legacy_arch_probe(void);
+          extern int legacy_pair_probe(void);
+          extern int legacy_receive_probe(void);
+          extern int legacy_restart_probe(void);
+          extern int legacy_p31_probe(void);
+          #endif
+          int main(void) {
+              setvbuf(stdout, NULL, _IONBF, 0);
+          #ifdef RUST_PROBE
+              if (getenv("ZAPFAST_P3_ABI") != NULL) return legacy_p31_probe();
+              if (getenv("ZAPFAST_P12_RESTART") != NULL) return legacy_restart_probe();
+              if (getenv("ZAPFAST_P13_RX") != NULL) return legacy_receive_probe();
+              if (getenv("ZAPFAST_P012") != NULL) return legacy_pair_probe();
+          #endif
+              fprintf(stderr, "P07 N00 main entered\n");
+              fflush(stderr);
+              @autoreleasepool {
+                  fprintf(stderr, "P07 N01 native entropy begin\n");
+                  fflush(stderr);
+                  unsigned char random[32];
+                  if (SecRandomCopyBytes(kSecRandomDefault,sizeof(random),random)!=0) return 20;
+                  fprintf(stderr, "P07 N02 native entropy returned; SQLite begin\n");
+                  fflush(stderr);
+                  sqlite3 *db=NULL;
+                  if (sqlite3_open(":memory:",&db)!=SQLITE_OK) return 21;
+                  int rc=sqlite3_exec(db,"CREATE TABLE test(id INTEGER PRIMARY KEY); INSERT INTO test VALUES(1);",NULL,NULL,NULL);
+                  sqlite3_close(db);
+                  if(rc!=SQLITE_OK) return 22;
+                  fprintf(stderr, "P07 N03 SQLite passed; Objective-C class lookup begin\n");
+                  fflush(stderr);
+                  printf("native control: SQLite=%s UIKit=%s AVFoundation=%s\n",sqlite3_libversion(),[NSStringFromClass([UITableView class]) UTF8String],[NSStringFromClass([AVPlayer class]) UTF8String]);
+          #ifdef RUST_PROBE
+                  fprintf(stderr, "P07 N04 entering Rust canary\n");
+                  fflush(stderr);
+                  rc=legacy_arch_probe();
+                  fprintf(stderr, "P07 N05 Rust returned=%d\n", rc);
+                  fflush(stderr);
+                  printf("Rust upstream canary=%d\n",rc);
+                  return rc;
+          #else
+                  return 0;
+          #endif
+              }
+          }
+          EOF
+          cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi.h" .
+          cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi_probe.m" .
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.0
+          ARCHS := armv7
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := LegacyProbe
+          LegacyProbe_FILES := probe.m
+          LegacyProbe_CFLAGS := -fobjc-arc -O2
+          LegacyProbe_FRAMEWORKS := Foundation UIKit AVFoundation Security CoreFoundation
+          ifeq ($(RUST_PROBE),1)
+          LegacyProbe_FILES += zfl_abi_probe.m
+          LegacyProbe_CFLAGS += -DRUST_PROBE=1
+          LegacyProbe_LDFLAGS += $(THEOS)/../engine.a
+          else
+          LegacyProbe_LIBRARIES := sqlite3
+          endif
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          make -j2 all 2>&1 | tee ../out/native-control.log
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          candidates=[pathlib.Path(".theos/obj/debug/LegacyProbe"),pathlib.Path(".theos/obj/debug/armv7/LegacyProbe")]
+          for p in candidates:
+              if not p.is_file(): continue
+              b=p.read_bytes()
+              if len(b)<28: continue
+              m,c,s,t,n=struct.unpack_from("<5I",b)
+              if (m,c,s&0xffffff,t)!=(0xfeedface,12,9,2): continue
+              off=28
+              signed=False
+              for _ in range(n):
+                  cmd,size=struct.unpack_from("<II",b,off)
+                  assert 8<=size<=len(b)-off
+                  if cmd==0x1d:
+                      pos,length=struct.unpack_from("<II",b,off+8)
+                      signed=0<pos<pos+length<=len(b)
+                  off+=size
+              if signed:
+                  print(p)
+                  break
+          else:
+              raise SystemExit("No signed ARMv7 MH_EXECUTE (dSYM excluded)")
+          PY
+          )
+          test -s "$bin"
+          cp "$bin" ../out/native-control
+          file ../out/native-control
+          make clean
+          # Strict link with source-patched compiler at the actual iOS 9 target.
+          set +e
+          make -j2 RUST_PROBE=1 all 2>&1 | tee ../out/strict-link.log
+          rc=${PIPESTATUS[0]}
+          set -e
+          printf '%s\n' "$rc" > ../out/strict-link.exit
+          test "$rc" -eq 0
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          candidates=[pathlib.Path(".theos/obj/debug/LegacyProbe"),pathlib.Path(".theos/obj/debug/armv7/LegacyProbe")]
+          for p in candidates:
+              if not p.is_file(): continue
+              b=p.read_bytes()
+              if len(b)<28: continue
+              m,c,s,t,n=struct.unpack_from("<5I",b)
+              if (m,c,s&0xffffff,t)!=(0xfeedface,12,9,2): continue
+              off=28
+              signed=False
+              for _ in range(n):
+                  cmd,size=struct.unpack_from("<II",b,off)
+                  assert 8<=size<=len(b)-off
+                  if cmd==0x1d:
+                      pos,length=struct.unpack_from("<II",b,off+8)
+                      signed=0<pos<pos+length<=len(b)
+                  off+=size
+              if signed:
+                  print(p)
+                  break
+          else:
+              raise SystemExit("No signed ARMv7 MH_EXECUTE (dSYM excluded)")
+          PY
+          )
+          test -s "$bin"
+          file "$bin" | tee ../out/diagnostic-file.txt
+          llvm-nm --defined-only "$bin" > ../out/p31-defined-symbols.txt
+          for sym in zfl_abi_version zfl_open_offline zfl_poll zfl_probe zfl_cancel zfl_stop zfl_destroy; do
+            grep -Eq "[[:space:]]_${sym}$" ../out/p31-defined-symbols.txt
+          done
+          llvm-nm --undefined-only "$bin" > ../out/imports.txt
+          find "$RUNNER_TEMP/p0/upstream/target" -name '*-ios32.S' -print > ../out/ring-ios32-sources.txt
+          test -s ../out/ring-ios32-sources.txt
+          llvm-objdump --macho --bind "$bin" > ../out/bindings.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/dylibs.txt
+          if grep -q "libsqlite3" ../out/dylibs.txt; then echo "Unexpected system SQLite dependency"; exit 1; fi
+          if grep -q 'openssl_poly1305_neon2_' ../out/imports.txt; then exit 1; fi
+          grep -E '(_mach_absolute_time|_gettimeofday|_fcopyfile)' ../out/imports.txt
+          for sym in _mach_absolute_time _gettimeofday _fcopyfile; do
+            grep -q "$sym" ../out/imports.txt
+          done
+          if grep -E '(_clock_gettime|_fclonefileat)$' ../out/imports.txt; then exit 1; fi
+          if grep -q 'built for newer iOS version' ../out/strict-link.log; then exit 1; fi
+          python3 - "$bin" <<'PY'
+          import sys,struct,pathlib
+          b=pathlib.Path(sys.argv[1]).read_bytes()
+          magic,cpu,sub,kind,ncmd=struct.unpack_from("<5I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25:
+                  versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32:
+                  raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              p+=n
+          assert versions==[0x90000],versions
+          print("PASS: actual ARMv7 executable, iOS 9.0 minimum")
+          PY
+          cp "$bin" ../out/legacy-arch-probe
+          (cd ../out && sha256sum legacy-arch-probe > device-probe.sha256)
+          echo 'Candidate for isolated offline device execution only; not full client acceptance.'
+      - name: Fetch and inventory exact licensed donor
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          REV=336fe613098e4cba5f14de50a2d422b3ce1f8f5e
+          git init donor
+          git -C donor remote add origin https://github.com/IlyaBOT/ninegram.git
+          git -C donor fetch --depth=1 origin "$REV"
+          git -C donor checkout --detach FETCH_HEAD
+          test "$(git -C donor rev-parse HEAD)" = "$REV"
+          printf '%s\n' "$REV" > out/donor-commit.txt
+          git -C donor ls-tree -r HEAD > out/donor-tree.txt
+          git -C theos rev-parse HEAD > out/theos-revision.txt
+          git -C sdk-source rev-parse HEAD > out/sdk-revision.txt
+          cp donor/LICENSE out/Ninegram-LICENSE.txt
+          grep -q 'MIT License' donor/LICENSE
+          cd donor
+          find App Backends Core UI -type f \( -name '*.m' -o -name '*.h' \) -print0 | sort -z | xargs -0 sha256sum > ../out/donor-source.sha256
+          find App Backends Core UI -name '*.m' | sort > ../out/compiled-sources.txt
+          grep -q 'NGMockMessagingBackend alloc' Core/Services/NGServiceContainer.m
+          grep -q 'UISplitViewController alloc' App/NGAppCoordinator.m
+          test -z "$(git status --porcelain)"
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLQualification.m" .
+          cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi.h" .
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('App/NGAppCoordinator.m'); s=p.read_text()
+          anchor='@interface NGAppCoordinator ()'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'extern void ZFLAttachDiagnostics(UITabBarController *, NGServiceContainer *);\n\n'+anchor)
+          anchor='    self.window.rootViewController = self.tabBarController;'
+          assert s.count(anchor)==1
+          s=s.replace(anchor,'    ZFLAttachDiagnostics(self.tabBarController, self.services);\n'+anchor)
+          p.write_text(s)
+          PY
+          git diff -- App/NGAppCoordinator.m > ../out/ui-integration.patch
+          test "$(git diff --name-only)" = App/NGAppCoordinator.m
+          cp ZFLQualification.m ../out/
+          cp zfl_abi.h ../out/
+      - name: Compile existing Objective-C sources and sign
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0/donor"
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          # Reuse donor sources; only coordinator has an integration patch.
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.3
+          ARCHS := armv7
+          FINALPACKAGE := 1
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := ZapFastLab
+          ZapFastLab_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLQualification.m
+          ZapFastLab_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
+          ZapFastLab_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation
+          ZapFastLab_LDFLAGS := $(THEOS)/../engine.a
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          cp Makefile ../out/UI-Theos-Makefile
+          make -j2 all 2>&1 | tee ../out/ui-build.log
+          if grep -q 'built for newer iOS version' ../out/ui-build.log; then exit 1; fi
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          for p in sorted(pathlib.Path(".theos/obj").rglob("ZapFastLab")):
+              if not p.is_file(): continue
+              b=p.read_bytes()
+              if len(b)>=28 and struct.unpack_from("<4I",b)==(0xfeedface,12,9,2):
+                  print(p)
+                  break
+          else:
+              raise SystemExit("No ARMv7 Mach-O executable")
+          PY
+          )
+          LDID="$(find "$THEOS/toolchain" -type f -name ldid -print -quit)"
+          test -x "$LDID"
+          "$LDID" -S -Hsha1 "$bin"
+          llvm-nm --undefined-only "$bin" > ../out/ui-imports.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/ui-dylibs.txt
+          llvm-objdump --macho --bind "$bin" > ../out/ui-bindings.txt
+          git diff --exit-code -- Backends Core UI
+          test "$(git diff --name-only -- App)" = App/NGAppCoordinator.m
+          grep -v '  App/NGAppCoordinator.m
+          dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
+          mkdir -p "$dest"
+          install -m755 "$bin" "$dest/ZapFastLab"
+          cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          python3 - "$dest" <<'PY'
+          import pathlib,plistlib,struct,sys
+          root=pathlib.Path(sys.argv[1])
+          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
+          d.update(CFBundleDisplayName="ZapFast Lab",CFBundleExecutable="ZapFastLab",
+              CFBundleIdentifier="com.lmhdez.zapfast-legacy.lab",CFBundleName="ZapFastLab",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
+          b=(root/"ZapFastLab").read_bytes()
+          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          signatures=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signatures.append((offset,length))
+              p+=n
+          assert p==28+sizeofcmds
+          assert versions==[0x90300],versions
+          assert len(signatures)==1
+          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
+          PY
+          python3 - "$RUNNER_TEMP/p0/package" ../out/ZapFastLab.ipa <<'PY'
+          import sys,pathlib,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+          (cd ../out && sha256sum ZapFastLab.ipa > UI-SHA256SUMS)
+ ../out/donor-source.sha256 | sha256sum -c -
+          llvm-nm --defined-only "$bin" > ../out/ui-defined-symbols.txt
+          for sym in zfl_abi_version zfl_open_offline zfl_poll zfl_probe zfl_cancel zfl_stop zfl_destroy; do
+            grep -Eq "[[:space:]]_${sym}$" ../out/ui-defined-symbols.txt
+          done
+          if grep -E '(_clock_gettime|_fclonefileat)
+          dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
+          mkdir -p "$dest"
+          install -m755 "$bin" "$dest/ZapFastLab"
+          cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          python3 - "$dest" <<'PY'
+          import pathlib,plistlib,struct,sys
+          root=pathlib.Path(sys.argv[1])
+          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
+          d.update(CFBundleDisplayName="Ninegram Offline",CFBundleExecutable="ZapFastLab",
+              CFBundleIdentifier="com.lmhdez.zapfast-legacy.ui-canary",CFBundleName="ZapFastLab",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
+          b=(root/"ZapFastLab").read_bytes()
+          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          signatures=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signatures.append((offset,length))
+              p+=n
+          assert p==28+sizeofcmds
+          assert versions==[0x90300],versions
+          assert len(signatures)==1
+          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
+          PY
+          python3 - "$RUNNER_TEMP/p0/package" ../out/ZapFastLab.ipa <<'PY'
+          import sys,pathlib,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+          (cd ../out && sha256sum ZapFastLab.ipa > SHA256SUMS)
+ ../out/ui-imports.txt; then exit 1; fi
+          if grep -q 'libsqlite3' ../out/ui-dylibs.txt; then exit 1; fi
+          dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
+          mkdir -p "$dest"
+          install -m755 "$bin" "$dest/ZapFastLab"
+          cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          python3 - "$dest" <<'PY'
+          import pathlib,plistlib,struct,sys
+          root=pathlib.Path(sys.argv[1])
+          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
+          d.update(CFBundleDisplayName="Ninegram Offline",CFBundleExecutable="ZapFastLab",
+              CFBundleIdentifier="com.lmhdez.zapfast-legacy.ui-canary",CFBundleName="ZapFastLab",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
+          b=(root/"ZapFastLab").read_bytes()
+          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          signatures=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signatures.append((offset,length))
+              p+=n
+          assert p==28+sizeofcmds
+          assert versions==[0x90300],versions
+          assert len(signatures)==1
+          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
+          PY
+          python3 - "$RUNNER_TEMP/p0/package" ../out/ZapFastLab.ipa <<'PY'
+          import sys,pathlib,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+          (cd ../out && sha256sum ZapFastLab.ipa > SHA256SUMS)
+      - name: Preserve evidence regardless of outcome
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: zapfast-p43-evidence
+          path: ${{ runner.temp }}/p0/out/
+          retention-days: 30
+          if-no-files-found: warn
