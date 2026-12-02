@@ -718,6 +718,57 @@ pub(crate) fn offline_archive_crypto_contract()->bool{
         keys.seal_fixture(&[3;12],&route,&message,0,body).is_none()&&
         keys.seal_fixture(&[4;12],&route,&message,100,&vec![0;ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD+1]).is_none()
 }
+// Offline integration: one isolated SQLite connection owns the archive.
+// Duplicate bodies are compared only after authentication. Reservation and
+// insert are deliberately separate commits; a failed write burns its nonce.
+use whatsapp_rust_sqlite_storage::zfl_archive_db::FixtureArchive;
+#[derive(Debug,PartialEq,Eq)]
+enum FixtureWrite {Inserted,Duplicate,Rejected}
+fn fixture_archive_write(db:&mut FixtureArchive,keys:&ArchiveKeys,dialog:&str,id:&str,
+    timestamp:i64,body:&[u8],nonce:&[u8;12])->FixtureWrite {
+    let Some((route,message))=keys.tokens(dialog,id)else{return FixtureWrite::Rejected;};
+    if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD||ArchiveKeys::aad(&route,&message,timestamp).is_none(){
+        return FixtureWrite::Rejected;
+    }
+    match db.lookup(&route,&message){
+        Ok(Some(old))=>{
+            if old.timestamp==timestamp&&keys.open(&route,&message,old.timestamp,&old.sealed)
+                .is_some_and(|plain|plain.as_slice()==body){return FixtureWrite::Duplicate;}
+            return FixtureWrite::Rejected;
+        }
+        Ok(None)=>{}
+        Err(())=>return FixtureWrite::Rejected,
+    }
+    if db.reserve(nonce).is_err(){return FixtureWrite::Rejected;}
+    let Some(sealed)=keys.seal_fixture(nonce,&route,&message,timestamp,body)else{return FixtureWrite::Rejected;};
+    if db.insert(&route,&message,timestamp,&sealed).is_err(){return FixtureWrite::Rejected;}
+    FixtureWrite::Inserted
+}
+pub(crate) fn offline_archive_writer_contract(path:&Path)->bool{
+    use FixtureWrite::{Inserted,Duplicate,Rejected};
+    let Some(keys)=ArchiveKeys::derive(&[0x41;32],&[0x42;32])else{return false;};
+    let Ok(mut db)=FixtureArchive::create(path)else{return false;};
+    let put=|db:&mut FixtureArchive,id:&str,body:&[u8],nonce:u8|
+        fixture_archive_write(db,&keys,"self",id,100,body,&[nonce;12]);
+    if put(&mut db,"fixture",b"first",1)!=Inserted||
+       put(&mut db,"fixture",b"first",2)!=Duplicate||
+       put(&mut db,"fixture",b"changed",2)!=Rejected||
+       db.counts()!=Ok((1,1)){return false;}
+    if db.fail_insert_fixture(true).is_err()||
+       put(&mut db,"second",b"second",2)!=Rejected||
+       db.counts()!=Ok((1,2)){return false;}
+    drop(db);
+    let Ok(mut db)=FixtureArchive::reopen(path)else{return false;};
+    if put(&mut db,"second",b"second",2)!=Rejected||
+       put(&mut db,"second",b"second",3)!=Inserted||
+       put(&mut db,"fixture",b"first",4)!=Duplicate||
+       db.counts()!=Ok((2,3)){return false;}
+    let Some((route,message))=keys.tokens("self","second")else{return false;};
+    let Ok(Some(row))=db.lookup(&route,&message)else{return false;};
+    let Some(other)=ArchiveKeys::derive(&[0x99;32],&[0x42;32])else{return false;};
+    keys.open(&route,&message,row.timestamp,&row.sealed).is_some_and(|v|v.as_slice()==b"second")&&
+        other.open(&route,&message,row.timestamp,&row.sealed).is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
