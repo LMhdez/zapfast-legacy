@@ -52,12 +52,13 @@ P13_HEAD = "4d0590a9ba4619249256db3564224001cec521cf"
 P13_RX_HEAD = "18d5b874afc9846b70ce2b9159f563a4a6c64b83"
 P14_HEAD = "93a42f2b7985a9968cd56bf189ce80c4f211f7f7"
 P15_HEAD = "84cefef5e87869a1f05634a2f54fe97680bdbd00"
+P2_RELEASE_HEAD = "7e738fbe27216a6bb989670ab940bec42321ac8e"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
 p.add_argument("--resume-crash", nargs=4, metavar=("DIR", "PID", "LAST", "CEILING"),
                help="resume only an observed exit-137 synthetic crash; supply original PID and counters from transcript")
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -134,7 +135,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -269,7 +270,7 @@ try:
         assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
         command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
         print("Executing as mobile, no real account or messages", flush=True)
-        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash") else 120,
+        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release") else 120,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sys.stdout.buffer.write(result.stdout)
         sys.stdout.flush()
@@ -277,20 +278,20 @@ try:
         print(f"device_exit={result.returncode}", flush=True)
         if result.returncode:
             raise SystemExit(result.returncode if result.returncode > 0 else 1)
-        if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+        if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release"):
             expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                                 b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                                 b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-            if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+            if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release"):
                 expected_markers += [b"P010 DB02 scope isolation PASS",
                                      b"P010 DB04 identity and opaque session reopen PASS",
                                      b"P010 PASS isolated scopes and database reopen"]
-            if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+            if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release"):
                 expected_markers += [b"P011 NOISE transcript PASS",
                                      b"P011 CERT strict rejection PASS 4/4",
                                      b"P011 SIGNAL historical sessions and tamper rejection PASS",
                                      b"P011 PASS offline protocol vectors"]
-            if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
+            if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release"):
                 expected_markers += [b"P11 IDENTITIES PASS",
                                      b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
                                      b"P11 TAMPER STATE UNCHANGED PASS 10/10",
@@ -303,7 +304,7 @@ try:
             if any(lines.count(marker) != 1 for marker in expected_markers):
                 raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
         print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
-    if a.mode == "p15-crash":
+    if a.mode in ("p15-crash", "p2-release"):
         finished = False
         pids = [resume[1].encode()] if resume else []
         values = {"LAST WIRE COUNTER": int(resume[2]), "LEASE CEILING": int(resume[3])} if resume else {}
@@ -328,6 +329,7 @@ try:
                 print(f"P16 DISK {label} unavailable; continuing qualification", flush=True)
         if resume:
             disk_snapshot("retained-crash")
+        print(f"P2 BUILD {a.mode} executable_bytes={len(binary)}", flush=True)
         phases = [
             ("crash", 137, [b"P15 DURABLE RECEIVER PASS 5/5", b"P15 SIGKILL BEGIN"]),
             ("crash-recover", 0, [b"P12 RESTART IDENTITIES AND SESSIONS PASS",
@@ -385,6 +387,10 @@ try:
             print("PASS: P1.6 offline resource samples collected", flush=True)
         else:
             print("P16 resource sampling incomplete; crash result remains independent", flush=True)
+        if a.mode == "p2-release":
+            if not required_metrics.issubset(metric_rows) or not all(metric_rows[k][0] > 0 for k in required_metrics):
+                raise RuntimeError("release resource comparison incomplete")
+            print("PASS: P2.1 release offline qualification", flush=True)
         if resume:
             print(f"Recovered synthetic fixture retained for audit: {d}; do not rerun recovery on advanced state.", flush=True)
         else:
