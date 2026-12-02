@@ -230,6 +230,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     zfl_live *_engine;
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
+    NSMutableDictionary<NSString *,NSString *> *_historyNames;
     NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
     NSString *_session;
@@ -253,6 +254,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (instancetype)init {
     if((self=[super init])){
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
+        _historyNames=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
         _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
@@ -310,7 +312,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
-    [_messages removeAllObjects];[self changed];
+    [_messages removeAllObjects];[_historyNames removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
     _timer=[NSTimer timerWithTimeInterval:0.10 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -496,6 +498,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self fetchMessagesForDialogIdentifier:b completion:^(NSArray<NGMessage *> *rows){bc=rows.count;}];
     [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *rows){dc=rows.count;}];
     ok=ok&&ac==1&&bc==2&&dc==3;
+    NSString *unseen=@"15550000003@s.whatsapp.net";
+    ok=ok&&[self mergeHistoryNames:@[@{@"dialog":a,@"name":@"Fixture A"},
+        @{@"dialog":unseen,@"name":@"Unseen"}]];
+    ok=ok&&[[self dialogFor:a].title isEqual:@"Fixture A"]&&[self dialogFor:unseen]==nil;
+    ok=ok&&![self mergeHistoryNames:@[@{@"dialog":b,@"name":@"Fixture B"},
+        @{@"dialog":a,@"name":@"Conflicting"}]]&&_historyNames[b]==nil;
+    ok=ok&&[self mergeHistoryNames:@[@{@"dialog":a,@"name":[NSNull null]}]]&&
+        [[self dialogFor:a].title isEqual:@"Fixture A"]&&_messages.count==4;
+    [_historyNames removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
 }
@@ -580,6 +591,30 @@ NSString *ZFLDisplayText(NGMessage *message) {
     // Ensure account UI observes the handle becoming available.
     [self setStatus:_status];
 }
+// Offline-only adapter for bounded history metadata. A name snapshot may
+// enrich an existing live dialog but must not create one, modify its messages,
+// or overwrite an already accepted name without a versioned update protocol.
+- (BOOL)mergeHistoryNames:(NSArray*)rows {
+    if(!_allowDirect||![rows isKindOfClass:[NSArray class]]||rows.count>64)return NO;
+    NSMutableDictionary *next=[_historyNames mutableCopy];
+    for(id item in rows){
+        if(![item isKindOfClass:[NSDictionary class]])return NO;
+        NSString *dialog=item[@"dialog"];
+        id name=item[@"name"];
+        if(!ValidDialog(dialog)||[dialog isEqual:DialogID])return NO;
+        if(!name||name==[NSNull null])continue;
+        if(![name isKindOfClass:[NSString class]]||
+           [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>256||
+           ![[name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] length]||
+           [name rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location!=NSNotFound)return NO;
+        NSString *old=next[dialog];
+        if(old&&![old isEqual:name])return NO;
+        next[dialog]=[name copy];
+        if(next.count>64)return NO;
+    }
+    _historyNames=next;
+    [self changed];return YES;
+}
 - (NGDialog*)dialogFor:(NSString*)identifier {
     if(!ValidDialog(identifier))return nil;
     ZFLLiveMessage *last=nil;
@@ -587,7 +622,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if([m.routeKey[0] isEqual:identifier]){last=m;break;}
     BOOL own=[identifier isEqual:DialogID];
     if(!own&&!last)return nil;
-    NSString *name=own?@"Message yourself":[@"+" stringByAppendingString:[[identifier componentsSeparatedByString:@"@"] firstObject]];
+    NSString *name=own?@"Message yourself":(_historyNames[identifier]?:[@"+" stringByAppendingString:[[identifier componentsSeparatedByString:@"@"] firstObject]]);
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
         lastMessageText:last?last.text:@"Self-chat · connect in Account" lastMessageDate:last?last.date:[NSDate dateWithTimeIntervalSince1970:0] unreadCount:0];
 }
