@@ -31,6 +31,11 @@ patch("UI/Chats/NGChatsViewController.m", [
 - (void)reloadDialogs {'''),
 ])
 patch("UI/Chat/NGChatViewController.m", [
+    ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
+    self.inputBar.hidden=![self.dialog.identifier isEqualToString:@"self"];
+    if(self.inputBar.hidden) self.navigationItem.prompt=@"Read-only preview";'''),
+    ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
+
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
         name:@"ZFLLiveMessagesChanged" object:self.backend];
     [self reloadMessages];
@@ -115,7 +120,7 @@ patch("UI/Chat/NGMessageCell.m", [
 patch("UI/Settings/NGSettingsViewController.m", [
     ('@"Mock account"', '@"Manage in Account tab"'),
     ('@"+000 000 0000"', '@"Not displayed"'),
-    ('@"MockBackend"', '@"Native Rust · self-chat preview"'),
+    ('@"MockBackend"', '@"Native Rust · direct chat preview"'),
 ])
 patch("UI/Common/NGTheme.m", [
     ('@"2795F0"', '@"128C7E"'), ('@"49A8F6"', '@"128C7E"'),
