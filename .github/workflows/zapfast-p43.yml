@@ -1,4 +1,4 @@
-name: ZapFast Legacy P4.3 - integrated offline UIKit and native engine
+name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
   push:
@@ -67,7 +67,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 58af9b90eca8c1652df60a8c8aada17255fb7596
+          ref: e27b8dcd10b80e5b11409eadac59e463a004407b
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -251,6 +251,9 @@ jobs:
           cd upstream
           ABI="$GITHUB_WORKSPACE/abi-source/native/abi"
           cp "$ABI/zfl_abi.rs" src/zfl_abi.rs
+          cp "$GITHUB_WORKSPACE/ui-source/native/abi/zfl_live.rs" src/zfl_live.rs
+          cp src/zfl_live.rs ../out/
+          printf '\nmod zfl_live;\n' >> src/lib.rs
           cp "$ABI/"* ../out/
           printf '\nmod zfl_abi;\n' >> src/lib.rs
           cp Cargo.lock ../out/
@@ -1685,6 +1688,16 @@ jobs:
           grep -q 'UISplitViewController alloc' App/NGAppCoordinator.m
           test -z "$(git status --porcelain)"
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLQualification.m" .
+          # The diagnostic archive still references the actual P1.5 native
+          # helpers. Link the exact implementations, never no-op stubs.
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path('../native/probe.m').read_text()
+          start=s.index('void legacy_p15_metrics(int stage)')
+          end=s.index('extern int legacy_arch_probe(void);',start)
+          Path('ZFLProbeSupport.m').write_text('#include <stdio.h>\n#include <sys/resource.h>\n#include <mach/mach.h>\n#include <signal.h>\n#include <unistd.h>\n'+s[start:end])
+          PY
+          cp ZFLProbeSupport.m ../out/
           cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi.h" .
           python3 - <<'PY'
           from pathlib import Path
@@ -1714,7 +1727,7 @@ jobs:
           DEBUG := 1
           include $(THEOS)/makefiles/common.mk
           TOOL_NAME := ZapFastLab
-          ZapFastLab_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLQualification.m
+          ZapFastLab_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLQualification.m ZFLProbeSupport.m
           ZapFastLab_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
           ZapFastLab_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation
           ZapFastLab_LDFLAGS := $(THEOS)/../engine.a
@@ -1791,6 +1804,111 @@ jobs:
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
           (cd ../out && sha256sum ZapFastLab.ipa > UI-SHA256SUMS)
+      - name: Compile independent real self-chat preview
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0/donor"
+          export THEOS="$RUNNER_TEMP/p0/theos"
+          # Restore only pinned donor files in this disposable CI checkout.
+          git restore -- App Backends Core UI
+          sha256sum -c ../out/donor-source.sha256
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLiveBackend.m" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
+          python3 patch-live-donor.py
+          git diff -- App Backends Core UI > ../out/live-donor.patch
+          cp ZFLLiveBackend.m patch-live-donor.py ../out/
+          make clean
+          # Explicitly link the real native self-chat service.
+          cat > Makefile <<'MAKE'
+          TARGET := iphone:clang:9.3:9.3
+          ARCHS := armv7
+          DEBUG := 1
+          include $(THEOS)/makefiles/common.mk
+          TOOL_NAME := ZapFastPreview
+          ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m
+          ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
+          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation
+          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a
+          include $(THEOS_MAKE_PATH)/tool.mk
+          MAKE
+          cp Makefile ../out/Preview-Theos-Makefile
+          make -j2 all 2>&1 | tee ../out/preview-build.log
+          if grep -q 'built for newer iOS version' ../out/preview-build.log; then exit 1; fi
+          bin=$(python3 - <<'PY'
+          import pathlib,struct
+          for p in sorted(pathlib.Path(".theos/obj").rglob("ZapFastPreview")):
+              if not p.is_file(): continue
+              b=p.read_bytes()
+              if len(b)>=28 and struct.unpack_from("<4I",b)==(0xfeedface,12,9,2):
+                  print(p)
+                  break
+          else:
+              raise SystemExit("No ARMv7 Mach-O executable")
+          PY
+          )
+          LDID="$(find "$THEOS/toolchain" -type f -name ldid -print -quit)"
+          test -x "$LDID"
+          "$LDID" -S -Hsha1 "$bin"
+          llvm-nm --undefined-only "$bin" > ../out/preview-imports.txt
+          llvm-objdump --macho --dylibs-used "$bin" > ../out/preview-dylibs.txt
+          llvm-objdump --macho --bind "$bin" > ../out/preview-bindings.txt
+          python3 - <<'PY'
+          import subprocess
+          expected={'App/NGAppCoordinator.m','Core/Services/NGServiceContainer.m',
+              'UI/Chats/NGChatsViewController.m','UI/Chat/NGChatViewController.m',
+              'UI/Chat/NGChatInputBar.h','UI/Chat/NGChatInputBar.m',
+              'UI/Chat/NGMessageCell.m','UI/Settings/NGSettingsViewController.m','UI/Common/NGTheme.m'}
+          changed=set(subprocess.check_output(['git','diff','--name-only'],text=True).splitlines())
+          assert changed==expected,(changed,expected)
+          PY
+          llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy; do
+            grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
+          done
+          if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
+          if grep -q 'libsqlite3' ../out/preview-dylibs.txt; then exit 1; fi
+          dest="$RUNNER_TEMP/p0/preview-package/Payload/ZapFastPreview.app"
+          mkdir -p "$dest"
+          install -m755 "$bin" "$dest/ZapFastPreview"
+          cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          python3 - "$dest" <<'PY'
+          import pathlib,plistlib,struct,sys
+          root=pathlib.Path(sys.argv[1])
+          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
+          d.update(CFBundleDisplayName="ZapFast Preview",CFBundleExecutable="ZapFastPreview",
+              CFBundleIdentifier="com.lmhdez.zapfast-legacy.preview",CFBundleName="ZapFastPreview",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
+          b=(root/"ZapFastPreview").read_bytes()
+          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
+          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
+          p=28
+          versions=[]
+          signatures=[]
+          for _ in range(ncmd):
+              c,n=struct.unpack_from("<II",b,p)
+              assert 8<=n<=len(b)-p
+              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
+              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
+              if c==0x1d:
+                  offset,length=struct.unpack_from("<II",b,p+8)
+                  assert 0<offset<offset+length<=len(b)
+                  signatures.append((offset,length))
+              p+=n
+          assert p==28+sizeofcmds
+          assert versions==[0x90300],versions
+          assert len(signatures)==1
+          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
+          PY
+          python3 - "$RUNNER_TEMP/p0/preview-package" ../out/ZapFastPreview.ipa <<'PY'
+          import sys,pathlib,zipfile
+          root=pathlib.Path(sys.argv[1])
+          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob("*")):
+                  if p.is_file(): z.write(p,p.relative_to(root))
+          PY
+          (cd ../out && sha256sum ZapFastPreview.ipa > PREVIEW-SHA256SUMS)
       - name: Preserve evidence regardless of outcome
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
