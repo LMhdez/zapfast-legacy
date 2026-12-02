@@ -495,8 +495,17 @@ jobs:
               use std::time::Duration;
               use crate::prelude::*;
               let Ok(mode) = std::env::var("ZAPFAST_P012") else { return 40 };
-              if mode != "pair" && mode != "resume" { return 40 }
-              let pair = mode == "pair";
+              if mode != "pair" && mode != "code" && mode != "resume" { return 40 }
+              let pair = mode != "resume";
+              let code_mode = mode == "code";
+              let phone = if code_mode {
+                  let mut input = String::new();
+                  if std::io::stdin().read_line(&mut input).is_err() { return 47 }
+                  let input = input.trim();
+                  if !(8..=15).contains(&input.len()) || input.starts_with('0')
+                      || !input.bytes().all(|b| b.is_ascii_digit()) { return 47 }
+                  Some(input.to_owned())
+              } else { None };
               let db = std::path::Path::new("p012-private.sqlite");
               if db.exists() == pair { return 41 }
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
@@ -508,10 +517,11 @@ jobs:
                       return 43
                   };
                   let (tx, rx) = async_channel::bounded::<bool>(4);
+                  let error_tx = tx.clone();
                   let qr_tx = tx.clone();
                   let connect_tx = tx.clone();
                   let logout_tx = tx.clone();
-                  let builder = Bot::builder()
+                  let mut builder = Bot::builder()
                       .with_backend(store)
                       .with_runtime(crate::TokioRuntime)
                       .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
@@ -521,9 +531,24 @@ jobs:
                       .on_qr_code(move |code, _timeout| {
                           let tx = qr_tx.clone();
                           async move {
-                              if pair {
+                              if pair && !code_mode {
                                   println!("P012 PRIVATE_QR {code}");
-                              } else {
+                              } else if !pair {
+                                  let _ = tx.try_send(false);
+                              }
+                          }
+                      })
+                      .on_pair_code(move |code, timeout| async move {
+                          if code_mode {
+                              println!("P012 PRIVATE_CODE {code}");
+                              eprintln!("P012 CODE TTL {}", timeout.as_secs());
+                          }
+                      })
+                      .on_pair_code_error(move |_error, _client| {
+                          let tx = error_tx.clone();
+                          async move {
+                              if code_mode {
+                                  eprintln!("P012 CODE REQUEST FAIL");
                                   let _ = tx.try_send(false);
                               }
                           }
@@ -536,13 +561,22 @@ jobs:
                           let tx = logout_tx.clone();
                           async move { let _ = tx.try_send(false); }
                       });
+                  if let Some(phone_number) = phone {
+                      builder = builder.with_pair_code(crate::pair_code::PairCodeOptions {
+                          phone_number, ..Default::default()
+                      });
+                  }
                   let Ok(Ok(bot)) = tokio::time::timeout(Duration::from_secs(25), builder.build()).await else {
                       eprintln!("P012 BUILD FAIL");
                       return 44
                   };
                   eprintln!("P012 CONNECTING");
                   let handle = bot.spawn();
-                  let connected = matches!(tokio::time::timeout(Duration::from_secs(150), rx.recv()).await, Ok(Ok(true)));
+                  let connected = match tokio::time::timeout(Duration::from_secs(if code_mode { 240 } else { 150 }), rx.recv()).await {
+                      Ok(Ok(true)) => true,
+                      Err(_) => { eprintln!("P012 AUTH TIMEOUT"); false },
+                      _ => { eprintln!("P012 AUTH NEGATIVE"); false }
+                  };
                   if connected {
                       eprintln!("P012 AUTHENTICATED");
                   } else {
