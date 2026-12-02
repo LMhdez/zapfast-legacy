@@ -6,6 +6,8 @@ Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
 ## Baseline and scope
 
+Personal-use project, with one intended user. Prefer a small reliable client and incremental improvements based on actual use; no commercial feature parity, multi-tenancy, cloud backend or enterprise release process required.
+
 Independent native linked-device WhatsApp client. The Raspberry Pi is an SSH administration and validation host, never a protocol bridge. Preserve the existing Wazzup application, account data and database. Do not copy existing sessions. Use the pinned Oxidezap mobile-core engine and original transport/storage adapters, a narrow Rust C ABI, Objective-C/UIKit, native media APIs where compatible. Reuse portable ZapFast code only after source/API/license review; no wholesale desktop stack port.
 
 P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-legacy/actions/runs/46837075869), artifact 15583033649, executable 97,105,056 bytes (92.61 MiB), SHA-256 `0b1f065d03f282052a230620fa599f6d7bef141094c665c25f3c6c045fa24bbc`. On actual iPad, offline regressions passed, phone-code pairing authenticated and shut down with exit 0, and a second process authenticated from the persisted session without pairing and shut down with exit 0. See [qualification record](architecture-qualification.md) and [ADR-0001](adr/0001-native-architecture-feasibility.md). Binary size is not RSS. No end-to-end live messages, crash durability or UI acceptance yet.
@@ -25,6 +27,10 @@ P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-lega
 | P8 | Packaging, security and release | Pending | Independent IPA/bundle ID, strict deployment target/import audit, licenses/SBOM, build provenance, secrets protection, upgrade/rollback and physical acceptance |
 
 This order expresses priorities, not a rigid waterfall: start baseline measurements and license inventory alongside P1; do not defer security to P8. P4–P7 may require further ADRs. No phase is approved for deployment merely by a passing CI.
+
+## Development method
+
+Apply pragmatic TDD per [ADR-0002](adr/0002-pragmatic-test-driven-development.md): RED → GREEN → REFACTOR → physical QUALIFY where hardware-sensitive. Use the existing Rust test harness, upstream fixtures, GitHub Actions and SSH canaries; avoid redundant frameworks and blanket coverage targets. Documentation and exploratory/UI work may use reproducible acceptance checks instead of artificial failing tests. Batch low-risk physical checks when practical; preserve strict security and meaningful regression tests. No additional permanent infrastructure.
 
 ## P1 work packages and acceptance
 
@@ -47,7 +53,7 @@ Use the physical 512 MB device, not CI runner estimates. Capture idle, connect, 
 
 Use G1–G7 in the current [qualification record](architecture-qualification.md) as the canonical numbering; older ADR gate labels are historical. G1/G2 passed for tested candidate; G3 core smoke passed within its scope, broader stress/FFI pending; G4 partial (durability and key storage); G5 partial (real auth/resume pass; live messaging/history/reconnect pending); G6/G7 open. P0 GO is limited to engineering and validation, not a full-product acceptance or an authorization to use personal account again.
 
-Every candidate: immutable source/lock references, successful non-skipped build job, checksums and signed Mach-O inspection, physical execution and sanitized evidence. Keep security checks on, separate test fixtures and synthetic keys from release binaries, no QR/code/session secrets in logs or Git, no unreviewed changes to production account or device. Update roadmap, qualification record and ADRs with actual results and blockers. Use a separate bundle identity and isolated storage; plan recovery and unlink/cleanup. Unsupported iOS 9 and unofficial service interoperability remain material risks.
+Every physical executable candidate: immutable source/lock references, successful non-skipped build job, checksums and signed Mach-O inspection, physical execution and sanitized evidence. Ordinary documentation or host-only changes do not require a device deployment. Keep security checks on, separate test fixtures and synthetic keys from release binaries, no QR/code/session secrets in logs or Git, no unreviewed changes to production account or device. Update roadmap, qualification record and ADRs with actual results and blockers. Use a separate bundle identity and isolated storage; plan recovery and unlink/cleanup. Unsupported iOS 9 and unofficial service interoperability remain material risks.
 
 ## Next action
 
