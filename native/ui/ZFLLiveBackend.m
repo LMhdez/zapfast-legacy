@@ -253,7 +253,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
-        _diagnostics=[@{@"presentation_contract":@(PresentationContract()),@"launch_pid":@(getpid()),
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
             @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
@@ -398,6 +398,30 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *early=_early[key];
     if(early){m.delivery=MergeDelivery(m.delivery,early);[_early removeObjectForKey:key];}
     return m;
+}
+// Exercise the actual in-memory store without opening an engine or touching
+// any account data. All identifiers and content here are synthetic.
+- (BOOL)offlineRoutingStoreContract {
+    BOOL saved=_allowDirect;
+    NSString *a=@"15550000001@s.whatsapp.net",*b=@"15550000002@s.whatsapp.net";
+    NSDictionary *incoming=@{@"dialog":a,@"id":@"fixture", @"outgoing":@NO,@"text":@"A"};
+    NSDictionary *synced=@{@"dialog":b,@"id":@"fixture", @"outgoing":@YES,@"text":@"B"};
+    _allowDirect=NO;
+    BOOL ok=[self record:incoming submitted:NO]==nil;
+    _allowDirect=YES;
+    ZFLLiveMessage *ma=[self record:incoming submitted:NO];
+    ZFLLiveMessage *mb=[self record:synced submitted:NO];
+    ok=ok&&ma&&mb&&ma!=mb&&ma.delivery==nil&&[mb.delivery isEqual:@"Synced from phone"]&&
+        [self record:incoming submitted:NO]==ma&&_messages.count==2&&
+        [self record:synced submitted:YES]==nil&&
+        [self record:@{@"dialog":@"self",@"id":@"invalid",@"outgoing":@NO,@"text":@"X"} submitted:NO]==nil;
+    __block NSUInteger ac=0,bc=0,dc=0;
+    [self fetchMessagesForDialogIdentifier:a completion:^(NSArray<NGMessage *> *rows){ac=rows.count;}];
+    [self fetchMessagesForDialogIdentifier:b completion:^(NSArray<NGMessage *> *rows){bc=rows.count;}];
+    [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *rows){dc=rows.count;}];
+    ok=ok&&ac==1&&bc==1&&dc==3;
+    [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
+    return ok;
 }
 - (void)event:(NSDictionary*)event {
     NSString *kind=event[@"kind"];
