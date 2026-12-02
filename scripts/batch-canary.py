@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Verify the exact consolidated build; optionally install both independent apps.
-No account operation, launch, replacement of another build, or app-data export.
+No account operation, replacement of another build, or app-data export.
+Explicit --headless requests offline launches and qualified display teardown.
 """
 import argparse
+import base64
+import sys
 import hashlib
 import io
 import json
@@ -224,44 +227,71 @@ if a.headless:
         d=plistlib.loads(raw)
         require(isinstance(d,dict),"invalid diagnostics plist")
         return d
-    for app,bid,_,expected in candidates:
-        verify_installed(app,bid,expected,inventory()[bid])
-        lab=app=="ZapFastLab"
-        filename="zfl-offline-report.plist" if lab else "zfl-preview-report.plist"
-        path=data_root(bid)+"/Documents/"+filename
-        before=safe_report(path)
-        # Compare using device wall clock, not the Pi clock.
-        started=int(read_remote("date +%s",15).strip())
-        print(f"Launching {app} (offline, no unlock or account operation)",flush=True)
-        remote("uiopen "+q(SCHEMES[app]+"://launch"),timeout=20,check=True)
-        deadline=time.monotonic()+100
-        passed=False
-        while time.monotonic()<deadline:
-            d=safe_report(path)
-            if d and type(d.get("started_at")) in (int,float) and d["started_at"]>=started-1 and \
-                    type(d.get("launch_pid")) is int and d["launch_pid"]>0 and \
-                    (not before or (d["launch_pid"],d["started_at"])!=(before.get("launch_pid"),before.get("started_at"))):
-                pid=d["launch_pid"]
-                if lab and d.get("result")=="FAIL":
-                    raise RuntimeError("Lab reported failure; collect --report (no automatic process termination)")
-                if lab and d.get("result")=="PASS":
-                    require(d.get("abi_version")==1 and all(d.get(k) is True for k in
-                        ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")),"Lab contract incomplete")
-                    require(type(d.get("finished_at")) in (int,float) and d["finished_at"]>=d["started_at"],"Lab finish timestamp invalid")
-                    keys=("launch_pid","started_at","finished_at","startup_rss_bytes","engine_ready_rss_bytes","final_rss_bytes")
-                    print(json.dumps({k:d[k] for k in keys if k in d and type(d[k]) in (int,float)},indent=2),flush=True)
-                    passed=True
-                elif not lab and d.get("active") is True:
-                    require(d.get("presentation_contract") is True,"Preview presentation contract failed")
-                    require(all(d.get(k)==0 for k in ("connected","submitted","inbound_text","inbound_media")),"unexpected live activity")
-                    print(json.dumps({"launch_pid":pid,"presentation_contract":True,"active":True},indent=2),flush=True)
-                    passed=True
-                if passed:
-                    # Report is evidence of execution; also verify process has
-                    # not disappeared before marking the launch successful.
-                    remote(f"kill -0 {pid}",timeout=15,check=True)
-                    print(f"PASS: {app} fresh application report and process alive",flush=True)
-                    break
-            time.sleep(2)
-        require(passed,f"{app}: no fresh successful launch report; may be locked, suspended, already running or launcher unavailable. No bypass attempted.")
-    print("PASS: SSH-only offline app launch and diagnostic qualification. Visual, touch and live messaging remain separate.",flush=True)
+    # No account data read: only refuse a foreground test when session exists.
+    session=data_root(APPS[1][1])+"/Library/Application Support/ZapFastSession/zfl-session.sqlite"
+    require(read_remote(f"if test -e {q(session)} || test -L {q(session)}; then echo EXISTS; else echo ABSENT; fi",15).strip()==b"ABSENT",
+            "existing Preview session; refusing foreground test")
+    # Resolve and verify the exact physically qualified sleep binary BEFORE
+    # any UI request. No network download is needed after a launch attempt.
+    ref="ca695d027fc9208b4f8b0b497ac8fc584ce8d1a8"
+    source=base64.b64decode(get(f"contents/scripts/display-sleep.py?ref={ref}")["content"])
+    require(hashlib.sha1(b"blob "+str(len(source)).encode()+b"\0"+source).hexdigest()=="65bb02232ea66fbcaa62439eed7df17781e341f6",
+            "sleep module mismatch")
+    ns={"__name__":"zfl_sleep"}
+    exec(compile(source,"display-sleep.py","exec"),ns)
+    fixed=ns["SSH"][1:]
+    require(ssh==fixed or ssh==fixed[:-3]+fixed[-1:],
+            "display teardown is qualified only for the configured SSH target/options")
+    sleep_binary=ns["prepare"]()
+    attempted=False
+    try:
+        for app,bid,_,expected in candidates:
+            verify_installed(app,bid,expected,inventory()[bid])
+            lab=app=="ZapFastLab"
+            filename="zfl-offline-report.plist" if lab else "zfl-preview-report.plist"
+            path=data_root(bid)+"/Documents/"+filename
+            before=safe_report(path)
+            # Compare using device wall clock, not the Pi clock.
+            started=int(read_remote("date +%s",15).strip())
+            print(f"Launching {app} (offline, no unlock or account operation)",flush=True)
+            attempted=True
+            remote("uiopen "+q(SCHEMES[app]+"://launch"),timeout=20,check=True)
+            deadline=time.monotonic()+100
+            passed=False
+            while time.monotonic()<deadline:
+                d=safe_report(path)
+                if d and type(d.get("started_at")) in (int,float) and d["started_at"]>=started-1 and \
+                        type(d.get("launch_pid")) is int and d["launch_pid"]>0 and \
+                        (not before or (d["launch_pid"],d["started_at"])!=(before.get("launch_pid"),before.get("started_at"))):
+                    pid=d["launch_pid"]
+                    if lab and d.get("result")=="FAIL":
+                        raise RuntimeError("Lab reported failure; collect --report (no automatic process termination)")
+                    if lab and d.get("result")=="PASS":
+                        require(d.get("abi_version")==1 and all(d.get(k) is True for k in
+                            ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")),"Lab contract incomplete")
+                        require(type(d.get("finished_at")) in (int,float) and d["finished_at"]>=d["started_at"],"Lab finish timestamp invalid")
+                        keys=("launch_pid","started_at","finished_at","startup_rss_bytes","engine_ready_rss_bytes","final_rss_bytes")
+                        print(json.dumps({k:d[k] for k in keys if k in d and type(d[k]) in (int,float)},indent=2),flush=True)
+                        passed=True
+                    elif not lab and d.get("active") is True:
+                        require(d.get("presentation_contract") is True,"Preview presentation contract failed")
+                        require(all(d.get(k)==0 for k in ("connected","submitted","inbound_text","inbound_media")),"unexpected live activity")
+                        print(json.dumps({"launch_pid":pid,"presentation_contract":True,"active":True},indent=2),flush=True)
+                        passed=True
+                    if passed:
+                        # Report is evidence of execution; also verify process has
+                        # not disappeared before marking the launch successful.
+                        remote(f"kill -0 {pid}",timeout=15,check=True)
+                        print(f"PASS: {app} fresh application report and process alive",flush=True)
+                        break
+                time.sleep(2)
+            require(passed,f"{app}: no fresh successful launch report; may be locked, suspended, already running or launcher unavailable. No bypass attempted.")
+    finally:
+        if attempted:
+            original=sys.exc_info()[0] is not None
+            try:
+                ns["sleep_display"](sleep_binary)
+            except Exception as exc:
+                print("Display teardown FAILED:",type(exc).__name__,file=sys.stderr,flush=True)
+                if not original: raise
+    print("PASS: SSH-only offline app launch and display teardown. Visual, touch and live messaging remain separate.",flush=True)
