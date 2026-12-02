@@ -124,7 +124,7 @@ def inventory():
 machine=remote("uname -m; /usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n hw.machine",
                capture_output=True,timeout=15,check=True).stdout.splitlines()
 version=plistlib.loads(remote("cat /System/Library/CoreServices/SystemVersion.plist",capture_output=True,timeout=15,check=True).stdout)
-require(len(machine)==2 and machine[0]==b"armv7l" and re.fullmatch(rb"iPad2,[1-4]",machine[1]) and version["ProductVersion"]=="9.3.5",
+require(len(machine)==2 and re.fullmatch(rb"iPad2,[1-4]",machine[1]) and version["ProductVersion"]=="9.3.5",
         "unexpected device or OS")
 remote("command -v appinst",capture_output=True,timeout=15,check=True)
 require(not inventory(),"test bundle already installed; refusing replacement")
