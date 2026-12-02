@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Verify the exact consolidated build; optionally install both independent apps.
+No account operation, launch, replacement of another build, or app-data export.
+"""
+import argparse
+import hashlib
+import io
+import json
+import plistlib
+import re
+import secrets
+import shlex
+import struct
+import subprocess
+import tarfile
+import zipfile
+
+REPO="LMhdez/zapfast-legacy"
+HEAD="c3c75788ac4d58fe4eb97e04f088728150bbce09"
+RUN=46908653745
+DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
+LIMIT=128*1024*1024
+APPS=(("ZapFastLab","com.lmhdez.zapfast-legacy.lab","UI-SHA256SUMS"),
+      ("ZapFastPreview","com.lmhdez.zapfast-legacy.preview","PREVIEW-SHA256SUMS"))
+p=argparse.ArgumentParser()
+g=p.add_mutually_exclusive_group()
+g.add_argument("--install",action="store_true")
+g.add_argument("--report",action="store_true",help="read the offline Lab aggregate report only")
+p.add_argument("ssh_args",nargs=argparse.REMAINDER)
+a=p.parse_args()
+ssh=a.ssh_args[1:] if a.ssh_args and a.ssh_args[0]=="--" else a.ssh_args
+if bool(ssh)!=bool(a.install or a.report): p.error("provide SSH options after -- only for install/report")
+
+def require(ok,reason):
+    if not ok: raise RuntimeError(reason)
+
+def sha(b): return hashlib.sha256(b).hexdigest()
+def gh(path): return subprocess.check_output(["gh","api",f"repos/{REPO}/{path}"],timeout=240)
+def get(path): return json.loads(gh(path))
+def remote(command,**kw): return subprocess.run(["ssh",*ssh,command],**kw)
+def read_remote(command,timeout=60): return remote(command,capture_output=True,timeout=timeout,check=True).stdout
+q=shlex.quote
+
+def target():
+    machine=read_remote("/usr/sbin/sysctl -n hw.machine 2>/dev/null || sysctl -n hw.machine",15).strip()
+    osver=plistlib.loads(read_remote("cat /System/Library/CoreServices/SystemVersion.plist",15))
+    require(re.fullmatch(rb"iPad2,[1-4]",machine) and osver["ProductVersion"]=="9.3.5","unexpected iPad/OS")
+
+def plists(command):
+    raw=read_remote(command)
+    with tarfile.open(fileobj=io.BytesIO(raw),mode="r:") as t:
+        for m in t:
+            if m.isfile():
+                require(0<m.size<=1024*1024,"oversized metadata")
+                yield m.name,plistlib.loads(t.extractfile(m).read())
+
+if a.report:
+    target()
+    roots=[]
+    for name,d in plists("cd / && tar -cf - private/var/mobile/Containers/Data/Application/*/.com.apple.mobile_container_manager.metadata.plist"):
+        if d.get("MCMMetadataIdentifier")==APPS[0][1]:
+            require(re.fullmatch(r"private/var/mobile/Containers/Data/Application/[0-9A-Fa-f-]+/\.com\.apple\.mobile_container_manager\.metadata\.plist",name),"unexpected data path")
+            roots.append("/"+name.rsplit("/",1)[0])
+    require(len(roots)==1,"lab data container not uniquely identified")
+    path=roots[0]+"/Documents/zfl-offline-report.plist"
+    report=plistlib.loads(read_remote(f"test -f {q(path)} && test ! -L {q(path)} && cat {q(path)}",20))
+    keys=("result","failure","abi_version","startup_rss_bytes","engine_ready_rss_bytes","final_rss_bytes",
+          "engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")
+    print(json.dumps({k:report[k] for k in keys if k in report},indent=2))
+    require(report.get("result")=="PASS" and report.get("abi_version")==1 and all(report.get(k) is True for k in
+            ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")),"lab qualification not complete")
+    print("PASS: offline UIKit/engine diagnostics; visual and live acceptance separate.")
+    raise SystemExit(0)
+
+run=get(f"actions/runs/{RUN}")
+require(run["head_sha"]==HEAD and run["head_branch"]=="main" and run["path"]==".github/workflows/zapfast-p43.yml" and run["status"]=="completed" and run["conclusion"]=="success","CI not qualified")
+jobs=get(f"actions/runs/{RUN}/jobs")["jobs"]
+require(any(j["name"]=="rust-armv7" and j["conclusion"]=="success" for j in jobs),"build not qualified")
+arts=[x for x in get(f"actions/runs/{RUN}/artifacts")["artifacts"] if x["name"]=="zapfast-p43-evidence" and not x["expired"]]
+require(len(arts)==1,"missing unique evidence")
+art=arts[0]
+require(0<art["size_in_bytes"]<=LIMIT and re.fullmatch(r"sha256:[0-9a-f]{64}",art["digest"]),"artifact metadata invalid")
+raw=gh(f"actions/artifacts/{art['id']}/zip")
+require(sha(raw)==art["digest"][7:],"archive digest mismatch")
+
+def check_macho(binary):
+    magic,cpu,sub,kind,ncmd,cmdsize,flags=struct.unpack_from("<7I",binary)
+    require((magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2),"not ARMv7 executable")
+    require(0<ncmd<=cmdsize//8 and 28+cmdsize<=len(binary),"bad Mach-O load commands")
+    pos=28; versions=[];signed=0
+    for _ in range(ncmd):
+        cmd,size=struct.unpack_from("<II",binary,pos)
+        require(8<=size<=28+cmdsize-pos,"invalid load command")
+        if cmd==0x25:
+            require(size>=16,"invalid version command")
+            versions.append(struct.unpack_from("<I",binary,pos+8)[0])
+        if cmd==0x32: raise RuntimeError("modern build version command")
+        if cmd==0x1d:
+            require(size>=16,"invalid signature command")
+            offset,count=struct.unpack_from("<II",binary,pos+8)
+            require(0<offset<offset+count<=len(binary),"invalid signature bounds")
+            signed+=1
+        pos+=size
+    require(pos==28+cmdsize and versions==[0x90300] and signed==1,"deployment or signature mismatch")
+
+candidates=[]
+with zipfile.ZipFile(io.BytesIO(raw)) as z:
+    require(z.read("donor-commit.txt").decode().strip()==DONOR,"donor revision mismatch")
+    for app,bid,checksums in APPS:
+        filename=app+".ipa"
+        require(0<z.getinfo(filename).file_size<=LIMIT,"invalid IPA size")
+        ipa=z.read(filename)
+        require(z.read(checksums).decode().split()==[sha(ipa),filename],"IPA digest mismatch")
+        base=f"Payload/{app}.app/"
+        with zipfile.ZipFile(io.BytesIO(ipa)) as iz:
+            require(sorted(iz.namelist())==sorted([base+"Info.plist",base+app,base+"Ninegram-LICENSE.txt"]),"unexpected IPA contents")
+            require(all(0<x.file_size<=LIMIT for x in iz.infolist()),"invalid IPA entry size")
+            info=plistlib.loads(iz.read(base+"Info.plist"))
+            require(info["CFBundleIdentifier"]==bid and info["CFBundleExecutable"]==app and info["CFBundleVersion"]=="1" and info["MinimumOSVersion"]=="9.3" and info["CFBundlePackageType"]=="APPL" and 2 in info["UIDeviceFamily"],"bundle identity/OS mismatch")
+            require(b"MIT License" in iz.read(base+"Ninegram-LICENSE.txt"),"donor license missing")
+            require(iz.getinfo(base+app).external_attr>>16&0o111!=0,"missing executable mode")
+            binary=iz.read(base+app)
+        check_macho(binary)
+        candidates.append((app,bid,ipa,sha(binary)))
+        print(f"VERIFIED {app} run={RUN} artifact={art['id']} ipa_sha256={sha(ipa)} executable_sha256={sha(binary)} bytes={len(binary)}",flush=True)
+
+if not a.install:
+    print("Both candidates verified; no device change.")
+    raise SystemExit(0)
+
+target()
+remote("command -v appinst",capture_output=True,timeout=15,check=True)
+def inventory():
+    found={bid:[] for _,bid,_,_ in candidates}
+    for name,d in plists("cd / && tar -cf - private/var/containers/Bundle/Application/*/*.app/Info.plist Applications/*.app/Info.plist"):
+        bid=d.get("CFBundleIdentifier")
+        if bid in found: found[bid].append((name,d))
+    return found
+
+def verify_installed(app,bid,expected,items):
+    require(len(items)==1,f"{app}: installed bundle not unique")
+    name,d=items[0]
+    require(d.get("CFBundleExecutable")==app and d.get("CFBundleVersion")=="1","installed metadata mismatch")
+    require(re.fullmatch(r"private/var/containers/Bundle/Application/[0-9A-Fa-f-]+/"+re.escape(app)+r"\.app/Info\.plist",name),"unexpected installed path")
+    path="/"+name.rsplit("/",1)[0]+"/"+app
+    require(sha(read_remote("cat "+q(path),90))==expected,f"{app}: different installed binary, refusing replacement")
+
+# Validate both existing installations before changing anything.
+found=inventory()
+for app,bid,ipa,expected in candidates:
+    if found[bid]: verify_installed(app,bid,expected,found[bid])
+
+root="/private/var/tmp/zfl-batch-"+secrets.token_hex(12)
+remote(f"umask 077; mkdir {q(root)}",timeout=15,check=True)
+try:
+    for app,bid,ipa,expected in candidates:
+        items=inventory()[bid]
+        if items:
+            verify_installed(app,bid,expected,items)
+            print(f"{app}: exact candidate already installed.",flush=True)
+            continue
+        path=root+"/"+app+".ipa"
+        remote(f"umask 077; cat > {q(path)}",input=ipa,timeout=120,check=True)
+        require(sha(read_remote("cat "+q(path),120))==sha(ipa),"device transfer mismatch")
+        require(not inventory()[bid],"bundle appeared before install; refusing replacement")
+        remote("appinst "+q(path),timeout=180,check=True)
+        verify_installed(app,bid,expected,inventory()[bid])
+        print(f"PASS: {app} installed and executable verified.",flush=True)
+        remote("rm -f "+q(path),timeout=15,check=True)
+    print("PASS: both independent apps installed. No login, launch or message sent.",flush=True)
+finally:
+    remote("rm -f "+" ".join(q(root+"/"+app+".ipa") for app,_,_,_ in candidates)+"; rmdir "+q(root),timeout=15,check=False)
