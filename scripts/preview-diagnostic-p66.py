@@ -11,7 +11,7 @@ APPS=(
     ("preview","ZapFastPreview","com.lmhdez.zapfast-legacy.preview","zfl-preview-report.plist"),
 )
 p=argparse.ArgumentParser()
-p.add_argument("--run",type=int,required=True,help="successful exact P6.6 CI run")
+p.add_argument("--run",type=int,choices=[46973829940],required=True,help="successful exact P6.6 CI run")
 p.add_argument("--diagnostic",choices=("paging","keychain"),required=True)
 p.add_argument("--allow-keychain-fixture",action="store_true")
 p.add_argument("--wake-passcode-free",action="store_true",help="operator confirms this iPad still has no passcode; use previously qualified uiopen prefs: before launch")
@@ -89,7 +89,7 @@ BID=APPS[0][2]
 DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
 LIMIT=128*1024*1024
 SCHEMES=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}]
-NEW=(a.run,"f826f072c495da9dabd2bf4988bb23572ef35527",None,None)
+NEW=(a.run,"f826f072c495da9dabd2bf4988bb23572ef35527",15657781890,"sha256:434eea4a6e3135fe9ece073eccfa5def6ff5a2019cf47f6702657e1404fd6118")
 def check_macho(binary):
     magic,cpu,sub,kind,ncmd,cmdsize,flags=struct.unpack_from("<7I",binary)
     require((magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2),"not ARMv7 executable")
@@ -145,6 +145,7 @@ def candidate(pin):
 
 package,manifest=candidate(NEW)
 EXPECTED=manifest["executable_sha256"]
+require((manifest["ipa_sha256"],EXPECTED)==("1a494f58561ee3bcfa269d0da552a280c65a1e6fae8928841f1e7fd007eac169","698901fb6725f96df5e80257db9d1fa4c89b40f4f874db51380c35e2c6fff028"),"candidate differs from verified installation")
 del package
 print("Verified exact diagnostic build:",EXPECTED,flush=True)
 bid=APPS[0][2]
@@ -178,6 +179,7 @@ sleep_display,sleep_binary=prepare_teardown()
 read("command -v ln && command -v chown && command -v chmod",15)
 docs=roots[bid][0]+"/Documents"
 request=docs+"/zfl-qualification-request.plist"
+require(read(f"test ! -L {q(docs)} && test -d {q(docs)} && test ! -e {q(request)} && test ! -L {q(request)} && echo ABSENT",15).strip()==b"ABSENT","prior request exists or documents unavailable")
 nonce=secrets.token_hex(16)
 temp=docs+"/.zfl-request-"+nonce
 request_bytes=None
@@ -241,6 +243,7 @@ try:
         require(all(type(latest.get(k)) is int and latest[k]==0 for k in counters),"unexpected activity")
         require(latest.get("active") is True,"Preview no longer active")
         require(any(x["pid"]==latest["launch_pid"] for x in (snapshot(app) or [])),"matching Preview process absent")
+        print("Launch PID:",latest["launch_pid"],"started_at:",latest["started_at"],flush=True)
         require(detail.get("schema")==1,"diagnostic schema mismatch")
         # Only allowlisted aggregate fields leave the device.
         if a.diagnostic=="paging":
