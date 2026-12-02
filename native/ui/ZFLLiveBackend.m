@@ -15,6 +15,7 @@ extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
+extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
 
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
@@ -499,8 +500,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *rows){dc=rows.count;}];
     ok=ok&&ac==1&&bc==2&&dc==3;
     NSString *unseen=@"15550000003@s.whatsapp.net";
-    ok=ok&&[self mergeHistoryNames:@[@{@"dialog":a,@"name":@"Fixture A"},
-        @{@"dialog":unseen,@"name":@"Unseen"}]];
+    ok=ok&&[self offlineHistoryBridgeContract];
     ok=ok&&[[self dialogFor:a].title isEqual:@"Fixture A"]&&[self dialogFor:unseen]==nil;
     ok=ok&&![self mergeHistoryNames:@[@{@"dialog":b,@"name":@"Fixture B"},
         @{@"dialog":a,@"name":@"Conflicting"}]]&&_historyNames[b]==nil;
@@ -594,6 +594,47 @@ NSString *ZFLDisplayText(NGMessage *message) {
 // Offline-only adapter for bounded history metadata. A name snapshot may
 // enrich an existing live dialog but must not create one, modify its messages,
 // or overwrite an already accepted name without a versioned update protocol.
+// The current boundary is exercised with synthetic data only. Do not
+// dispatch this event from a live session until account privacy, snapshot
+// freshness and cross-chunk reconciliation are qualified.
+- (BOOL)mergeHistoryEnvelope:(id)envelope {
+    if(![envelope isKindOfClass:[NSDictionary class]]||[envelope count]!=3||
+       ![envelope[@"kind"] isEqual:@"history_names"]||
+       ![envelope[@"schema"] isKindOfClass:[NSNumber class]]||
+       CFGetTypeID((__bridge CFTypeRef)envelope[@"schema"])==CFBooleanGetTypeID()||
+       ![envelope[@"schema"] isEqual:@1])return NO;
+    NSArray *rows=envelope[@"rows"];
+    if(![rows isKindOfClass:[NSArray class]]||rows.count>64)return NO;
+    for(id row in rows){
+        if(![row isKindOfClass:[NSDictionary class]]||[row count]!=2||
+            !row[@"dialog"]||!row[@"name"])return NO;
+    }
+    return [self mergeHistoryNames:rows];
+}
+- (BOOL)offlineHistoryBridgeContract {
+    uint8_t sentinel=0x5a;
+    uint32_t n=0;
+    if(zfl_history_fixture(&sentinel,1,&n)!=2||sentinel!=0x5a||n<=1||n>32768)return NO;
+    NSMutableData *data=[NSMutableData dataWithLength:n];
+    uint32_t written=0;
+    if(zfl_history_fixture(data.mutableBytes,n,&written)!=0||written!=n)return NO;
+    id envelope=[NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+    if(![envelope isKindOfClass:[NSDictionary class]])return NO;
+    NSArray *rows=envelope[@"rows"];
+    if(![rows isKindOfClass:[NSArray class]]||rows.count!=3)return NO;
+    NSMutableSet *ids=[NSMutableSet set];
+    for(id row in rows){
+        if(![row isKindOfClass:[NSDictionary class]]||![row[@"dialog"] isKindOfClass:[NSString class]])return NO;
+        [ids addObject:row[@"dialog"]];
+    }
+    if(![ids isEqual:[NSSet setWithArray:@[@"15550000001@s.whatsapp.net",
+        @"15550000002@s.whatsapp.net",@"15550000003@s.whatsapp.net"]]])return NO;
+    if([self mergeHistoryEnvelope:@{@"kind":@"history_names",@"schema":@2,@"rows":rows}]||
+       [self mergeHistoryEnvelope:@{@"kind":@"history_names",@"schema":@YES,@"rows":rows}]||
+       [self mergeHistoryEnvelope:@{@"kind":@"history_names",@"schema":@1,@"rows":@[
+           @{@"dialog":@"15550000001@s.whatsapp.net",@"name":@"Fixture A",@"timer":@0}]}])return NO;
+    return [self mergeHistoryEnvelope:envelope]&&_historyNames[@"15550000002@s.whatsapp.net"]==nil;
+}
 - (BOOL)mergeHistoryNames:(NSArray*)rows {
     if(!_allowDirect||![rows isKindOfClass:[NSArray class]]||rows.count>64)return NO;
     NSMutableDictionary *next=[_historyNames mutableCopy];
