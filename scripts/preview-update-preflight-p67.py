@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO="LMhdez/zapfast-legacy"
 OLD=(46973829940,"f826f072c495da9dabd2bf4988bb23572ef35527",15657781890,"sha256:434eea4a6e3135fe9ece073eccfa5def6ff5a2019cf47f6702657e1404fd6118")
-NEW=(46983585697,"cd24ee83579c8cde0208215ea82817f6adeae2c7",None,None)
+NEW=(46983585697,"cd24ee83579c8cde0208215ea82817f6adeae2c7",15661478018,"sha256:743e8efb989f6fe5a0ab2bcb4038a402d0d61905c7546b71130d9b576b9b814a")
 ENTITLEMENTS={"keychain-access-groups":["com.lmhdez.zapfast-legacy.preview"]}
 APP="ZapFastPreview"
 BID="com.lmhdez.zapfast-legacy.preview"
