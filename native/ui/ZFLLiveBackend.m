@@ -8,6 +8,8 @@
 #import "NGChatViewController.h"
 #include <stdint.h>
 #include <mach/mach.h>
+#include <sys/stat.h>
+#include <fcntl.h>
 #include <float.h>
 #include <math.h>
 #include <unistd.h>
@@ -1092,7 +1094,56 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
     [backend saveMetrics];
 }
 
+// A one-shot local file, not a URL handler, socket or general command channel.
+// Only the two synthetic operations are accepted. No session files are read.
+static BOOL ZFLDiagnosticSessionEmpty(void){
+    if([ZFLLiveBackend shared].active||[ZFLLiveBackend shared].hasSession)return NO;
+    NSString *base=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
+    if(!base)return NO;
+    NSString *dir=[base stringByAppendingPathComponent:@"ZapFastSession"];
+    struct stat st;
+    if(lstat(dir.fileSystemRepresentation,&st)!=0)return NO;
+    if(!S_ISDIR(st.st_mode))return NO;
+    NSError *error=nil;
+    NSArray *entries=[[NSFileManager defaultManager]contentsOfDirectoryAtPath:dir error:&error];
+    return entries!=nil&&!error&&entries.count==0;
+}
+static NSDictionary *ZFLConsumeDiagnosticRequest(void){
+    NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
+    if(!docs)return nil;
+    NSString *path=[docs stringByAppendingPathComponent:@"zfl-qualification-request.plist"];
+    int fd=open(path.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)return nil;
+    struct stat st,atPath;
+    uint8_t bytes[4096];ssize_t n=-1;
+    BOOL valid=fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_uid==getuid()&&
+        (st.st_mode&0777)==0600&&st.st_nlink==1&&st.st_size>0&&st.st_size<=(off_t)sizeof(bytes);
+    if(valid)n=read(fd,bytes,sizeof(bytes));
+    valid=valid&&n==st.st_size&&lstat(path.fileSystemRepresentation,&atPath)==0&&
+        st.st_dev==atPath.st_dev&&st.st_ino==atPath.st_ino;
+    // Consume before executing. A failed unlink must not execute a request.
+    if(valid)valid=unlink(path.fileSystemRepresentation)==0;
+    close(fd);
+    if(!valid)return nil;
+    id req=[NSPropertyListSerialization propertyListWithData:[NSData dataWithBytes:bytes length:(NSUInteger)n]
+        options:NSPropertyListImmutable format:NULL error:NULL];
+    if(![req isKindOfClass:[NSDictionary class]]||[req count]!=4||
+        ![req[@"schema"] isEqual:@1])return nil;
+    NSString *nonce=req[@"nonce"],*mode=req[@"mode"];
+    NSNumber *issued=req[@"issued_at"];
+    if(![nonce isKindOfClass:[NSString class]]||nonce.length!=32||
+        [nonce rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet]].location!=NSNotFound||
+        !([mode isEqual:@"paging"]||[mode isEqual:@"keychain"])||
+        ![issued isKindOfClass:[NSNumber class]]||
+        CFGetTypeID((__bridge CFTypeRef)issued)==CFBooleanGetTypeID())return nil;
+    double age=[[NSDate date]timeIntervalSince1970]-issued.doubleValue;
+    if(!isfinite(age)||age<0||age>120||!ZFLDiagnosticSessionEmpty())return nil;
+    return req;
+}
+
 @interface ZFLAccount : UIViewController
+@property(nonatomic,copy) NSDictionary *pendingDiagnostic;
+- (void)runDiagnosticWhenVisible:(NSUInteger)attempt;
 @end
 @implementation ZFLAccount {
     UILabel *_label;
@@ -1173,7 +1224,9 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
 - (void)qualifyArchiveDemo {
     if([ZFLLiveBackend shared].active||self.navigationController.topViewController!=self)return;
     ZFLArchiveDemoBackend *backend=[[ZFLArchiveDemoBackend alloc]init];
-    backend.instrumented=YES;backend.metrics[@"result"]=@"RUNNING";[backend saveMetrics];
+    backend.instrumented=YES;backend.metrics[@"result"]=@"RUNNING";
+    if(self.pendingDiagnostic)backend.metrics[@"request_nonce"]=self.pendingDiagnostic[@"nonce"];
+    [backend saveMetrics];
     NGChatViewController *chat=[[NGChatViewController alloc]initWithDialog:backend.dialog backend:backend];
     UINavigationController *nav=self.navigationController;
     __weak ZFLArchiveDemoBackend *weakBackend=backend;
@@ -1208,6 +1261,32 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
         if(b&&!b.closed)ZFLFinishDemo(b,weakChat,weakNav,NO);
     });
 }
+- (void)runDiagnosticWhenVisible:(NSUInteger)attempt {
+    if(!self.pendingDiagnostic)return;
+    if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive||
+       !self.view.window||self.navigationController.topViewController!=self){
+        if(attempt<40){
+            __weak ZFLAccount *weakSelf=self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC/4),dispatch_get_main_queue(), ^{
+                [weakSelf runDiagnosticWhenVisible:attempt+1];
+            });
+        }else self.pendingDiagnostic=nil;
+        return;
+    }
+    NSDictionary *req=self.pendingDiagnostic;
+    double age=[[NSDate date]timeIntervalSince1970]-[req[@"issued_at"] doubleValue];
+    if(!isfinite(age)||age<0||age>120||!ZFLDiagnosticSessionEmpty()){
+        self.pendingDiagnostic=nil;return;
+    }
+    if([req[@"mode"] isEqual:@"paging"])[self qualifyArchiveDemo];
+    else if([req[@"mode"] isEqual:@"keychain"]){
+        // The SSH operator explicitly selects this separate request mode.
+        NSMutableDictionary *report=[ZFLKeychainFixture() mutableCopy];
+        report[@"request_nonce"]=req[@"nonce"];
+        ZFLDemoSave(report,@"zfl-keychain-report.plist");
+    }
+    self.pendingDiagnostic=nil;
+}
 - (void)confirmKeychainFixture {
     if([ZFLLiveBackend shared].active)return;
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Test isolated Keychain item?"
@@ -1235,4 +1314,10 @@ void ZFLAttachAccount(UITabBarController *tabs){
     UINavigationController *nav=[[UINavigationController alloc]initWithRootViewController:account];
     nav.tabBarItem=[[UITabBarItem alloc]initWithTitle:@"Account" image:nil tag:2];
     tabs.viewControllers=[tabs.viewControllers arrayByAddingObject:nav];
+    NSDictionary *request=ZFLConsumeDiagnosticRequest();
+    if(request){
+        account.pendingDiagnostic=request;
+        tabs.selectedViewController=nav;
+        dispatch_async(dispatch_get_main_queue(), ^{[account runDiagnosticWhenVisible:0];});
+    }
 }
