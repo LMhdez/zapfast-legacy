@@ -58,6 +58,7 @@ static NSString * const NGMessageCellIdentifier'''),
     if(ZFLArchiveDemoIsBackend(self.backend)){
         self.navigationItem.prompt=ZFLArchiveDemoStatus(self.backend);
         self.navigationItem.rightBarButtonItem.enabled=ZFLArchiveDemoCanLoad(self.backend);
+        self.navigationItem.rightBarButtonItem.title=[self.navigationItem.prompt hasPrefix:@"Load failed"]?@"Retry":@"Older";
     }
     [self reloadMessages];
 }
@@ -65,6 +66,7 @@ static NSString * const NGMessageCellIdentifier'''),
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
     if(scrollView==self.tableView&&scrollView.dragging&&self.messages.count&&
        ZFLArchiveDemoCanLoad(self.backend)&&
+       ![ZFLArchiveDemoStatus(self.backend) hasPrefix:@"Load failed"]&&
        scrollView.contentOffset.y<=-scrollView.contentInset.top+48.0)
         ZFLArchiveDemoLoad(self.backend);
 }
