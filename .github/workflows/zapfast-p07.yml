@@ -1421,8 +1421,19 @@ jobs:
           test -s "$lib"
           cp "$lib" "$RUNNER_TEMP/p0/engine.a"
           sha256sum "$lib" > ../out/engine.sha256
-          # Check actual definitions before linking, not generated filenames.
-          llvm-nm --defined-only "$lib" 2>../out/nm-warnings.txt | grep 'ring_core_0_17_14__' > ../out/ring-defined-symbols.txt
+          # Audit native object symbols, not LLVM IR. Thin LTO may embed IR
+          # from the backported rustc's LLVM, newer than the host llvm-nm.
+          # Keep the actual 15-definition requirement and final strict link.
+          llvm-nm --version > ../out/nm-version.txt
+          if ! llvm-nm --no-llvm-bc --defined-only "$lib" > ../out/native-defined-symbols.txt 2>../out/nm-warnings.txt; then
+            cat ../out/nm-warnings.txt >&2
+            exit 1
+          fi
+          if ! grep 'ring_core_0_17_14__' ../out/native-defined-symbols.txt > ../out/ring-defined-symbols.txt; then
+            cat ../out/nm-warnings.txt >&2
+            echo "No native ring definitions in the integrated archive" >&2
+            exit 1
+          fi
           python3 - <<'PY'
           import pathlib
           defined={line.split()[-1] for line in pathlib.Path("../out/ring-defined-symbols.txt").read_text().splitlines() if line.split()}
