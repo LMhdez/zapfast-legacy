@@ -501,6 +501,83 @@ pub(crate) fn offline_history_stage_contract()->bool {
     let mut s=HistoryStage::default();
     s.ingest(&blob,&no_alias).is_ok()&&s.ingest(&a,&no_alias).is_err()&&s.finish(true).is_none()
 }
+// On-demand response identity is available from LazyHistorySync, but
+// neither progress nor silence proves completion. This adapter requires
+// an independently established expected chunk range; no live caller yet.
+// Strict ordering is deliberate: reject gaps/replays rather than guess.
+struct HistoryTransfer {
+    session:String,
+    next:u32,
+    end:u32,
+    stage:HistoryStage,
+}
+impl HistoryTransfer {
+    fn new(session:&str,first:u32,count:u32)->Option<Self> {
+        if session.is_empty()||session.len()>128||session.chars().any(char::is_control)||
+           count==0||count as usize>HISTORY_CHUNK_MAX{return None;}
+        Some(Self{session:session.to_owned(),next:first,end:first.checked_add(count)?,stage:HistoryStage::default()})
+    }
+    fn ingest<F>(&mut self,chunk:&wacore::types::events::LazyHistorySync,verified:&F)->Result<(),&'static str>
+    where F:Fn(&crate::Jid)->Option<String> {
+        // Other requests and unsolicited syncs cannot mutate this stage.
+        if chunk.sync_type()!=6||chunk.peer_data_request_session_id()!=Some(self.session.as_str()){
+            return Err("unrelated transfer");
+        }
+        let result=if self.next>=self.end||chunk.chunk_order()!=Some(self.next)||
+            chunk.decompressed_size()==0||chunk.decompressed_size() as u64>HISTORY_INFLATED_MAX {
+            Err("invalid transfer sequence or size")
+        }else{
+            self.stage.ingest(chunk.compressed_bytes(),verified)
+        };
+        match result {
+            Ok(())=>{self.next+=1;Ok(())}
+            Err(e)=>{self.stage.rows.clear();self.stage.failed=true;Err(e)}
+        }
+    }
+    fn finish(self,externally_confirmed:bool)->Option<Vec<HistoryDialog>> {
+        self.stage.finish(externally_confirmed&&self.next==self.end)
+    }
+}
+pub(crate) fn offline_history_transfer_contract()->bool {
+    use std::io::Write as _;
+    use wacore::types::events::LazyHistorySync;
+    use waproto::whatsapp::{Conversation,HistorySync};
+    let mut c=Conversation::default();c.id="15550000001@s.whatsapp.net".into();
+    c.locked=Some(false);c.display_name=Some("Fixture".into());
+    let mut h=HistorySync::default();h.conversations=vec![c];
+    let raw=h.encode_to_vec();
+    let mut encoder=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+    if encoder.write_all(&raw).is_err(){return false;}
+    let Ok(compressed)=encoder.finish()else{return false;};
+    let event=|kind,order,progress,session:Option<&str>,size|
+        LazyHistorySync::new(compressed.clone().into(),size,kind,order,progress)
+            .with_peer_data_request_session_id(session.map(str::to_owned));
+    let no_alias=|_:&crate::Jid|None;
+    let new=||HistoryTransfer::new("fixture",0,2).expect("fixed fixture");
+    let a=event(6,Some(0),Some(100),Some("fixture"),raw.len());
+    let b=event(6,Some(1),None,Some("fixture"),raw.len());
+    let unrelated=event(6,Some(0),Some(100),Some("other"),raw.len());
+    let push=event(0,Some(0),Some(100),None,raw.len());
+    let mut t=new();
+    if t.ingest(&a,&no_alias).is_err()||t.finish(true).is_some(){return false;}
+    let mut t=new();
+    if t.ingest(&unrelated,&no_alias).is_ok()||t.ingest(&push,&no_alias).is_ok()||
+       t.ingest(&a,&no_alias).is_err()||t.ingest(&b,&no_alias).is_err()||
+       t.finish(true).is_none_or(|rows|rows.len()!=1){return false;}
+    let mut t=new();
+    if t.ingest(&a,&no_alias).is_err()||t.ingest(&b,&no_alias).is_err()||t.finish(false).is_some(){return false;}
+    let mut t=new();
+    if t.ingest(&b,&no_alias).is_ok()||t.ingest(&a,&no_alias).is_ok()||t.finish(true).is_some(){return false;}
+    let mut t=new();
+    if t.ingest(&a,&no_alias).is_err()||t.ingest(&a,&no_alias).is_ok()||t.finish(true).is_some(){return false;}
+    let mut t=new();
+    let oversized=event(6,Some(0),None,Some("fixture"),HISTORY_INFLATED_MAX as usize+1);
+    if t.ingest(&oversized,&no_alias).is_ok()||t.finish(true).is_some(){return false;}
+    HistoryTransfer::new("",0,2).is_none()&&
+        HistoryTransfer::new("fixture",u32::MAX,2).is_none()&&
+        HistoryTransfer::new("fixture",0,0).is_none()&&
+        HistoryTransfer::new("fixture",0,HISTORY_CHUNK_MAX as u32+1).is_none()
+}
 // Versioned history-to-UIKit boundary. Deliberately names only: timer
 // observations are not authoritative, and no content or lock metadata crosses
 // this boundary. The caller must supply the independently verified own PN.
