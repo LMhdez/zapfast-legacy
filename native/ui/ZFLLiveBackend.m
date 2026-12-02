@@ -948,6 +948,64 @@ static BOOL ZFLFixtureFile(NSString *path,off_t min,off_t max){
         s.st_uid==getuid()&&s.st_nlink==1&&(s.st_mode&0777)==0600&&
         s.st_size>=min&&s.st_size<=max;
 }
+// Explicit recovery is restricted to this diagnostic directory and exact
+// service/account/group. Never enumerate or delete a Keychain namespace.
+static NSDictionary *ZFLPersistenceRecover(void){
+    NSMutableDictionary *report=[@{@"schema":@1,@"launch_pid":@(getpid()),
+        @"started_at":@([[NSDate date]timeIntervalSince1970]),@"mode":@"persist-recover",
+        @"result":@"FAIL",@"stage":@"preflight",@"cleanup":@NO} mutableCopy];
+    NSString *service=@"com.lmhdez.zapfast-legacy.diagnostics.persistence.v1";
+    NSString *base=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
+    NSString *dir=[base stringByAppendingPathComponent:@"ZFLPersistenceFixtureV1"];
+    NSString *meta=[dir stringByAppendingPathComponent:@"archive-id"];
+    uint8_t idBytes[32]={0},check[32]={0};
+    do {
+        struct stat st;
+        if(!base||lstat(dir.fileSystemRepresentation,&st)!=0||!S_ISDIR(st.st_mode)||
+            st.st_uid!=getuid()||(st.st_mode&0777)!=0700)break;
+        NSError *error=nil;
+        NSArray *entries=[[NSFileManager defaultManager]contentsOfDirectoryAtPath:dir error:&error];
+        if(error||![entries containsObject:@"archive-id"]||!ZFLFixtureFile(meta,32,32))break;
+        // Interrupted DELETE-journal SQLite transaction may leave its exact
+        // journal. Unknown entries or unsafe files block all recovery.
+        BOOL safe=YES;
+        for(NSString *entry in entries){
+            if([entry isEqual:@"archive-id"])continue;
+            if(!([entry isEqual:@"fixture.sqlite"]||[entry isEqual:@"fixture.sqlite-journal"])||
+                !ZFLFixtureFile([dir stringByAppendingPathComponent:entry],0,2097152)){safe=NO;break;}
+        }
+        if(!safe)break;
+        int fd=open(meta.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW);
+        if(fd<0)break;
+        ssize_t n=read(fd,idBytes,sizeof(idBytes));int closed=close(fd);
+        if(n!=sizeof(idBytes)||closed!=0)break;
+        NSData *idData=[NSData dataWithBytes:idBytes length:sizeof(idBytes)];
+        NSDictionary *query=ZFLKeyQueryForService(idData,service);
+        report[@"stage"]=@"key_delete";
+        OSStatus removed=SecItemDelete((__bridge CFDictionaryRef)query);
+        report[@"delete_status"]=@(removed);
+        if(removed!=errSecSuccess&&removed!=errSecItemNotFound)break;
+        OSStatus after=ZFLKeyReadForService(idData,service,check);
+        report[@"after_delete_status"]=@(after);
+        if(after!=errSecItemNotFound)break;
+        // Keep the ID until key absence is confirmed and all known data files
+        // are removed. A repeat with the same ID accepts item-not-found.
+        report[@"stage"]=@"files";
+        for(NSString *entry in entries){
+            if([entry isEqual:@"archive-id"])continue;
+            if(unlink([dir stringByAppendingPathComponent:entry].fileSystemRepresentation)!=0){safe=NO;break;}
+        }
+        if(!safe)break;
+        entries=[[NSFileManager defaultManager]contentsOfDirectoryAtPath:dir error:&error];
+        if(error||entries.count!=1||![entries containsObject:@"archive-id"])break;
+        if(unlink(meta.fileSystemRepresentation)!=0||rmdir(dir.fileSystemRepresentation)!=0)break;
+        report[@"cleanup"]=@YES;report[@"stage"]=@"complete";report[@"result"]=@"PASS";
+    }while(0);
+    ZFLWipe(idBytes,sizeof(idBytes));ZFLWipe(check,sizeof(check));
+    report[@"finished_at"]=@([[NSDate date]timeIntervalSince1970]);
+    return [report copy];
+}
+
 static NSDictionary *ZFLPersistenceFixture(BOOL create){
     NSMutableDictionary *report=[@{@"schema":@1,@"launch_pid":@(getpid()),
         @"started_at":@([[NSDate date]timeIntervalSince1970]),
@@ -973,6 +1031,16 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create){
             if(fd<0)break;
             ssize_t n=write(fd,idBytes,sizeof(idBytes));int synced=fsync(fd);int closed=close(fd);
             if(n!=sizeof(idBytes)||synced!=0||closed!=0)break;
+            // Do not create a key before the identity file and directory
+            // entries have been flushed. Unsupported fsync fails closed.
+            int dfd=open(dir.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW);
+            if(dfd<0)break;
+            int ds=fsync(dfd);int dc=close(dfd);
+            if(ds!=0||dc!=0)break;
+            int bfd=open(base.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW);
+            if(bfd<0)break;
+            int bs=fsync(bfd);int bc=close(bfd);
+            if(bs!=0||bc!=0)break;
             report[@"stage"]=@"key_create";
             OSStatus status=ZFLArchiveKeyAcquire(idData,YES,
                 ^OSStatus(NSData *a,uint8_t *k){return ZFLKeyReadForService(a,service,k);},
@@ -1240,7 +1308,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     NSNumber *issued=req[@"issued_at"];
     if(![nonce isKindOfClass:[NSString class]]||nonce.length!=32||
         [nonce rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet]].location!=NSNotFound||
-        !([mode isEqual:@"paging"]||[mode isEqual:@"keychain"]||[mode isEqual:@"persist-create"]||[mode isEqual:@"persist-reopen"])||
+        !([mode isEqual:@"paging"]||[mode isEqual:@"keychain"]||[mode isEqual:@"persist-create"]||[mode isEqual:@"persist-reopen"]||[mode isEqual:@"persist-recover"])||
         ![issued isKindOfClass:[NSNumber class]]||
         CFGetTypeID((__bridge CFTypeRef)issued)==CFBooleanGetTypeID())return nil;
     double age=[[NSDate date]timeIntervalSince1970]-issued.doubleValue;
@@ -1396,6 +1464,10 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
         NSMutableDictionary *report=[ZFLPersistenceFixture(create) mutableCopy];
         report[@"request_nonce"]=req[@"nonce"];
         ZFLDemoSave(report,create?@"zfl-persistence-create.plist":@"zfl-persistence-reopen.plist");
+    }else if([req[@"mode"] isEqual:@"persist-recover"]){
+        NSMutableDictionary *report=[ZFLPersistenceRecover() mutableCopy];
+        report[@"request_nonce"]=req[@"nonce"];
+        ZFLDemoSave(report,@"zfl-persistence-recover.plist");
     }
     self.pendingDiagnostic=nil;
 }
