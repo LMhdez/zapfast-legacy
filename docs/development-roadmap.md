@@ -1,0 +1,54 @@
+# ZapFast Legacy — development roadmap (P0–P8)
+
+Updated: 2026-12-02
+Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
+Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
+
+## Baseline and scope
+
+Independent native linked-device WhatsApp client. The Raspberry Pi is an SSH administration and validation host, never a protocol bridge. Preserve the existing Wazzup application, account data and database. Do not copy existing sessions. Use the pinned Oxidezap mobile-core engine and original transport/storage adapters, a narrow Rust C ABI, Objective-C/UIKit, native media APIs where compatible. Reuse portable ZapFast code only after source/API/license review; no wholesale desktop stack port.
+
+P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-legacy/actions/runs/46837075869), artifact 15583033649, executable 97,105,056 bytes (92.61 MiB), SHA-256 `0b1f065d03f282052a230620fa599f6d7bef141094c665c25f3c6c045fa24bbc`. On actual iPad, offline regressions passed, phone-code pairing authenticated and shut down with exit 0, and a second process authenticated from the persisted session without pairing and shut down with exit 0. See [qualification record](architecture-qualification.md) and [ADR-0001](adr/0001-native-architecture-feasibility.md). Binary size is not RSS. No end-to-end live messages, crash durability or UI acceptance yet.
+
+## Roadmap
+
+| Phase | Deliverable | State | Exit criteria |
+|---|---|---|---|
+| P0 | Native foundation and live authentication | Validated within tested scope | P0.7–P0.12 physical PASS; remaining gates carried forward |
+| P1 | End-to-end messaging and reliability | Proposed; next priority | Controlled send/receive, server acknowledgement and delivery/read receipt correlation, valid Signal session reopen, reconnect and crash recovery without message loss/duplication |
+| P2 | Resource budgets and optimization | Pending | Reproducible physical baseline and comparison, release-profile build, bounded queues/caches, no jetsam or regressions on agreed workload |
+| P3 | Stable native Rust/Objective-C boundary | Pending | Narrow versioned C ABI, opaque handles, explicit ownership/cancellation/errors, correct 32-bit layouts, main-thread UI dispatch, leak/UAF checks |
+| P4 | Native UIKit UI | Pending | English-first chat list, conversation, composer, message status, navigation and smooth reuse/scrolling on A5; modern WhatsApp-inspired behavior without requiring modern OS APIs |
+| P5 | History and sync | Pending | Incremental sync with bounded batches, idempotent imports, schema migrations and durable deduplication; no access to existing app database without separate review |
+| P6 | Multimedia | Pending | Image, audio, video, stickers and documents; thumbnails, metadata, real voice waveform when available, duration, download/upload integrity, bounded decoding, cache eviction and graceful fallback |
+| P7 | Lifecycle and notifications | Pending | Foreground reconnect, suspend/resume and network transitions; evaluate push/background separately within iOS 9 limits; no unsupported continuous-background promise |
+| P8 | Packaging, security and release | Pending | Independent IPA/bundle ID, strict deployment target/import audit, licenses/SBOM, build provenance, secrets protection, upgrade/rollback and physical acceptance |
+
+This order expresses priorities, not a rigid waterfall: start baseline measurements and license inventory alongside P1; do not defer security to P8. P4–P7 may require further ADRs. No phase is approved for deployment merely by a passing CI.
+
+## P1 work packages and acceptance
+
+| ID | Proposed task | Required evidence |
+|---|---|---|
+| P1.1 | Offline synthetic message exchange using pinned upstream protocol APIs | Two isolated identities; fresh session establishment, encryption/decryption, tamper rejection and no plaintext or secret logging |
+| P1.2 | Durable session and message storage | Serialize genuine session state; reopen in a separate process, verify next-message decrypt and counter handling; transactional schema and idempotent message IDs |
+| P1.3 | Controlled live exchange | Explicitly authorized account and peer; send one unique synthetic message each way; verify receive content locally and correlate server/delivery/read acknowledgements separately; no auto replies or history import |
+| P1.4 | Connectivity recovery | Controlled link interruption of test client only, bounded backoff, reauthentication without new pairing; subsequent unique messages succeed |
+| P1.5 | Crash/restart | Fault injection only in isolated fixture/process; distinguish graceful shutdown from abrupt death; verify pending records and counters, no silent duplicate sends or lost accepted inbound messages |
+| P1.6 | Resource and cleanup baseline | Record idle/active RSS, peak RSS if available, CPU time, wall-clock latency, disk bytes, process termination and any jetsam/crash reports; compare repeat runs; unlink test device and clean only verified scratch data |
+
+Dependencies: P1.1/P1.2 first; no additional real-account test automatically authorized by P0.12. Prefer dedicated authorized test accounts; personal account requires fresh explicit approval and recognition of unofficial-client restrictions. If unavailable, keep live gate blocked and continue offline work. Separate message-send permission and consent of any other participant. No bulk messaging or arbitrary contact enumeration.
+
+## Resource qualification (P2)
+
+Use the physical 512 MB device, not CI runner estimates. Capture idle, connect, controlled messaging, scrolling, history and media workload separately. Report RSS in KiB/MiB, CPU sampling interval, elapsed time, executable/database/cache size, OS memory pressure and crash evidence. Measure cold/warm runs under matched conditions. Set numerical budgets after baseline measurements; do not invent benchmarks. Compare optimized builds to qualified diagnostic baseline, one change at a time; repeat all prior regressions. Consider target-scoped release optimization/LTO/strip, bounded pools, allocation reuse and streaming only after measurement. The unsupported Mio pipe-waker cfg and ARM32 ring platform changes need maintainable target-scoped patches and review before shipping.
+
+## Gate reconciliation and change control
+
+Use G1–G7 in the current [qualification record](architecture-qualification.md) as the canonical numbering; older ADR gate labels are historical. G1/G2 passed for tested candidate; G3 core smoke passed within its scope, broader stress/FFI pending; G4 partial (durability and key storage); G5 partial (real auth/resume pass; live messaging/history/reconnect pending); G6/G7 open. P0 GO is limited to engineering and validation, not a full-product acceptance or an authorization to use personal account again.
+
+Every candidate: immutable source/lock references, successful non-skipped build job, checksums and signed Mach-O inspection, physical execution and sanitized evidence. Keep security checks on, separate test fixtures and synthetic keys from release binaries, no QR/code/session secrets in logs or Git, no unreviewed changes to production account or device. Update roadmap, qualification record and ADRs with actual results and blockers. Use a separate bundle identity and isolated storage; plan recovery and unlink/cleanup. Unsupported iOS 9 and unofficial service interoperability remain material risks.
+
+## Next action
+
+Implement P1.1 and P1.2 as isolated upstream-based canaries with the existing qualified ARMv7 build chain. Record exact inputs, expected outputs, tests and provenance. P1.3 remains conditional on authorization and passing offline prerequisites.
