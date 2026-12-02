@@ -523,7 +523,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
         }
     }else if([kind isEqual:@"local_ack"]){
-        if([event[@"accepted"] isKindOfClass:[NSNumber class]]){
+        if(SelfEventKey(event)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
             [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
             [self recordLocalAck:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" identifier:event[@"id"]];
         }
@@ -535,6 +535,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
         NSString *s=[event[@"status"] isKindOfClass:[NSString class]]?labels[event[@"status"]]:nil;
         BOOL own=[event[@"dialog"] isEqual:DialogID];
         if(s&&own==[s hasPrefix:@"Own "])[self recordStatus:s event:event];
+    }else if([kind isEqual:@"send_refused"]){
+        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];
+        if(completion)completion(nil);
+        [self setStatus:@"Send refused before transmission — correlation capacity"];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
