@@ -81,7 +81,33 @@ patch("UI/Chat/NGChatInputBar.m", [
 - (void)sendButtonPressed {'''),
 ])
 patch("UI/Chat/NGMessageCell.m", [
-    ('static CGFloat const NGBubbleHorizontalPadding', 'extern NSString *ZFLDisplayText(NGMessage *);\n\nstatic CGFloat const NGBubbleHorizontalPadding'),
+    ('static CGFloat const NGBubbleHorizontalPadding', 'extern NSString *ZFLDisplayText(NGMessage *);\nextern UIImage *ZFLInlineImage(NGMessage *);\nextern CGFloat ZFLInlineHeight(NGMessage *);\n\nstatic CGFloat const NGBubbleHorizontalPadding'),
+    ('@property (nonatomic, strong) UILabel *messageLabel;', '@property (nonatomic, strong) UILabel *messageLabel;\n@property (nonatomic, strong) UIImageView *inlineImageView;'),
+    ('        [_bubbleView addSubview:_messageLabel];', '''        [_bubbleView addSubview:_messageLabel];
+        _inlineImageView=[[UIImageView alloc]initWithFrame:CGRectZero];
+        _inlineImageView.contentMode=UIViewContentModeScaleAspectFit;
+        _inlineImageView.clipsToBounds=YES;
+        [_bubbleView addSubview:_inlineImageView];'''),
+    ('    return ceil(textBounds.size.height) + (NGBubbleVerticalPadding * 2.0) + (NGBubbleTopBottomSpacing * 2.0);',
+     '''    CGFloat preview=ZFLInlineHeight(message);
+    return ceil(textBounds.size.height) + (NGBubbleVerticalPadding * 2.0) +
+        (NGBubbleTopBottomSpacing * 2.0) + (preview>0?preview+6.0:0);'''),
+    ('    self.message = message;', '''    self.message = message;
+    self.inlineImageView.image=ZFLInlineImage(message);
+    self.inlineImageView.hidden=self.inlineImageView.image==nil;'''),
+    ('    CGFloat textWidth = ceil(textBounds.size.width);',
+     '''    CGFloat preview=self.inlineImageView.image?ZFLInlineHeight(self.message):0;
+    CGFloat previewWidth=preview>0?MIN(maxTextWidth,160.0):0;
+    CGFloat textWidth = MAX(ceil(textBounds.size.width),previewWidth);'''),
+    ('    CGFloat bubbleHeight = textHeight + (NGBubbleVerticalPadding * 2.0);',
+     '    CGFloat bubbleHeight = textHeight + (NGBubbleVerticalPadding * 2.0) + (preview>0?preview+6.0:0);'),
+    ('    self.messageLabel.frame = CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,\n                                                        NGBubbleVerticalPadding,',
+     '''    self.inlineImageView.frame=CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,
+        NGBubbleVerticalPadding,previewWidth,preview));
+    self.messageLabel.frame = CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,
+                                                        NGBubbleVerticalPadding+(preview>0?preview+6.0:0),'''),
+    ('    return maxBubbleWidth - (NGBubbleHorizontalPadding * 2.0);',
+     '    return MAX(1.0,maxBubbleWidth - (NGBubbleHorizontalPadding * 2.0));'),
     ('[message.text boundingRectWithSize:', '[ZFLDisplayText(message) boundingRectWithSize:'),
     ('self.messageLabel.text = message.text;', 'self.messageLabel.text = ZFLDisplayText(message);'),
     ('[self.message.text boundingRectWithSize:', '[ZFLDisplayText(self.message) boundingRectWithSize:'),
