@@ -163,7 +163,10 @@ try:
                         passed=d.get("abi_version")==1 and all(d.get(k) is True for k in ("engine_ready","cancellation","main_run_loop","engine_cleanup","mock_backend_roundtrip")) and type(d.get("finished_at")) in (int,float) and d["finished_at"]>=d["started_at"]
                         break
                 elif d.get("active") is True:
-                    passed=d.get("presentation_contract") is True and all(d.get(k)==0 for k in ("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events"))
+                    # C logical && returns int, so NSNumber boxing on
+                    # this build legitimately serializes the contract as 1.
+                    contract=d.get("presentation_contract")
+                    passed=(contract is True or (type(contract) is int and contract==1)) and all(type(d.get(k)) is int and d[k]==0 for k in ("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events"))
                     break
             time.sleep(2)
         processes=snapshot(app)
