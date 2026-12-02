@@ -21,7 +21,32 @@ static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
 static NSString *const DialogID=@"self";
 static const NSUInteger Limit=200;
 
+// Keep conversation and message identity separate; no ambiguous concatenation.
+static NSArray *MessageKey(id dialog,id identifier) {
+    if(![dialog isKindOfClass:[NSString class]]||![identifier isKindOfClass:[NSString class]])return nil;
+    if([dialog length]==0||[dialog length]>256||[identifier length]==0||[identifier length]>256)return nil;
+    return @[[dialog copy],[identifier copy]];
+}
+static NSArray *SelfEventKey(NSDictionary *event) {
+    if(![DialogID isEqual:event[@"dialog"]])return nil;
+    return MessageKey(event[@"dialog"],event[@"id"]);
+}
+static BOOL RoutingContract(void) {
+    NSArray *a=MessageKey(@"a",@"same"),*b=MessageKey(@"b",@"same");
+    if(!a||!b||[a isEqual:b]||![a isEqual:MessageKey(@"a",@"same")])return NO;
+    if([MessageKey(@"a:b",@"c") isEqual:MessageKey(@"a",@"b:c")])return NO;
+    NSMutableDictionary *early=[NSMutableDictionary dictionary];
+    early[a]=@"Read event";early[b]=@"Server accepted";
+    return early.count==2&&[early[a] isEqual:@"Read event"]&&
+        [early[b] isEqual:@"Server accepted"]&&
+        SelfEventKey(@{@"dialog":@"self",@"id":@"m"})!=nil&&
+        SelfEventKey(@{@"dialog":@"other",@"id":@"m"})==nil&&
+        SelfEventKey(@{@"id":@"m"})==nil&&
+        MessageKey(@"",@"m")==nil&&MessageKey(@"a",@1)==nil;
+}
+
 @interface ZFLLiveMessage : NGMessage
+@property(nonatomic,copy) NSArray *routeKey;
 @property(nonatomic,copy) NSString *delivery;
 @property(nonatomic,strong) NSData *thumbnail;
 @property(nonatomic,strong) NSData *waveform;
@@ -138,7 +163,7 @@ static BOOL DeliveryContract(void) {
         [MergeDelivery(ack,ack) isEqual:ack];
 }
 static BOOL PresentationContract(void) {
-    if(!DeliveryContract())return NO;
+    if(!DeliveryContract()||!RoutingContract())return NO;
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(4,4),YES,1);
     [[UIColor redColor]setFill];UIRectFill(CGRectMake(0,0,4,4));
     UIImage *image=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
@@ -187,7 +212,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     zfl_live *_engine;
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
-    NSMutableDictionary<NSString *,NSString *> *_early;
+    NSMutableDictionary<NSArray *,NSString *> *_early;
     NGMessageCompletion _pending;
     NSString *_session;
     NSString *_status;
@@ -294,23 +319,26 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [[UIApplication sharedApplication] endBackgroundTask:t];
     }
 }
-- (ZFLLiveMessage*)find:(NSString*)identifier {
-    for(ZFLLiveMessage *m in _messages)if([m.identifier isEqualToString:identifier])return m;
+- (ZFLLiveMessage*)find:(NSArray*)key {
+    for(ZFLLiveMessage *m in _messages)if([m.routeKey isEqual:key])return m;
     return nil;
 }
-- (void)recordStatus:(NSString*)status identifier:(NSString*)identifier {
-    if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256)return;
-    ZFLLiveMessage *m=[self find:identifier];
+- (void)recordStatus:(NSString*)status event:(NSDictionary*)event {
+    NSArray *key=SelfEventKey(event);
+    if(!key)return;
+    ZFLLiveMessage *m=[self find:key];
     if(m){
         NSString *merged=MergeDelivery(m.delivery,status);
         if(![merged isEqual:m.delivery]){m.delivery=merged;[self changed];}
     }else{
-        NSString *old=_early[identifier];
-        if(_early.count<64||old)_early[identifier]=MergeDelivery(old,status);
+        NSString *old=_early[key];
+        if(_early.count<64||old)_early[key]=MergeDelivery(old,status);
     }
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
-    NSString *identifier=event[@"id"],*text=event[@"text"];
+    NSArray *key=SelfEventKey(event);
+    if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]]||![event[@"outgoing"] isEqual:@YES])return nil;
+    NSString *identifier=key[1],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
     NSDictionary *media=[event[@"media"] isKindOfClass:[NSDictionary class]]?event[@"media"]:nil;
@@ -333,20 +361,20 @@ NSString *ZFLDisplayText(NGMessage *message) {
         thumb=DecodeBounded(media[@"thumb"],12*1024);wave=DecodeBounded(media[@"waveform"],256);
         text=description;
     }
-    ZFLLiveMessage *m=[self find:identifier];
+    ZFLLiveMessage *m=[self find:key];
     if(!m){
         NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
         NSDate *date=stamp&&stamp.doubleValue>0&&stamp.doubleValue<4102444800.0?
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
         m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:DialogID text:text date:date outgoing:YES];
-        m.thumbnail=thumb;m.waveform=wave;
+        m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
         m.delivery=submitted?@"Submitted — awaiting server":@"Synced from phone";
         [_messages addObject:m];
         [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
-    NSString *early=_early[identifier];
-    if(early){m.delivery=MergeDelivery(m.delivery,early);[_early removeObjectForKey:identifier];}
+    NSString *early=_early[key];
+    if(early){m.delivery=MergeDelivery(m.delivery,early);[_early removeObjectForKey:key];}
     return m;
 }
 - (void)event:(NSDictionary*)event {
@@ -369,12 +397,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [self changed];
     }else if([kind isEqual:@"ack"]){
         [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
-        [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" identifier:event[@"id"]];
+        [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
     }else if([kind isEqual:@"receipt"]){
         [self count:@"receipt_events"];
         NSString *s=event[@"status"];
         if([s isEqual:@"delivered"]||[s isEqual:@"read event"])
-            [self recordStatus:[s isEqual:@"delivered"]?@"Delivered":@"Read event" identifier:event[@"id"]];
+            [self recordStatus:[s isEqual:@"delivered"]?@"Delivered":@"Read event" event:event];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;if(completion)completion(nil);
