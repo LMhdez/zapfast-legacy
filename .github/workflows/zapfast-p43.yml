@@ -21,7 +21,7 @@ jobs:
       - name: Checkout pinned offline host-script tests
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d3396599e943f8b08d42f813ff61328ef386a137
+          ref: 78867aabc178d0a02c381ae63c8c362801644a2c
           persist-credentials: false
       - name: Validate batch display teardown without device access
         shell: bash
@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: eaf584e58b1e04c72caae315873e185586f75550
+          ref: 78867aabc178d0a02c381ae63c8c362801644a2c
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
