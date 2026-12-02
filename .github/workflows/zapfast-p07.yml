@@ -486,6 +486,112 @@ jobs:
           PY
           cp src/legacy_p011.rs ../out/p011-extracted.rs
           printf '\nmod legacy_p011;\n' >> src/lib.rs
+          # P1.1: extract the upstream in-memory peer fixture and selected
+          # production-port contracts. No test-util or new dependencies.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          source = Path("wacore/libsignal/tests/contracts/session_divergence.rs").read_text()
+          def fn(name):
+              hits = re.findall(r"(?ms)^fn " + re.escape(name) + r"\b.*?^\}", source)
+              assert len(hits) == 1, name
+              return hits[0]
+          prefix = source.split("// ---- scenarios", 1)[0]
+          assert "fn establish(" in prefix
+          prefix = prefix.replace("wacore_libsignal::", "wacore::libsignal::")
+          prefix = prefix.replace("futures::executor::block_on", "ready")
+          prefix = prefix.replace("#![allow(clippy::too_many_lines)]", "")
+          # These stores have no I/O. Require immediate completion rather than
+          # adding an executor feature or nesting a Tokio runtime.
+          helper = """fn ready<F: std::future::Future>(f: F) -> F::Output {
+              let mut f = std::pin::pin!(f);
+              let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+              match f.as_mut().poll(&mut cx) {
+                  std::task::Poll::Ready(value) => value,
+                  std::task::Poll::Pending => panic!("in-memory fixture unexpectedly suspended"),
+              }
+          }"""
+          names = ["baseline_dm_ping_pong", "failed_mac_must_not_advance_receiver_chain",
+                   "out_of_order_within_chain", "delivered_once", "replay"]
+          out = ["// Diagnostic only. Pinned upstream fixture (MIT); not production trust policy.",
+                 prefix, helper]
+          out += [fn(n).replace("wacore_libsignal::", "wacore::libsignal::") for n in names]
+          out += ["""pub(super) fn run() {
+              let a = Peer::new("synthetic-a", 1);
+              let b = Peer::new("synthetic-b", 1);
+              assert!(a.identity_store.identity_key_pair.identity_key().serialize()
+                  != b.identity_store.identity_key_pair.identity_key().serialize());
+              eprintln!("P11 IDENTITIES PASS");
+              baseline_dm_ping_pong();
+              eprintln!("P11 FRESH SESSION BIDIRECTIONAL PASS 20/20");
+              failed_mac_must_not_advance_receiver_chain();
+              eprintln!("P11 TAMPER STATE UNCHANGED PASS 10/10");
+              out_of_order_within_chain();
+              eprintln!("P11 OUT OF ORDER PASS 10/10");
+              let (a, mut b, ct) = delivered_once("synthetic-a", "synthetic-b");
+              assert!(matches!(replay(&mut b, &a.address, &ct),
+                  SignalProtocolError::DuplicatedMessage(_, _)));
+              eprintln!("P11 DUPLICATE PASS");
+              eprintln!("P11 PASS fresh Signal message exchange");
+          }""",
+          """// P1.2 initial storage test: real session records in two SQLite
+          // scopes, close/reopen and continued message exchange. The peer
+          // identities remain in memory; this is not process-crash recovery.
+          pub(super) async fn sqlite_roundtrip(path: &std::path::Path)
+              -> Result<(), Box<dyn std::error::Error>> {
+              use crate::store::{SqliteDatabase, SqliteDatabaseConfig};
+              use wacore::store::traits::{ProtocolStore, SignalStore};
+              let mut a = Peer::new("synthetic-a", 1);
+              let mut b = Peer::new("synthetic-b", 1);
+              establish(&mut a, &mut b);
+              let reply = send(&mut b, &a.address, b"before reopen");
+              assert!(receive(&mut a, &b.address, &reply)? == b"before reopen");
+              let encode = |peer: &Peer, remote: &ProtocolAddress| {
+                  let mut bytes = Vec::new();
+                  peer.session_store.0.get(remote).unwrap()
+                      .serialize_into_for_store(&mut bytes, &[0xA1; 16]);
+                  bytes
+              };
+              let aa = encode(&a, &b.address);
+              let bb = encode(&b, &a.address);
+              assert!(!aa.is_empty() && !bb.is_empty() && aa != bb);
+              std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
+              let url = path.to_str().ok_or("non-UTF8 fixture path")?;
+              let config = || SqliteDatabaseConfig::default().with_read_pool_size(0);
+              const ADDRESS: &str = "15550000001.1";
+              let scope = {
+                  let db = SqliteDatabase::open(url, config()).await?;
+                  let first = db.provision_device(1).await?;
+                  let second = db.create_device().await?;
+                  assert_ne!(second.device_id(), 1);
+                  first.put_session(ADDRESS, &aa).await?;
+                  second.put_session(ADDRESS, &bb).await?;
+                  second.device_id()
+              };
+              a.session_store.0.clear();
+              b.session_store.0.clear();
+              {
+                  let db = SqliteDatabase::open(url, config()).await?;
+                  let aa2 = db.store(1).get_session(ADDRESS).await?.ok_or("first missing")?;
+                  let bb2 = db.store(scope).get_session(ADDRESS).await?.ok_or("second missing")?;
+                  assert!(aa2 == aa && bb2 == bb);
+                  a.session_store.0.insert(b.address.clone(),
+                      SessionRecord::deserialize_for_store(&aa2, &[0xB2; 16])?);
+                  b.session_store.0.insert(a.address.clone(),
+                      SessionRecord::deserialize_for_store(&bb2, &[0xB2; 16])?);
+              }
+              let ct = send(&mut a, &b.address, b"after reopen a");
+              assert!(receive(&mut b, &a.address, &ct)? == b"after reopen a");
+              let ct = send(&mut b, &a.address, b"after reopen b");
+              assert!(receive(&mut a, &b.address, &ct)? == b"after reopen b");
+              eprintln!("P12 SQLITE genuine session records reopen PASS");
+              eprintln!("P12 POST REOPEN BIDIRECTIONAL PASS 2/2");
+              Ok(())
+          }"""]
+          Path("src/legacy_p11.rs").write_text("\n".join(out)+"\n")
+          PY
+          cp src/legacy_p11.rs ../out/p11-extracted.rs
+          printf '\nmod legacy_p11;\n' >> src/lib.rs
           cat >> src/lib.rs <<'RUST'
 
           // Explicit opt-in live diagnostic, dedicated test account only.
@@ -605,6 +711,7 @@ jobs:
               std::hint::black_box(wacore::crypto::generate_curve_key_pair());
               legacy_p011::run();
               eprintln!("P011 PASS offline protocol vectors");
+              legacy_p11::run();
               eprintln!("P07 03 curve key generated; Tokio runtime begin");
               let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {return 3};
               eprintln!("P07 04 runtime created; timer begin");
@@ -673,6 +780,12 @@ jobs:
                   return 31
               }
               eprintln!("P010 PASS isolated scopes and database reopen");
+              if let Err(e) = runtime.block_on(legacy_p11::sqlite_roundtrip(&dir.join("p12-sessions.sqlite"))) {
+                  eprintln!("P12 FAIL: {e:?}");
+                  drop(runtime);
+                  let _ = std::fs::remove_dir_all(&dir);
+                  return 32
+              }
               let db=dir.join("synthetic.sqlite");
               let Some(db_path)=db.to_str() else {return 14};
               let result=runtime.block_on(async {
