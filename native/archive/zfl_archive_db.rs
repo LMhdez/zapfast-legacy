@@ -12,6 +12,17 @@ pub struct ArchiveRow {
     pub sealed:Vec<u8>,
 }
 #[derive(QueryableByName)]
+pub struct ArchivePageRow {
+    #[diesel(sql_type=BigInt)]
+    pub seq:i64,
+    #[diesel(sql_type=BigInt)]
+    pub timestamp:i64,
+    #[diesel(sql_type=Binary)]
+    pub message_token:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub sealed:Vec<u8>,
+}
+#[derive(QueryableByName)]
 struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
@@ -54,6 +65,27 @@ impl FixtureArchive {
             .bind::<Binary,_>(route.as_slice()).bind::<Binary,_>(message.as_slice())
             .bind::<BigInt,_>(timestamp).bind::<Binary,_>(sealed)
             .bind::<Binary,_>(&sealed[1..13]).execute(&mut self.db).map_err(|_|())?;
+        if n!=1{return Err(());} Ok(())
+    }
+    pub fn watermark(&mut self)->Result<i64,()>{
+        diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
+            .get_result::<Count>(&mut self.db).map(|row|row.n).map_err(|_|())
+    }
+    // One scoped page from the same insertion watermark; not a durable
+    // snapshot of deletes or edits. No OFFSET and no second connection.
+    pub fn page(&mut self,route:&[u8;32],watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<ArchivePageRow>,()>{
+        if watermark<0||before.0<1||before.0>4102444801||before.1<1||
+            !(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query(include_str!("zfl-page-v1.sql"))
+            .bind::<Binary,_>(route.as_slice()).bind::<BigInt,_>(watermark)
+            .bind::<BigInt,_>(before.0).bind::<BigInt,_>(before.1)
+            .bind::<BigInt,_>(i64::from(limit))
+            .load::<ArchivePageRow>(&mut self.db).map_err(|_|())
+    }
+    // Synthetic fault only. Never used against an application archive.
+    pub fn corrupt_page_fixture(&mut self,seq:i64)->Result<(),()>{
+        let n=diesel::sql_query("UPDATE zfl_archive_v1 SET sealed=zeroblob(length(sealed)) WHERE seq=?")
+            .bind::<BigInt,_>(seq).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
     }
     pub fn counts(&mut self)->Result<(i64,i64),()>{
