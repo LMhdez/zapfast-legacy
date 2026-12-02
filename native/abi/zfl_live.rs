@@ -133,13 +133,13 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
                 if id.len()>256 {None} else if let Some(media)=inline_media(&ctx.message) {
-                    Some(json!({"kind":"message","id":id,"text":"","timestamp":timestamp,"media":media}))
+                    Some(json!({"kind":"message","dialog":"self","outgoing":true,"id":id,"text":"","timestamp":timestamp,"media":media}))
                 } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
                     // A rejected direct media (e.g. view-once) must not fall through to its caption.
                     None
                 } else {
                     ctx.message.text_content().filter(|x|x.len()<=MAX_TEXT)
-                        .map(|text|json!({"kind":"message","id":id,"text":text,"timestamp":timestamp}))
+                        .map(|text|json!({"kind":"message","dialog":"self","outgoing":true,"id":id,"text":text,"timestamp":timestamp}))
                 }
             } else {None};
             async move { if let Some(item)=item { emit(&t,&s,item); } }
@@ -154,14 +154,14 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
                 match event.as_ref() {
                     Event::ServerAck(a) if a.class.as_deref()==Some("message")
                         && a.from.as_ref().is_none_or(|j|crate::legacy_own_chat(&client,j)) => {
-                        if a.id.len()<=256 {emit(&t,&s,json!({"kind":"ack","id":a.id,"accepted":a.error.is_none()}));}
+                        if a.id.len()<=256 {emit(&t,&s,json!({"kind":"ack","dialog":"self","id":a.id,"accepted":a.error.is_none()}));}
                     }
                     Event::Receipt(r) if crate::legacy_own_chat(&client,&r.source.chat) => {
                         use wacore::types::presence::ReceiptType;
                         let status=match &r.r#type {ReceiptType::Delivered=>"delivered",ReceiptType::Read|ReceiptType::ReadSelf=>"read event",_=>return};
                         for id in r.message_ids.iter().take(32) {
                             let id=id.to_string();
-                            if id.len()<=256 {emit(&t,&s,json!({"kind":"receipt","id":id,"status":status}));}
+                            if id.len()<=256 {emit(&t,&s,json!({"kind":"receipt","dialog":"self","id":id,"status":status}));}
                         }
                     }
                     _=>{}
@@ -198,7 +198,7 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
                 let dest=pn.to_non_ad();
                 // Timeout is uncertain, not a negative delivery result. Never retry.
                 match tokio::time::timeout(Duration::from_secs(30),client.send_text(dest,text.clone())).await {
-                    Ok(Ok(sent))=>emit(&tx,&stop,json!({"kind":"submitted","id":sent.message_id.as_str(),"text":text})),
+                    Ok(Ok(sent))=>emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":sent.message_id.as_str(),"text":text})),
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
             } else {emit(&tx,&stop,json!({"kind":"send_uncertain"}));}
