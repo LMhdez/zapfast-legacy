@@ -140,6 +140,46 @@ pub(crate) fn offline_receipt_contract() -> bool {
     receipt_status(&ReadSelf,true,true,true)==Some("own read event") &&
     receipt_status(&Read,true,false,false).is_none()
 }
+// Reuse the upstream generated MessageId and SendRequest/SendOptions path.
+// Inspired by ZapFast worker's awaiting-ack map. Only IDs registered locally
+// before send can resolve a message-class ACK; never infer a chat from an ACK.
+const ACK_LIMIT: usize=64;
+const ACK_TTL: Duration=Duration::from_secs(300);
+#[derive(Default)]
+struct OutboundLedger {
+    rows: std::collections::VecDeque<(String,String,std::time::Instant)>,
+}
+impl OutboundLedger {
+    fn prune(&mut self, now:std::time::Instant) {
+        self.rows.retain(|(_,_,at)|now.saturating_duration_since(*at)<ACK_TTL);
+    }
+    fn register(&mut self,id:&str,dialog:&str,now:std::time::Instant)->bool {
+        self.prune(now);
+        if id.is_empty() || id.len()>256 || dialog.is_empty() || dialog.len()>256 ||
+            self.rows.iter().any(|(i,_,_)|i==id) || self.rows.len()>=ACK_LIMIT {return false;}
+        self.rows.push_back((id.to_owned(),dialog.to_owned(),now));true
+    }
+    fn resolve(&mut self,id:&str,source:Option<&str>,now:std::time::Instant)->Option<String> {
+        self.prune(now);
+        self.rows.iter().find(|(i,d,_)|i==id && source.is_none_or(|s|s==d))
+            .map(|(_,d,_)|d.clone())
+    }
+}
+pub(crate) fn offline_outbound_contract()->bool {
+    let now=std::time::Instant::now();
+    let mut l=OutboundLedger::default();
+    if !l.register("m1","self",now)||!l.register("m2","15550000001@s.whatsapp.net",now)||
+        l.register("m1","15550000001@s.whatsapp.net",now) ||
+        l.resolve("m1",None,now).as_deref()!=Some("self") ||
+        l.resolve("m1",Some("15550000001@s.whatsapp.net"),now).is_some() ||
+        l.resolve("m2",Some("self"),now).is_some() ||
+        l.resolve("m2",Some("15550000001@s.whatsapp.net"),now).as_deref()!=Some("15550000001@s.whatsapp.net") ||
+        l.resolve("unknown",None,now).is_some() {return false;}
+    for i in 2..ACK_LIMIT {if !l.register(&format!("fixture-{i}"),"self",now){return false;}}
+    !l.register("overflow","self",now) &&
+        l.resolve("m1",None,now+ACK_TTL).is_none() &&
+        l.register("fresh","self",now+ACK_TTL)
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
@@ -172,6 +212,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let dt=tx.clone(); let ds=stop.clone(); let dr=ready.clone();
     let mt=tx.clone(); let ms=stop.clone();
     let kt=tx.clone(); let ks=stop.clone();
+    let ledger=Arc::new(std::sync::Mutex::new(OutboundLedger::default()));
+    let ack_ledger=ledger.clone();
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -231,18 +273,18 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             async move { r.store(false,Ordering::Release); emit(&t,&s,json!({"kind":"disconnected"})); s.store(true,Ordering::Release); }
         })
         .on_event_for(&[EventKind::ServerAck,EventKind::Receipt],move |event,client| {
-            let t=kt.clone(); let s=ks.clone();
+            let t=kt.clone(); let s=ks.clone(); let ledger=ack_ledger.clone();
             async move {
                 match event.as_ref() {
-                    Event::ServerAck(a) if a.class.as_deref()==Some("message")
-                        && a.from.as_ref().is_none_or(|j|crate::legacy_own_chat(&client,j)) => {
-                        if a.id.is_empty() || a.id.len()>256 {return;}
-                        // No assumed dialog when the wire ACK has no source.
-                        // Only the UI's explicitly submitted local ID may consume it.
-                        if a.from.is_none() {
-                            emit(&t,&s,json!({"kind":"local_ack","id":a.id,"accepted":a.error.is_none()}));
-                        } else {
-                            emit(&t,&s,json!({"kind":"ack","dialog":"self","id":a.id,"accepted":a.error.is_none()}));
+                    Event::ServerAck(a) if a.class.as_deref()==Some("message") => {
+                        let source=match a.from.as_ref() {
+                            Some(j)=>match direct_dialog(&client,j).await {Some(d)=>Some(d),None=>return},
+                            None=>None,
+                        };
+                        let route=ledger.lock().ok().and_then(|mut l|
+                            l.resolve(&a.id,source.as_deref(),std::time::Instant::now()));
+                        if let Some(dialog)=route {
+                            emit(&t,&s,json!({"kind":"local_ack","dialog":dialog,"id":a.id,"accepted":a.error.is_none()}));
                         }
                     }
                     Event::Receipt(r) => {
@@ -293,9 +335,19 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             if let Some(pn)=snapshot.pn.as_ref() {
                 use wacore_binary::JidExt as _;
                 let dest=pn.to_non_ad();
+                use wacore::proto_helpers::MessageBuilderExt as _;
+                let id=client.generate_message_id();
+                let registered=ledger.lock().ok().is_some_and(|mut l|
+                    l.register(id.as_str(),"self",std::time::Instant::now()));
+                if !registered {
+                    emit(&tx,&stop,json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                    continue;
+                }
+                let request=crate::SendRequest::new(&dest,waproto::whatsapp::Message::text(text.clone()))
+                    .with_options(crate::SendOptions::default().with_message_id(id.clone()));
                 // Timeout is uncertain, not a negative delivery result. Never retry.
-                match tokio::time::timeout(Duration::from_secs(30),client.send_text(dest,text.clone())).await {
-                    Ok(Ok(sent))=>emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":sent.message_id.as_str(),"text":text})),
+                match tokio::time::timeout(Duration::from_secs(30),client.send(request)).await {
+                    Ok(Ok(sent)) if sent.message_id==id=>emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":id.as_str(),"text":text})),
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
             } else {emit(&tx,&stop,json!({"kind":"send_uncertain"}));}
