@@ -36,6 +36,7 @@ extern NSString *ZFLArchiveDemoStatus(id);
 extern BOOL ZFLArchiveDemoCanLoad(id);
 extern void ZFLArchiveDemoLoad(id);
 extern void ZFLArchiveDemoClose(id);
+extern void ZFLArchiveDemoAnchor(id,BOOL,CGFloat);
 
 static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
@@ -63,6 +64,15 @@ static NSString * const NGMessageCellIdentifier'''),
     [self reloadMessages];
 }
 - (void)zflLoadOlder { ZFLArchiveDemoLoad(self.backend); }
+// Programmatic qualification uses the same controller action and table.
+- (BOOL)zflPrepareDemoAnchor {
+    if(!ZFLArchiveDemoIsBackend(self.backend)||!self.view.window||!self.messages.count)return NO;
+    UITableView *table=self.tableView;
+    [table layoutIfNeeded];
+    [table setContentOffset:CGPointMake(0,-table.contentInset.top) animated:NO];
+    [table layoutIfNeeded];
+    return table.indexPathsForVisibleRows.count>0;
+}
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
     if(scrollView==self.tableView&&scrollView.dragging&&self.messages.count&&
        ZFLArchiveDemoCanLoad(self.backend)&&
@@ -101,7 +111,8 @@ static NSString * const NGMessageCellIdentifier'''),
         UITableView *table=weakSelf.tableView;
         BOOL stick=!weakSelf.hasScrolledToBottom ||
             (table.contentSize.height-CGRectGetMaxY(table.bounds)<80.0);
-        if(ZFLArchiveDemoIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count)stick=NO;
+        BOOL prepend=ZFLArchiveDemoIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count;
+        if(prepend)stick=NO;
         NSString *anchorID=nil;
         CGFloat anchorDelta=0;
         if(!stick){
@@ -127,8 +138,10 @@ static NSString * const NGMessageCellIdentifier'''),
                 CGFloat maxY=MAX(minY,table.contentSize.height-CGRectGetHeight(table.bounds)+table.contentInset.bottom);
                 CGFloat y=CGRectGetMinY([table rectForRowAtIndexPath:path])+anchorDelta;
                 [table setContentOffset:CGPointMake(table.contentOffset.x,MAX(minY,MIN(maxY,y))) animated:NO];
-            }
-        }
+                if(prepend)ZFLArchiveDemoAnchor(weakSelf.backend,YES,
+                    table.contentOffset.y-CGRectGetMinY([table rectForRowAtIndexPath:path])-anchorDelta);
+            }else if(prepend)ZFLArchiveDemoAnchor(weakSelf.backend,NO,0);
+        }else if(prepend)ZFLArchiveDemoAnchor(weakSelf.backend,NO,0);
         weakSelf.hasScrolledToBottom = YES;'''),
     ('''        if (message == nil) {
             return;
