@@ -59,7 +59,9 @@ P43_RUN = 46922049516
 P43_HEAD = "47bfd0bad3cb50c69aa55b4507fb4e8a54ee27cd"
 P61_RUN = 46922955147
 P61_HEAD = "fbac357b9f5421de1731e02fe4bf7786b09af427"
-P43_HEADS = {P43_RUN: P43_HEAD, P61_RUN: P61_HEAD}
+P62_RUN = 46925013790
+P62_HEAD = "8e0c189cd63e6b6a39fbebafd40b56195fa890fe"
+P43_HEADS = {P43_RUN: P43_HEAD, P61_RUN: P61_HEAD, P62_RUN: P62_HEAD}
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
@@ -308,7 +310,7 @@ try:
                                      b"P11 PASS fresh Signal message exchange",
                                      b"P12 SQLITE genuine session records reopen PASS",
                                      b"P12 POST REOPEN BIDIRECTIONAL PASS 2/2"]
-            if batch and a.run == P61_RUN:
+            if batch and a.run in (P61_RUN, P62_RUN):
                 expected_markers.append(b"P61 INLINE MEDIA CONTRACT PASS")
             lines = result.stdout.splitlines()
             if any(lines.count(marker) != 1 for marker in expected_markers):
