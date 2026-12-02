@@ -10,7 +10,7 @@
 
 // Rust owns all internal state. UI owns one handle on the main queue.
 typedef struct zfl_live zfl_live;
-extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,zfl_live**);
+extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,zfl_live**);
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_stop(zfl_live*);
@@ -27,6 +27,19 @@ static NSArray *MessageKey(id dialog,id identifier) {
     if([dialog length]==0||[dialog length]>256||[identifier length]==0||[identifier length]>256)return nil;
     return @[[dialog copy],[identifier copy]];
 }
+static BOOL ValidDialog(id value) {
+    if(![value isKindOfClass:[NSString class]])return NO;
+    NSString *dialog=value;
+    if([dialog isEqual:DialogID])return YES;
+    NSString *suffix=@"@s.whatsapp.net";
+    if(![dialog hasSuffix:suffix]||dialog.length<=suffix.length)return NO;
+    NSString *digits=[dialog substringToIndex:dialog.length-suffix.length];
+    return digits.length<=32&&[digits rangeOfCharacterFromSet:
+        [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location==NSNotFound;
+}
+static NSArray *EventKey(NSDictionary *event) {
+    return ValidDialog(event[@"dialog"])?MessageKey(event[@"dialog"],event[@"id"]):nil;
+}
 static NSArray *SelfEventKey(NSDictionary *event) {
     if(![DialogID isEqual:event[@"dialog"]])return nil;
     return MessageKey(event[@"dialog"],event[@"id"]);
@@ -42,7 +55,10 @@ static BOOL RoutingContract(void) {
         SelfEventKey(@{@"dialog":@"self",@"id":@"m"})!=nil&&
         SelfEventKey(@{@"dialog":@"other",@"id":@"m"})==nil&&
         SelfEventKey(@{@"id":@"m"})==nil&&
-        MessageKey(@"",@"m")==nil&&MessageKey(@"a",@1)==nil;
+        MessageKey(@"",@"m")==nil&&MessageKey(@"a",@1)==nil&&
+        EventKey(@{@"dialog":@"15550000001@s.whatsapp.net",@"id":@"m"})!=nil&&
+        EventKey(@{@"dialog":@"15550000001@lid",@"id":@"m"})==nil&&
+        EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m"})==nil;
 }
 
 @interface ZFLLiveMessage : NGMessage
@@ -204,7 +220,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 @property(nonatomic,readonly) BOOL connected;
 @property(nonatomic,readonly) BOOL hasSession;
 + (instancetype)shared;
-- (void)start:(NSString *)phone;
+- (void)start:(NSString *)phone direct:(BOOL)direct;
 - (void)stop;
 @end
 
@@ -219,6 +235,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_code;
     NSDate *_codeExpiry;
     BOOL _connected;
+    BOOL _allowDirect;
     BOOL _stopping;
     BOOL _terminal;
     UIBackgroundTaskIdentifier _backgroundTask;
@@ -280,16 +297,18 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _status=[s copy];
     [[NSNotificationCenter defaultCenter] postNotificationName:StatusChanged object:self];
 }
-- (void)start:(NSString*)phone {
+- (void)start:(NSString*)phone direct:(BOOL)direct {
     NSAssert([NSThread isMainThread],@"main thread");
     if(_engine||!_session) return;
     if((phone.length>0)==self.hasSession) { [self setStatus:@"Session already exists or resume unavailable."]; return; }
     NSData *path=[_session dataUsingEncoding:NSUTF8StringEncoding];
     NSData *number=[phone dataUsingEncoding:NSUTF8StringEncoding];
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
-    int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,&_engine);
+    int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
+    _allowDirect=direct;
+    [_messages removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
     _timer=[NSTimer timerWithTimeInterval:0.10 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -336,8 +355,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     }
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
-    NSArray *key=SelfEventKey(event);
-    if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]]||![event[@"outgoing"] isEqual:@YES])return nil;
+    NSArray *key=EventKey(event);
+    if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]])return nil;
+    BOOL outgoing=[event[@"outgoing"] boolValue];
+    BOOL own=[key[0] isEqual:DialogID];
+    if((own&&!outgoing)||(!own&&(!_allowDirect||submitted)))return nil;
     NSString *identifier=key[1],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
@@ -366,9 +388,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
         NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
         NSDate *date=stamp&&stamp.doubleValue>0&&stamp.doubleValue<4102444800.0?
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
-        m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:DialogID text:text date:date outgoing:YES];
+        m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
         m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
-        m.delivery=submitted?@"Submitted — awaiting server":@"Synced from phone";
+        m.delivery=submitted?@"Submitted — awaiting server":(outgoing?@"Synced from phone":nil);
         [_messages addObject:m];
         [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
@@ -386,7 +408,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:@"Connected — self-chat only"];[self changed];}
+        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats read-only":@"Connected — self-chat only"];[self changed];}
     }else if([kind isEqual:@"message"]){
         if([self record:event submitted:NO]){[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
@@ -441,19 +463,36 @@ NSString *ZFLDisplayText(NGMessage *message) {
     // Ensure account UI observes the handle becoming available.
     [self setStatus:_status];
 }
-- (NGDialog*)dialog {
-    ZFLLiveMessage *last=_messages.lastObject;
-    return [[NGDialog alloc]initWithIdentifier:DialogID title:@"Message yourself" avatarLetters:@"ME" accentColorHex:@"128C7E"
-        lastMessageText:last?last.text:@"Self-chat only · connect in Account" lastMessageDate:last?last.date:[NSDate dateWithTimeIntervalSince1970:0] unreadCount:0];
+- (NGDialog*)dialogFor:(NSString*)identifier {
+    if(!ValidDialog(identifier))return nil;
+    ZFLLiveMessage *last=nil;
+    for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator])
+        if([m.routeKey[0] isEqual:identifier]){last=m;break;}
+    BOOL own=[identifier isEqual:DialogID];
+    if(!own&&!last)return nil;
+    NSString *name=own?@"Message yourself":[@"+" stringByAppendingString:[[identifier componentsSeparatedByString:@"@"] firstObject]];
+    return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
+        lastMessageText:last?last.text:@"Self-chat · connect in Account" lastMessageDate:last?last.date:[NSDate dateWithTimeIntervalSince1970:0] unreadCount:0];
 }
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {
-    completion(@[[self dialog]]);
+    NSMutableArray *dialogs=[NSMutableArray array];
+    NSMutableSet *seen=[NSMutableSet set];
+    for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator]){
+        NSString *identifier=m.routeKey[0];
+        if(!identifier||[seen containsObject:identifier])continue;
+        [seen addObject:identifier];
+        NGDialog *dialog=[self dialogFor:identifier];if(dialog)[dialogs addObject:dialog];
+    }
+    if(![seen containsObject:DialogID])[dialogs addObject:[self dialogFor:DialogID]];
+    completion([dialogs copy]);
 }
 - (void)fetchDialogWithIdentifier:(NSString*)identifier completion:(NGDialogCompletion)completion {
-    completion([identifier isEqual:DialogID]?[self dialog]:nil);
+    completion([self dialogFor:identifier]);
 }
 - (void)fetchMessagesForDialogIdentifier:(NSString*)identifier completion:(NGMessagesCompletion)completion {
-    completion([identifier isEqual:DialogID]?[_messages copy]:@[]);
+    NSMutableArray *rows=[NSMutableArray array];
+    for(ZFLLiveMessage *m in _messages)if([m.routeKey[0] isEqual:identifier])[rows addObject:m];
+    completion([rows copy]);
 }
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
     if(!_connected||!_engine||_stopping||_pending||![identifier isEqual:DialogID]){completion(nil);return;}
@@ -469,6 +508,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     UILabel *_label;
     UITextField *_phone;
     UIButton *_pair,*_resume,*_stop;
+    UISwitch *_direct;
+    UILabel *_directLabel;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];self.title=@"Account";self.view.backgroundColor=[UIColor whiteColor];
@@ -479,6 +520,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _pair=[self button:@"Link new device" selector:@selector(pair)];
     _resume=[self button:@"Resume linked device" selector:@selector(resume)];
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
+    _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
+    _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
+    _directLabel.text=@"Receive direct chats (read-only)";[self.view addSubview:_directLabel];
     [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:StatusChanged object:nil];
     [self refresh];
 }
@@ -490,12 +534,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [super viewDidLayoutSubviews];CGFloat w=MAX(0,self.view.bounds.size.width-32);
     _label.frame=CGRectMake(16,12,w,146);_phone.frame=CGRectMake(16,166,w,38);
     _pair.frame=CGRectMake(16,212,w,44);_resume.frame=CGRectMake(16,258,w,44);_stop.frame=CGRectMake(16,304,w,44);
+    _direct.frame=CGRectMake(16,362,51,31);_directLabel.frame=CGRectMake(78,362,MAX(0,w-62),31);
 }
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
-    _label.text=[NSString stringWithFormat:@"Experimental self-chat only.\nNo history import; recent text and inline media kept in memory only.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
-    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;
+    _label.text=[NSString stringWithFormat:@"Experimental native client. Sending: self-chat only.\nOptional direct chats: read-only, memory only; no history import.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
+    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;
 }
 - (void)pair {
     NSString *number=[_phone.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -504,15 +549,25 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _label.text=@"Enter 8–15 digits including country code, without +.";return;
     }
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Link independent test client?"
-        message:@"Only your own self-chat is supported. This unofficial client skips history sync, may be disconnected by WhatsApp and may affect your account. Do not link until you accept these limitations."
+        message:@"Sending is limited to your self-chat. If enabled, direct chats are received in memory only. This unofficial client skips history sync and may affect your account. Do not link until you accept these limitations."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
-        self->_phone.text=@"";[self->_phone resignFirstResponder];[[ZFLLiveBackend shared] start:number];
+        self->_phone.text=@"";[self->_phone resignFirstResponder];[[ZFLLiveBackend shared] start:number direct:self->_direct.isOn];
     }]];
     [self presentViewController:a animated:YES completion:nil];
 }
-- (void)resume {[[ZFLLiveBackend shared] start:nil];}
+- (void)resume {
+    if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Receive direct chats?"
+        message:@"New direct messages may appear in memory. No history import or sends to other contacts. Continue only if authorized."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+        [[ZFLLiveBackend shared] start:nil direct:YES];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
+}
 - (void)stop {[[ZFLLiveBackend shared] stop];}
 - (void)dealloc {[[NSNotificationCenter defaultCenter]removeObserver:self];}
 @end
