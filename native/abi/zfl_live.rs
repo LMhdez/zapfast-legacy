@@ -860,6 +860,67 @@ pub unsafe extern "C" fn zfl_archive_page_fixture(out:*mut u8,cap:u32,n:*mut u32
 // Interactive synthetic history only. Reconstruct the tiny deterministic
 // fixture per request, so no native handle or database survives the screen.
 // This is not a production cursor or nonce allocator.
+// P6.8 isolated persistent archive fixture. Fixed synthetic bodies only;
+// caller supplies fresh OS random key, archive ID and 8 independent nonces.
+// No session or production database, no raw keys or plaintext returned.
+fn persistent_archive_fixture(path:&Path,master:&[u8;32],archive_id:&[u8;32],
+    create:bool,nonces:&[u8])->Option<()>{
+    if path.file_name()?.to_str()? != "fixture.sqlite" ||
+        path.parent()?.file_name()?.to_str()? != "ZFLPersistenceFixtureV1" {return None;}
+    let keys=ArchiveKeys::derive(master,archive_id)?;
+    let mut db=if create {
+        if nonces.len()!=96{return None;}
+        let mut db=FixtureArchive::create(path).ok()?;
+        for i in 1u8..=8 {
+            let at=usize::from(i-1)*12;
+            let nonce:&[u8;12]=nonces[at..at+12].try_into().ok()?;
+            let body=format!("ZFL persistence fixture record {i}");
+            if fixture_archive_write(&mut db,&keys,"persist-fixture",&format!("record-{i}"),
+                100+i64::from(i),body.as_bytes(),nonce)!=FixtureWrite::Inserted{return None;}
+        }
+        db
+    } else {
+        if !nonces.is_empty(){return None;}
+        FixtureArchive::reopen(path).ok()?
+    };
+    if db.counts().ok()? != (8,8){return None;}
+    let watermark=db.watermark().ok()?;
+    let mut before=(4_102_444_801,i64::MAX);
+    for page in 0..2 {
+        let rows=fixture_archive_page(&mut db,&keys,"persist-fixture",watermark,before,4)?;
+        if rows.len()!=4{return None;}
+        for (index,row) in rows.iter().enumerate(){
+            let i=8-page*4-index;
+            let body=format!("ZFL persistence fixture record {i}");
+            if row.body.as_slice()!=body.as_bytes()||row.timestamp!=100+i as i64{return None;}
+            let (route,token)=keys.tokens("persist-fixture",&format!("record-{i}"))?;
+            let stored=db.lookup(&route,&token).ok()??;
+            if stored.timestamp!=row.timestamp||
+                keys.open(&route,&token,stored.timestamp,&stored.sealed)?.as_slice()!=body.as_bytes(){return None;}
+            // Wrong key must fail to authenticate the actual stored envelope.
+            let mut wrong=Zeroizing::new(*master);wrong[0]^=1;
+            let other=ArchiveKeys::derive(&wrong,archive_id)?;
+            if other.open(&route,&token,stored.timestamp,&stored.sealed).is_some(){return None;}
+            before=(row.timestamp,row.seq);
+        }
+    }
+    if !fixture_archive_page(&mut db,&keys,"persist-fixture",watermark,before,4)?.is_empty(){return None;}
+    Some(())
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_archive_persistence_fixture(path:*const u8,path_len:u32,
+    master:*const u8,archive_id:*const u8,mode:u32,nonces:*const u8,nonce_len:u32)->i32{
+    if path.is_null()||master.is_null()||archive_id.is_null()||path_len==0||path_len>1024||
+        mode>1||(mode==0&&(nonces.is_null()||nonce_len!=96))||(mode==1&&nonce_len!=0){return -1;}
+    let raw=unsafe{std::slice::from_raw_parts(path,path_len as usize)};
+    let Ok(path)=std::str::from_utf8(raw)else{return -1;};
+    if path.as_bytes().contains(&0)||!Path::new(path).is_absolute(){return -1;}
+    let key=Zeroizing::new(unsafe{*(master as *const [u8;32])});
+    let id=unsafe{&*(archive_id as *const [u8;32])};
+    let ns=if mode==0{unsafe{std::slice::from_raw_parts(nonces,96)}}else{&[]};
+    if persistent_archive_fixture(Path::new(path),&key,id,mode==0,ns).is_some(){0}else{-2}
+}
+
 fn archive_demo_page(index:u32)->Option<Vec<u8>>{
     if index>=3{return None;}
     let keys=ArchiveKeys::derive(&[0x61;32],&[0x62;32])?;
