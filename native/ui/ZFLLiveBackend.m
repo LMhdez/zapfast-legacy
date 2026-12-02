@@ -46,6 +46,8 @@ static BOOL ZFLSystemRandom(uint8_t *out,size_t n) {
     if(SecRandomCopyBytes(kSecRandomDefault,n,out)==0)return YES;
     ZFLWipe(out,n);return NO;
 }
+// Private, exact access group for this Preview only. No wildcard or fallback.
+static NSString *const ZFLKeychainGroup=@"com.lmhdez.zapfast-legacy.preview";
 static NSDictionary *ZFLKeyQueryForService(NSData *archiveID,NSString *service) {
     if(![archiveID isKindOfClass:[NSData class]]||archiveID.length!=32)return nil;
     const uint8_t *bytes=archiveID.bytes;
@@ -53,6 +55,7 @@ static NSDictionary *ZFLKeyQueryForService(NSData *archiveID,NSString *service) 
     for(NSUInteger i=0;i<32;i++)[account appendFormat:@"%02x",(unsigned)bytes[i]];
     return @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
         (__bridge id)kSecAttrService:service,
+        (__bridge id)kSecAttrAccessGroup:ZFLKeychainGroup,
         (__bridge id)kSecAttrAccount:account,
         (__bridge id)kSecAttrSynchronizable:@NO};
 }
@@ -72,6 +75,7 @@ static OSStatus ZFLKeyReadForService(NSData *archiveID,NSString *service,uint8_t
     id item=CFBridgingRelease(result);
     if(status!=errSecSuccess)return status;
     if(![item isKindOfClass:[NSDictionary class]]||
+        ![item[(__bridge id)kSecAttrAccessGroup] isEqual:ZFLKeychainGroup]||
         ![item[(__bridge id)kSecAttrAccessible] isEqual:(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly])return errSecDecode;
     NSData *value=item[(__bridge id)kSecValueData];
     if(![value isKindOfClass:[NSData class]]||value.length!=32)return errSecDecode;
@@ -899,7 +903,8 @@ static NSDictionary *ZFLKeychainFixture(void){
     NSString *service=@"com.lmhdez.zapfast-legacy.diagnostics.keychain.v1";
     uint8_t identity[32]={0},key[32]={0},reopened[32]={0},duplicate[32]={0};
     NSMutableDictionary *report=[@{@"schema":@1,@"launch_pid":@(getpid()),
-        @"started_at":@([[NSDate date]timeIntervalSince1970]),@"result":@"FAIL",@"cleanup":@NO} mutableCopy];
+        @"started_at":@([[NSDate date]timeIntervalSince1970]),@"result":@"FAIL",@"cleanup":@NO,
+        @"creation_attempted":@NO,@"created":@NO} mutableCopy];
     if(!ZFLSystemRandom(identity,sizeof(identity)))return report;
     NSData *fixtureID=[NSData dataWithBytes:identity length:sizeof(identity)];
     ZFLWipe(identity,sizeof(identity));
@@ -909,9 +914,11 @@ static NSDictionary *ZFLKeychainFixture(void){
     OSStatus missing=ZFLArchiveKeyAcquire(fixtureID,NO,read,add,rng,reopened);
     report[@"missing_status"]=@(missing);
     if(missing==errSecItemNotFound){
+        report[@"creation_attempted"]=@YES;
         OSStatus create=ZFLArchiveKeyAcquire(fixtureID,YES,read,add,rng,key);
         report[@"create_status"]=@(create);
         if(create==errSecSuccess){
+            report[@"created"]=@YES;
             OSStatus open=ZFLArchiveKeyAcquire(fixtureID,NO,read,add,rng,reopened);
             OSStatus dup=ZFLArchiveKeyAcquire(fixtureID,YES,read,add,rng,duplicate);
             report[@"open_status"]=@(open);report[@"duplicate_status"]=@(dup);
