@@ -44,18 +44,21 @@ static BOOL ZFLSystemRandom(uint8_t *out,size_t n) {
     if(SecRandomCopyBytes(kSecRandomDefault,n,out)==0)return YES;
     ZFLWipe(out,n);return NO;
 }
-static NSDictionary *ZFLArchiveKeyQuery(NSData *archiveID) {
+static NSDictionary *ZFLKeyQueryForService(NSData *archiveID,NSString *service) {
     if(![archiveID isKindOfClass:[NSData class]]||archiveID.length!=32)return nil;
     const uint8_t *bytes=archiveID.bytes;
     NSMutableString *account=[NSMutableString stringWithCapacity:64];
     for(NSUInteger i=0;i<32;i++)[account appendFormat:@"%02x",(unsigned)bytes[i]];
     return @{(__bridge id)kSecClass:(__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService:@"com.lmhdez.zapfast-legacy.archive.v1",
+        (__bridge id)kSecAttrService:service,
         (__bridge id)kSecAttrAccount:account,
         (__bridge id)kSecAttrSynchronizable:@NO};
 }
-static OSStatus ZFLArchiveKeyRead(NSData *archiveID,uint8_t *out) {
-    NSDictionary *base=ZFLArchiveKeyQuery(archiveID);
+static NSDictionary *ZFLArchiveKeyQuery(NSData *archiveID){
+    return ZFLKeyQueryForService(archiveID,@"com.lmhdez.zapfast-legacy.archive.v1");
+}
+static OSStatus ZFLKeyReadForService(NSData *archiveID,NSString *service,uint8_t *out) {
+    NSDictionary *base=ZFLKeyQueryForService(archiveID,service);
     if(!base||!out)return errSecParam;
     ZFLWipe(out,32);
     NSMutableDictionary *q=[base mutableCopy];
@@ -72,8 +75,8 @@ static OSStatus ZFLArchiveKeyRead(NSData *archiveID,uint8_t *out) {
     if(![value isKindOfClass:[NSData class]]||value.length!=32)return errSecDecode;
     memcpy(out,value.bytes,32);return errSecSuccess;
 }
-static OSStatus ZFLArchiveKeyAdd(NSData *archiveID,const uint8_t *key) {
-    NSDictionary *base=ZFLArchiveKeyQuery(archiveID);
+static OSStatus ZFLKeyAddForService(NSData *archiveID,NSString *service,const uint8_t *key) {
+    NSDictionary *base=ZFLKeyQueryForService(archiveID,service);
     if(!base||!key)return errSecParam;
     NSMutableDictionary *q=[base mutableCopy];
     q[(__bridge id)kSecAttrAccessible]=(__bridge id)kSecAttrAccessibleWhenUnlockedThisDeviceOnly;
@@ -105,8 +108,8 @@ static OSStatus ZFLArchiveKeyAcquire(NSData *archiveID,BOOL createNew,
 // Adapter is deliberately not called by startup or live session.
 static __attribute__((unused)) OSStatus ZFLArchiveKeychainAcquire(NSData *archiveID,BOOL createNew,uint8_t *out) {
     return ZFLArchiveKeyAcquire(archiveID,createNew,
-        ^OSStatus(NSData *a,uint8_t *k){return ZFLArchiveKeyRead(a,k);},
-        ^OSStatus(NSData *a,const uint8_t *k){return ZFLArchiveKeyAdd(a,k);},
+        ^OSStatus(NSData *a,uint8_t *k){return ZFLKeyReadForService(a,@"com.lmhdez.zapfast-legacy.archive.v1",k);},
+        ^OSStatus(NSData *a,const uint8_t *k){return ZFLKeyAddForService(a,@"com.lmhdez.zapfast-legacy.archive.v1",k);},
         ^BOOL(uint8_t *k,size_t n){return ZFLSystemRandom(k,n);},out);
 }
 static BOOL ZFLArchiveKeyPolicyContract(void) {
@@ -888,6 +891,44 @@ static void ZFLDemoSave(NSDictionary *report,NSString *filename){
     if(docs)[report writeToFile:[docs stringByAppendingPathComponent:filename] atomically:YES];
 }
 
+// Explicit Keychain test, never touches the production service. Do not
+// delete an item unless this invocation actually created it successfully.
+static NSDictionary *ZFLKeychainFixture(void){
+    NSString *service=@"com.lmhdez.zapfast-legacy.diagnostics.keychain.v1";
+    uint8_t identity[32]={0},key[32]={0},reopened[32]={0},duplicate[32]={0};
+    NSMutableDictionary *report=[@{@"schema":@1,@"launch_pid":@(getpid()),
+        @"started_at":@([[NSDate date]timeIntervalSince1970]),@"result":@"FAIL",@"cleanup":@NO} mutableCopy];
+    if(!ZFLSystemRandom(identity,sizeof(identity)))return report;
+    NSData *fixtureID=[NSData dataWithBytes:identity length:sizeof(identity)];
+    ZFLWipe(identity,sizeof(identity));
+    ZFLKeyRead read=^OSStatus(NSData *a,uint8_t *k){return ZFLKeyReadForService(a,service,k);};
+    ZFLKeyAdd add=^OSStatus(NSData *a,const uint8_t *k){return ZFLKeyAddForService(a,service,k);};
+    ZFLRandom rng=^BOOL(uint8_t *k,size_t n){return ZFLSystemRandom(k,n);};
+    OSStatus missing=ZFLArchiveKeyAcquire(fixtureID,NO,read,add,rng,reopened);
+    report[@"missing_status"]=@(missing);
+    if(missing==errSecItemNotFound){
+        OSStatus create=ZFLArchiveKeyAcquire(fixtureID,YES,read,add,rng,key);
+        report[@"create_status"]=@(create);
+        if(create==errSecSuccess){
+            OSStatus open=ZFLArchiveKeyAcquire(fixtureID,NO,read,add,rng,reopened);
+            OSStatus dup=ZFLArchiveKeyAcquire(fixtureID,YES,read,add,rng,duplicate);
+            report[@"open_status"]=@(open);report[@"duplicate_status"]=@(dup);
+            BOOL equal=open==errSecSuccess&&memcmp(key,reopened,32)==0;
+            report[@"roundtrip_equal"]=@(equal);
+            NSDictionary *query=ZFLKeyQueryForService(fixtureID,service);
+            OSStatus removed=SecItemDelete((__bridge CFDictionaryRef)query);
+            OSStatus after=ZFLArchiveKeyAcquire(fixtureID,NO,read,add,rng,reopened);
+            report[@"delete_status"]=@(removed);report[@"after_delete_status"]=@(after);
+            BOOL clean=removed==errSecSuccess&&after==errSecItemNotFound;
+            report[@"cleanup"]=@(clean);
+            report[@"result"]=(equal&&dup==errSecDuplicateItem&&clean)?@"PASS":@"FAIL";
+        }
+    }
+    ZFLWipe(key,sizeof(key));ZFLWipe(reopened,sizeof(reopened));ZFLWipe(duplicate,sizeof(duplicate));
+    report[@"finished_at"]=@([[NSDate date]timeIntervalSince1970]);
+    return [report copy];
+}
+
 // Separate read-only backend: no live engine, credentials or session.
 @interface ZFLArchiveDemoBackend : NSObject <NGMessagingBackend>
 @property(nonatomic,strong) NGDialog *dialog;
@@ -1056,7 +1097,7 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
 @implementation ZFLAccount {
     UILabel *_label;
     UITextField *_phone;
-    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify;
+    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify,*_keytest;
     UISwitch *_direct;
     UILabel *_directLabel;
 }
@@ -1071,6 +1112,7 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
     _demo=[self button:@"Offline history demo" selector:@selector(openArchiveDemo)];
     _qualify=[self button:@"Qualify offline history" selector:@selector(qualifyArchiveDemo)];
+    _keytest=[self button:@"Test isolated Keychain item" selector:@selector(confirmKeychainFixture)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
     _directLabel.text=@"Receive direct chats (read-only)";[self.view addSubview:_directLabel];
@@ -1088,12 +1130,13 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
     _direct.frame=CGRectMake(16,362,51,31);_directLabel.frame=CGRectMake(78,362,MAX(0,w-62),31);
     _demo.frame=CGRectMake(16,405,w,44);
     _qualify.frame=CGRectMake(16,451,w,44);
+    _keytest.frame=CGRectMake(16,497,w,44);
 }
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
     _label.text=[NSString stringWithFormat:@"Experimental native client. Sending: self-chat only.\nOptional direct chats: read-only, memory only; no history import.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
-    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;
+    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
 }
 - (void)pair {
     NSString *number=[_phone.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1164,6 +1207,23 @@ static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *c
         ZFLArchiveDemoBackend *b=weakBackend;
         if(b&&!b.closed)ZFLFinishDemo(b,weakChat,weakNav,NO);
     });
+}
+- (void)confirmKeychainFixture {
+    if([ZFLLiveBackend shared].active)return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Test isolated Keychain item?"
+        message:@"Creates and removes a random diagnostic item under a separate service. No account or archive key is read. If cleanup fails, the synthetic item may remain."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Run test" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+        if([ZFLLiveBackend shared].active)return;
+        NSDictionary *report=ZFLKeychainFixture();
+        ZFLDemoSave(report,@"zfl-keychain-report.plist");
+        UIAlertController *result=[UIAlertController alertControllerWithTitle:@"Keychain diagnostic"
+            message:report[@"result"] preferredStyle:UIAlertControllerStyleAlert];
+        [result addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+        [self presentViewController:result animated:YES completion:nil];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)stop {[[ZFLLiveBackend shared] stop];}
 - (void)dealloc {[[NSNotificationCenter defaultCenter]removeObserver:self];}
