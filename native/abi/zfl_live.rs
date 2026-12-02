@@ -1,4 +1,4 @@
-//! Independent, explicit self-chat text candidate. Reuses the qualified Bot
+//! Independent native direct-chat preview; sends remain self-chat only. Reuses the qualified Bot
 //! builders and own-JID check from the P1 live fixtures. No history download,
 //! third-party sends, background connection, or credential logging.
 use crate::prelude::*;
@@ -72,6 +72,35 @@ pub(crate) fn offline_media_contract() -> bool {
         &&thumbnail(Some(&vec![0xff;MAX_THUMB+1])).is_none()
         &&thumbnail(Some(b"not an image")).is_none()
 }
+// Adapted from crmne/zapfast MIT, c50a0d511930b4b56630b4deaa77449f8dc46d4c,
+// src/backend/worker.rs canonical/resolve_lid_chat. Use the actual pinned
+// Oxidezap Jid and persisted LID-PN lookup; no second mapping database.
+// Unmapped LIDs are intentionally not exposed yet (no split/merge ambiguity).
+fn pn_dialog(jid: &crate::Jid) -> Option<String> {
+    if !jid.is_pn() {return None;}
+    let user=jid.user_base();
+    if user.is_empty() || user.len()>32 || !user.bytes().all(|b|b.is_ascii_digit()) {return None;}
+    Some(jid.to_non_ad_string())
+}
+async fn direct_dialog(client:&crate::Client, chat:&crate::Jid) -> Option<String> {
+    if crate::legacy_own_chat(client,chat) {return Some("self".into());}
+    if chat.is_pn() {return pn_dialog(chat);}
+    if !chat.is_lid() {return None;}
+    let entry=tokio::time::timeout(Duration::from_secs(2),client.get_lid_pn_entry(chat)).await.ok()?.ok()??;
+    if entry.lid.as_ref()!=chat.user_base() {return None;}
+    let pn:crate::Jid=format!("{}@s.whatsapp.net",entry.phone_number).parse().ok()?;
+    if crate::legacy_own_chat(client,&pn) {return Some("self".into());}
+    pn_dialog(&pn)
+}
+pub(crate) fn offline_routing_contract() -> bool {
+    let parse=|s:&str|s.parse::<crate::Jid>().ok();
+    let route=|s:&str|parse(s).as_ref().and_then(pn_dialog);
+    route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
+    route("15550000001:4@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
+    route("15550000002@s.whatsapp.net").as_deref()!=route("15550000001@s.whatsapp.net").as_deref() &&
+    route("15550000001@lid").is_none() && route("123-456@g.us").is_none() &&
+    route("status@broadcast").is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
@@ -91,7 +120,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
     stop.store(true, Ordering::Release);
 }
 
-async fn session(path: String, phone: Option<String>, cmds: async_channel::Receiver<String>,
+async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
                  tx: Events, stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
     let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
@@ -122,27 +151,41 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
         .on_logged_out(move |_| { let t=lt.clone(); async move { let _=t.try_send(false); } })
         .on_message(move |ctx| {
             let t=mt.clone(); let s=ms.clone();
-            let valid=ctx.info.source.is_from_me && !ctx.info.source.is_group
-                && crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat)
+            let own=crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat);
+            let outgoing=ctx.info.source.is_from_me;
+            let valid=!ctx.info.source.is_group
+                && ((own && outgoing) || (!own && allow_direct &&
+                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid())))
                 && ctx.ephemeral_expiration.unwrap_or(0)==0
                 && ctx.message.view_once_message.is_unset()
                 && ctx.message.view_once_message_v2.is_unset()
                 && ctx.message.view_once_message_v2_extension.is_unset()
                 && ctx.message.ephemeral_message.is_unset();
+            let chat=ctx.info.source.chat.clone();
+            let client=ctx.client.clone();
             let item=if valid {
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
                 if id.len()>256 {None} else if let Some(media)=inline_media(&ctx.message) {
-                    Some(json!({"kind":"message","dialog":"self","outgoing":true,"id":id,"text":"","timestamp":timestamp,"media":media}))
+                    Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media}))
                 } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
                     // A rejected direct media (e.g. view-once) must not fall through to its caption.
                     None
                 } else {
                     ctx.message.text_content().filter(|x|x.len()<=MAX_TEXT)
-                        .map(|text|json!({"kind":"message","dialog":"self","outgoing":true,"id":id,"text":text,"timestamp":timestamp}))
+                        .map(|text|json!({"kind":"message","outgoing":outgoing,"id":id,"text":text,"timestamp":timestamp}))
                 }
             } else {None};
-            async move { if let Some(item)=item { emit(&t,&s,item); } }
+            async move {
+                if let Some(mut item)=item {
+                    let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    if let Some(dialog)=dialog {
+                        if dialog=="self" && !outgoing {return;}
+                        item["dialog"]=json!(dialog);
+                        if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
+                    }
+                }
+            }
         })
         .on_event_for(&[EventKind::Disconnected],move |_,_| {
             let t=dt.clone(); let s=ds.clone(); let r=dr.clone();
@@ -214,8 +257,8 @@ async fn session(path: String, phone: Option<String>, cmds: async_channel::Recei
 // Serialized main-thread calls; opaque handle and copied buffers only.
 // path must be from the app's private directory, not arbitrary user input.
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u32,out:*mut *mut Live)->i32 {
-    if path.is_null() || out.is_null() || n==0 || n>1024 || m>15 || !unsafe{*out}.is_null(){return -1;}
+pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u32,allow_direct:u32,out:*mut *mut Live)->i32 {
+    if allow_direct>1 || path.is_null() || out.is_null() || n==0 || n>1024 || m>15 || !unsafe{*out}.is_null(){return -1;}
     let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)}) else{return -1;};
     let p=Path::new(path);
     if !p.is_absolute() || p.file_name().and_then(|s|s.to_str())!=Some("zfl-session.sqlite") || path.contains('\0'){return -1;}
@@ -236,7 +279,7 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,cr,et,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,et,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
     unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,rx:er,stop,ready,worker:Some(worker),pending:None}));}
