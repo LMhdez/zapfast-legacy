@@ -82,7 +82,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 594183f1ff71e957dff53f1deb25c5a0f3a8ca34
+          ref: b35270109a5e3b6a60e075716dd5d206a230a16c
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -273,7 +273,8 @@ jobs:
           cp "$archive/zfl_archive_db.rs" "$storage/"
           cp "$archive/schema-v1.sql" "$storage/zfl-schema-v1.sql"
           cp "$archive/nonce-ledger-v1.sql" "$storage/zfl-nonce-v1.sql"
-          cp "$archive/zfl_archive_db.rs" "$archive/schema-v1.sql" "$archive/nonce-ledger-v1.sql" ../out/
+          cp "$archive/page-v1.sql" "$storage/zfl-page-v1.sql"
+          cp "$archive/zfl_archive_db.rs" "$archive/schema-v1.sql" "$archive/nonce-ledger-v1.sql" "$archive/page-v1.sql" ../out/
           printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
           printf '\nmod zfl_live;\n' >> src/lib.rs
           cp "$ABI/"* ../out/
@@ -1304,6 +1305,12 @@ jobs:
                   return 90;
               }
               eprintln!("P59 ARCHIVE WRITER CONTRACT PASS");
+              if !crate::zfl_live::offline_archive_page_contract(&dir.join("p60-fixture.sqlite")) {
+                  eprintln!("P60 ARCHIVE PAGE CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 91;
+              }
+              eprintln!("P60 ARCHIVE PAGE CONTRACT PASS");
               eprintln!("P07 08 file copy passed; SQLite begin");
               let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
               if let Err(e)=persistence_result {
