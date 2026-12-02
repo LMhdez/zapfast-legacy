@@ -1855,7 +1855,9 @@ jobs:
           llvm-objdump --macho --bind "$bin" > ../out/preview-bindings.txt
           python3 - <<'PY'
           import subprocess
-          expected={'App/NGAppCoordinator.m','Core/Services/NGServiceContainer.m',
+          # The pinned donor has a tracked Makefile; the explicit Theos wrapper
+          # replaces it. Still require the exact set, not a broad exclusion.
+          expected={'Makefile','App/NGAppCoordinator.m','Core/Services/NGServiceContainer.m',
               'UI/Chats/NGChatsViewController.m','UI/Chat/NGChatViewController.m',
               'UI/Chat/NGChatInputBar.h','UI/Chat/NGChatInputBar.m',
               'UI/Chat/NGMessageCell.m','UI/Settings/NGSettingsViewController.m','UI/Common/NGTheme.m'}
