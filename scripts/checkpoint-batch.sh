@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# One operator checkpoint. No account login, automatic app launch, or real send.
+# One operator checkpoint. Explicit --headless launches only offline test candidates; no account login or real send.
 set -euo pipefail
 REPO=LMhdez/zapfast-legacy
-RUN=46922955147
-DEVICE_REF=c026c4147ed28b2052b29d2d41c58c78275783d8
-BATCH_REF=52e07e39161419364cac81dde9ca4c1f652bacb4
+RUN=46925013790
+DEVICE_REF=f7dd47995479b4485376c5832003800868615e93
+BATCH_REF=5c954b99da1c5cc2e5edc62bfd8b24edeec4a63b
 MODE="${1:-}"
-if [[ "$MODE" != "--prepare" && "$MODE" != "--report" ]]; then
-  printf 'Usage: %s --prepare|--report -- [SSH arguments] root@device\n' "$0" >&2
+if [[ "$MODE" != "--prepare" && "$MODE" != "--report" && "$MODE" != "--headless" ]]; then
+  printf 'Usage: %s --prepare|--headless|--report -- [SSH arguments] root@device\n' "$0" >&2
   exit 2
 fi
 shift
@@ -30,17 +30,21 @@ if actual != sys.argv[2]:
     raise SystemExit("Pinned script blob mismatch")
 PY
 }
-get_script batch-canary.py "$BATCH_REF" 2d4315aea88084c16350e9e90b06b0d47dbf0cd3
+get_script batch-canary.py "$BATCH_REF" 100b66626c204ac015dd8ebed3ad3ee5a0a82e43
 if [[ "$MODE" == "--report" ]]; then
   python3 -E "$WORK/batch-canary.py" --report -- "${SSH_ARGS[@]}"
   exit
 fi
 gh run watch "$RUN" --repo "$REPO" --exit-status
-get_script device-canary.py "$DEVICE_REF" 762a85d3c8f67bc532629f869844e484e9ef4005
+get_script device-canary.py "$DEVICE_REF" 3f8ba94bd7907ec174e907014f4b9060c5b0341b
 # Device canary creates its own isolated synthetic directories and runs core
 # regressions, P1.5 crash/recovery, P3.1 ABI and P6.1 inline media contract. No pairing or app modification.
 python3 -E "$WORK/device-canary.py" p3-abi "$RUN" -- "${SSH_ARGS[@]}"
 # Batch runner verifies both IPAs before any installation and refuses to replace
 # a different existing build. A retry is safe for exact byte-identical installs.
-python3 -E "$WORK/batch-canary.py" --install -- "${SSH_ARGS[@]}"
+if [[ "$MODE" == "--headless" ]]; then
+  python3 -E "$WORK/batch-canary.py" --headless -- "${SSH_ARGS[@]}"
+else
+  python3 -E "$WORK/batch-canary.py" --install -- "${SSH_ARGS[@]}"
+fi
 printf '\nOffline preparation completed. No WhatsApp account was used.\n'
