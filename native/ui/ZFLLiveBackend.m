@@ -3,6 +3,7 @@
 #import "NGMessagingBackend.h"
 #import "NGDialog.h"
 #import "NGMessage.h"
+#import "NGMessageCell.h"
 #include <stdint.h>
 #include <unistd.h>
 #include <string.h>
@@ -114,9 +115,23 @@ static BOOL PresentationContract(void) {
     UIImage *decoded=DecodePreview(jpg);
     uint8_t wave[]={0,20,80,40};
     NSData *actual=[NSData dataWithBytes:wave length:sizeof(wave)];
-    return decoded!=nil && decoded.size.width==4 && decoded.size.height==4 &&
+    if(!(decoded!=nil && decoded.size.width==4 && decoded.size.height==4 &&
         DrawWaveform(actual)!=nil && DrawWaveform([NSData data])==nil &&
-        DecodePreview([@"invalid" dataUsingEncoding:NSUTF8StringEncoding])==nil;
+        DecodePreview([@"invalid" dataUsingEncoding:NSUTF8StringEncoding])==nil))return NO;
+    ZFLLiveMessage *fixture=[[ZFLLiveMessage alloc]initWithIdentifier:@"offline" dialogIdentifier:@"self"
+        text:@"Photo" date:[NSDate date] outgoing:YES];
+    CGFloat plain=[NGMessageCell heightForMessage:fixture constrainedWidth:320];
+    fixture.thumbnail=jpg;
+    CGFloat media=[NGMessageCell heightForMessage:fixture constrainedWidth:320];
+    if(media<plain+96)return NO;
+    NGMessageCell *cell=[[NGMessageCell alloc]initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"offline"];
+    cell.frame=CGRectMake(0,0,320,media);
+    [cell configureWithMessage:fixture];[cell setNeedsLayout];[cell layoutIfNeeded];
+    UIImageView *preview=[cell valueForKey:@"inlineImageView"];
+    if(!preview.image||preview.hidden||CGRectGetHeight(preview.frame)!=96)return NO;
+    fixture.thumbnail=nil;
+    [cell configureWithMessage:fixture];[cell setNeedsLayout];[cell layoutIfNeeded];
+    return preview.image==nil&&preview.hidden;
 }
 
 // Used by the donor cell for display only. Do not modify the original body.
@@ -166,7 +181,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
         _diagnostics=[@{@"presentation_contract":@(PresentationContract()),@"launch_pid":@(getpid()),
-            @"started_at":@([[NSDate date] timeIntervalSince1970]),@"connected":@0,
+            @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
             @"uncertain_send":@0,@"errors":@0} mutableCopy];
@@ -183,6 +198,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [url setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:nil];
             _session=[dir stringByAppendingPathComponent:@"zfl-session.sqlite"];
         } else { _status=@"Private session directory unavailable"; }
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(becameActive:) name:UIApplicationDidBecomeActiveNotification object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(background:)
             name:UIApplicationDidEnterBackgroundNotification object:nil];
     }
@@ -229,7 +245,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     zfl_live_stop(_engine);
     [self setStatus:@"Disconnecting…"];
 }
+- (void)becameActive:(NSNotification*)n { _diagnostics[@"active"]=@YES; [self saveDiagnostics]; }
 - (void)background:(NSNotification*)n {
+    _diagnostics[@"active"]=@NO; [self saveDiagnostics];
     if(!_engine)return;
     UIApplication *app=[UIApplication sharedApplication];
     if(_backgroundTask==UIBackgroundTaskInvalid)
