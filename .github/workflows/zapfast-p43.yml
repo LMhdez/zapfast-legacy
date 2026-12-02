@@ -21,7 +21,7 @@ jobs:
       - name: Checkout pinned offline host-script tests
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 3b5b944999d689f6edc357b60abd68ea7d931e57
+          ref: d3396599e943f8b08d42f813ff61328ef386a137
           persist-credentials: false
       - name: Validate batch display teardown without device access
         shell: bash
@@ -30,6 +30,8 @@ jobs:
           python3 -m py_compile scripts/batch-canary.py scripts/display-sleep.py scripts/ui-launch-retry.py
           bash -n scripts/checkpoint-batch.sh
           python3 scripts/test-batch-teardown.py
+      - name: Validate archive schema and keyset pagination offline
+        run: python3 scripts/test-archive-sql.py
       - name: Require both exact prerequisite runs to succeed
         id: check
         shell: bash
