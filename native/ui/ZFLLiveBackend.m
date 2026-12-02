@@ -4,6 +4,7 @@
 #import "NGDialog.h"
 #import "NGMessage.h"
 #include <stdint.h>
+#include <unistd.h>
 #include <string.h>
 
 // Rust owns all internal state. UI owns one handle on the main queue.
@@ -164,7 +165,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
-        _diagnostics=[@{@"presentation_contract":@(PresentationContract()),@"connected":@0,
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()),@"launch_pid":@(getpid()),
+            @"started_at":@([[NSDate date] timeIntervalSince1970]),@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
             @"uncertain_send":@0,@"errors":@0} mutableCopy];
