@@ -985,6 +985,7 @@ static void ZFLDemoSave(NSDictionary *report,NSString *filename){
 }
 - (void)close {
     self.closed=YES;self.generation++;self.loading=NO;self.rows=@[];
+    if([self.metrics[@"result"] isEqual:@"RUNNING"])self.metrics[@"result"]=@"CANCELLED";
     self.progress=nil;
     self.metrics[@"closed"]=@YES;self.metrics[@"rows_after_close"]=@(self.rows.count);
     self.metrics[@"close_rss_bytes"]=ZFLDemoRSS();[self saveMetrics];
@@ -1019,12 +1020,43 @@ void ZFLArchiveDemoAnchor(id backend,BOOL found,CGFloat error){
     [b saveMetrics];
 }
 
+// Private diagnostic methods implemented by the pinned donor patch.
+@interface NGChatViewController (ZFLDemoQualification)
+- (BOOL)zflPrepareDemoAnchor;
+- (void)zflLoadOlder;
+@end
+
+static void ZFLFinishDemo(ZFLArchiveDemoBackend *backend,NGChatViewController *chat,
+    UINavigationController *nav,BOOL completed){
+    if(backend.closed)return;
+    BOOL ok=completed&&backend.nextPage==3&&backend.rows.count==72&&
+        [backend.metrics[@"requests"] unsignedIntegerValue]==3&&
+        [backend.metrics[@"suppressed"] unsignedIntegerValue]>=2&&
+        [backend.metrics[@"failures"] unsignedIntegerValue]==0&&
+        [backend.metrics[@"anchor_samples"] unsignedIntegerValue]==2&&
+        [backend.metrics[@"anchor_missing"] unsignedIntegerValue]==0&&
+        [backend.metrics[@"anchor_max_error_points"] doubleValue]<=2.0;
+    for(NSUInteger i=0;ok&&i<backend.rows.count;i++){
+        NGMessage *m=backend.rows[i];
+        ok=[m.identifier isEqual:[NSString stringWithFormat:@"demo-%lu",(unsigned long)i+1]]&&
+            [m.dialogIdentifier isEqual:backend.dialog.identifier];
+    }
+    backend.metrics[@"completed_rows"]=@(backend.rows.count);
+    backend.metrics[@"result"]=ok?@"PASS":@"FAIL";
+    backend.progress=nil;
+    if(nav.topViewController==chat)[nav popViewControllerAnimated:NO];
+    if(!backend.closed)[backend close];
+    backend.metrics[@"finished_at"]=@([[NSDate date]timeIntervalSince1970]);
+    backend.metrics[@"result"]=(ok&&backend.closed&&backend.rows.count==0)?@"PASS":@"FAIL";
+    [backend saveMetrics];
+}
+
 @interface ZFLAccount : UIViewController
 @end
 @implementation ZFLAccount {
     UILabel *_label;
     UITextField *_phone;
-    UIButton *_pair,*_resume,*_stop,*_demo;
+    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify;
     UISwitch *_direct;
     UILabel *_directLabel;
 }
@@ -1038,6 +1070,7 @@ void ZFLArchiveDemoAnchor(id backend,BOOL found,CGFloat error){
     _resume=[self button:@"Resume linked device" selector:@selector(resume)];
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
     _demo=[self button:@"Offline history demo" selector:@selector(openArchiveDemo)];
+    _qualify=[self button:@"Qualify offline history" selector:@selector(qualifyArchiveDemo)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
     _directLabel.text=@"Receive direct chats (read-only)";[self.view addSubview:_directLabel];
@@ -1054,12 +1087,13 @@ void ZFLArchiveDemoAnchor(id backend,BOOL found,CGFloat error){
     _pair.frame=CGRectMake(16,212,w,44);_resume.frame=CGRectMake(16,258,w,44);_stop.frame=CGRectMake(16,304,w,44);
     _direct.frame=CGRectMake(16,362,51,31);_directLabel.frame=CGRectMake(78,362,MAX(0,w-62),31);
     _demo.frame=CGRectMake(16,405,w,44);
+    _qualify.frame=CGRectMake(16,451,w,44);
 }
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
     _label.text=[NSString stringWithFormat:@"Experimental native client. Sending: self-chat only.\nOptional direct chats: read-only, memory only; no history import.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
-    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;
+    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;
 }
 - (void)pair {
     NSString *number=[_phone.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
@@ -1092,6 +1126,44 @@ void ZFLArchiveDemoAnchor(id backend,BOOL found,CGFloat error){
     ZFLArchiveDemoBackend *backend=[[ZFLArchiveDemoBackend alloc]init];
     NGChatViewController *chat=[[NGChatViewController alloc]initWithDialog:backend.dialog backend:backend];
     [self.navigationController pushViewController:chat animated:YES];
+}
+- (void)qualifyArchiveDemo {
+    if([ZFLLiveBackend shared].active||self.navigationController.topViewController!=self)return;
+    ZFLArchiveDemoBackend *backend=[[ZFLArchiveDemoBackend alloc]init];
+    backend.instrumented=YES;backend.metrics[@"result"]=@"RUNNING";[backend saveMetrics];
+    NGChatViewController *chat=[[NGChatViewController alloc]initWithDialog:backend.dialog backend:backend];
+    UINavigationController *nav=self.navigationController;
+    __weak ZFLArchiveDemoBackend *weakBackend=backend;
+    __weak NGChatViewController *weakChat=chat;
+    __weak UINavigationController *weakNav=nav;
+    backend.progress=^{
+        ZFLArchiveDemoBackend *b=weakBackend;
+        if(!b||b.closed||b.loading)return;
+        // Notification delivery and table reload finish before this step.
+        dispatch_async(dispatch_get_main_queue(), ^{
+            ZFLArchiveDemoBackend *b=weakBackend;
+            NGChatViewController *vc=weakChat;
+            UINavigationController *n=weakNav;
+            if(!b||b.closed||b.loading)return;
+            if(!vc||n.topViewController!=vc||b.failed){
+                ZFLFinishDemo(b,vc,n,NO);return;
+            }
+            if(b.nextPage==3){
+                [b requestOlder]; // exhausted request must be suppressed
+                ZFLFinishDemo(b,vc,n,YES);return;
+            }
+            if(b.nextPage==0||![vc zflPrepareDemoAnchor]){
+                ZFLFinishDemo(b,vc,n,NO);return;
+            }
+            [vc zflLoadOlder];
+            [vc zflLoadOlder]; // concurrent duplicate must be suppressed
+        });
+    };
+    [nav pushViewController:chat animated:NO];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(), ^{
+        ZFLArchiveDemoBackend *b=weakBackend;
+        if(b&&!b.closed)ZFLFinishDemo(b,weakChat,weakNav,NO);
+    });
 }
 - (void)stop {[[ZFLLiveBackend shared] stop];}
 - (void)dealloc {[[NSNotificationCenter defaultCenter]removeObserver:self];}
