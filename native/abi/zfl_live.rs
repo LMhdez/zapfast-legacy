@@ -817,6 +817,46 @@ pub(crate) fn offline_archive_page_contract(path:&Path)->bool{
     if db.corrupt_page_fixture(2).is_err(){return false;}
     fixture_archive_page(&mut db,&keys,"self",watermark,cursor,32).is_none()
 }
+// Fixed in-memory archive UI fixture. No caller history, credentials,
+// filesystem path, or production key. Pages are delivered newest first.
+fn archive_ui_fixture()->Option<Vec<u8>>{
+    let keys=ArchiveKeys::derive(&[0x41;32],&[0x42;32])?;
+    let mut db=FixtureArchive::memory_fixture().ok()?;
+    for i in 1u8..=5{
+        let body=serde_json::to_vec(&json!({"id":format!("archive-{i}"),"text":format!("Fixture {i}"),"outgoing":true})).ok()?;
+        if fixture_archive_write(&mut db,&keys,"self",&format!("archive-{i}"),100+i64::from(i),&body,&[i;12])!=FixtureWrite::Inserted{return None;}
+    }
+    let watermark=db.watermark().ok()?;
+    let mut before=(4_102_444_801,i64::MAX);
+    let mut pages=Vec::new();
+    for _ in 0..2{
+        let rows=fixture_archive_page(&mut db,&keys,"self",watermark,before,3)?;
+        let mut out=Vec::new();
+        for row in rows{
+            let value:Value=serde_json::from_slice(&row.body).ok()?;
+            let id=value.get("id")?.as_str()?;
+            let text=value.get("text")?.as_str()?;
+            let outgoing=value.get("outgoing")?.as_bool()?;
+            let (route,token)=keys.tokens("self",id)?;
+            let stored=db.lookup(&route,&token).ok()??;
+            if stored.timestamp!=row.timestamp||keys.open(&route,&token,stored.timestamp,&stored.sealed)?.as_slice()!=row.body.as_slice(){return None;}
+            out.push(json!({"id":id,"text":text,"outgoing":outgoing,"timestamp":row.timestamp}));
+            before=(row.timestamp,row.seq);
+        }
+        pages.push(out);
+    }
+    let bytes=serde_json::to_vec(&json!({"kind":"archive_fixture","schema":1,"dialog":"self","pages":pages})).ok()?;
+    (bytes.len()<=MAX_EVENT).then_some(bytes)
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_archive_page_fixture(out:*mut u8,cap:u32,n:*mut u32)->i32{
+    if n.is_null()||out.is_null(){return -1;}
+    let Some(bytes)=archive_ui_fixture()else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
+    0
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
