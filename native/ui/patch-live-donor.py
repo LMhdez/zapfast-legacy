@@ -31,6 +31,13 @@ patch("UI/Chats/NGChatsViewController.m", [
 - (void)reloadDialogs {'''),
 ])
 patch("UI/Chat/NGChatViewController.m", [
+    ('static NSString * const NGMessageCellIdentifier', '''extern BOOL ZFLArchiveDemoIsBackend(id);
+extern NSString *ZFLArchiveDemoStatus(id);
+extern BOOL ZFLArchiveDemoCanLoad(id);
+extern void ZFLArchiveDemoLoad(id);
+extern void ZFLArchiveDemoClose(id);
+
+static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
     self.inputBar.hidden=![self.dialog.identifier isEqualToString:@"self"];
     if(self.inputBar.hidden) self.navigationItem.prompt=@"Read-only preview";'''),
@@ -39,10 +46,32 @@ patch("UI/Chat/NGChatViewController.m", [
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
         name:@"ZFLLiveMessagesChanged" object:self.backend];
     [self reloadMessages];
+    if(ZFLArchiveDemoIsBackend(self.backend)){
+        self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Older"
+            style:UIBarButtonItemStylePlain target:self action:@selector(zflLoadOlder)];
+        ZFLArchiveDemoLoad(self.backend);
+    }
 }'''),
     ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
 @property (nonatomic, assign) NSUInteger reloadGeneration;'''),
-    ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note { [self reloadMessages]; }
+    ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note {
+    if(ZFLArchiveDemoIsBackend(self.backend)){
+        self.navigationItem.prompt=ZFLArchiveDemoStatus(self.backend);
+        self.navigationItem.rightBarButtonItem.enabled=ZFLArchiveDemoCanLoad(self.backend);
+    }
+    [self reloadMessages];
+}
+- (void)zflLoadOlder { ZFLArchiveDemoLoad(self.backend); }
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    if(scrollView==self.tableView&&scrollView.dragging&&self.messages.count&&
+       ZFLArchiveDemoCanLoad(self.backend)&&
+       scrollView.contentOffset.y<=-scrollView.contentInset.top+48.0)
+        ZFLArchiveDemoLoad(self.backend);
+}
+- (void)viewWillDisappear:(BOOL)animated {
+    [super viewWillDisappear:animated];
+    if(self.isMovingFromParentViewController)ZFLArchiveDemoClose(self.backend);
+}
 
 // Preserve the first visible message identity and pixel offset across
 // section rebuilds, not the old index path or total content height.
@@ -70,6 +99,7 @@ patch("UI/Chat/NGChatViewController.m", [
         UITableView *table=weakSelf.tableView;
         BOOL stick=!weakSelf.hasScrolledToBottom ||
             (table.contentSize.height-CGRectGetMaxY(table.bounds)<80.0);
+        if(ZFLArchiveDemoIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count)stick=NO;
         NSString *anchorID=nil;
         CGFloat anchorDelta=0;
         if(!stick){
