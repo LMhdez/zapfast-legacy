@@ -640,6 +640,84 @@ pub unsafe extern "C" fn zfl_history_fixture(out:*mut u8,cap:u32,n:*mut u32)->i3
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
     0
 }
+// Offline archive envelope v1. Reuse Oxidezap's existing RustCrypto
+// provider and HKDF; no custom cipher, new crate or plaintext fallback.
+// Production key acquisition and unique random nonce allocation are NOT wired.
+use wacore::libsignal::crypto::{RustCryptoProvider,SymmetricCryptoProvider};
+use zeroize::Zeroizing;
+const ARCHIVE_ENVELOPE_MAX:usize=32768;
+const ARCHIVE_OVERHEAD:usize=1+12+16;
+struct ArchiveKeys {
+    encryption:Zeroizing<[u8;32]>,
+    index:Zeroizing<[u8;32]>,
+}
+impl ArchiveKeys {
+    fn derive(master:&[u8;32],archive_id:&[u8;32])->Option<Self>{
+        let mut encryption=Zeroizing::new([0u8;32]);
+        let mut index=Zeroizing::new([0u8;32]);
+        wacore::crypto::hkdf_sha256_into(master,Some(archive_id),b"zapfast-legacy/archive/v1/encryption",&mut *encryption).ok()?;
+        wacore::crypto::hkdf_sha256_into(master,Some(archive_id),b"zapfast-legacy/archive/v1/index",&mut *index).ok()?;
+        Some(Self{encryption,index})
+    }
+    fn tokens(&self,dialog:&str,id:&str)->Option<([u8;32],[u8;32])>{
+        if dialog.is_empty()||dialog.len()>256||id.is_empty()||id.len()>256{return None;}
+        let route=RustCryptoProvider.hmac_sha256(&*self.index,&[b"zfl/v1/route\0",dialog.as_bytes()]).ok()?;
+        let message=RustCryptoProvider.hmac_sha256(&*self.index,&[b"zfl/v1/message\0",&route,id.as_bytes()]).ok()?;
+        Some((route,message))
+    }
+    fn aad(route:&[u8;32],message:&[u8;32],timestamp:i64)->Option<Vec<u8>>{
+        if !(1..=4_102_444_800).contains(&timestamp){return None;}
+        let mut aad=b"zfl/archive/v1\0".to_vec();
+        aad.extend_from_slice(route);aad.extend_from_slice(message);
+        aad.extend_from_slice(&timestamp.to_be_bytes());Some(aad)
+    }
+    // Private deterministic primitive for fixture only. A production caller
+    // must supply a fresh OS-generated 96-bit nonce for every encryption,
+    // including retries; never reuse an existing nonce for an edited body.
+    fn seal_fixture(&self,nonce:&[u8;12],route:&[u8;32],message:&[u8;32],timestamp:i64,body:&[u8])->Option<Vec<u8>>{
+        if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD{return None;}
+        let aad=Self::aad(route,message,timestamp)?;
+        let mut sealed=Vec::with_capacity(body.len()+ARCHIVE_OVERHEAD);
+        sealed.push(1);sealed.extend_from_slice(nonce);
+        RustCryptoProvider.aes_256_gcm_encrypt(&self.encryption,nonce,&aad,body,&mut sealed).ok()?;
+        (sealed.len()==body.len()+ARCHIVE_OVERHEAD).then_some(sealed)
+    }
+    fn open(&self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Option<Zeroizing<Vec<u8>>>{
+        if sealed.len()<ARCHIVE_OVERHEAD||sealed.len()>ARCHIVE_ENVELOPE_MAX||sealed[0]!=1{return None;}
+        let aad=Self::aad(route,message,timestamp)?;
+        let nonce:&[u8;12]=sealed[1..13].try_into().ok()?;
+        let mut body=Zeroizing::new(Vec::new());
+        RustCryptoProvider.aes_256_gcm_decrypt(&self.encryption,nonce,&aad,&sealed[13..],&mut body).ok()?;
+        (body.len()==sealed.len()-ARCHIVE_OVERHEAD).then_some(body)
+    }
+}
+pub(crate) fn offline_archive_crypto_contract()->bool{
+    let mut tag=Vec::new();
+    if RustCryptoProvider.aes_256_gcm_encrypt(&[0;32],&[0;12],b"",b"",&mut tag).is_err()||
+        tag!=[0x53,0x0f,0x8a,0xfb,0xc7,0x45,0x36,0xb9,0xa9,0x63,0xb4,0xf1,0xc4,0xcb,0x73,0x8b]{return false;}
+    let Some(keys)=ArchiveKeys::derive(&[0x41;32],&[0x42;32])else{return false;};
+    let Some(other)=ArchiveKeys::derive(&[0x41;32],&[0x43;32])else{return false;};
+    let Some((route,message))=keys.tokens("self","fixture")else{return false;};
+    let Some((r2,m2))=keys.tokens("15550000001@s.whatsapp.net","fixture")else{return false;};
+    if route==r2||message==m2||keys.tokens("self","fixture")!=Some((route,message))||
+        other.tokens("self","fixture")==Some((route,message))||keys.tokens("","fixture").is_some(){return false;}
+    let body=b"synthetic archive fixture";
+    let Some(sealed)=keys.seal_fixture(&[1;12],&route,&message,100,body)else{return false;};
+    let Some(second)=keys.seal_fixture(&[2;12],&route,&message,100,body)else{return false;};
+    if sealed==second||keys.open(&route,&message,100,&sealed).is_none_or(|v|v.as_slice()!=body)||
+        keys.open(&route,&message,100,&second).is_none_or(|v|v.as_slice()!=body)||
+        keys.open(&r2,&message,100,&sealed).is_some()||
+        keys.open(&route,&m2,100,&sealed).is_some()||
+        keys.open(&route,&message,101,&sealed).is_some()||
+        other.open(&route,&message,100,&sealed).is_some(){return false;}
+    for offset in [0,1,13,sealed.len()-1]{
+        let mut bad=sealed.clone();bad[offset]^=1;
+        if keys.open(&route,&message,100,&bad).is_some(){return false;}
+    }
+    keys.open(&route,&message,100,&sealed[..28]).is_none()&&
+        keys.seal_fixture(&[3;12],&route,&message,0,body).is_none()&&
+        keys.seal_fixture(&[4;12],&route,&message,100,&vec![0;ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD+1]).is_none()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
