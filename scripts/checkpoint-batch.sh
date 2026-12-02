@@ -4,7 +4,7 @@ set -euo pipefail
 REPO=LMhdez/zapfast-legacy
 RUN=46925013790
 DEVICE_REF=f7dd47995479b4485376c5832003800868615e93
-BATCH_REF=5c954b99da1c5cc2e5edc62bfd8b24edeec4a63b
+BATCH_REF=6ff9829dbb9ffc63fde64f64b6f5019120eb4ff0
 MODE="${1:-}"
 if [[ "$MODE" != "--prepare" && "$MODE" != "--report" && "$MODE" != "--headless" ]]; then
   printf 'Usage: %s --prepare|--headless|--report -- [SSH arguments] root@device\n' "$0" >&2
@@ -30,7 +30,7 @@ if actual != sys.argv[2]:
     raise SystemExit("Pinned script blob mismatch")
 PY
 }
-get_script batch-canary.py "$BATCH_REF" 100b66626c204ac015dd8ebed3ad3ee5a0a82e43
+get_script batch-canary.py "$BATCH_REF" 0854a75e55e3d3b5cc7abd554b79270fbfe6316b
 if [[ "$MODE" == "--report" ]]; then
   python3 -E "$WORK/batch-canary.py" --report -- "${SSH_ARGS[@]}"
   exit
