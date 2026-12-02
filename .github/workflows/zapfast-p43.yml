@@ -67,7 +67,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4ca2e04db74729e607c13d8b62c3d5adbd8c2d54
+          ref: 6e54f2df991bf1de82b3121b621ac13678deb8ce
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1775,7 +1775,8 @@ jobs:
           d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
           d.update(CFBundleDisplayName="ZapFast Lab",CFBundleExecutable="ZapFastLab",
               CFBundleIdentifier="com.lmhdez.zapfast-legacy.lab",CFBundleName="ZapFastLab",
-              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
+              CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-lab-offline-8f31"]}])
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
           b=(root/"ZapFastLab").read_bytes()
           magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
@@ -1882,7 +1883,8 @@ jobs:
           d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
           d.update(CFBundleDisplayName="ZapFast Preview",CFBundleExecutable="ZapFastPreview",
               CFBundleIdentifier="com.lmhdez.zapfast-legacy.preview",CFBundleName="ZapFastPreview",
-              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
+              CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
           b=(root/"ZapFastPreview").read_bytes()
           magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
