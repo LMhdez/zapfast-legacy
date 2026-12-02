@@ -1711,7 +1711,7 @@ jobs:
           cat > Makefile <<'MAKE'
           TARGET := iphone:clang:9.3:9.3
           ARCHS := armv7
-          FINALPACKAGE := 1
+          DEBUG := 1
           include $(THEOS)/makefiles/common.mk
           TOOL_NAME := ZapFastLab
           ZapFastLab_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLQualification.m
@@ -1743,7 +1743,13 @@ jobs:
           llvm-objdump --macho --bind "$bin" > ../out/ui-bindings.txt
           git diff --exit-code -- Backends Core UI
           test "$(git diff --name-only -- App)" = App/NGAppCoordinator.m
-          grep -v '  App/NGAppCoordinator.m
+          grep -v '  App/NGAppCoordinator.m$' ../out/donor-source.sha256 | sha256sum -c -
+          llvm-nm --defined-only "$bin" > ../out/ui-defined-symbols.txt
+          for sym in zfl_abi_version zfl_open_offline zfl_poll zfl_probe zfl_cancel zfl_stop zfl_destroy; do
+            grep -Eq "[[:space:]]_${sym}$" ../out/ui-defined-symbols.txt
+          done
+          if grep -E '(_clock_gettime|_fclonefileat)$' ../out/ui-imports.txt; then exit 1; fi
+          if grep -q 'libsqlite3' ../out/ui-dylibs.txt; then exit 1; fi
           dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
           mkdir -p "$dest"
           install -m755 "$bin" "$dest/ZapFastLab"
@@ -1785,96 +1791,6 @@ jobs:
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
           (cd ../out && sha256sum ZapFastLab.ipa > UI-SHA256SUMS)
- ../out/donor-source.sha256 | sha256sum -c -
-          llvm-nm --defined-only "$bin" > ../out/ui-defined-symbols.txt
-          for sym in zfl_abi_version zfl_open_offline zfl_poll zfl_probe zfl_cancel zfl_stop zfl_destroy; do
-            grep -Eq "[[:space:]]_${sym}$" ../out/ui-defined-symbols.txt
-          done
-          if grep -E '(_clock_gettime|_fclonefileat)
-          dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
-          mkdir -p "$dest"
-          install -m755 "$bin" "$dest/ZapFastLab"
-          cp LICENSE "$dest/Ninegram-LICENSE.txt"
-          python3 - "$dest" <<'PY'
-          import pathlib,plistlib,struct,sys
-          root=pathlib.Path(sys.argv[1])
-          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
-          d.update(CFBundleDisplayName="Ninegram Offline",CFBundleExecutable="ZapFastLab",
-              CFBundleIdentifier="com.lmhdez.zapfast-legacy.ui-canary",CFBundleName="ZapFastLab",
-              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
-          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
-          b=(root/"ZapFastLab").read_bytes()
-          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
-          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
-          p=28
-          versions=[]
-          signatures=[]
-          for _ in range(ncmd):
-              c,n=struct.unpack_from("<II",b,p)
-              assert 8<=n<=len(b)-p
-              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
-              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
-              if c==0x1d:
-                  offset,length=struct.unpack_from("<II",b,p+8)
-                  assert 0<offset<offset+length<=len(b)
-                  signatures.append((offset,length))
-              p+=n
-          assert p==28+sizeofcmds
-          assert versions==[0x90300],versions
-          assert len(signatures)==1
-          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
-          PY
-          python3 - "$RUNNER_TEMP/p0/package" ../out/ZapFastLab.ipa <<'PY'
-          import sys,pathlib,zipfile
-          root=pathlib.Path(sys.argv[1])
-          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
-              for p in sorted(root.rglob("*")):
-                  if p.is_file(): z.write(p,p.relative_to(root))
-          PY
-          (cd ../out && sha256sum ZapFastLab.ipa > SHA256SUMS)
- ../out/ui-imports.txt; then exit 1; fi
-          if grep -q 'libsqlite3' ../out/ui-dylibs.txt; then exit 1; fi
-          dest="$RUNNER_TEMP/p0/package/Payload/ZapFastLab.app"
-          mkdir -p "$dest"
-          install -m755 "$bin" "$dest/ZapFastLab"
-          cp LICENSE "$dest/Ninegram-LICENSE.txt"
-          python3 - "$dest" <<'PY'
-          import pathlib,plistlib,struct,sys
-          root=pathlib.Path(sys.argv[1])
-          d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
-          d.update(CFBundleDisplayName="Ninegram Offline",CFBundleExecutable="ZapFastLab",
-              CFBundleIdentifier="com.lmhdez.zapfast-legacy.ui-canary",CFBundleName="ZapFastLab",
-              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1")
-          (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
-          b=(root/"ZapFastLab").read_bytes()
-          magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
-          assert (magic,cpu,sub&0xffffff,kind)==(0xfeedface,12,9,2)
-          p=28
-          versions=[]
-          signatures=[]
-          for _ in range(ncmd):
-              c,n=struct.unpack_from("<II",b,p)
-              assert 8<=n<=len(b)-p
-              if c==0x25: versions.append(struct.unpack_from("<I",b,p+8)[0])
-              if c==0x32: raise AssertionError("Unexpected modern LC_BUILD_VERSION")
-              if c==0x1d:
-                  offset,length=struct.unpack_from("<II",b,p+8)
-                  assert 0<offset<offset+length<=len(b)
-                  signatures.append((offset,length))
-              p+=n
-          assert p==28+sizeofcmds
-          assert versions==[0x90300],versions
-          assert len(signatures)==1
-          print("PASS: signed ARMv7 MH_EXECUTE, minimum iOS 9.3")
-          PY
-          python3 - "$RUNNER_TEMP/p0/package" ../out/ZapFastLab.ipa <<'PY'
-          import sys,pathlib,zipfile
-          root=pathlib.Path(sys.argv[1])
-          with zipfile.ZipFile(sys.argv[2],"w",zipfile.ZIP_DEFLATED) as z:
-              for p in sorted(root.rglob("*")):
-                  if p.is_file(): z.write(p,p.relative_to(root))
-          PY
-          (cd ../out && sha256sum ZapFastLab.ipa > SHA256SUMS)
       - name: Preserve evidence regardless of outcome
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
