@@ -64,6 +64,12 @@ jobs:
           ref: 5af43a5faab3cf25c38baab3599ef7e258855fd9
           path: qualification-source
           persist-credentials: false
+      - name: Checkout pinned native ABI sources
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 58c53c633fcc4a935969bbeb09bc994512884f4b
+          path: abi-source
+          persist-credentials: false
       - name: Restore and verify qualified compiler artifact
         shell: bash
         env:
@@ -243,6 +249,10 @@ jobs:
           export CFLAGS_armv7_apple_ios="-isysroot $SDKROOT"
           test -x "$CC_armv7_apple_ios" && test -x "$AR_armv7_apple_ios"
           cd upstream
+          ABI="$GITHUB_WORKSPACE/abi-source/native/abi"
+          cp "$ABI/zfl_abi.rs" src/zfl_abi.rs
+          cp "$ABI/"* ../out/
+          printf '\nmod zfl_abi;\n' >> src/lib.rs
           cp Cargo.lock ../out/
           # Ephemeral test PKI. Never add this CA to system or production trust.
           fixture="$PWD/transports/tokio-transport/src/legacy_tls_fixture"
@@ -1489,10 +1499,12 @@ jobs:
           extern int legacy_pair_probe(void);
           extern int legacy_receive_probe(void);
           extern int legacy_restart_probe(void);
+          extern int legacy_p31_probe(void);
           #endif
           int main(void) {
               setvbuf(stdout, NULL, _IONBF, 0);
           #ifdef RUST_PROBE
+              if (getenv("ZAPFAST_P3_ABI") != NULL) return legacy_p31_probe();
               if (getenv("ZAPFAST_P12_RESTART") != NULL) return legacy_restart_probe();
               if (getenv("ZAPFAST_P13_RX") != NULL) return legacy_receive_probe();
               if (getenv("ZAPFAST_P012") != NULL) return legacy_pair_probe();
@@ -1528,6 +1540,8 @@ jobs:
               }
           }
           EOF
+          cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi.h" .
+          cp "$GITHUB_WORKSPACE/abi-source/native/abi/zfl_abi_probe.m" .
           cat > Makefile <<'MAKE'
           TARGET := iphone:clang:9.3:9.0
           ARCHS := armv7
@@ -1537,6 +1551,7 @@ jobs:
           LegacyProbe_CFLAGS := -fobjc-arc -O2
           LegacyProbe_FRAMEWORKS := Foundation UIKit AVFoundation Security CoreFoundation
           ifeq ($(RUST_PROBE),1)
+          LegacyProbe_FILES += zfl_abi_probe.m
           LegacyProbe_CFLAGS += -DRUST_PROBE=1
           LegacyProbe_LDFLAGS += $(THEOS)/../engine.a
           else
@@ -1608,6 +1623,10 @@ jobs:
           )
           test -s "$bin"
           file "$bin" | tee ../out/diagnostic-file.txt
+          llvm-nm --defined-only "$bin" > ../out/p31-defined-symbols.txt
+          for sym in zfl_abi_version zfl_open_offline zfl_poll zfl_probe zfl_cancel zfl_stop zfl_destroy; do
+            grep -Eq "[[:space:]]_${sym}$" ../out/p31-defined-symbols.txt
+          done
           llvm-nm --undefined-only "$bin" > ../out/imports.txt
           find "$RUNNER_TEMP/p0/upstream/target" -name '*-ios32.S' -print > ../out/ring-ios32-sources.txt
           test -s ../out/ring-ios32-sources.txt
