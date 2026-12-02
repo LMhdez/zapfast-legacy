@@ -9,6 +9,7 @@ import getpass
 import io
 import http.server
 import threading
+import time
 import json
 import plistlib
 import re
@@ -50,10 +51,11 @@ P12_RESTART_HEAD = "25e39a9c7fa3ebf89d83c08f8b90cab5c86d8717"
 P13_HEAD = "4d0590a9ba4619249256db3564224001cec521cf"
 P13_RX_HEAD = "18d5b874afc9846b70ce2b9159f563a4a6c64b83"
 P14_HEAD = "93a42f2b7985a9968cd56bf189ce80c4f211f7f7"
+P15_HEAD = "84cefef5e87869a1f05634a2f54fe97680bdbd00"
 MAX_SIZE = 128 * 1024 * 1024
 
 p = argparse.ArgumentParser()
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"])
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
@@ -123,7 +125,7 @@ assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qual
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
 else:
-    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD}[a.mode]
+    assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
 assert any(j["name"] == "rust-armv7" and j["conclusion"] == "success" for j in jobs), "build job skipped or failed"
 name = "zapfast-p06-evidence" if a.mode == "native" else "zapfast-p07-evidence"
@@ -243,7 +245,7 @@ try:
     assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
     command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
     print("Executing as mobile, no real account or messages", flush=True)
-    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect") else 120,
+    result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash") else 120,
                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     sys.stdout.buffer.write(result.stdout)
     sys.stdout.flush()
@@ -251,20 +253,20 @@ try:
     print(f"device_exit={result.returncode}", flush=True)
     if result.returncode:
         raise SystemExit(result.returncode if result.returncode > 0 else 1)
-    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
+    if a.mode in ("p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
         expected_markers = [b"P08 TLS PASS 3/3", b"P09 WSS PASS cycle=0",
                             b"P09 WSS PASS cycle=1", b"P09 WSS PASS cycle=2",
                             b"P09 WSS PASS 3/3", b"P07 18 cleanup returned"]
-        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
+        if a.mode in ("p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
             expected_markers += [b"P010 DB02 scope isolation PASS",
                                  b"P010 DB04 identity and opaque session reopen PASS",
                                  b"P010 PASS isolated scopes and database reopen"]
-        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
+        if a.mode in ("p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
             expected_markers += [b"P011 NOISE transcript PASS",
                                  b"P011 CERT strict rejection PASS 4/4",
                                  b"P011 SIGNAL historical sessions and tamper rejection PASS",
                                  b"P011 PASS offline protocol vectors"]
-        if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect"):
+        if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash"):
             expected_markers += [b"P11 IDENTITIES PASS",
                                  b"P11 FRESH SESSION BIDIRECTIONAL PASS 20/20",
                                  b"P11 TAMPER STATE UNCHANGED PASS 10/10",
@@ -277,6 +279,78 @@ try:
         if any(lines.count(marker) != 1 for marker in expected_markers):
             raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
     print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
+    if a.mode == "p15-crash":
+        finished = False
+        pids = []
+        values = {}
+        metric_rows = {}
+        dbfiles = [tmp + "/p12-restart.sqlite" + suffix for suffix in ("", "-wal", "-shm", "-journal")]
+        files = dbfiles + [tmp + "/p12-consumed.bin"]
+        def disk_snapshot(label):
+            total = 0
+            for f in files:
+                result = remote(f"if test -f {q(f)}; then wc -c < {q(f)}; else echo 0; fi",
+                                timeout=15, check=True, capture_output=True)
+                total += int(result.stdout.strip())
+            print(f"P16 DISK {label} logical_bytes={total}", flush=True)
+        for phase, expected_exit, required in [
+            ("crash", 137, [b"P15 DURABLE RECEIVER PASS 5/5", b"P15 SIGKILL BEGIN"]),
+            ("crash-recover", 0, [b"P12 RESTART IDENTITIES AND SESSIONS PASS",
+                                 b"P12 RESTART DUPLICATE PASS", b"P15 COUNTER GAP PASS",
+                                 b"P12 RESTART BIDIRECTIONAL PASS 2/2",
+                                 b"P12 RESTART RECOVER PASS", b"P15 RECOVERY PASS"]),
+        ]:
+            print(f"P15 isolated phase: {phase}", flush=True)
+            command = (f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P13_RX && umask 077 && "
+                       f"HOME={q(tmp)} TMPDIR={q(tmp)} ZAPFAST_P12_RESTART={phase} {q(b)}; "
+                       "rc=$?; printf 'P15 WAIT STATUS %s\\n' \"$rc\"; exit \"$rc\"")
+            started = time.monotonic()
+            outcome = remote("cd / && su mobile -c " + q(command), timeout=120,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            elapsed = time.monotonic() - started
+            sys.stdout.buffer.write(outcome.stdout)
+            sys.stdout.flush()
+            print(f"P16 WALL {phase} seconds={elapsed:.3f}", flush=True)
+            print(f"P15 {phase} exit={outcome.returncode}", flush=True)
+            lines = outcome.stdout.splitlines()
+            pid_lines = [m for line in lines if (m := re.fullmatch(rb"P12 RESTART PID ([1-9][0-9]*)", line))]
+            status = f"P15 WAIT STATUS {expected_exit}".encode()
+            if outcome.returncode != expected_exit or lines.count(status) != 1 or len(pid_lines) != 1 or any(lines.count(m) != 1 for m in required):
+                raise RuntimeError(f"P1.5 {phase} did not qualify")
+            if phase == "crash" and b"P12 RESTART PREPARE PASS" in lines:
+                raise RuntimeError("prepare unexpectedly exited gracefully")
+            pids.append(pid_lines[0].group(1))
+            for line in lines:
+                match = re.fullmatch(rb"P15 (LEASE CEILING|LAST WIRE COUNTER|RESUMED COUNTER) ([0-9]+)", line)
+                if match:
+                    key = match.group(1).decode()
+                    if key in values:
+                        raise RuntimeError("repeated counter marker")
+                    values[key] = int(match.group(2))
+                m = re.fullmatch(rb"P16 METRICS stage=([0-3]) rss_bytes=([0-9]+) peak_rss_bytes=([0-9]+) user_us=([0-9]+) sys_us=([0-9]+)", line)
+                if m:
+                    stage, rss, peak, user, kernel = map(int, m.groups())
+                    key = (phase, stage)
+                    if key in metric_rows:
+                        raise RuntimeError("repeated resource sample")
+                    metric_rows[key] = (rss, peak, user, kernel)
+            disk_snapshot(phase)
+        if pids[0] == pids[1]:
+            raise RuntimeError("expected separate process IDs")
+        if not (values["LAST WIRE COUNTER"] < values["LEASE CEILING"] == values["RESUMED COUNTER"]):
+            raise RuntimeError("counter lease boundary mismatch")
+        print("PASS: P1.5 SIGKILL and durable lease recovery", flush=True)
+        required_metrics = {("crash", 0), ("crash", 1), ("crash", 2),
+                            ("crash-recover", 0), ("crash-recover", 3)}
+        if required_metrics.issubset(metric_rows) and all(metric_rows[k][0] > 0 for k in required_metrics):
+            idle_start, idle_end = metric_rows[("crash", 1)], metric_rows[("crash", 2)]
+            cpu_us = (idle_end[2] + idle_end[3]) - (idle_start[2] + idle_start[3])
+            print(f"P16 IDLE CPU delta_us={cpu_us} nominal_window_s=2", flush=True)
+            print("PASS: P1.6 offline resource samples collected", flush=True)
+        else:
+            print("P16 resource sampling incomplete; crash result remains independent", flush=True)
+        remote("rm -f " + " ".join(q(f) for f in files), timeout=15, check=True)
+        finished = True
     if a.mode == "p12-restart":
         finished = False
         pids = []
