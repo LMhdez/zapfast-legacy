@@ -907,6 +907,22 @@ fn persistent_archive_fixture(path:&Path,master:&[u8;32],archive_id:&[u8;32],
     if !fixture_archive_page(&mut db,&keys,"persist-fixture",watermark,before,4)?.is_empty(){return None;}
     Some(())
 }
+// Deterministic native canary only; the UIKit path uses fresh SecRandom bytes.
+pub(crate) fn offline_archive_persistence_contract(root:&Path)->bool{
+    let dir=root.join("ZFLPersistenceFixtureV1");
+    if std::fs::create_dir(&dir).is_err(){return false;}
+    let path=dir.join("fixture.sqlite");
+    let mut nonces=[0u8;96];
+    for i in 0..8{nonces[i*12..(i+1)*12].fill((i+1) as u8);}
+    let master=[0x71;32];let id=[0x72;32];
+    let ok=persistent_archive_fixture(&path,&master,&id,true,&nonces).is_some()&&
+        persistent_archive_fixture(&path,&master,&id,true,&nonces).is_none()&&
+        persistent_archive_fixture(&path,&[0x73;32],&id,false,&[]).is_none()&&
+        persistent_archive_fixture(&path,&master,&[0x74;32],false,&[]).is_none()&&
+        persistent_archive_fixture(&path,&master,&id,false,&[]).is_some();
+    let removed=std::fs::remove_file(&path).is_ok()&&std::fs::remove_dir(&dir).is_ok();
+    ok&&removed
+}
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_archive_persistence_fixture(path:*const u8,path_len:u32,
     master:*const u8,archive_id:*const u8,mode:u32,nonces:*const u8,nonce_len:u32)->i32{
