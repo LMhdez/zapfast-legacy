@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import <ImageIO/ImageIO.h>
 #import "NGMessagingBackend.h"
 #import "NGDialog.h"
 #import "NGMessage.h"
@@ -20,9 +21,102 @@ static const NSUInteger Limit=200;
 
 @interface ZFLLiveMessage : NGMessage
 @property(nonatomic,copy) NSString *delivery;
+@property(nonatomic,strong) NSData *thumbnail;
+@property(nonatomic,strong) NSData *waveform;
 @end
 @implementation ZFLLiveMessage
 @end
+
+// No full attachment fetch or persistent decoded cache. Bound compressed
+// bytes, decoded dimensions, cached bytes and displayed waveform samples.
+static NSCache *PreviewCache(void) {
+    static NSCache *cache; static dispatch_once_t once;
+    dispatch_once(&once,^{cache=[[NSCache alloc]init];cache.countLimit=32;cache.totalCostLimit=4*1024*1024;
+        [[NSNotificationCenter defaultCenter]addObserverForName:UIApplicationDidReceiveMemoryWarningNotification
+            object:nil queue:[NSOperationQueue mainQueue] usingBlock:^(NSNotification *note){[cache removeAllObjects];}];
+    });
+    return cache;
+}
+static NSData *DecodeBounded(id value,NSUInteger cap) {
+    if(![value isKindOfClass:[NSString class]]||[value length]>4*((cap+2)/3))return nil;
+    NSData *d=[[NSData alloc]initWithBase64EncodedString:value options:0];
+    return d.length>0&&d.length<=cap?d:nil;
+}
+static UIImage *DecodePreview(NSData *data) {
+    if(data.length<3||data.length>12*1024)return nil;
+    const unsigned char *p=data.bytes;
+    if(!(p[0]==0xff&&p[1]==0xd8&&p[2]==0xff) &&
+       !(data.length>=8&&!memcmp(p,"\x89PNG\r\n\x1a\n",8)))return nil;
+    CGImageSourceRef src=CGImageSourceCreateWithData((__bridge CFDataRef)data,
+        (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageSourceShouldCache:@NO});
+    if(!src)return nil;
+    UIImage *result=nil;
+    if(CGImageSourceGetCount(src)==1) {
+        NSDictionary *props=CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src,0,NULL));
+        double w=[props[(__bridge NSString*)kCGImagePropertyPixelWidth] doubleValue];
+        double h=[props[(__bridge NSString*)kCGImagePropertyPixelHeight] doubleValue];
+        if(w>=1&&h>=1&&w<=2048&&h<=2048&&w*h<=4194304) {
+            NSDictionary *opt=@{(__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways:@YES,
+                (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform:@YES,
+                (__bridge NSString*)kCGImageSourceThumbnailMaxPixelSize:@192,
+                (__bridge NSString*)kCGImageSourceShouldCache:@NO};
+            CGImageRef image=CGImageSourceCreateThumbnailAtIndex(src,0,(__bridge CFDictionaryRef)opt);
+            if(image){result=[UIImage imageWithCGImage:image];CGImageRelease(image);}
+        }
+    }
+    CFRelease(src);return result;
+}
+static UIImage *DrawWaveform(NSData *data) {
+    if(!data.length||data.length>256)return nil;
+    const uint8_t *p=data.bytes;
+    NSUInteger bars=MIN(data.length,48u);
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(120,28),NO,1.0);
+    CGContextRef ctx=UIGraphicsGetCurrentContext();
+    if(ctx){
+        CGContextSetRGBStrokeColor(ctx,0.07,0.48,0.42,1);
+        CGContextSetLineWidth(ctx,1.5);
+        for(NSUInteger i=0;i<bars;i++){
+            // Sample genuine source values. Never synthesize missing amplitudes.
+            NSUInteger idx=i*data.length/bars;
+            CGFloat x=(i+0.5)*120.0/bars, h=MIN(100u,(unsigned)p[idx])*0.12;
+            CGContextMoveToPoint(ctx,x,14-h);CGContextAddLineToPoint(ctx,x,14+h);
+        }
+        CGContextStrokePath(ctx);
+    }
+    UIImage *image=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
+    return image;
+}
+UIImage *ZFLInlineImage(NGMessage *message) {
+    if(![message isKindOfClass:[ZFLLiveMessage class]])return nil;
+    ZFLLiveMessage *m=(ZFLLiveMessage*)message;
+    NSData *data=m.thumbnail?:m.waveform;
+    if(!data.length)return nil;
+    NSArray *key=@[m.thumbnail?@"image":@"wave",data];
+    UIImage *image=[PreviewCache() objectForKey:key];
+    if(!image){
+        image=m.thumbnail?DecodePreview(data):DrawWaveform(data);
+        if(image.CGImage)[PreviewCache() setObject:image forKey:key
+            cost:CGImageGetBytesPerRow(image.CGImage)*CGImageGetHeight(image.CGImage)+data.length];
+    }
+    return image;
+}
+CGFloat ZFLInlineHeight(NGMessage *message) {
+    UIImage *image=ZFLInlineImage(message);
+    if(!image)return 0;
+    return ((ZFLLiveMessage*)message).thumbnail?96.0:28.0;
+}
+static BOOL PresentationContract(void) {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(4,4),YES,1);
+    [[UIColor redColor]setFill];UIRectFill(CGRectMake(0,0,4,4));
+    UIImage *image=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
+    NSData *jpg=UIImageJPEGRepresentation(image,0.7);
+    UIImage *decoded=DecodePreview(jpg);
+    uint8_t wave[]={0,20,80,40};
+    NSData *actual=[NSData dataWithBytes:wave length:sizeof(wave)];
+    return decoded!=nil && decoded.size.width==4 && decoded.size.height==4 &&
+        DrawWaveform(actual)!=nil && DrawWaveform([NSData data])==nil &&
+        DecodePreview([@"invalid" dataUsingEncoding:NSUTF8StringEncoding])==nil;
+}
 
 // Used by the donor cell for display only. Do not modify the original body.
 NSString *ZFLDisplayText(NGMessage *message) {
@@ -56,6 +150,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     BOOL _stopping;
     BOOL _terminal;
     UIBackgroundTaskIdentifier _backgroundTask;
+    NSMutableDictionary *_diagnostics;
+    NSString *_diagnosticPath;
 }
 + (instancetype)shared {
     static ZFLLiveBackend *b;
@@ -68,6 +164,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()),@"connected":@0,
+            @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
+            @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
+            @"uncertain_send":@0,@"errors":@0} mutableCopy];
+        NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
+        _diagnosticPath=[docs stringByAppendingPathComponent:@"zfl-preview-report.plist"];
+        [self saveDiagnostics];
         NSString *base=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
         NSString *dir=[base stringByAppendingPathComponent:@"ZapFastSession"];
         NSError *err=nil;
@@ -82,6 +185,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
             name:UIApplicationDidEnterBackgroundNotification object:nil];
     }
     return self;
+}
+- (void)saveDiagnostics {
+    // No phone number, pairing code, identifiers, text, thumbnails or paths.
+    if(_diagnosticPath)[_diagnostics writeToFile:_diagnosticPath atomically:YES];
+}
+- (void)count:(NSString*)key {
+    _diagnostics[key]=@([_diagnostics[key] unsignedLongLongValue]+1);
+    [self saveDiagnostics];
 }
 - (NSString*)status{return _status;}
 - (NSString*)code{return _code;}
@@ -157,11 +268,36 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *identifier=event[@"id"],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
+    NSDictionary *media=[event[@"media"] isKindOfClass:[NSDictionary class]]?event[@"media"]:nil;
+    NSData *thumb=nil,*wave=nil;
+    if(media) {
+        NSDictionary *labels=@{@"photo":@"Photo",@"video":@"Video",@"voice":@"Voice message",
+            @"audio":@"Audio",@"sticker":@"Sticker",@"document":@"Document"};
+        NSString *label=[media[@"type"] isKindOfClass:[NSString class]]?labels[media[@"type"]]:nil;
+        if(!label)return nil;
+        NSMutableString *description=[label mutableCopy];
+        NSNumber *duration=[media[@"duration"] isKindOfClass:[NSNumber class]]?media[@"duration"]:nil;
+        if(duration&&duration.doubleValue>=0&&duration.doubleValue<=86400) {
+            unsigned sec=duration.unsignedIntValue;
+            [description appendFormat:@" · %u:%02u",sec/60,sec%60];
+        }
+        for(NSString *key in @[@"filename",@"caption"]) {
+            NSString *v=[media[key] isKindOfClass:[NSString class]]?media[key]:nil;
+            if(v.length && [v lengthOfBytesUsingEncoding:NSUTF8StringEncoding]<=512)[description appendFormat:@"\n%@",v];
+        }
+        thumb=DecodeBounded(media[@"thumb"],12*1024);wave=DecodeBounded(media[@"waveform"],256);
+        text=description;
+    }
     ZFLLiveMessage *m=[self find:identifier];
     if(!m){
-        m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:DialogID text:text date:[NSDate date] outgoing:YES];
+        NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
+        NSDate *date=stamp&&stamp.doubleValue>0&&stamp.doubleValue<4102444800.0?
+            [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
+        m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:DialogID text:text date:date outgoing:YES];
+        m.thumbnail=thumb;m.waveform=wave;
         m.delivery=submitted?@"Submitted — awaiting server":@"Synced from phone";
         [_messages addObject:m];
+        [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
         if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
     NSString *early=_early[identifier];
@@ -177,29 +313,35 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self setStatus:@"Connected — self-chat only"];[self changed];}
+        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:@"Connected — self-chat only"];[self changed];}
     }else if([kind isEqual:@"message"]){
-        if([self record:event submitted:NO])[self changed];
+        if([self record:event submitted:NO]){[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
         ZFLLiveMessage *m=[self record:event submitted:YES];
+        if(m)[self count:@"submitted"];
         NGMessageCompletion completion=_pending;_pending=nil;
         if(completion)completion(m);
         [self changed];
     }else if([kind isEqual:@"ack"]){
+        [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
         [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" identifier:event[@"id"]];
     }else if([kind isEqual:@"receipt"]){
+        [self count:@"receipt_events"];
         NSString *s=event[@"status"];
         if([s isEqual:@"delivered"]||[s isEqual:@"read event"])
             [self recordStatus:[s isEqual:@"delivered"]?@"Delivered":@"Read event" identifier:event[@"id"]];
     }else if([kind isEqual:@"send_uncertain"]){
+        [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;if(completion)completion(nil);
         [self setStatus:@"Send outcome uncertain — no automatic retry"];
     }else if([kind isEqual:@"disconnected"]){
         _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
     }else if([kind isEqual:@"error"]){
+        [self count:@"errors"];
         _connected=NO;_code=nil;_terminal=YES;
         [self setStatus:@"Connection failed or unlinked — inspect linked devices"];
     }else if([kind isEqual:@"stopped"]){
+        if([event[@"clean"] boolValue])[self count:@"clean_shutdown"];
         _connected=NO;_code=nil;_terminal=YES;
         [self setStatus:[event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices"];
     }
@@ -279,7 +421,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
-    _label.text=[NSString stringWithFormat:@"Experimental self-chat only.\nNo history import; recent text kept in memory only.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
+    _label.text=[NSString stringWithFormat:@"Experimental self-chat only.\nNo history import; recent text and inline media kept in memory only.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
     _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;
 }
 - (void)pair {
