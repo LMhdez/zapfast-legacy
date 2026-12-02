@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPO="LMhdez/zapfast-legacy"
 OLD=(46925013790,"8e0c189cd63e6b6a39fbebafd40b56195fa890fe",15630563992,"sha256:3afbb460bb7c619c21cf73e6ccf646f35cced69ac81f1d86665348af2743f132")
-NEW=(46963166243,"8fe7843e5f17035ecbd964ed01870da5d8d17410",None,None)
+NEW=(46963166243,"8fe7843e5f17035ecbd964ed01870da5d8d17410",15650451507,"sha256:1fa24bbcc25be373fb5c0cdb5945f6424174a7ae2f9e96ad19993edee84f835e")
 APP="ZapFastPreview"
 BID="com.lmhdez.zapfast-legacy.preview"
 DONOR="336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
@@ -47,7 +47,7 @@ def candidate(pin):
     meta=get(f"actions/runs/{run}")
     require(meta["head_sha"]==head and meta["head_branch"]=="main" and meta["path"]==".github/workflows/zapfast-p43.yml" and meta["status"]=="completed" and meta["conclusion"]=="success","CI not qualified")
     jobs=get(f"actions/runs/{run}/jobs")["jobs"]
-    require(all(any(j["name"]==name and j["conclusion"]=="success" for j in jobs) for name in ("gate","rust-armv7")) if artifact_id is None else any(j["name"]=="rust-armv7" and j["conclusion"]=="success" for j in jobs),"build not qualified")
+    require(all(any(j["name"]==name and j["conclusion"]=="success" for j in jobs) for name in ("gate","rust-armv7")) if run==NEW[0] else any(j["name"]=="rust-armv7" and j["conclusion"]=="success" for j in jobs),"build not qualified")
     arts=[a for a in get(f"actions/runs/{run}/artifacts")["artifacts"] if a["name"]=="zapfast-p43-evidence" and not a["expired"]]
     require(len(arts)==1,"missing unique evidence")
     a=arts[0]
@@ -113,7 +113,7 @@ def main():
     require(sha(read("cat "+q(bundles[0]+"/"+APP),120))==old_manifest["executable_sha256"],"installed binary is not exact rollback candidate")
     session=roots[0]+"/Library/Application Support/ZapFastSession"
     # No account file read; refuse all contents, including SQLite sidecars.
-    require(read(f"if test -L {q(session)}; then echo BLOCKED; elif test -d {q(session)}; then if test -z \"$(ls -A {q(session)})\"; then echo EMPTY; else echo BLOCKED; fi; elif test -e {q(session)}; then echo BLOCKED; else echo ABSENT; fi",15).strip() in (b"EMPTY",b"ABSENT"),"session directory not empty; refusing update preparation")
+    require(read(f"if test -L {q(session)}; then echo BLOCKED; elif test -d {q(session)}; then entries=$(ls -A {q(session)}) || exit 32; if test -z \"$entries\"; then echo EMPTY; else echo BLOCKED; fi; elif test -e {q(session)}; then echo BLOCKED; else echo ABSENT; fi",15).strip() in (b"EMPTY",b"ABSENT"),"session directory not empty; refusing update preparation")
     rows=None
     for cmd in ("ps ax -o pid,stat,comm","ps -ax -o pid,stat,comm","ps -A -o pid,stat,comm"):
         try: lines=read(cmd,15).decode(errors="replace").splitlines()
