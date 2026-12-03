@@ -39,6 +39,7 @@ extern int32_t zfl_personal_archive_open(const uint8_t*,uint32_t,const uint8_t*,
 extern int32_t zfl_personal_archive_append(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*);
 extern int32_t zfl_personal_archive_page(zfl_personal_archive*,const uint8_t*,uint32_t,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_personal_archive_close(zfl_personal_archive**);
+extern int32_t zfl_personal_archive_dialogs(zfl_personal_archive*,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
 static zfl_personal_archive *ZFLPersonalOpen(NSString *account);
 static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
 static NSDictionary *ZFLPersonalPage(zfl_personal_archive *archive,NSString *dialog,int64_t watermark,int64_t stamp,int64_t seq);
@@ -586,6 +587,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
     NSMutableDictionary<NSString *,NSString *> *_historyNames;
+    NSMutableDictionary<NSString *,NSDictionary *> *_dialogSummaries;
     NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
     NSString *_pendingDialog;
@@ -641,7 +643,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if((self=[super init])){
         _archiveQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.history",DISPATCH_QUEUE_SERIAL);
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
-        _historyNames=[NSMutableDictionary dictionary];
+        _historyNames=[NSMutableDictionary dictionary];_dialogSummaries=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
         _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
@@ -816,6 +818,62 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if(self->_archive)zfl_personal_archive_close(&self->_archive);
     });
 }
+- (void)mergeDialogSummary:(NSDictionary*)summary {
+    NSString *route=summary[@"dialog"],*identifier=summary[@"id"],*text=summary[@"text"];
+    NSNumber *stamp=summary[@"timestamp"];
+    if(!ValidDialog(route)||(![route isEqual:DialogID]&&!_allowDirect)||
+        ![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
+        ![text isKindOfClass:[NSString class]]||![stamp isKindOfClass:[NSNumber class]]||
+        stamp.doubleValue<=0||stamp.doubleValue>4102444800.0)return;
+    NSDictionary *old=_dialogSummaries[route];
+    if(old&&([old[@"timestamp"] doubleValue]>stamp.doubleValue||
+        ([old[@"timestamp"] doubleValue]==stamp.doubleValue&&[old[@"id"] compare:identifier]!=NSOrderedAscending)))return;
+    if(!_dialogSummaries[route]&&_dialogSummaries.count>=512){
+        NSString *oldest=nil;double t=DBL_MAX;
+        for(NSString *key in _dialogSummaries){
+            if([key isEqual:DialogID])continue;
+            double v=[_dialogSummaries[key][@"timestamp"] doubleValue];
+            if(v<t){t=v;oldest=key;}
+        }
+        if(!oldest||t>=stamp.doubleValue)return;
+        [_dialogSummaries removeObjectForKey:oldest];
+    }
+    NSDictionary *labels=@{@"photo":@"Photo",@"video":@"Video",@"voice":@"Voice message",@"audio":@"Audio",@"sticker":@"Sticker",@"document":@"Document"};
+    NSString *kind=[summary[@"media_type"] isKindOfClass:[NSString class]]?summary[@"media_type"]:nil;
+    if(kind&&labels[kind])text=labels[kind];
+    if(text.length>160)text=[text substringToIndex:160];
+    _dialogSummaries[route]=@{@"timestamp":stamp,@"id":identifier,@"text":text};
+}
+- (void)loadSavedDialogPage:(NSDictionary*)cursor generation:(NSUInteger)generation page:(NSUInteger)index {
+    if(!_archiveAccepting||!_allowDirect||generation!=_archiveGeneration||index>=64)return;
+    dispatch_async(_archiveQueue,^{
+        @autoreleasepool{
+            NSMutableData *buffer=[NSMutableData dataWithLength:32768];
+            uint32_t n=0;
+            int32_t rc=self->_archive?zfl_personal_archive_dialogs(self->_archive,
+                cursor?[cursor[@"watermark"] longLongValue]:-1,
+                cursor?[cursor[@"before_timestamp"] longLongValue]:4102444801LL,
+                cursor?[cursor[@"before_seq"] longLongValue]:INT64_MAX,
+                buffer.mutableBytes,(uint32_t)buffer.length,&n):-2;
+            id p=rc==0&&n>0&&n<=buffer.length?[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer.bytes length:n] options:0 error:nil]:nil;
+            BOOL valid=[p isKindOfClass:[NSDictionary class]]&&[p[@"rows"] isKindOfClass:[NSArray class]]&&
+                [p[@"rows"] count]<=8&&[p[@"watermark"] isKindOfClass:[NSNumber class]]&&
+                [p[@"before_timestamp"] isKindOfClass:[NSNumber class]]&&[p[@"before_seq"] isKindOfClass:[NSNumber class]]&&
+                [p[@"more"] isKindOfClass:[NSNumber class]];
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_archiveGeneration!=generation||!self->_archiveAccepting)return;
+                if(!valid){[self setStatus:@"Saved conversations partially loaded"];return;}
+                for(id row in p[@"rows"])if([row isKindOfClass:[NSDictionary class]])[self mergeDialogSummary:row];
+                [self changed];
+                if([p[@"more"] boolValue]){
+                    if(index+1>=64){[self setStatus:@"Showing up to 512 saved conversations"];return;}
+                    NSDictionary *next=@{@"watermark":p[@"watermark"],@"before_timestamp":p[@"before_timestamp"],@"before_seq":p[@"before_seq"]};
+                    [self loadSavedDialogPage:next generation:generation page:index+1];
+                }
+            });
+        }
+    });
+}
 - (void)openPersonalArchive:(id)account {
     if(_archiveAccepting||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||[account isEqual:DialogID]){
         [self setStatus:@"Connected — local history unavailable"];
@@ -846,6 +904,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
                     if(!old&&m.isOutgoing)m.delivery=@"Saved message · status unknown";
                 }
                 [self changed];
+                if(self->_allowDirect)[self loadSavedDialogPage:nil generation:generation page:0];
             });
         }
     });
@@ -918,7 +977,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
-    [_messages removeAllObjects];[_historyNames removeAllObjects];[self changed];
+    [_messages removeAllObjects];[_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
     _timer=[NSTimer timerWithTimeInterval:0.10 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -1055,6 +1114,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if(target==_messages&&target.count>Limit)[target removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
     if(target!=_messages)return m;
+    [self mergeDialogSummary:@{@"dialog":key[0],@"id":identifier,@"timestamp":@([m.date timeIntervalSince1970]),@"text":m.text?:@""}];
     NSString *early=[self takeStatus:key];
     if(m.isOutgoing&&early)m.delivery=MergeDelivery(m.delivery,early);
     if(submitted&&m.isOutgoing){
@@ -1125,7 +1185,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         @{@"dialog":a,@"name":@"Conflicting"}]]&&_historyNames[b]==nil;
     ok=ok&&[self mergeHistoryNames:@[@{@"dialog":a,@"name":[NSNull null]}]]&&
         [[self dialogFor:a].title isEqual:@"Fixture A"]&&_messages.count==4;
-    [_historyNames removeAllObjects];
+    [_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
 }
@@ -1325,10 +1385,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator])
         if([m.routeKey[0] isEqual:identifier]){last=m;break;}
     BOOL own=[identifier isEqual:DialogID];
-    if(!own&&!last)return nil;
+    NSDictionary *summary=_dialogSummaries[identifier];
+    if(!own&&(!_allowDirect||(!last&&!summary)))return nil;
+    BOOL summaryNewer=summary&&(!last||[summary[@"timestamp"] doubleValue]>=[last.date timeIntervalSince1970]);
     NSString *name=own?@"Message yourself":(_historyNames[identifier]?:[@"+" stringByAppendingString:[[identifier componentsSeparatedByString:@"@"] firstObject]]);
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
-        lastMessageText:last?last.text:@"Self-chat · connect in Account" lastMessageDate:last?last.date:[NSDate dateWithTimeIntervalSince1970:0] unreadCount:0];
+        lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:0];
 }
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {
     NSMutableArray *dialogs=[NSMutableArray array];
@@ -1339,7 +1401,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [seen addObject:identifier];
         NGDialog *dialog=[self dialogFor:identifier];if(dialog)[dialogs addObject:dialog];
     }
+    for(NSString *identifier in _dialogSummaries){
+        if([seen containsObject:identifier]||[identifier isEqual:DialogID])continue;
+        NGDialog *dialog=[self dialogFor:identifier];if(dialog)[dialogs addObject:dialog];
+    }
     if(![seen containsObject:DialogID])[dialogs addObject:[self dialogFor:DialogID]];
+    [dialogs sortUsingComparator:^NSComparisonResult(NGDialog *a,NGDialog *b){
+        NSComparisonResult order=[b.lastMessageDate compare:a.lastMessageDate];
+        return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;
+    }];
     completion([dialogs copy]);
 }
 - (void)fetchDialogWithIdentifier:(NSString*)identifier completion:(NGDialogCompletion)completion {
