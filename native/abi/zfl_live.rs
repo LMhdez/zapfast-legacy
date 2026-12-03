@@ -739,9 +739,10 @@ fn fixture_archive_write(db:&mut FixtureArchive,keys:&ArchiveKeys,dialog:&str,id
         Ok(None)=>{}
         Err(())=>return FixtureWrite::Rejected,
     }
-    if db.reserve(nonce).is_err(){return FixtureWrite::Rejected;}
-    let Some(sealed)=keys.seal_fixture(nonce,&route,&message,timestamp,body)else{return FixtureWrite::Rejected;};
-    if db.insert(&route,&message,timestamp,&sealed).is_err(){return FixtureWrite::Rejected;}
+    if db.write_once(nonce,&route,&message,timestamp,|reserved|
+        keys.seal_fixture(reserved,&route,&message,timestamp,body)).is_err(){
+        return FixtureWrite::Rejected;
+    }
     FixtureWrite::Inserted
 }
 pub(crate) fn offline_archive_writer_contract(path:&Path)->bool{
