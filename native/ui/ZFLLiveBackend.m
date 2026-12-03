@@ -1980,6 +1980,20 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
     NSUInteger generation=_attachmentGeneration;
     [picker dismissViewControllerAnimated:YES completion:^{if(self->_attachmentGeneration==generation)[self finishAttachmentSelection];}];
 }
+// An inactivity deadline, not a deadline proportional to file size.
+- (void)watchPhotoRead:(ZFLAttachmentFile*)file generation:(NSUInteger)generation lastLength:(uint64_t)last {
+    __weak ZFLLiveBackend *weakBackend=self;
+    __weak ZFLAttachmentFile *weakFile=file;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+        ZFLLiveBackend *backend=weakBackend;ZFLAttachmentFile *currentFile=weakFile;
+        if(!backend||!currentFile||backend->_attachmentGeneration!=generation||!backend->_photoRequestActive)return;
+        uint64_t current=currentFile.length;
+        if(current==last){
+            UIViewController *p=backend->_attachmentPresenter;[backend finishAttachmentSelection];
+            [backend attachmentAlert:p text:@"Local photo read stalled."];
+        }else [backend watchPhotoRead:currentFile generation:generation lastLength:current];
+    });
+}
 - (void)imagePickerController:(UIImagePickerController*)picker didFinishPickingMediaWithInfo:(NSDictionary*)info {
     if(picker!=_photoPicker||!_attachmentPicking)return;
     NSURL *url=info[UIImagePickerControllerReferenceURL]; // Do not retain OriginalImage.
@@ -2034,6 +2048,7 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
                 if([self attachmentCurrent:generation])[self prepareAttachmentFile:valid?file:nil filename:filename url:nil generation:generation];
             });
         }];
+        [self watchPhotoRead:file generation:generation lastLength:0];
     }];
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
