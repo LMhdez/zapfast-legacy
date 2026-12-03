@@ -7,7 +7,7 @@ FILES=("preview-update-preflight-p68.py","preview-install-p68.py","preview-diagn
 for name in FILES:
     compile((BASE/name).read_bytes(),name,"exec")
 tree=ast.parse((BASE/FILES[2]).read_text())
-names={"exact_int","correlated","passed","normal_fixture"}
+names={"require","exact_int","correlated","passed","normal_fixture","parse_metadata","mobile_uid"}
 defs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
 assert len(defs)==len(names)
 ns={"math":math,"re":re}
@@ -47,6 +47,19 @@ class Contract(unittest.TestCase):
         self.assertTrue(normal_fixture({"archive-id":32,"fixture.sqlite":42}))
         for inv in (None,{},{"archive-id":32,"fixture.sqlite":0},{"archive-id":32,"fixture.sqlite":1048577},{"archive-id":32,"fixture.sqlite":42,"fixture.sqlite-journal":0}):
             self.assertFalse(normal_fixture(inv))
+    def test_numeric_metadata(self):
+        parse=ns["parse_metadata"]
+        self.assertEqual(parse(b"drwx------ 2 501 501 96 Dec 3 06:00 fixture\n"),("d",0o700,2,501,96))
+        self.assertEqual(parse(b"-rw-------@ 1 501 501 32 Dec 3 06:00 archive-id\n"),("-",0o600,1,501,32))
+        self.assertEqual(parse(b"-rw-r--r-- 1 501 501 1200 Dec 3 06:00 report with spaces.plist\n"),("-",0o644,1,501,1200))
+        for row in (b"lrwxrwxrwx 1 501 501 32 Dec 3 06:00 symlink\n",b"-rws------ 1 501 501 32 Dec 3 06:00 file\n",b"-rw------- 1 mobile 501 32 Dec 3 06:00 file\n",b"-rw------- 0 501 501 32 Dec 3 06:00 file\n",b"-rw------- 1 501 501 -32 Dec 3 06:00 file\n",b"bad\n",b"drwx------ 2 501 501 96 Dec 3 06:00 fixture\nextra\n"):
+            with self.subTest(row=row),self.assertRaises(RuntimeError):parse(row)
+        self.assertFalse(normal_fixture({"archive-id":31,"fixture.sqlite":42}))
+    def test_mobile_uid(self):
+        uid=ns["mobile_uid"]
+        self.assertEqual(uid(b"501\n"),501)
+        for raw in (b"",b"0\n",b"mobile\n",b"501\n501\n",b"-1\n",b"2147483648\n"):
+            with self.subTest(raw=raw),self.assertRaises(RuntimeError):uid(raw)
     def test_signature(self):
         runpy.run_path(str(BASE/FILES[0]))["self_test"]()
 
