@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 303245e0b3e1f6a19ff91d77f9830ce1943c302c
+          ref: 80dc56bbf45c82dd368369eb61a0b78cc40854d0
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1898,6 +1898,7 @@ jobs:
           command -v pkg-config
           bash "$GITHUB_WORKSPACE/ui-source/native/media/build-codecs.sh" "$PWD/codec-source" "$PWD/codecs" \
             "$PWD/theos/toolchain/linux/iphone/bin" "$PWD/theos/sdks/iPhoneOS9.3.sdk" 2>&1 | tee out/codecs-build.log
+          cp codec-source/codec-undefined-symbols.txt out/
           cp -a codecs/licenses out/codec-licenses
           sha256sum codecs/lib/*.a > out/codec-static.sha256
       - name: Compile independent real self-chat preview
