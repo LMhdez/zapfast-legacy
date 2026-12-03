@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: e4e1bffeae95655cce5a74e0521f5193c6308377
+          ref: 91e07c04c606c5dc84b8bbed5789820cfc3c4953
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1926,7 +1926,7 @@ jobs:
           TOOL_NAME := ZapFastPreview
           ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
           ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
-          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation ImageIO
+          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation ImageIO Photos
           ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
@@ -1978,7 +1978,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
@@ -1994,6 +1994,7 @@ jobs:
           d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
           d.update(CFBundleDisplayName="ZapFast Preview",CFBundleExecutable="ZapFastPreview",
               CFBundleIdentifier="com.lmhdez.zapfast-legacy.preview",CFBundleName="ZapFastPreview",
+              NSPhotoLibraryUsageDescription="Choose a local original JPEG photo to send in an explicitly selected chat.",
               MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
               CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
