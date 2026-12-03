@@ -80,3 +80,57 @@ int zfl_opus_to_wav(const char *input,const char *output){
     if(!ok)unlink(output);
     return ok;
 }
+
+
+// Keep one decoder and at most one copied frame outside it. The caller
+// retains the immutable compressed data until close. Timestamps are cumulative.
+typedef struct {
+    WebPAnimDecoder *decoder;
+    int width,height;
+    int previous;
+} ZFLWebPAnimation;
+
+void *zfl_webp_animation_open(const uint8_t *bytes,size_t n,int *w,int *h){
+    if(!bytes||!w||!h||!n||n>4u*1024u*1024u)return NULL;
+    WebPBitstreamFeatures f;
+    if(WebPGetFeatures(bytes,n,&f)!=VP8_STATUS_OK||!f.has_animation||
+       f.width<1||f.height<1||f.width>1024||f.height>1024||
+       (uint64_t)f.width*f.height>1024u*1024u)return NULL;
+    WebPData data={bytes,n};
+    WebPAnimDecoderOptions options;
+    if(!WebPAnimDecoderOptionsInit(&options))return NULL;
+    options.color_mode=MODE_RGBA;options.use_threads=0;
+    WebPAnimDecoder *decoder=WebPAnimDecoderNew(&data,&options);
+    if(!decoder)return NULL;
+    WebPAnimInfo info;
+    if(!WebPAnimDecoderGetInfo(decoder,&info)||info.canvas_width!=(uint32_t)f.width||
+       info.canvas_height!=(uint32_t)f.height||info.frame_count<2||info.frame_count>300){
+        WebPAnimDecoderDelete(decoder);return NULL;
+    }
+    ZFLWebPAnimation *a=calloc(1,sizeof(*a));
+    if(!a){WebPAnimDecoderDelete(decoder);return NULL;}
+    a->decoder=decoder;a->width=f.width;a->height=f.height;
+    *w=f.width;*h=f.height;return a;
+}
+int zfl_webp_animation_next(void *handle,uint8_t **out,int *delay_ms){
+    ZFLWebPAnimation *a=handle;
+    if(!a||!out||!delay_ms)return 0;
+    *out=NULL;*delay_ms=0;
+    if(!WebPAnimDecoderHasMoreFrames(a->decoder)){
+        WebPAnimDecoderReset(a->decoder);a->previous=0;
+    }
+    uint8_t *frame=NULL;int stamp=0;
+    if(!WebPAnimDecoderGetNext(a->decoder,&frame,&stamp)||!frame||stamp<a->previous)return 0;
+    int delta=stamp-a->previous;a->previous=stamp;
+    size_t size=(size_t)a->width*a->height*4;
+    uint8_t *copy=malloc(size);
+    if(!copy)return 0;
+    memcpy(copy,frame,size);*out=copy;
+    // Keep decode/display work bounded on old hardware.
+    *delay_ms=delta<50?50:(delta>10000?10000:delta);
+    return 1;
+}
+void zfl_webp_animation_close(void *handle){
+    ZFLWebPAnimation *a=handle;
+    if(a){WebPAnimDecoderDelete(a->decoder);free(a);}
+}
