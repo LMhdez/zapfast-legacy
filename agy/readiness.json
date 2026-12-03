@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G1.2",
+  "next_step": "G1.3",
   "steps": [
     {
       "id": "G0.1",
@@ -49,8 +49,11 @@
     },
     {
       "id": "G1.2",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/7d33ffddf0a30d392462f5840a85de4600ec723b/docs/agy-g12-upstream-parity.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47194756387"
+      ]
     },
     {
       "id": "G1.3",
@@ -121,6 +124,7 @@
   "observed_blockers": [
     "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
     "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
-    "Scope, environment/quota and physical/live authorization remain to be resolved in prescribed steps."
+    "Scope, environment/quota and physical/live authorization remain to be resolved in prescribed steps.",
+    "Integration drift observed 4e551897b1e0ceaf66dc3ea16f51f10cdc6c5f17: package verifier/staging scripts and one regression test added/changed; native sources unchanged. CI72 read-only staging failed before device mutation; correction pending actual staging. Reconcile package coverage in G3/G5 and exact baseline in G6.1."
   ]
 }
