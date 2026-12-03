@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 01d8834d61ff70982206c3d00ad660ea20c9ef59
+          ref: 8f8760adc5db71b88c14f771a3a6a44e3c902e8a
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1239,6 +1239,8 @@ jobs:
               eprintln!("P54 HISTORY STAGE CONTRACT PASS");
               if !crate::zfl_live::offline_history_transfer_contract() { eprintln!("P55 HISTORY TRANSFER CONTRACT FAIL"); return 88; }
               eprintln!("P55 HISTORY TRANSFER CONTRACT PASS");
+              if !crate::zfl_live::offline_history_import_contract() { eprintln!("HISTORY IMPORT CONTRACT FAIL"); return 94; }
+              eprintln!("HISTORY IMPORT CONTRACT PASS");
               if !crate::zfl_live::offline_archive_crypto_contract() { eprintln!("P57 ARCHIVE CRYPTO CONTRACT FAIL"); return 89; }
               eprintln!("P57 ARCHIVE CRYPTO CONTRACT PASS");
               eprintln!("P07 01 HKDF begin");
@@ -1958,7 +1960,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
