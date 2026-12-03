@@ -62,18 +62,31 @@ impl FixtureArchive {
             .get_result::<ArchiveRow>(&mut self.db).optional().map_err(|_|())
     }
     // Own connection; no outer transaction. Commit before encrypting.
-    pub fn reserve(&mut self,nonce:&[u8;12])->Result<(),()>{
+    fn reserve(&mut self,nonce:&[u8;12])->Result<(),()>{
         let n=diesel::sql_query("INSERT INTO zfl_nonce_v1(nonce) VALUES(?)")
             .bind::<Binary,_>(nonce.as_slice()).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
     }
-    pub fn insert(&mut self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
+    fn insert(&mut self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
         if sealed.len()<29||sealed.len()>32768||sealed[0]!=1{return Err(());}
         let n=diesel::sql_query("INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM zfl_nonce_v1 WHERE nonce=?)")
             .bind::<Binary,_>(route.as_slice()).bind::<Binary,_>(message.as_slice())
             .bind::<BigInt,_>(timestamp).bind::<Binary,_>(sealed)
             .bind::<Binary,_>(&sealed[1..13]).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
+    }
+    // Single-owner writer: reserve and commit BEFORE invoking the one-shot
+    // encryption callback. On any failure the nonce stays burned. No API
+    // to insert ciphertext from a previous reservation, even after reopen.
+    // Not rollback protection; restored backups must remain read-only.
+    pub fn write_once<F>(&mut self,nonce:&[u8;12],route:&[u8;32],message:&[u8;32],
+        timestamp:i64,seal:F)->Result<(),()>
+    where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
+        if !(1..=4102444800).contains(&timestamp){return Err(());}
+        self.reserve(nonce)?;
+        let sealed=seal(nonce).ok_or(())?;
+        if sealed.get(1..13)!=Some(nonce.as_slice()){return Err(());}
+        self.insert(route,message,timestamp,&sealed)
     }
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
