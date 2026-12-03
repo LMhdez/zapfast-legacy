@@ -95,16 +95,43 @@ def pinned(name,digest):
     return runpy.run_path(str(path))
 v=pinned("preview-recovery-package.py","17e367b12f18f5c610d1a03f4287f3ff36012982")
 u=pinned("preview-recovery-update.py","be156be1408091bf45b94a0d259efc1e0c5a9923")
-package,manifest=v["candidate"](v["recovery_pin"](a.artifact,a.digest))
-stage=u["local_stage"](a.staged)
-require(stage.get("candidate")==manifest and stage.get("historical_sha256")==u["HISTORY"] and stage.get("device_changed") is False,"staging manifest mismatch")
-for name,digest in u["HISTORY"].items():
-    require(sha(u["local_file"](a.staged/name,32768))==digest,"historical archive mismatch")
+def local_candidate(stage_dir,artifact,digest,v,u):
+    # The complete evidence ZIP and both IPA were independently verified
+    # at physical staging and again at install. Pin those observed values,
+    # not whatever manifest happens to be present on disk.
+    group={"keychain-access-groups":["com.lmhdez.zapfast-legacy.preview"]}
+    manifest=dict(run=47057283634,head="e67b2916d6a7b2711207622e3e23a25c883c81d1",
+        artifact=15695681522,artifact_digest="sha256:570d0c7f6edb0582c93b759e5166980ca7171f0e059f6043c7def1d98fb36154",
+        ipa_sha256="c66f61e27bbfe062d322c1ff8f4804a905e8769886eaea9dea98d060a2d35b29",
+        executable_sha256="14d1016d6e99a24a091b8b8151ed39440548235c13274fac426c464608f615cb",
+        executable_bytes=33036224,embedded_entitlements=group,embedded_der_matches_xml=True)
+    rollback=dict(run=46997815720,head="a80f128fc6bdfcea6900d035ffbd48d2c4ab335f",
+        artifact=15667678454,artifact_digest="sha256:0d130c84ed2052d855645327f126eb41cf7078efdb06e66b810c2aff66767040",
+        ipa_sha256="17835a7ef6d64057c79e6f7c539c2bc440d2f0231bf5607ee64a976c6e661d86",
+        executable_sha256="97fa1423c2e7359ccbcc1266bcbfb202b967ded077e4732c269b052c61f0ffaf",
+        executable_bytes=33035120,embedded_entitlements=group,embedded_der_matches_xml=True)
+    require(type(artifact) is int and artifact==manifest["artifact"] and digest==manifest["artifact_digest"],"CI35 artifact pin mismatch")
+    stage=u["local_stage"](stage_dir)
+    require(stage==dict(schema=1,candidate=manifest,rollback=rollback,historical_sha256=u["HISTORY"],device_changed=False),"staging manifest mismatch")
+    for name,pin in (("candidate.ipa",manifest),("rollback.ipa",rollback)):
+        raw=u["local_file"](stage_dir/name,v["LIMIT"])
+        require(sha(raw)==pin["ipa_sha256"],"staged IPA checksum mismatch: "+name)
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            binary=z.read("Payload/ZapFastPreview.app/ZapFastPreview")
+        require(len(binary)==pin["executable_bytes"] and sha(binary)==pin["executable_sha256"],"staged executable checksum mismatch: "+name)
+        v["check_macho"](binary)
+        require(v["signed_entitlements"](binary)==group,"staged entitlement mismatch: "+name)
+        del binary,raw
+    for name,expected in u["HISTORY"].items():
+        require(sha(u["local_file"](stage_dir/name,32768))==expected,"historical archive mismatch")
+    return manifest
+
+manifest=local_candidate(a.staged,a.artifact,a.digest,v,u)
 EXPECTED=manifest["executable_sha256"]
 check_macho=v["check_macho"]
 signed_entitlements=v["signed_entitlements"]
 ENTITLEMENTS=v["ENTITLEMENTS"]
-del package
+print("PASS: verified local staged candidate and rollback; no CI35 artifact download",flush=True)
 print("Verified exact CI35 diagnostic build:",EXPECTED,flush=True)
 bid=APPS[0][2]
 binary="/"+bundles[bid][0].rsplit("/",1)[0]+"/ZapFastPreview"
