@@ -1357,6 +1357,43 @@ pub(crate) fn offline_media_reference_contract()->bool{
     let mut missing=r.clone();missing.as_object_mut().unwrap().remove("enc");
     media_params("video",&big).is_none()&&media_params("photo",&missing).is_none()&&media_params("unknown",&r).is_none()
 }
+// Slim authenticated group overview: no participants, descriptions or
+// attachments. The bounded projection is presentation-only.
+const GROUP_NAME_LIMIT:usize=512;
+const GROUP_NAME_BATCH:usize=32;
+fn group_name_batches(rows:impl IntoIterator<Item=(String,Option<String>)>)->std::collections::VecDeque<Vec<u8>>{
+    let mut names=std::collections::BTreeMap::<String,String>::new();
+    let mut conflicts=std::collections::HashSet::new();
+    for (dialog,subject) in rows.into_iter().take(GROUP_NAME_LIMIT){
+        let Some(name)=subject else{continue;};
+        if !canonical_group(&dialog)||name.len()>256||name.trim().is_empty()||
+            name.chars().any(char::is_control)||conflicts.contains(&dialog){continue;}
+        if names.get(&dialog).is_some_and(|old|old!=&name){
+            names.remove(&dialog);conflicts.insert(dialog);continue;
+        }
+        names.insert(dialog,name);
+    }
+    let rows:Vec<_>=names.into_iter().map(|(dialog,name)|json!({"dialog":dialog,"name":name})).collect();
+    rows.chunks(GROUP_NAME_BATCH).filter_map(|rows|{
+        let bytes=serde_json::to_vec(&json!({"kind":"group_names","rows":rows})).ok()?;
+        (bytes.len()<=MAX_EVENT).then_some(bytes)
+    }).collect()
+}
+fn offline_group_names_contract()->bool{
+    let valid="12345@g.us";
+    let rows=vec![(valid.into(),Some("Fixture group".into())),
+        ("12346@g.us".into(),Some("A".into())),("12346@g.us".into(),Some("B".into())),
+        ("12346@g.us".into(),Some("A".into())),("12347@g.us".into(),Some("bad\nname".into())),
+        ("12348@g.us".into(),Some("x".repeat(257))),("123@s.whatsapp.net".into(),Some("Wrong".into()))];
+    let batches=group_name_batches(rows);
+    if batches.len()!=1{return false;}
+    let Ok(v)=serde_json::from_slice::<Value>(&batches[0])else{return false;};
+    if v["rows"].as_array().is_none_or(|r|r.len()!=1)||v["rows"][0]["dialog"]!=valid||
+        v["rows"][0]["name"]!="Fixture group"{return false;}
+    let many=group_name_batches((1..=600).map(|i|(format!("{i}@g.us"),Some("Fixture".into()))));
+    many.len()==16&&many.iter().all(|b|b.len()<=MAX_EVENT&&serde_json::from_slice::<Value>(b).ok()
+        .and_then(|v|v["rows"].as_array().map(|r|r.len()))==Some(GROUP_NAME_BATCH))
+}
 // Explicit group send preflight uses fresh server metadata. The upstream
 // send path still owns routing, sender keys and encryption.
 fn group_send_policy(parent:bool,announcement:bool,admin:bool,member:bool,
@@ -1387,6 +1424,7 @@ impl SendCommand {
     }
 }
 pub(crate) fn offline_direct_send_contract()->bool{
+    if !offline_group_names_contract(){return false;}
     let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into()}.valid(direct);
     valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
         !valid("15550000001@s.whatsapp.net","Hello",false)&&
@@ -1452,6 +1490,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
     let mut pending_older:Option<PendingOlder>=None;
     let mut media_task:Option<tokio::task::JoinHandle<()>>=None;
+    let mut names_task:Option<tokio::task::JoinHandle<std::collections::VecDeque<Vec<u8>>>>=None;
+    let mut names_pending=std::collections::VecDeque::<Vec<u8>>::new();
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1599,9 +1639,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         ready.store(true,Ordering::Release);
         let account=client.persistence_manager().get_device_snapshot().pn.as_ref().and_then(pn_dialog);
         emit(&tx,&stop,json!({"kind":"connected","archive_account":account}));
+        if allow_direct{
+            let client=client.clone();
+            names_task=Some(tokio::spawn(async move{
+                let Ok(Ok(groups))=tokio::time::timeout(Duration::from_secs(12),client.groups().list_participating()).await else{
+                    return Default::default();
+                };
+                group_name_batches(groups.into_iter().map(|g|(g.id.to_non_ad_string(),g.subject)))
+            }));
+        }
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
+        if names_task.as_ref().is_some_and(|task|task.is_finished()){
+            if let Some(task)=names_task.take(){if let Ok(rows)=task.await{names_pending=rows;}}
+        }
         if media_task.as_ref().is_some_and(|task|task.is_finished()){
             if let Some(task)=media_task.take(){let _=task.await;}
         }
@@ -1743,9 +1795,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             } else {emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));}
         }
+        // Metadata is lower priority than live sends and receipts; retain
+        // a bounded pending batch rather than terminating on backpressure.
+        if tx.len()<32{
+            if let Some(bytes)=names_pending.pop_front(){
+                match tx.try_send(bytes){
+                    Ok(())=>{},
+                    Err(async_channel::TrySendError::Full(bytes))=>names_pending.push_front(bytes),
+                    Err(async_channel::TrySendError::Closed(_))=>names_pending.clear(),
+                }
+            }
+        }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
     ready.store(false,Ordering::Release);
+    if let Some(task)=names_task.take(){task.abort();let _=task.await;}
     if let Some(task)=media_task.take(){task.abort();let _=task.await;}
     drop(client);
     let clean=matches!(tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await,Ok(report) if report.is_clean());
