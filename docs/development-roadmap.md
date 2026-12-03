@@ -713,3 +713,18 @@ Same sole Draft PR #3 qualification/p69-archive-identity. No changes to CI37 phy
 User explicitly clarified this is for personal use only, not production. Supersede the extensive production gates in the preceding roadmap: no permanent external anchor service, anti-rollback infrastructure, multi-device coordination or automated recovery pipeline. Keep existing Keychain/identity, encrypted SQLite, one writer, nonce reservation, bounded pagination and simple backups. Restore uncertain backups read-only or start a fresh key/archive; never silently reuse uncertain nonce state. Focus on usable personal messaging/history and media. Avoid new physical builds for each internal change; combine useful changes into one tested build. No live archive activation yet.
 
 CI 47094453241/47094462390 failed (12 passed, 4 structural false negatives, previous eight identity tests passed). Correction af95b4d6537184cd86848ac2f1d9d6345853a704 uses direct PRAGMA integrity_check(1) instead of table-valued argument interpreted as a table name. 6f1a89eaa7a08211fc095e68ef98168d1db30240 combines reserve-before-encrypt and insert via single-use write_once callback, private reserve/insert, burns failed reservations, rejects mismatched envelope nonce. 191ef2108ae2e23569cf14d717380675f669a470 adapts existing writer; 7fb0c891f97b67dd7ace148d6251eef4e5992cf4 tests collision and failure/reopen. No new dependencies/schema. Host CI 47098365509 pending at observation; existing pinned ARM build not updated yet. ADR 0005 scope revised 32c65cc0f8caedb5746b716f422e79ce050a1b89. Checkpoint experiments remain optional host regression tests, not runtime requirements. Next: review CI, complete practical local archive integration and qualify a single integrated build. CI37 installed and retained synthetic lab untouched. PR #3 remains sole Draft.
+
+
+### Final-phase backlog — DEFERRED, not rejected (2026-12-03)
+
+Owner requested that work excluded from the immediate personal-use milestone be deferred until the end of the project, rather than abandoned. Priority remains functional messaging, persistent conversation history, media/previews and iPad 2 performance. After these are usable, revisit final stabilization/hardening:
+
+| ID | Deferred work | Status |
+| --- | --- | --- |
+| FINAL-01 | Independent durable anchor/checkpoints, monotonic generation, authenticated logical commitments and coordinated rollback resistance | Deferred |
+| FINAL-02 | Advanced crash-consistent nonce/anchor ordering, key epochs and controlled restore/migration | Deferred |
+| FINAL-03 | Advanced non-destructive journal/corruption recovery, verified restore and explicit promotion/rollback | Deferred |
+| FINAL-04 | Multi-device coordination and extended writer exclusion | Deferred; assess actual personal need |
+| FINAL-05 | Extended fault-injection/physical qualification, power-loss, storage/I/O failures, locked Keychain, concurrent access, rollback, resource measurements and optional operational tooling | Deferred |
+
+These items do not block the immediate milestone. Preserve basic integrity, encryption, Keychain, nonce single-use, transactions and backups now; uncertain restored archives remain read-only or require a fresh key/archive for writes. Reuse earlier laboratory evidence. Keep implementation proportional to single-user personal use, not enterprise production. ADR 0005 final-phase backlog updated in sole Draft PR #3 commit baaffa4d57790eb9272254253ab410e00a2eb8ef. This clarification supersedes any earlier implication of permanent removal. Documentation only; no code, installation, test result or acceptance changes.
