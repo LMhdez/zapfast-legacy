@@ -11,6 +11,8 @@
 #include <stdint.h>
 #include <mach/mach.h>
 #include <sys/stat.h>
+#include <sys/mount.h>
+#include <stdlib.h>
 #include <fcntl.h>
 #include <errno.h>
 #include <float.h>
@@ -25,6 +27,7 @@ extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_to(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_media(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_photo(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t,const uint8_t*,uint32_t);
+extern int32_t zfl_live_send_file(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,int32_t,int32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
@@ -597,6 +600,132 @@ static NSDictionary *ZFLPhotoPreview(NSData *data){
     CGImageRelease(image);
     return jpeg?@{@"width":@(w),@"height":@(h),@"jpeg":jpeg}:nil;
 }
+// File ownership is explicit. Private staged files are immediately unlinked;
+// the provider-selected original is never modified or deleted.
+@interface ZFLAttachmentFile : NSObject
+@property(nonatomic,readonly) int fd;
+@property(nonatomic,readonly) uint64_t length;
++ (instancetype)openURL:(NSURL*)url;
++ (instancetype)scratch;
+- (BOOL)append:(NSData*)data;
+@end
+@implementation ZFLAttachmentFile
+- (instancetype)initWithFD:(int)fd {
+    if((self=[super init]))_fd=fd;else close(fd);
+    return self;
+}
+- (void)dealloc{if(_fd>=0)close(_fd);}
+- (uint64_t)length{
+    struct stat st;return fstat(_fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>0?(uint64_t)st.st_size:0;
+}
++ (instancetype)openURL:(NSURL*)url{
+    if(!url.isFileURL)return nil;
+    int fd=open(url.path.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)return nil;
+    struct stat st;
+    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_size<=0){close(fd);return nil;}
+    return [[self alloc]initWithFD:fd];
+}
++ (instancetype)scratch{
+    NSString *name=[NSTemporaryDirectory() stringByAppendingPathComponent:@"zfl-send-XXXXXXXX"];
+    char *path=strdup(name.fileSystemRepresentation);
+    if(!path)return nil;
+    int fd=mkstemp(path);
+    if(fd>=0){
+        if(fchmod(fd,0600)!=0||unlink(path)!=0){close(fd);unlink(path);fd=-1;}
+    }
+    free(path);
+    return fd<0?nil:[[self alloc]initWithFD:fd];
+}
+- (BOOL)append:(NSData*)data{
+    const uint8_t *bytes=data.bytes;NSUInteger offset=0;
+    while(offset<data.length){
+        ssize_t n=write(_fd,bytes+offset,MIN((NSUInteger)8192,data.length-offset));
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)return NO;
+        offset+=(NSUInteger)n;
+    }
+    return YES;
+}
+@end
+// Disk headroom, not a file-size policy. The 64 MiB free-space floor
+// preserves room for normal app/database work (prior MediaBudget policy).
+static BOOL ZFLSpoolRoom(ZFLAttachmentFile *file,uint64_t plaintext,uint64_t extra){
+    if(!file||plaintext>UINT32_MAX-32)return NO; // current ARMv7 encrypted_len addressability
+    struct statfs fs;
+    if(fstatfs(file.fd,&fs)!=0||fs.f_bavail<=0||fs.f_bsize==0)return NO;
+    uint64_t available=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;
+    uint64_t cipher=(plaintext/16+1)*16+10;
+    return extra<=UINT64_MAX-cipher-64ULL*1024*1024&&available>=extra+cipher+64ULL*1024*1024;
+}
+static size_t ZFLReadImageBytes(void *info,void *buffer,off_t position,size_t count){
+    if(position<0)return 0;
+    ZFLAttachmentFile *file=(__bridge ZFLAttachmentFile*)info;
+    size_t done=0;
+    while(done<count){
+        ssize_t n=pread(file.fd,(uint8_t*)buffer+done,MIN((size_t)8192,count-done),position+(off_t)done);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)break;
+        done+=(size_t)n;
+    }
+    return done;
+}
+static void ZFLReleaseImageFile(void *info){(void)CFBridgingRelease(info);}
+static CGImageSourceRef ZFLImageSourceForFile(ZFLAttachmentFile *file){
+    if(!file.length||file.length>INT64_MAX)return NULL;
+    CGDataProviderDirectCallbacks callbacks={0,NULL,NULL,ZFLReadImageBytes,ZFLReleaseImageFile};
+    void *info=(__bridge_retained void*)file;
+    CGDataProviderRef provider=CGDataProviderCreateDirect(info,(off_t)file.length,&callbacks);
+    if(!provider){ZFLReleaseImageFile(info);return NULL;}
+    CGImageSourceRef src=CGImageSourceCreateWithDataProvider(provider,
+        (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageSourceShouldCache:@NO});
+    CGDataProviderRelease(provider);return src;
+}
+static NSData *ZFLSmallJPEG(CGImageRef image){
+    if(!image||CGImageGetWidth(image)>160||CGImageGetHeight(image)>160)return nil;
+    for(NSNumber *quality in @[@0.65,@0.4,@0.2]){
+        NSMutableData *encoded=[NSMutableData data];
+        CGImageDestinationRef dest=CGImageDestinationCreateWithData((__bridge CFMutableDataRef)encoded,CFSTR("public.jpeg"),1,NULL);
+        if(!dest)break;
+        CGImageDestinationAddImage(dest,image,(__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality:quality});
+        BOOL ok=CGImageDestinationFinalize(dest);CFRelease(dest);
+        if(ok&&encoded.length>=5&&encoded.length<=12*1024)return encoded;
+    }
+    return nil;
+}
+static NSDictionary *ZFLFilePhotoInfo(ZFLAttachmentFile *file){
+    CGImageSourceRef src=ZFLImageSourceForFile(file);
+    if(!src)return @{};
+    NSDictionary *props=CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src,0,NULL));
+    uint64_t w=[props[(__bridge NSString*)kCGImagePropertyPixelWidth] unsignedLongLongValue];
+    uint64_t h=[props[(__bridge NSString*)kCGImagePropertyPixelHeight] unsignedLongLongValue];
+    NSMutableDictionary *meta=[NSMutableDictionary dictionary];
+    if(w&&h&&w<=UINT32_MAX&&h<=UINT32_MAX){
+        meta[@"width"]=@(w);meta[@"height"]=@(h);
+        // Above decoder budget use only an existing embedded thumbnail.
+        // Never block original file transfer based on pixel count.
+        BOOL decode=w<=8192&&h<=8192&&w*h<=12000000;
+        NSDictionary *opts=@{(__bridge NSString*)kCGImageSourceShouldCache:@NO,
+            (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways:@(decode),
+            (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform:@YES,
+            (__bridge NSString*)kCGImageSourceThumbnailMaxPixelSize:@160};
+        if(CGImageSourceGetCount(src)==1){
+            CGImageRef image=CGImageSourceCreateThumbnailAtIndex(src,0,(__bridge CFDictionaryRef)opts);
+            NSData *jpg=ZFLSmallJPEG(image);if(image)CGImageRelease(image);
+            if(jpg)meta[@"thumb"]=[jpg base64EncodedStringWithOptions:0];
+        }
+    }
+    CFRelease(src);return meta;
+}
+static BOOL ZFLFilePresentationContract(NSData *jpeg){
+    ZFLAttachmentFile *file=[ZFLAttachmentFile scratch];
+    if(!file||![file append:jpeg]||file.length!=jpeg.length)return NO;
+    struct stat st;
+    if(fstat(file.fd,&st)!=0||st.st_nlink!=0||(st.st_mode&077)!=0)return NO;
+    NSDictionary *meta=ZFLFilePhotoInfo(file);
+    NSData *thumb=[[NSData alloc]initWithBase64EncodedString:meta[@"thumb"]?:@"" options:0];
+    return [meta[@"width"] isEqual:@4]&&[meta[@"height"] isEqual:@4]&&DecodePreview(thumb)!=nil;
+}
 static BOOL PresentationContract(void) {
     if(!DeliveryContract()||!RoutingContract())return NO;
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(4,4),YES,1);
@@ -605,6 +734,7 @@ static BOOL PresentationContract(void) {
     NSData *jpg=UIImageJPEGRepresentation(image,0.7);
     NSDictionary *photo=ZFLPhotoPreview(jpg);
     if(![photo[@"width"] isEqual:@4]||![photo[@"height"] isEqual:@4]||!DecodePreview(photo[@"jpeg"])||ZFLPhotoPreview([NSData data]))return NO;
+    if(!ZFLFilePresentationContract(jpg))return NO;
     UIImage *decoded=DecodePreview(jpg);
     uint8_t wave[]={0,20,80,40};
     NSData *actual=[NSData dataWithBytes:wave length:sizeof(wave)];
@@ -1710,24 +1840,6 @@ static BOOL ZFLValidSenderName(id name){
 }
 // Import only a provider-selected file. Never read arbitrary paths from
 // a remote message. The import copy belongs to the provider/iOS lifecycle.
-static NSData *ZFLReadAttachment(NSURL *url){
-    if(!url.isFileURL)return nil;
-    const NSUInteger limit=4*1024*1024;
-    int fd=open(url.path.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
-    if(fd<0)return nil;
-    struct stat st;
-    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_size<=0||st.st_size>(off_t)limit){close(fd);return nil;}
-    NSMutableData *data=[NSMutableData dataWithLength:(NSUInteger)st.st_size];
-    size_t off=0;
-    while(off<data.length){
-        ssize_t n=read(fd,(uint8_t*)data.mutableBytes+off,data.length-off);
-        if(n<0&&errno==EINTR)continue;
-        if(n<=0){close(fd);return nil;}
-        off+=(size_t)n;
-    }
-    uint8_t extra;ssize_t n=read(fd,&extra,1);close(fd);
-    return n==0?data:nil;
-}
 - (BOOL)canAttachTo:(NSString*)dialog {
     return [self canSendTo:dialog]&&!_pending&&!_attachmentPicking&&!_mediaToken&&!_mediaPreview&&!_mediaConverting;
 }
@@ -1757,12 +1869,12 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
     if(![self canAttachTo:dialog]||!presenter.view.window||presenter.presentedViewController)return;
     _attachmentPicking=YES;_attachmentDialog=[dialog copy];_attachmentPresenter=presenter;_attachmentSession=_archiveGeneration;
     NSUInteger generation=++_attachmentGeneration;
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Attach" message:@"Choose an existing JPEG photo or PDF. Original photos may include location metadata." preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Attach" message:@"Choose a local file or original photo. Original photos may include location metadata." preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
         ZFLAfterPicker(presenter,12,^(BOOL ready){
             if(![self attachmentCurrent:generation])return;
             if(!ready){[self finishAttachmentSelection];return;}
-            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initWithDocumentTypes:@[@"public.jpeg",@"com.adobe.pdf"] inMode:UIDocumentPickerModeImport];
+            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initWithDocumentTypes:@[@"public.data",@"public.content",@"public.image",@"public.movie",@"public.audio"] inMode:UIDocumentPickerModeImport];
             picker.delegate=self;self->_attachmentPicker=picker;
             [presenter presentViewController:picker animated:YES completion:nil];
         });
@@ -1810,50 +1922,47 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
         }
         PHAsset *asset=[[PHAsset fetchAssetsWithALAssetURLs:@[url] options:nil] firstObject];
         PHAssetResource *resource=nil;
-        if(asset.pixelWidth&&asset.pixelHeight&&asset.pixelWidth<=8192&&asset.pixelHeight<=8192&&
-            (uint64_t)asset.pixelWidth*asset.pixelHeight<=12000000){
+        if(asset){
             for(PHAssetResource *candidate in [PHAssetResource assetResourcesForAsset:asset]){
-                if(candidate.type==PHAssetResourceTypePhoto&&[candidate.uniformTypeIdentifier isEqual:@"public.jpeg"]){resource=candidate;break;}
+                if(candidate.type==PHAssetResourceTypePhoto){resource=candidate;break;}
             }
         }
         if(!resource){
             UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
-            [self attachmentAlert:p text:@"Only original JPEG photos up to 12 megapixels are supported."];return;
+            [self attachmentAlert:p text:@"Original local photo is unavailable."];return;
         }
         PHAssetResourceRequestOptions *opts=[[PHAssetResourceRequestOptions alloc]init];opts.networkAccessAllowed=NO;
-        NSMutableData *buffer=[NSMutableData data];__block BOOL oversized=NO;
+        ZFLAttachmentFile *file=[ZFLAttachmentFile scratch];
+        if(!file){UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];[self attachmentAlert:p text:@"Unable to create private attachment spool."];return;}
+        NSString *filename=resource.originalFilename?:@"photo.bin";
+        __block BOOL failed=NO;
         PHAssetResourceManager *manager=[PHAssetResourceManager defaultManager];
         self->_photoRequestActive=YES;
         self->_photoRequest=[manager requestDataForAssetResource:resource options:opts dataReceivedHandler:^(NSData *chunk){
             BOOL cancel=NO;
-            @synchronized(buffer){
-                if(!oversized){
-                    if(chunk.length>4*1024*1024-buffer.length){oversized=YES;cancel=YES;[buffer setLength:0];}
-                    else [buffer appendData:chunk];
+            @synchronized(file){
+                uint64_t current=file.length;
+                if(!failed){
+                    if(chunk.length>UINT32_MAX-current||!ZFLSpoolRoom(file,current+chunk.length,chunk.length)||![file append:chunk]){
+                        failed=YES;cancel=YES;
+                    }
                 }
             }
             if(cancel)dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_attachmentGeneration==generation&&self->_photoRequestActive){
-                    UIViewController *p=self->_attachmentPresenter;
-                    [self finishAttachmentSelection];
-                    [self attachmentAlert:p text:@"Photo exceeds 4 MiB. Choose a smaller JPEG."];
+                    UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
+                    [self attachmentAlert:p text:@"Not enough free storage for original and encrypted upload."];
                 }
             });
         } completionHandler:^(NSError *error){
-            NSData *data=nil;
-            @synchronized(buffer){if(!error&&!oversized)data=buffer;else [buffer setLength:0];}
+            BOOL valid;
+            @synchronized(file){valid=!error&&!failed&&file.length>0;}
             dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_attachmentGeneration!=generation)return;
                 self->_photoRequestActive=NO;
-                if([self attachmentCurrent:generation])[self prepareAttachment:data filename:@"photo.jpg" generation:generation];
+                if([self attachmentCurrent:generation])[self prepareAttachmentFile:valid?file:nil filename:filename url:nil generation:generation];
             });
         }];
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-            if(self->_attachmentGeneration==generation&&self->_photoRequestActive){
-                UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
-                [self attachmentAlert:p text:@"Local photo read timed out."];
-            }
-        });
     }];
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
@@ -1865,49 +1974,88 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
     NSUInteger generation=_attachmentGeneration;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
         @autoreleasepool {
-            NSData *data=ZFLReadAttachment(url);NSString *filename=[url.lastPathComponent copy];
-            dispatch_async(dispatch_get_main_queue(),^{if([self attachmentCurrent:generation])[self prepareAttachment:data filename:filename generation:generation];});
+            ZFLAttachmentFile *file=[ZFLAttachmentFile openURL:url];NSString *filename=[url.lastPathComponent copy];
+            dispatch_async(dispatch_get_main_queue(),^{if([self attachmentCurrent:generation])[self prepareAttachmentFile:file filename:filename url:url generation:generation];});
         }
     });
 }
-- (void)prepareAttachment:(NSData*)data filename:(NSString*)filename generation:(NSUInteger)generation {
+// AVFoundation is queried only for a provider-selected local URL, off main.
+// Do not fabricate duration or a poster if the legacy decoder cannot read it.
+static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
+    if(!url.isFileURL)return @{};
+    AVURLAsset *asset=[AVURLAsset URLAssetWithURL:url options:@{AVURLAssetPreferPreciseDurationAndTimingKey:@NO}];
+    NSMutableDictionary *meta=[NSMutableDictionary dictionary];
+    double seconds=CMTimeGetSeconds(asset.duration);
+    if(isfinite(seconds)&&seconds>0&&seconds<=UINT32_MAX)meta[@"seconds"]=@((uint32_t)ceil(seconds));
+    if(video){
+        AVAssetTrack *track=[[asset tracksWithMediaType:AVMediaTypeVideo] firstObject];
+        if(track){
+            CGSize size=track.naturalSize;
+            if(size.width>0&&size.height>0&&size.width<=UINT32_MAX&&size.height<=UINT32_MAX){
+                meta[@"width"]=@((uint32_t)size.width);meta[@"height"]=@((uint32_t)size.height);
+            }
+            if(size.width>0&&size.height>0&&size.width*size.height<=12000000){
+                AVAssetImageGenerator *generator=[[AVAssetImageGenerator alloc]initWithAsset:asset];
+                generator.appliesPreferredTrackTransform=YES;generator.maximumSize=CGSizeMake(160,160);
+                CGImageRef frame=[generator copyCGImageAtTime:kCMTimeZero actualTime:NULL error:NULL];
+                NSData *thumb=ZFLSmallJPEG(frame);if(frame)CGImageRelease(frame);
+                if(thumb)meta[@"thumb"]=[thumb base64EncodedStringWithOptions:0];
+            }
+        }
+    }
+    return meta;
+}
+- (void)submitAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename meta:(NSDictionary*)meta mode:(uint32_t)mode generation:(NSUInteger)generation {
+    if(![self attachmentCurrent:generation]){[self finishAttachmentSelection];return;}
+    ZFLAttachmentFile *spool=[ZFLAttachmentFile scratch];
+    if(!ZFLSpoolRoom(spool,file.length,0)){
+        UIViewController *p=_attachmentPresenter;[self finishAttachmentSelection];
+        [self attachmentAlert:p text:@"Insufficient storage for encrypted upload."];return;
+    }
+    NSData *route=[_attachmentDialog dataUsingEncoding:NSUTF8StringEncoding],*name=[filename dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *metadata=[NSJSONSerialization dataWithJSONObject:meta?:@{} options:0 error:NULL];
+    int32_t rc=zfl_live_send_file(_engine,route.bytes,(uint32_t)route.length,mode,name.bytes,(uint32_t)name.length,
+        file.fd,spool.fd,metadata.bytes,(uint32_t)metadata.length);
+    if(rc==0){
+        _pendingDialog=[_attachmentDialog copy];
+        __weak ZFLLiveBackend *weakBackend=self;
+        _pending=[^(NGMessage *m){if(!m)[weakBackend setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
+        [self setStatus:@"Uploading attachment…"];
+    }else [self setStatus:@"Attachment not queued — format or storage unsupported"];
+    [self finishAttachmentSelection];
+}
+- (void)prepareAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename url:(NSURL*)url generation:(NSUInteger)generation {
     if(![self attachmentCurrent:generation])return;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
         @autoreleasepool {
-            NSDictionary *preview=ZFLPhotoPreview(data);
-            uint32_t kind=preview?1:0;
-            if(data.length>=5&&memcmp(data.bytes,"%PDF-",5)==0)kind=2;
+            NSString *ext=filename.pathExtension.lowercaseString;
+            NSDictionary *meta=@{};
+            if(file&&[@[@"jpg",@"jpeg",@"png",@"bmp",@"tif",@"tiff",@"heic",@"heif",@"webp",@"gif"] containsObject:ext])meta=ZFLFilePhotoInfo(file);
+            else if(file&&[@[@"mp4",@"m4v",@"m4a",@"mp3",@"aac",@"amr"] containsObject:ext])
+                meta=ZFLFileAVInfo(url,[@[@"mp4",@"m4v"] containsObject:ext]);
             dispatch_async(dispatch_get_main_queue(),^{
                 if(![self attachmentCurrent:generation])return;
                 UIViewController *presenter=self->_attachmentPresenter;
                 ZFLAfterPicker(presenter,12,^(BOOL ready){
                     if(![self attachmentCurrent:generation])return;
                     NSData *name=[filename dataUsingEncoding:NSUTF8StringEncoding];
-                    if(!ready||!kind||!name.length||name.length>128){
+                    if(!ready||!file.length||!name.length||name.length>128){
                         [self finishAttachmentSelection];
-                        if(ready)[self attachmentAlert:presenter text:@"Choose a local JPEG (up to 12 MP) or PDF no larger than 4 MiB."];
+                        if(ready)[self attachmentAlert:presenter text:@"Choose a readable local file with a valid name."];
                         return;
                     }
                     NSString *dialog=[self->_attachmentDialog copy];
                     NSString *title=[self dialogFor:dialog].title?:dialog;
                     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Send attachment?"
-                        message:[NSString stringWithFormat:@"%@ (%lu KB)\nTo: %@",filename,(unsigned long)((data.length+1023)/1024),title]
+                        message:[NSString stringWithFormat:@"%@ (%llu KiB)\nTo: %@\nUnsupported inline formats are sent as original documents.",filename,(unsigned long long)((file.length+1023)/1024),title]
                         preferredStyle:UIAlertControllerStyleAlert];
+                    void(^submit)(uint32_t)=^(uint32_t mode){[self submitAttachmentFile:file filename:filename meta:meta mode:mode generation:generation];};
                     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
-                    [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
-                        if(![self attachmentCurrent:generation]){[self finishAttachmentSelection];return;}
-                        NSData *route=[dialog dataUsingEncoding:NSUTF8StringEncoding],*thumb=preview[@"jpeg"];
-                        int32_t rc=kind==1?zfl_live_send_photo(self->_engine,route.bytes,(uint32_t)route.length,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length,
-                            [preview[@"width"] unsignedIntValue],[preview[@"height"] unsignedIntValue],thumb.bytes,(uint32_t)thumb.length):
-                            zfl_live_send_media(self->_engine,route.bytes,(uint32_t)route.length,kind,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length);
-                        if(rc==0){
-                            self->_pendingDialog=[dialog copy];
-                            __weak ZFLLiveBackend *weakBackend=self;
-                            self->_pending=[^(NGMessage *m){if(!m)[weakBackend setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
-                            [self setStatus:@"Uploading attachment…"];
-                        }else [self setStatus:@"Attachment not queued"];
-                        [self finishAttachmentSelection];
-                    }]];
+                    [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(0);}]];
+                    [a addAction:[UIAlertAction actionWithTitle:@"Send original as document" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(1);}]];
+                    if([ext isEqual:@"webp"])[a addAction:[UIAlertAction actionWithTitle:@"Send as sticker" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(2);}]];
+                    if([@[@"ogg",@"opus"] containsObject:ext])[a addAction:[UIAlertAction actionWithTitle:@"Send as voice clip" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(3);}]];
+                    if([@[@"mp4",@"m4v"] containsObject:ext])[a addAction:[UIAlertAction actionWithTitle:@"Send as looping GIF" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(4);}]];
                     [presenter presentViewController:a animated:YES completion:nil];
                 });
             });
