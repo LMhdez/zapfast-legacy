@@ -215,3 +215,171 @@ mod tests {
         assert_eq!(fs::read(&other).unwrap(),before);
     }
 }
+
+
+// Host-only P6.9C1 qualification. An independently supplied latest anchor
+// authenticates the exact closed database snapshot. This is intentionally
+// NOT integrated in the ARMv7 binary or the live client.
+#[cfg(test)]
+mod checkpoint {
+    use super::*;
+    use std::{fs,io::Read,os::unix::fs::MetadataExt};
+    use whatsapp_rust_sqlite_storage::zfl_archive_db::audit_identity_lab;
+    const MAX:u64=1048576;
+    #[derive(Debug,PartialEq,Eq)]
+    enum Error {MissingAnchor,Snapshot,Authentication,Structure}
+    #[derive(Clone)]
+    struct Anchor {generation:u64,tag:[u8;32]}
+    // Private quiescent synthetic lab only; no concurrent writer is permitted.
+    // Inode and metadata checks are not a hostile-root/TOCTOU defense.
+    fn snapshot(path:&Path)->Result<Vec<u8>,Error>{
+        fn stamp(m:&fs::Metadata)->(u64,u64,u64,u32,u32,u64,i64,i64,i64,i64){
+            (m.dev(),m.ino(),m.len(),m.uid(),m.mode(),m.nlink(),m.mtime(),m.mtime_nsec(),m.ctime(),m.ctime_nsec())
+        }
+        let parent=path.parent().ok_or(Error::Snapshot)?;
+        if !path.is_absolute()||parent.file_name().and_then(|n|n.to_str())!=Some("ZFLArchiveIdentityLabV1")||
+            path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(Error::Snapshot);}
+        let dir=fs::symlink_metadata(parent).map_err(|_|Error::Snapshot)?;
+        let before=fs::symlink_metadata(path).map_err(|_|Error::Snapshot)?;
+        if !dir.is_dir()||dir.mode()&0o7777!=0o700||!before.is_file()||before.mode()&0o7777!=0o600||
+            before.nlink()!=1||before.uid()!=dir.uid()||before.len()==0||before.len()>MAX{return Err(Error::Snapshot);}
+        let names=fs::read_dir(parent).map_err(|_|Error::Snapshot)?
+            .map(|r|r.map(|e|e.file_name())).collect::<Result<Vec<_>,_>>().map_err(|_|Error::Snapshot)?;
+        if names.len()!=1||names[0]!="archive.sqlite"{return Err(Error::Snapshot);}
+        let mut file=fs::File::open(path).map_err(|_|Error::Snapshot)?;
+        if stamp(&file.metadata().map_err(|_|Error::Snapshot)?)!=stamp(&before){return Err(Error::Snapshot);}
+        let mut bytes=Vec::new();
+        (&mut file).take(MAX+1).read_to_end(&mut bytes).map_err(|_|Error::Snapshot)?;
+        if bytes.len() as u64!=before.len()||stamp(&file.metadata().map_err(|_|Error::Snapshot)?)!=stamp(&before)||
+            stamp(&fs::symlink_metadata(path).map_err(|_|Error::Snapshot)?)!=stamp(&before){return Err(Error::Snapshot);}
+        Ok(bytes)
+    }
+    fn tag(master:&[u8;32],id:&[u8;32],account:&[u8],generation:u64,bytes:&[u8])->Result<[u8;32],Error>{
+        if generation==0||account.is_empty()||account.len()>256||bytes.is_empty()||bytes.len() as u64>MAX{return Err(Error::Authentication);}
+        let mut key=Zeroizing::new([0u8;32]);
+        wacore::crypto::hkdf_sha256_into(master,Some(id),
+            b"zapfast-legacy/archive/v2/checkpoint-auth",&mut *key).map_err(|_|Error::Authentication)?;
+        RustCryptoProvider.hmac_sha256(&*key,&[
+            b"zfl/archive/checkpoint/v1\0",id,&(account.len() as u16).to_be_bytes(),account,
+            &generation.to_be_bytes(),&(bytes.len() as u64).to_be_bytes(),bytes
+        ]).map_err(|_|Error::Authentication)
+    }
+    // Anchor is supplied by a trusted writer, independently of the DB.
+    // Never derive or advance it during verification or recovery.
+    fn verify(path:&Path,master:&[u8;32],id:&[u8;32],account:&[u8],latest:Option<&Anchor>)->Result<(i64,i64),Error>{
+        let anchor=latest.ok_or(Error::MissingAnchor)?;
+        let bytes=snapshot(path)?;
+        let expected=tag(master,id,account,anchor.generation,&bytes)?;
+        if !bool::from(expected.ct_eq(&anchor.tag)){return Err(Error::Authentication);}
+        authenticate_identity_lab(path,id,Some(master),Some(account)).map_err(|_|Error::Authentication)?;
+        let counts=audit_identity_lab(path).map_err(|_|Error::Structure)?;
+        if snapshot(path)?!=bytes{return Err(Error::Snapshot);}
+        Ok(counts)
+    }
+
+    #[cfg(test)]
+    mod cases {
+        use super::*;
+        use diesel::{Connection,connection::SimpleConnection,sqlite::SqliteConnection};
+        use std::{path::PathBuf,os::unix::fs::DirBuilderExt,sync::atomic::{AtomicUsize,Ordering}};
+        const MASTER:[u8;32]=[0x41;32];
+        const ID:[u8;32]=[0x42;32];
+        const ACCOUNT:&[u8]=b"synthetic-owner-1";
+        static NEXT:AtomicUsize=AtomicUsize::new(0);
+        struct Lab {root:PathBuf,path:PathBuf}
+        impl Lab{
+            fn new()->Self{
+                let root=std::env::temp_dir().join(format!("zfl-checkpoint-{}-{}",std::process::id(),NEXT.fetch_add(1,Ordering::Relaxed)));
+                fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+                let parent=root.join("ZFLArchiveIdentityLabV1");
+                fs::DirBuilder::new().mode(0o700).create(&parent).unwrap();
+                let path=parent.join("archive.sqlite");
+                create_identity_lab(&path,&ID,&identity_tag(&MASTER,&ID,ACCOUNT).unwrap()).unwrap();
+                Self{root,path}
+            }
+            fn sql(&self,sql:&str){
+                let mut db=SqliteConnection::establish(self.path.to_str().unwrap()).unwrap();
+                db.batch_execute(sql).unwrap();
+            }
+            // Only synthetic trusted test writer. Never used by verify().
+            fn anchor(&self,generation:u64)->Anchor{
+                Anchor{generation,tag:tag(&MASTER,&ID,ACCOUNT,generation,&snapshot(&self.path).unwrap()).unwrap()}
+            }
+            fn verify(&self,a:Option<&Anchor>)->Result<(i64,i64),Error>{
+                verify(&self.path,&MASTER,&ID,ACCOUNT,a)
+            }
+        }
+        impl Drop for Lab{fn drop(&mut self){let _=fs::remove_dir_all(&self.root);}}
+        const RESERVE:&str="INSERT INTO zfl_nonce_v1(nonce) VALUES(X'010101010101010101010101');";
+        // Envelope-shaped synthetic bytes, not real AEAD ciphertext.
+        // This gate checks structural/anchored byte integrity, not row decryption.
+        const INSERT:&str="INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) VALUES(zeroblob(32),zeroblob(32),100,X'0101010101010101010101010100000000000000000000000000000000');";
+        #[test]
+        fn current_anchor_and_burned_reservation(){
+            let l=Lab::new();
+            l.sql(RESERVE);
+            let a=l.anchor(1);
+            let before=fs::read(&l.path).unwrap();
+            assert_eq!(l.verify(Some(&a)),Ok((0,1)));
+            assert_eq!(l.verify(None),Err(Error::MissingAnchor));
+            assert_eq!(verify(&l.path,&[9;32],&ID,ACCOUNT,Some(&a)),Err(Error::Authentication));
+            assert_eq!(verify(&l.path,&MASTER,&ID,b"other",Some(&a)),Err(Error::Authentication));
+            assert_eq!(l.verify(Some(&Anchor{generation:2,tag:a.tag})),Err(Error::Authentication));
+            assert_eq!(fs::read(&l.path).unwrap(),before);
+        }
+        #[test]
+        fn stale_snapshot_with_valid_identity_is_rejected(){
+            let l=Lab::new();
+            let old=fs::read(&l.path).unwrap();
+            let a1=l.anchor(1);
+            l.sql(RESERVE);
+            let latest=l.anchor(2);
+            assert_eq!(l.verify(Some(&latest)),Ok((0,1)));
+            fs::write(&l.path,&old).unwrap();
+            assert_eq!(authenticate_identity_lab(&l.path,&ID,Some(&MASTER),Some(ACCOUNT)),Ok(()));
+            assert_eq!(l.verify(Some(&latest)),Err(Error::Authentication));
+            // Deliberately document the trust boundary: rollback BOTH
+            // the trusted anchor and DB cannot be detected by this design.
+            assert_eq!(l.verify(Some(&a1)),Ok((0,0)));
+            assert_eq!(fs::read(&l.path).unwrap(),old);
+        }
+        #[test]
+        fn valid_reservation_and_duplicate_use_rejected(){
+            let l=Lab::new();l.sql(RESERVE);l.sql(INSERT);
+            assert_eq!(l.verify(Some(&l.anchor(1))),Ok((1,1)));
+            l.sql("INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT route_token,randomblob(32),timestamp,sealed FROM zfl_archive_v1;");
+            let before=fs::read(&l.path).unwrap();
+            assert_eq!(l.verify(Some(&l.anchor(2))),Err(Error::Structure));
+            assert_eq!(fs::read(&l.path).unwrap(),before);
+        }
+        #[test]
+        fn absent_reservation_and_modified_schema_rejected(){
+            let l=Lab::new();l.sql(INSERT);
+            assert_eq!(l.verify(Some(&l.anchor(1))),Err(Error::Structure));
+            let l=Lab::new();l.sql("DROP TRIGGER zfl_nonce_no_delete_v1;");
+            let before=fs::read(&l.path).unwrap();
+            assert_eq!(l.verify(Some(&l.anchor(1))),Err(Error::Structure));
+            assert_eq!(fs::read(&l.path).unwrap(),before);
+        }
+        #[test]
+        fn sequence_gap_and_sidecar_preserved(){
+            let l=Lab::new();
+            l.sql("INSERT INTO zfl_nonce_v1(slot,nonce) VALUES(2,zeroblob(12));");
+            assert_eq!(l.verify(Some(&l.anchor(1))),Err(Error::Structure));
+            let l=Lab::new();let a=l.anchor(1);
+            let journal=l.path.with_file_name("archive.sqlite-journal");
+            fs::write(&journal,b"synthetic interrupted transaction").unwrap();
+            let before=fs::read(&l.path).unwrap();
+            assert_eq!(l.verify(Some(&a)),Err(Error::Snapshot));
+            assert_eq!(fs::read(&journal).unwrap(),b"synthetic interrupted transaction");
+            assert_eq!(fs::read(&l.path).unwrap(),before);
+        }
+        #[test]
+        fn corrupt_bytes_not_parsed_without_matching_anchor(){
+            let l=Lab::new();let a=l.anchor(1);
+            let mut raw=fs::read(&l.path).unwrap();raw[0]^=1;fs::write(&l.path,&raw).unwrap();
+            assert_eq!(l.verify(Some(&a)),Err(Error::Authentication));
+            assert_eq!(fs::read(&l.path).unwrap(),raw);
+        }
+    }
+}
