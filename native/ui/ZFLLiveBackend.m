@@ -36,6 +36,7 @@ extern int32_t zfl_personal_archive_page(zfl_personal_archive*,const uint8_t*,ui
 extern int32_t zfl_personal_archive_close(zfl_personal_archive**);
 static zfl_personal_archive *ZFLPersonalOpen(NSString *account);
 static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
+static NSDictionary *ZFLPersonalPage(zfl_personal_archive *archive,NSString *dialog,int64_t watermark,int64_t stamp,int64_t seq);
 
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
@@ -425,6 +426,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
 + (instancetype)shared;
 - (void)start:(NSString *)phone direct:(BOOL)direct;
 - (void)stop;
+- (void)openHistory:(NSString*)dialog;
+- (void)closeHistory:(NSString*)dialog;
+- (void)olderHistory:(NSString*)dialog;
+- (BOOL)canLoadHistory:(NSString*)dialog;
+- (NSString*)historyStatus:(NSString*)dialog;
 @end
 
 @implementation ZFLLiveBackend {
@@ -452,6 +458,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSUInteger _archiveGeneration;
     NSUInteger _archivePending;
     BOOL _archiveAccepting;
+    NSString *_historyDialog;
+    NSMutableArray<ZFLLiveMessage*> *_olderRows;
+    NSDictionary *_historyCursor;
+    NSUInteger _historyGeneration;
+    BOOL _historyLoading;
+    BOOL _historyFailed;
 }
 + (instancetype)shared {
     static ZFLLiveBackend *b;
@@ -540,8 +552,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
                 }
                 // Restore only the bounded initial window. Archived rows
                 // pass through the same message/media presentation path.
-                for(NSDictionary *event in [recent reverseObjectEnumerator])
-                    [self record:event submitted:NO];
+                for(NSDictionary *event in [recent reverseObjectEnumerator]){
+                    ZFLLiveMessage *old=[self find:EventKey(event)];
+                    ZFLLiveMessage *m=[self record:event submitted:NO];
+                    if(!old&&m.isOutgoing)m.delivery=@"Saved message · status unknown";
+                }
                 [self changed];
             });
         }
@@ -582,6 +597,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
     _archiveGeneration++;_archivePending=0;[self closePersonalArchive];
+    _historyGeneration++;_historyCursor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
     [_messages removeAllObjects];[_historyNames removeAllObjects];[self changed];
@@ -673,6 +689,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(_pending)[self rememberStatus:status key:MessageKey(@"local",identifier)];
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
+    return [self record:event submitted:submitted into:_messages];
+}
+- (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted into:(NSMutableArray<ZFLLiveMessage*>*)target {
     NSArray *key=EventKey(event);
     if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]])return nil;
     BOOL outgoing=[event[@"outgoing"] boolValue];
@@ -701,7 +720,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
         thumb=DecodeBounded(media[@"thumb"],12*1024);wave=DecodeBounded(media[@"waveform"],256);
         text=description;
     }
-    ZFLLiveMessage *m=[self find:key];
+    ZFLLiveMessage *m=nil;
+    for(ZFLLiveMessage *candidate in target)if([candidate.routeKey isEqual:key]){m=candidate;break;}
     if(m&&m.isOutgoing!=outgoing)return nil;
     if(!m){
         NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
@@ -709,11 +729,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
         m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
         m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
-        m.delivery=submitted?@"Submitted — awaiting server":(outgoing?@"Synced from phone":nil);
-        [_messages addObject:m];
-        [_messages sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){return [a.date compare:b.date];}];
-        if(_messages.count>Limit)[_messages removeObjectAtIndex:0];
+        m.delivery=submitted?@"Submitted — awaiting server":(outgoing?(target==_messages?@"Synced from phone":@"Saved message · status unknown"):nil);
+        [target addObject:m];
+        [target sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){NSComparisonResult order=[a.date compare:b.date];return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;}];
+        if(target==_messages&&target.count>Limit)[target removeObjectAtIndex:0];
     }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
+    if(target!=_messages)return m;
     NSString *early=[self takeStatus:key];
     if(m.isOutgoing&&early)m.delivery=MergeDelivery(m.delivery,early);
     if(submitted&&m.isOutgoing){
@@ -795,7 +816,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
         ZFLLiveMessage *m=[self record:event submitted:YES];
-        if(m)[self count:@"submitted"];
+        if(m){[self archiveMessage:event];[self count:@"submitted"];}
         NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];
         if(completion)completion(m);
         [self changed];
@@ -955,9 +976,69 @@ NSString *ZFLDisplayText(NGMessage *message) {
     completion([self dialogFor:identifier]);
 }
 - (void)fetchMessagesForDialogIdentifier:(NSString*)identifier completion:(NGMessagesCompletion)completion {
-    NSMutableArray *rows=[NSMutableArray array];
-    for(ZFLLiveMessage *m in _messages)if([m.routeKey[0] isEqual:identifier])[rows addObject:m];
-    completion([rows copy]);
+    NSMutableDictionary *byKey=[NSMutableDictionary dictionary];
+    if([_historyDialog isEqual:identifier]){
+        for(ZFLLiveMessage *m in _olderRows)if(m.routeKey)byKey[m.routeKey]=m;
+    }
+    for(ZFLLiveMessage *m in _messages)if([m.routeKey[0] isEqual:identifier])byKey[m.routeKey]=m;
+    NSArray *rows=[[byKey allValues] sortedArrayUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){
+        NSComparisonResult order=[a.date compare:b.date];
+        return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;
+    }];
+    completion(rows);
+}
+- (void)openHistory:(NSString*)dialog {
+    if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
+    if(![_historyDialog isEqual:dialog]){
+        _historyGeneration++;_historyDialog=[dialog copy];_olderRows=[NSMutableArray array];
+        _historyCursor=nil;_historyLoading=NO;_historyFailed=NO;
+    }
+    if(!_historyCursor&&!_historyFailed&&[self canLoadHistory:dialog])[self olderHistory:dialog];
+}
+- (void)closeHistory:(NSString*)dialog {
+    if(![_historyDialog isEqual:dialog])return;
+    _historyGeneration++;_historyDialog=nil;_olderRows=nil;_historyCursor=nil;
+    _historyLoading=NO;_historyFailed=NO;
+}
+- (BOOL)canLoadHistory:(NSString*)dialog {
+    return _archiveAccepting&&[_historyDialog isEqual:dialog]&&!_historyLoading&&
+        (!_historyCursor||[_historyCursor[@"more"] boolValue])&&_olderRows.count+8<=Limit;
+}
+- (NSString*)historyStatus:(NSString*)dialog {
+    if(![_historyDialog isEqual:dialog])return @"";
+    if(_historyLoading)return @"Loading older messages…";
+    if(_historyFailed)return @"Load failed — tap Older";
+    if(_historyCursor&&![_historyCursor[@"more"] boolValue])return @"Start of saved history";
+    if(_olderRows.count+8>Limit)return @"History window limit reached";
+    if(!_archiveAccepting)return @"Connect to load saved history";
+    return @"Scroll up for older saved messages";
+}
+- (void)olderHistory:(NSString*)dialog {
+    if(![self canLoadHistory:dialog])return;
+    _historyLoading=YES;_historyFailed=NO;
+    NSUInteger generation=_historyGeneration,session=_archiveGeneration;
+    NSDictionary *cursor=_historyCursor;
+    NSString *route=[dialog copy];
+    dispatch_async(_archiveQueue,^{
+        @autoreleasepool {
+            NSDictionary *page=self->_archive?ZFLPersonalPage(self->_archive,route,
+                cursor?[cursor[@"watermark"] longLongValue]:-1,
+                cursor?[cursor[@"before_timestamp"] longLongValue]:4102444801LL,
+                cursor?[cursor[@"before_seq"] longLongValue]:INT64_MAX):nil;
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_historyGeneration!=generation||self->_archiveGeneration!=session)return;
+                self->_historyLoading=NO;
+                if(!page){self->_historyFailed=YES;[self changed];return;}
+                for(NSDictionary *event in page[@"rows"]){
+                    if([event[@"dialog"] isEqual:route])[self record:event submitted:NO into:self->_olderRows];
+                }
+                // Cursor carries only scalar metadata, not message payloads.
+                self->_historyCursor=@{@"watermark":page[@"watermark"],@"before_timestamp":page[@"before_timestamp"],
+                    @"before_seq":page[@"before_seq"],@"more":page[@"more"]};
+                [self changed];
+            });
+        }
+    });
 }
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
     if(!_connected||!_engine||_stopping||_pending||![identifier isEqual:DialogID]){completion(nil);return;}
@@ -1126,26 +1207,29 @@ static zfl_personal_archive *ZFLPersonalOpen(NSString *account){
 }
 // Initial UI window, up to 32 rows, newest first. Further per-dialog
 // keyset pages already have a native ABI; scroll integration follows.
-static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog){
+static NSDictionary *ZFLPersonalPage(zfl_personal_archive *archive,NSString *dialog,int64_t watermark,int64_t stamp,int64_t seq){
     NSData *d=[dialog dataUsingEncoding:NSUTF8StringEncoding];
     NSMutableData *buffer=[NSMutableData dataWithLength:8*32768+2048];
+    uint32_t n=0;
+    int32_t rc=zfl_personal_archive_page(archive,d.bytes,(uint32_t)d.length,watermark,stamp,seq,
+        buffer.mutableBytes,(uint32_t)buffer.length,&n);
+    if(rc!=0||n==0||n>buffer.length)return nil;
+    id page=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer.bytes length:n] options:0 error:nil];
+    if(![page isKindOfClass:[NSDictionary class]]||![page[@"rows"] isKindOfClass:[NSArray class]]||
+        [page[@"rows"] count]>8||![page[@"watermark"] isKindOfClass:[NSNumber class]]||
+        ![page[@"before_timestamp"] isKindOfClass:[NSNumber class]]||
+        ![page[@"before_seq"] isKindOfClass:[NSNumber class]]||![page[@"more"] isKindOfClass:[NSNumber class]])return nil;
+    for(id row in page[@"rows"])if(![row isKindOfClass:[NSDictionary class]])return nil;
+    return page;
+}
+static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog){
     NSMutableArray *rows=[NSMutableArray array];
     int64_t watermark=-1,stamp=4102444801LL,seq=INT64_MAX;
     for(NSUInteger i=0;i<4;i++){
         @autoreleasepool{
-            uint32_t n=0;
-            int32_t rc=zfl_personal_archive_page(archive,d.bytes,(uint32_t)d.length,watermark,stamp,seq,
-                buffer.mutableBytes,(uint32_t)buffer.length,&n);
-            if(rc!=0||n==0||n>buffer.length)return nil;
-            id page=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer.bytes length:n] options:0 error:nil];
-            if(![page isKindOfClass:[NSDictionary class]]||![page[@"rows"] isKindOfClass:[NSArray class]]||
-               [page[@"rows"] count]>8||![page[@"watermark"] isKindOfClass:[NSNumber class]]||
-               ![page[@"before_timestamp"] isKindOfClass:[NSNumber class]]||
-               ![page[@"before_seq"] isKindOfClass:[NSNumber class]]||![page[@"more"] isKindOfClass:[NSNumber class]])return nil;
-            for(id row in page[@"rows"]){
-                if(![row isKindOfClass:[NSDictionary class]])return nil;
-                [rows addObject:row];
-            }
+            NSDictionary *page=ZFLPersonalPage(archive,dialog,watermark,stamp,seq);
+            if(!page)return nil;
+            [rows addObjectsFromArray:page[@"rows"]];
             watermark=[page[@"watermark"] longLongValue];
             stamp=[page[@"before_timestamp"] longLongValue];seq=[page[@"before_seq"] longLongValue];
             if(![page[@"more"] boolValue])break;
@@ -1553,6 +1637,12 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 
 // Narrow hooks called by the existing donor controller. Other backends
 // retain exactly their existing behaviour.
+BOOL ZFLPersonalIsBackend(id backend){return [backend isKindOfClass:[ZFLLiveBackend class]];}
+void ZFLPersonalHistoryOpen(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend openHistory:dialog];}
+void ZFLPersonalHistoryClose(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend closeHistory:dialog];}
+BOOL ZFLPersonalHistoryCanLoad(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canLoadHistory:dialog];}
+NSString *ZFLPersonalHistoryStatus(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)?[backend historyStatus:dialog]:nil;}
+void ZFLPersonalHistoryLoad(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend olderHistory:dialog];}
 BOOL ZFLArchiveDemoIsBackend(id backend){return [backend isKindOfClass:[ZFLArchiveDemoBackend class]];}
 NSString *ZFLArchiveDemoStatus(id backend){
     if(!ZFLArchiveDemoIsBackend(backend))return nil;
