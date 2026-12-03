@@ -1,0 +1,82 @@
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <webp/demux.h>
+#include <opus/opusfile.h>
+
+// Input is an authenticated downloaded attachment in a private directory.
+// Output uses straight RGBA; caller frees with zfl_codec_free.
+void zfl_codec_free(void *p){free(p);}
+int zfl_webp_first_rgba(const uint8_t *bytes,size_t n,uint8_t **out,int *w,int *h){
+    if(!bytes||!out||!w||!h||!n||n>4u*1024u*1024u)return 0;
+    *out=NULL;*w=0;*h=0;
+    WebPBitstreamFeatures f;
+    if(WebPGetFeatures(bytes,n,&f)!=VP8_STATUS_OK||f.width<1||f.height<1||
+       f.width>2048||f.height>2048||(uint64_t)f.width*f.height>1024u*1024u)return 0;
+    WebPData data={bytes,n};
+    WebPAnimDecoderOptions options;
+    if(!WebPAnimDecoderOptionsInit(&options))return 0;
+    options.color_mode=MODE_RGBA;options.use_threads=0;
+    WebPAnimDecoder *decoder=WebPAnimDecoderNew(&data,&options);
+    if(!decoder)return 0;
+    WebPAnimInfo info;
+    uint8_t *frame=NULL;int stamp=0,ok=0;
+    if(WebPAnimDecoderGetInfo(decoder,&info)&&info.canvas_width==(uint32_t)f.width&&
+       info.canvas_height==(uint32_t)f.height&&WebPAnimDecoderGetNext(decoder,&frame,&stamp)&&frame){
+        size_t size=(size_t)f.width*f.height*4;
+        uint8_t *copy=malloc(size);
+        if(copy){memcpy(copy,frame,size);*out=copy;*w=f.width;*h=f.height;ok=1;}
+    }
+    WebPAnimDecoderDelete(decoder);
+    return ok;
+}
+static void le16(uint8_t *p,uint16_t v){p[0]=(uint8_t)v;p[1]=(uint8_t)(v>>8);}
+static void le32(uint8_t *p,uint32_t v){le16(p,(uint16_t)v);le16(p+2,(uint16_t)(v>>16));}
+static int wav_header(FILE *file,uint32_t bytes,unsigned channels){
+    uint8_t h[44]={0};
+    memcpy(h,"RIFF",4);le32(h+4,36+bytes);memcpy(h+8,"WAVEfmt ",8);
+    le32(h+16,16);le16(h+20,1);le16(h+22,channels);le32(h+24,48000);
+    le32(h+28,48000*channels*2);le16(h+32,channels*2);le16(h+34,16);
+    memcpy(h+36,"data",4);le32(h+40,bytes);
+    return fseek(file,0,SEEK_SET)==0&&fwrite(h,1,sizeof(h),file)==sizeof(h);
+}
+// Decode 10 minutes maximum, mono/stereo, 48 kHz PCM. No whole-file PCM buffer.
+// Reject chained streams and partial/corrupt output. Never overwrite a file.
+int zfl_opus_to_wav(const char *input,const char *output){
+    if(!input||!output)return 0;
+    struct stat s;
+    if(lstat(input,&s)||!S_ISREG(s.st_mode)||s.st_size<=0||s.st_size>32*1024*1024)return 0;
+    int err=0;OggOpusFile *of=op_open_file(input,&err);
+    if(!of)return 0;
+    const OpusHead *head=op_head(of,0);
+    int channels=head?head->channel_count:0;
+    ogg_int64_t total=op_pcm_total(of,-1);
+    if(op_link_count(of)!=1||(channels!=1&&channels!=2)||total<=0||total>48000LL*600){
+        op_free(of);return 0;
+    }
+    int fd=open(output,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+    if(fd<0){op_free(of);return 0;}
+    FILE *f=fdopen(fd,"wb");
+    if(!f){close(fd);unlink(output);op_free(of);return 0;}
+    opus_int16 pcm[4096];uint8_t encoded[sizeof(pcm)];
+    uint64_t frames=0;int ok=wav_header(f,0,(unsigned)channels);
+    while(ok){
+        int li=-1,n=op_read(of,pcm,4096,&li);
+        if(n==0)break;
+        if(n<0||li!=0||n>4096/channels||frames+(uint64_t)n>(uint64_t)total){ok=0;break;}
+        size_t samples=(size_t)n*channels;
+        for(size_t i=0;i<samples;i++)le16(encoded+2*i,(uint16_t)pcm[i]);
+        if(fwrite(encoded,2,samples,f)!=samples){ok=0;break;}
+        frames+=(uint64_t)n;
+    }
+    if(frames!=(uint64_t)total)ok=0;
+    if(ok)ok=wav_header(f,(uint32_t)(frames*channels*2),(unsigned)channels)&&fflush(f)==0;
+    if(fclose(f)!=0)ok=0;
+    op_free(of);
+    if(!ok)unlink(output);
+    return ok;
+}
