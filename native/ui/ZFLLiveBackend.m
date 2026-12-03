@@ -67,6 +67,116 @@ static BOOL ZFLWebPToPNG(NSString *input,NSString *output){
     if(!ok)unlink(output.fileSystemRepresentation);
     return ok;
 }
+// Modal viewer, deliberately independent of the conversation cache.
+// Decoder is owned by a serial queue, and only the currently visible frame
+// is published. No pre-decoded array of stickers or repeating GIF timer.
+extern void *zfl_webp_animation_open(const uint8_t*,size_t,int*,int*);
+extern int zfl_webp_animation_next(void*,uint8_t**,int*);
+extern void zfl_webp_animation_close(void*);
+@interface ZFLAttachmentPlayer : UIViewController <AVAudioPlayerDelegate>
+@property(nonatomic,copy) NSString *path;
+@property(nonatomic,assign) BOOL animation;
+@property(nonatomic,copy) dispatch_block_t onClose;
+@end
+@implementation ZFLAttachmentPlayer {
+    dispatch_queue_t _decodeQueue;
+    NSData *_compressed;
+    void *_decoder;
+    int _w,_h;
+    UIImageView *_image;
+    AVAudioPlayer *_audio;
+    UISlider *_slider;
+    UILabel *_time;
+    UIButton *_play;
+    NSTimer *_timer;
+    BOOL _closed;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor=[UIColor whiteColor];
+    self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(close)];
+    self.title=self.animation?@"Sticker":@"Audio";
+    [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(close) name:UIApplicationDidEnterBackgroundNotification object:nil];
+    if(self.animation){
+        _image=[[UIImageView alloc]initWithFrame:self.view.bounds];_image.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+        _image.contentMode=UIViewContentModeScaleAspectFit;[self.view addSubview:_image];
+        _decodeQueue=dispatch_queue_create("zfl.sticker.decoder",DISPATCH_QUEUE_SERIAL);
+        NSString *path=[self.path copy];
+        dispatch_async(_decodeQueue,^{
+            @autoreleasepool {
+                self->_compressed=[NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+                self->_decoder=zfl_webp_animation_open(self->_compressed.bytes,self->_compressed.length,&self->_w,&self->_h);
+                BOOL ok=self->_decoder!=NULL;
+                dispatch_async(dispatch_get_main_queue(),^{if(!self->_closed){if(ok)[self nextFrame];else self.title=@"Animation unavailable";}});
+            }
+        });
+    }else{
+        _audio=[[AVAudioPlayer alloc]initWithContentsOfURL:[NSURL fileURLWithPath:self.path] error:nil];
+        _audio.delegate=self;
+        _slider=[[UISlider alloc]initWithFrame:CGRectMake(24,36,MAX(1,self.view.bounds.size.width-48),36)];
+        _slider.autoresizingMask=UIViewAutoresizingFlexibleWidth;_slider.minimumValue=0;
+        _slider.maximumValue=_audio?(float)_audio.duration:1;
+        [_slider addTarget:self action:@selector(seek:) forControlEvents:UIControlEventValueChanged];[self.view addSubview:_slider];
+        _time=[[UILabel alloc]initWithFrame:CGRectMake(24,76,MAX(1,self.view.bounds.size.width-48),30)];
+        _time.autoresizingMask=UIViewAutoresizingFlexibleWidth;_time.textAlignment=NSTextAlignmentCenter;[self.view addSubview:_time];
+        _play=[UIButton buttonWithType:UIButtonTypeSystem];_play.frame=CGRectMake(24,120,MAX(1,self.view.bounds.size.width-48),44);
+        _play.autoresizingMask=UIViewAutoresizingFlexibleWidth;[_play addTarget:self action:@selector(toggle) forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:_play];
+        if(_audio){[_audio prepareToPlay];[_audio play];}
+        _play.enabled=_audio!=nil;_slider.enabled=_audio!=nil;
+        [self refresh];
+        _timer=[NSTimer scheduledTimerWithTimeInterval:0.25 target:self selector:@selector(refresh) userInfo:nil repeats:YES];
+    }
+}
+- (void)nextFrame {
+    if(_closed)return;
+    dispatch_async(_decodeQueue,^{
+        @autoreleasepool {
+            uint8_t *rgba=NULL;int delay=0;UIImage *frame=nil;
+            if(zfl_webp_animation_next(self->_decoder,&rgba,&delay)){
+                CGDataProviderRef provider=CGDataProviderCreateWithData(NULL,rgba,(size_t)self->_w*self->_h*4,ZFLReleaseRGBA);
+                if(provider){
+                    CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+                    CGImageRef img=space?CGImageCreate(self->_w,self->_h,8,32,(size_t)self->_w*4,space,kCGImageAlphaLast|kCGBitmapByteOrder32Big,provider,NULL,false,kCGRenderingIntentDefault):NULL;
+                    if(img){frame=[UIImage imageWithCGImage:img];CGImageRelease(img);}
+                    if(space)CGColorSpaceRelease(space);
+                    CGDataProviderRelease(provider);
+                }else zfl_codec_free(rgba);
+            }
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_closed)return;
+                if(!frame){self.title=@"Animation unavailable";return;}
+                self->_image.image=frame;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)delay*NSEC_PER_MSEC),dispatch_get_main_queue(),^{[self nextFrame];});
+            });
+        }
+    });
+}
+- (void)refresh {
+    if(_closed||!_audio)return;
+    if(!_slider.tracking)_slider.value=(float)_audio.currentTime;
+    unsigned t=(unsigned)_audio.currentTime,d=(unsigned)_audio.duration;
+    _time.text=[NSString stringWithFormat:@"%u:%02u / %u:%02u",t/60,t%60,d/60,d%60];
+    [_play setTitle:_audio.playing?@"Pause":@"Play" forState:UIControlStateNormal];
+}
+- (void)toggle {if(_audio.playing)[_audio pause];else [_audio play];[self refresh];}
+- (void)seek:(UISlider*)slider {_audio.currentTime=slider.value;[self refresh];}
+- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer*)player successfully:(BOOL)flag {
+    (void)flag;player.currentTime=0;[self refresh];
+}
+- (void)close {
+    if(_closed)return;_closed=YES;
+    [[NSNotificationCenter defaultCenter]removeObserver:self];
+    [_timer invalidate];_timer=nil;[_audio stop];_audio=nil;_image.image=nil;
+    dispatch_block_t done=self.onClose;self.onClose=nil;
+    if(_decodeQueue){
+        dispatch_async(_decodeQueue,^{
+            zfl_webp_animation_close(self->_decoder);self->_decoder=NULL;self->_compressed=nil;
+            dispatch_async(dispatch_get_main_queue(),^{if(done)done();});
+        });
+    }else if(done)done();
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+@end
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
 static NSString *const DialogID=@"self";
@@ -246,6 +356,7 @@ static BOOL RoutingContract(void) {
 @property(nonatomic,strong) NSData *waveform;
 @property(nonatomic,copy) NSDictionary *mediaReference;
 @property(nonatomic,copy) NSString *mediaKind;
+@property(nonatomic,assign) BOOL mediaAnimated;
 @end
 @implementation ZFLLiveMessage
 @end
@@ -498,7 +609,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_mediaPath;
     NSString *_mediaConverted;
     BOOL _mediaConverting;
-    AVAudioPlayer *_mediaAudio;
+    ZFLAttachmentPlayer *_mediaPlayer;
+    BOOL _mediaAnimated;
     NSNumber *_mediaLength;
     __weak UIViewController *_mediaPresenter;
     UIDocumentInteractionController *_mediaPreview;
@@ -582,7 +694,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)clearMedia {
     // Only the app-created temporary file and its exclusive directory.
-    [_mediaAudio stop];_mediaAudio=nil;
+    _mediaPlayer=nil;_mediaAnimated=NO;
     if(_mediaConverted)unlink(_mediaConverted.fileSystemRepresentation);
     _mediaConverted=nil;_mediaConverting=NO;
     if(_mediaPath)unlink(_mediaPath.fileSystemRepresentation);
@@ -609,6 +721,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *path=[dir stringByAppendingPathComponent:[@"media." stringByAppendingString:ext]];
     if(mkdir(dir.fileSystemRepresentation,0700)!=0){[self mediaAlert:@"Temporary storage unavailable." presenter:presenter];return;}
     _mediaToken=token;_mediaDirectory=dir;_mediaPath=path;_mediaPresenter=presenter;_mediaLength=r[@"length"];
+    _mediaAnimated=message.mediaAnimated;
     NSData *request=[NSJSONSerialization dataWithJSONObject:@{@"token":token,@"type":message.mediaKind,@"reference":r} options:0 error:nil];
     NSData *dest=[path dataUsingEncoding:NSUTF8StringEncoding];
     if(!request.length||request.length>8192||dest.length>1024||
@@ -633,6 +746,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [self clearMedia];return;
     }
     NSString *ext=_mediaPath.pathExtension;
+    if([ext isEqual:@"webp"]&&_mediaAnimated){[self presentPlayerAtPath:_mediaPath animation:YES presenter:presenter];return;}
     if([ext isEqual:@"webp"]||[ext isEqual:@"ogg"]){
         // Keep the original until the background conversion has finished.
         // On shutdown, the callback owns cleanup; do not race the decoder.
@@ -655,26 +769,28 @@ NSString *ZFLDisplayText(NGMessage *message) {
                         if(!ok)[self mediaAlert:@"Could not decode this attachment. WebP is limited to 1 megapixel; Opus to 10 minutes." presenter:p];
                         return;
                     }
-                    if(audio){
-                        NSError *error=nil;
-                        self->_mediaAudio=[[AVAudioPlayer alloc]initWithContentsOfURL:[NSURL fileURLWithPath:output] error:&error];
-                        if(!self->_mediaAudio||![self->_mediaAudio play]){
-                            [self clearMedia];[self mediaAlert:@"Audio playback failed." presenter:p];return;
-                        }
-                        UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Voice / audio"
-                            message:@"Playing decoded Opus audio." preferredStyle:UIAlertControllerStyleAlert];
-                        [a addAction:[UIAlertAction actionWithTitle:@"Close" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
-                            [self clearMedia];
-                        }]];
-                        [p presentViewController:a animated:YES completion:nil];
-                        [self setStatus:@"Playing attachment"];
-                    }else [self presentMediaAtPath:output presenter:p];
+                    if(audio)[self presentPlayerAtPath:output animation:NO presenter:p];
+                    else [self presentMediaAtPath:output presenter:p];
                 });
             }
         });
         return;
     }
     [self presentMediaAtPath:_mediaPath presenter:presenter];
+}
+- (void)presentPlayerAtPath:(NSString*)path animation:(BOOL)animation presenter:(UIViewController*)presenter {
+    ZFLAttachmentPlayer *player=[ZFLAttachmentPlayer new];player.path=path;player.animation=animation;
+    NSString *token=[_mediaToken copy];
+    __weak ZFLLiveBackend *weakSelf=self;
+    player.onClose=^{
+        ZFLLiveBackend *b=weakSelf;
+        if(b&&[b->_mediaToken isEqual:token])[b clearMedia];
+    };
+    _mediaPlayer=player;
+    UINavigationController *nav=[[UINavigationController alloc]initWithRootViewController:player];
+    nav.modalPresentationStyle=UIModalPresentationFullScreen;
+    [presenter presentViewController:nav animated:YES completion:nil];
+    [self setStatus:animation?@"Playing sticker":@"Playing attachment"];
 }
 - (void)presentMediaAtPath:(NSString*)path presenter:(UIViewController*)presenter {
     [self setStatus:@"Attachment downloaded"];
@@ -928,7 +1044,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
         m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
         m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
-        if([media[@"download"] isKindOfClass:[NSDictionary class]]){m.mediaReference=media[@"download"];m.mediaKind=media[@"type"];}
+        if([media[@"download"] isKindOfClass:[NSDictionary class]]){m.mediaReference=media[@"download"];m.mediaKind=media[@"type"];m.mediaAnimated=[media[@"animated"] boolValue];}
         m.delivery=submitted?@"Submitted — awaiting server":(outgoing?(target==_messages?@"Synced from phone":@"Saved message · status unknown"):nil);
         [target addObject:m];
         [target sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){NSComparisonResult order=[a.date compare:b.date];return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;}];
@@ -1118,7 +1234,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc==2)return;
     if(_engine)return;
     [self closePersonalArchive];
-    if(!_mediaPreview&&!_mediaConverting&&!_mediaAudio)[self clearMedia];
+    if(!_mediaPreview&&!_mediaConverting&&!_mediaPlayer)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
