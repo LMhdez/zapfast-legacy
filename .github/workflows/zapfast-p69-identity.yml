@@ -4,10 +4,12 @@ on:
     branches: [main, qualification/p69-archive-identity]
     paths:
       - 'native/archive/**'
+      - 'native/abi/zfl_live.rs'
       - '.github/workflows/zapfast-p69-identity.yml'
   pull_request:
     paths:
       - 'native/archive/**'
+      - 'native/abi/zfl_live.rs'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
   contents: read
@@ -45,3 +47,38 @@ jobs:
         working-directory: upstream
         run: |
           cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
+
+      - name: Exercise actual personal history adapter on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp native/abi/zfl_live.rs upstream/src/zfl_live.rs
+          cp native/archive/zfl_archive_identity.rs upstream/src/zfl_archive_identity.rs
+          cat >> upstream/src/lib.rs <<'RUST'
+          mod zfl_live;
+          mod zfl_archive_identity;
+          fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
+              use wacore::types::jid::JidExt as _;
+              use wacore_binary::JidExt as _;
+              let own = client.persistence_manager().get_device_snapshot();
+              own.pn.iter().chain(own.lid.iter()).any(|j| j.is_same_chat_as(chat))
+          }
+          pub fn legacy_personal_history_host_check(root:&std::path::Path)->bool{
+              zfl_live::offline_timer_contract() &&
+              zfl_live::offline_archive_writer_contract(&root.join("writer.sqlite")) &&
+              zfl_live::offline_archive_page_contract(&root.join("page.sqlite")) &&
+              zfl_live::offline_personal_history_contract(root)
+          }
+          RUST
+          cat > upstream/tests/zfl_personal_history.rs <<'RUST'
+          #[test]
+          fn personal_history_reconnect_and_paging(){
+              let dir=std::env::temp_dir().join(format!("zfl-personal-history-{}",std::process::id()));
+              std::fs::create_dir(&dir).unwrap();
+              let ok=whatsapp_rust::legacy_personal_history_host_check(&dir);
+              std::fs::remove_dir_all(&dir).unwrap();
+              assert!(ok);
+          }
+          RUST
+          cd upstream
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
