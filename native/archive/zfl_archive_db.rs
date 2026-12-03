@@ -23,6 +23,19 @@ pub struct ArchivePageRow {
     pub sealed:Vec<u8>,
 }
 #[derive(QueryableByName)]
+pub struct RecentArchiveRow {
+    #[diesel(sql_type=BigInt)]
+    pub seq:i64,
+    #[diesel(sql_type=BigInt)]
+    pub timestamp:i64,
+    #[diesel(sql_type=Binary)]
+    pub route_token:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub message_token:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub sealed:Vec<u8>,
+}
+#[derive(QueryableByName)]
 struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
@@ -87,6 +100,54 @@ impl FixtureArchive {
         let sealed=seal(nonce).ok_or(())?;
         if sealed.get(1..13)!=Some(nonce.as_slice()){return Err(());}
         self.insert(route,message,timestamp,&sealed)
+    }
+    // Global recent window for rebuilding the dialog list on reconnect.
+    // The returned token is authenticated against the decrypted event.
+    pub fn recent(&mut self,watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<RecentArchiveRow>,()>{
+        if watermark<0||before.0<1||before.0>4102444801||before.1<1||
+            !(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query("SELECT seq,timestamp,route_token,message_token,sealed FROM zfl_archive_v1 WHERE seq<=? AND (timestamp,seq)<(?,?) ORDER BY timestamp DESC,seq DESC LIMIT ?")
+            .bind::<BigInt,_>(watermark).bind::<BigInt,_>(before.0)
+            .bind::<BigInt,_>(before.1).bind::<BigInt,_>(i64::from(limit))
+            .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
+    }
+    // A separate personal archive, never the existing diagnostic or session DB.
+    // Explicit creation, same DDL and one additional recent-list index.
+    pub fn create_personal(path:&Path,id:&[u8;32],tag:&[u8;32])->Result<Self,()>{
+        personal_parent(path)?;
+        if path.symlink_metadata().is_ok(){return Err(());}
+        let mut a=Self::create(path)?;
+        a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
+            db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
+            db.batch_execute("CREATE INDEX zfl_archive_recent_v1 ON zfl_archive_v1(timestamp DESC,seq DESC);")?;
+            let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
+                .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice()).execute(db)?;
+            if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
+            Ok(())
+        }).map_err(|_|())?;
+        Ok(a)
+    }
+    // No implicit creation. Verify account-bound header on a read-only
+    // connection first. Unknown or interrupted state is left untouched.
+    pub fn reopen_personal(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+        use std::os::unix::fs::MetadataExt;
+        let dir=personal_parent(path)?;
+        let file=path.symlink_metadata().map_err(|_|())?;
+        if !file.is_file()||file.mode()&0o7777!=0o600||file.nlink()!=1||file.uid()!=dir.uid(){return Err(());}
+        let journal=path.with_file_name("archive.sqlite-journal");
+        let wal=path.with_file_name("archive.sqlite-wal");
+        let shm=path.with_file_name("archive.sqlite-shm");
+        for side in [&journal,&wal,&shm]{
+            if !matches!(side.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound){return Err(());}
+        }
+        let mut ro=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+        ro.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA cache_size=-512;").map_err(|_|())?;
+        let row=personal_identity(&mut ro)?;
+        if !check(&row){return Err(());}
+        drop(ro);
+        let mut db=SqliteConnection::establish(&identity_uri(path)?.replace("?mode=ro&","?mode=rw&")).map_err(|_|())?;
+        db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
+        Ok(Self{db})
     }
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
@@ -286,4 +347,30 @@ pub fn audit_identity_lab(path:&Path)->Result<(i64,i64),()>{
     drop(db);
     if identity_inventory(path)?!=initial{return Err(());}
     Ok((rows,nonces))
+}
+
+
+fn personal_parent(path:&Path)->Result<std::fs::Metadata,()>{
+    use std::os::unix::fs::MetadataExt;
+    if !path.is_absolute()||path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+        path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+    let parent=path.parent().ok_or(())?;
+    if parent.file_name().and_then(|n|n.to_str())!=Some("ZapFastArchiveV1"){return Err(());}
+    let dir=parent.symlink_metadata().map_err(|_|())?;
+    if !dir.is_dir()||dir.mode()&0o7777!=0o700{return Err(());}
+    Ok(dir)
+}
+fn personal_identity(db:&mut SqliteConnection)->Result<IdentityRecord,()>{
+    if diesel::sql_query("PRAGMA user_version").get_result::<PersonalVersion>(db).map_err(|_|())?.user_version!=2{return Err(());}
+    let mut rows=diesel::sql_query("SELECT format,CASE WHEN typeof(archive_id)='blob' AND length(archive_id)=32 THEN archive_id ELSE X'' END AS archive_id,CASE WHEN typeof(tag)='blob' AND length(tag)=32 THEN tag ELSE X'' END AS tag FROM zfl_identity_v1 LIMIT 2")
+        .load::<IdentityRecord>(db).map_err(|_|())?;
+    if rows.len()!=1{return Err(());}
+    let row=rows.pop().ok_or(())?;
+    if row.format!=2||row.archive_id.len()!=32||row.tag.len()!=32{return Err(());}
+    Ok(row)
+}
+#[derive(QueryableByName)]
+struct PersonalVersion {
+    #[diesel(sql_type=BigInt)]
+    user_version:i64,
 }
