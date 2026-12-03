@@ -1363,6 +1363,12 @@ jobs:
                   return 92;
               }
               eprintln!("P68 ARCHIVE PERSISTENCE CONTRACT PASS");
+              if !crate::zfl_live::offline_disk_upload_contract(&dir) {
+                  eprintln!("DISK UPLOAD CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 100;
+              }
+              eprintln!("DISK UPLOAD CONTRACT PASS");
               if !crate::zfl_live::offline_personal_history_contract(&dir) {
                   eprintln!("PERSONAL HISTORY CONTRACT FAIL");
                   let _=std::fs::remove_dir_all(&dir);

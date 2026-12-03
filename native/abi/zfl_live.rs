@@ -1526,6 +1526,123 @@ pub(crate) fn offline_outbound_large_contract()->bool{
         outbound_media_message(OutboundMediaKind::Jpeg,"empty.jpg",upload(0),None).is_none()&&
         OUTBOUND_MEDIA_MAX==4*1024*1024
 }
+// File-backed streaming seam. Deliberately unsupported until the next
+// RED is observed. No production caller is wired to this candidate yet.
+struct DiskUploadSource;
+impl wacore::upload::UploadSource for DiskUploadSource{
+    fn len(&self)->u64{0}
+    fn reader_from(&self,_offset:u64)->std::io::Result<Box<dyn std::io::Read+Send>>{
+        Err(std::io::ErrorKind::Unsupported.into())
+    }
+}
+fn stage_file_upload(_input:&std::fs::File,_spool:std::fs::File,_expected:u64,
+    _ty:crate::download::MediaType,_stop:Arc<AtomicBool>)
+    ->std::io::Result<(DiskUploadSource,wacore::upload::EncryptedMediaInfo)>{
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
+// A real PDF with an uncompressed 2048x1024 RGB image, generated a row at
+// a time. This is not a padded magic-header fixture. Never log its bytes.
+fn disk_upload_pdf_fixture(f:&mut std::fs::File)->std::io::Result<u64>{
+    use std::io::{Write,Seek};
+    let mut offsets=[0u64;6];
+    f.write_all(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")?;
+    for (i,body) in [
+        (1,"<< /Type /Catalog /Pages 2 0 R >>"),
+        (2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+        (3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"),
+    ]{
+        offsets[i]=f.stream_position()?;
+        writeln!(f,"{i} 0 obj\n{body}\nendobj")?;
+    }
+    offsets[4]=f.stream_position()?;
+    writeln!(f,"4 0 obj\n<< /Type /XObject /Subtype /Image /Width 2048 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {} >>\nstream",2048*1024*3)?;
+    let mut row=[0u8;2048*3];
+    for y in 0..1024usize{
+        for (x,b) in row.iter_mut().enumerate(){*b=((x+y)&255) as u8;}
+        f.write_all(&row)?;
+    }
+    f.write_all(b"\nendstream\nendobj\n")?;
+    offsets[5]=f.stream_position()?;
+    let content=b"q\n612 0 0 306 0 0 cm\n/Im0 Do\nQ\n";
+    writeln!(f,"5 0 obj\n<< /Length {} >>\nstream",content.len())?;
+    f.write_all(content)?;f.write_all(b"endstream\nendobj\n")?;
+    let xref=f.stream_position()?;
+    f.write_all(b"xref\n0 6\n0000000000 65535 f \n")?;
+    for offset in &offsets[1..]{writeln!(f,"{offset:010} 00000 n ")?;}
+    writeln!(f,"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF")?;
+    f.flush()?;f.stream_position()
+}
+pub(crate) fn offline_disk_upload_contract(root:&Path)->bool{
+    use std::{fs::{File,OpenOptions},io::{self,Read,Write,Seek,SeekFrom},
+        os::unix::fs::OpenOptionsExt};
+    use wacore::upload::UploadSource;
+    use crate::download::{DownloadUtils,MediaType};
+    fn scratch(root:&Path,name:&str)->io::Result<File>{
+        let path=root.join(name);
+        let f=OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path)?;
+        std::fs::remove_file(path)?;Ok(f)
+    }
+    // A streaming comparison sink, never accumulates the decrypted PDF.
+    struct Compare{input:File,count:u64}
+    impl Write for Compare{
+        fn write(&mut self,bytes:&[u8])->io::Result<usize>{
+            let mut expected=[0u8;8192];
+            for chunk in bytes.chunks(expected.len()){
+                self.input.read_exact(&mut expected[..chunk.len()])?;
+                if chunk!=&expected[..chunk.len()]{return Err(io::ErrorKind::InvalidData.into());}
+            }
+            self.count+=bytes.len() as u64;Ok(bytes.len())
+        }
+        fn flush(&mut self)->io::Result<()>{Ok(())}
+    }
+    let test=(||->io::Result<bool>{
+        let mut input=scratch(root,"upload-pdf-source")?;
+        let expected=disk_upload_pdf_fixture(&mut input)?;
+        if expected<=5*1024*1024||input.metadata()?.len()!=expected{return Ok(false);}
+        let stop=Arc::new(AtomicBool::new(false));
+        let spool=scratch(root,"upload-pdf-cipher")?;
+        let (source,info)=match stage_file_upload(&input,spool,expected,MediaType::Document,stop.clone()){
+            Ok(v)=>v,
+            Err(e)=>{
+                if e.kind()==io::ErrorKind::Unsupported{
+                    eprintln!("DISK UPLOAD RED: file-backed staging not implemented");
+                }else{eprintln!("DISK UPLOAD: staging failed");}
+                return Ok(false);
+            }
+        };
+        if info.file_length!=expected||source.len()!=wacore::upload::encrypted_len(expected as usize) as u64||
+            info.streaming_sidecar.is_some()||source.reader_from(source.len()+1).is_ok(){return Ok(false);}
+        let mut a=source.reader_from(0)?;
+        let mut prefix=[0u8;64];a.read_exact(&mut prefix)?;
+        let mut b=source.reader_from(32)?;
+        let mut tail=[0u8;32];b.read_exact(&mut tail)?;
+        if tail!=prefix[32..64]{return Ok(false);}
+        let mut from_a=[0u8;32];let mut from_b=[0u8;32];
+        a.read_exact(&mut from_a)?;b.read_exact(&mut from_b)?;
+        if from_a!=from_b{return Ok(false);}
+        let mut retry=source.reader_from(32)?;retry.read_exact(&mut tail)?;
+        if tail!=prefix[32..64]||source.reader_from(source.len())?.read(&mut tail)?!=0{return Ok(false);}
+        let mut compare=Compare{input:input.try_clone()?,count:0};
+        compare.input.seek(SeekFrom::Start(0))?;
+        let verified=DownloadUtils::decrypt_stream_to_writer_with_hashes(source.reader_from(0)?,
+            &info.media_key,MediaType::Document,Some(&info.file_enc_sha256),Some(&info.file_sha256),&mut compare);
+        if !verified.is_ok_and(|n|n==expected)||compare.count!=expected{return Ok(false);}
+        // Reject declared length mismatch, aliased descriptors, nonempty spool,
+        // and pre-cancelled work before any encryption or file truncation.
+        if stage_file_upload(&input,scratch(root,"upload-wrong-size")?,expected+1,MediaType::Document,stop.clone()).is_ok()||
+            stage_file_upload(&input,input.try_clone()?,expected,MediaType::Document,stop.clone()).is_ok(){return Ok(false);}
+        let mut dirty=scratch(root,"upload-dirty-spool")?;dirty.write_all(b"not empty")?;
+        if stage_file_upload(&input,dirty,expected,MediaType::Document,stop.clone()).is_ok()||
+            input.metadata()?.len()!=expected{return Ok(false);}
+        stop.store(true,Ordering::Release);
+        if source.reader_from(0).and_then(|mut r|r.read(&mut tail)).is_ok()||
+            stage_file_upload(&input,scratch(root,"upload-cancelled")?,expected,MediaType::Document,stop).is_ok(){return Ok(false);}
+        Ok(true)
+    })();
+    matches!(test,Ok(true))
+}
+
 struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{

@@ -86,6 +86,7 @@ jobs:
                   "media_reference"=>zfl_live::offline_media_reference_contract(),
                   "direct_send"=>zfl_live::offline_direct_send_contract(),
                   "outbound_large"=>zfl_live::offline_outbound_large_contract(),
+                  "disk_upload"=>zfl_live::offline_disk_upload_contract(root),
                   "personal_history"=>zfl_live::offline_personal_history_contract(root),
                   _=>false,
               }
@@ -126,6 +127,7 @@ jobs:
           #[test] fn media_reference(){run("media_reference");}
           #[test] fn direct_send(){run("direct_send");}
           #[test] fn outbound_large(){run("outbound_large");}
+          #[test] fn disk_upload(){run("disk_upload");}
           #[test] fn personal_history(){run("personal_history");}
           RUST
           cd upstream
