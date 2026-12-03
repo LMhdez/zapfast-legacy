@@ -2,7 +2,7 @@ name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, qualification/p68-recovery]
     paths: ['.github/workflows/zapfast-p43.yml']
 permissions:
   contents: read
@@ -32,6 +32,14 @@ jobs:
           python3 scripts/test-batch-teardown.py
       - name: Validate archive schema and keyset pagination offline
         run: python3 scripts/test-archive-sql.py
+      - name: Checkout pinned native recovery policy tests
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 7e8d6993ebfe2fc553bba014816183cac958bf46
+          path: recovery-policy-source
+          persist-credentials: false
+      - name: Validate exact native recovery metadata policy offline
+        run: python3 recovery-policy-source/scripts/test-p68-recovery-policy.py
       - name: Require both exact prerequisite runs to succeed
         id: check
         shell: bash
@@ -82,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: daa50b8a7d67ca1b75cb469cab8cc2f553afd71b
+          ref: 7e8d6993ebfe2fc553bba014816183cac958bf46
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
