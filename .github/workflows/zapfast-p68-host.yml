@@ -2,11 +2,17 @@ name: P6.8 host-only qualification
 on:
   push:
     branches:
+      - main
       - qualification/p68-host-persistence
       - qualification/p68-recovery
+    paths:
+      - 'scripts/*p68*.py'
+      - 'scripts/preview-recovery-*.py'
+      - '.github/workflows/zapfast-p68-host.yml'
   pull_request:
     paths:
       - 'scripts/*p68*.py'
+      - 'scripts/preview-recovery-*.py'
       - '.github/workflows/zapfast-p68-host.yml'
 permissions:
   contents: read
@@ -19,6 +25,6 @@ jobs:
           persist-credentials: false
       - name: Compile host scripts and exercise isolated contracts
         run: |
-          python3 -m py_compile scripts/preview-update-preflight-p68.py scripts/preview-install-p68.py scripts/preview-diagnostic-p68.py scripts/test-p68-host-contract.py
+          python3 -m py_compile scripts/*p68*.py scripts/preview-recovery-*.py
           python3 scripts/test-p68-host-contract.py
           python3 scripts/test-p68-recovery-host.py
