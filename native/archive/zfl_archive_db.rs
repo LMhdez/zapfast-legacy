@@ -228,7 +228,7 @@ struct SchemaEntry {
 #[derive(QueryableByName)]
 struct IntegrityRow {
     #[diesel(sql_type=diesel::sql_types::Text)]
-    result:String,
+    integrity_check:String,
 }
 #[cfg(unix)]
 pub fn audit_identity_lab(path:&Path)->Result<(i64,i64),()>{
@@ -247,9 +247,9 @@ pub fn audit_identity_lab(path:&Path)->Result<(i64,i64),()>{
     let version=diesel::sql_query("SELECT user_version AS n FROM pragma_user_version").get_result::<Count>(&mut db).map_err(|_|())?;
     if version.n!=2{return Err(());}
     // Limit error rows and avoid returning database contents or error strings.
-    let integrity=diesel::sql_query("SELECT integrity_check AS result FROM pragma_integrity_check(1)")
+    let integrity=diesel::sql_query("PRAGMA integrity_check(1)")
         .load::<IntegrityRow>(&mut db).map_err(|_|())?;
-    if integrity.len()!=1||integrity[0].result!="ok"{return Err(());}
+    if integrity.len()!=1||integrity[0].integrity_check!="ok"{return Err(());}
     // Burned reservations without messages are legitimate. Missing reservations
     // and repeated use of one nonce by distinct rows are never legitimate.
     let checks=[
