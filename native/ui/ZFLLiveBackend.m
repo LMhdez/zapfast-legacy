@@ -316,10 +316,30 @@ static NSArray *MessageKey(id dialog,id identifier) {
     if([dialog length]==0||[dialog length]>256||[identifier length]==0||[identifier length]>256)return nil;
     return @[[dialog copy],[identifier copy]];
 }
+static BOOL ZFLDigits(NSString *value) {
+    return value.length>0&&value.length<=32&&[value rangeOfCharacterFromSet:
+        [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location==NSNotFound;
+}
+static BOOL ValidGroup(id value) {
+    if(![value isKindOfClass:[NSString class]]||![value hasSuffix:@"@g.us"])return NO;
+    NSString *user=[value substringToIndex:[value length]-5];
+    if(user.length>64)return NO;
+    NSArray *parts=[user componentsSeparatedByString:@"-"];
+    if(parts.count<1||parts.count>2)return NO;
+    for(NSString *part in parts)if(!ZFLDigits(part))return NO;
+    return YES;
+}
+static BOOL ValidParticipant(id value) {
+    if(![value isKindOfClass:[NSString class]])return NO;
+    for(NSString *suffix in @[@"@s.whatsapp.net",@"@lid"]){
+        if([value hasSuffix:suffix])return ZFLDigits([value substringToIndex:[value length]-suffix.length]);
+    }
+    return NO;
+}
 static BOOL ValidDialog(id value) {
     if(![value isKindOfClass:[NSString class]])return NO;
     NSString *dialog=value;
-    if([dialog isEqual:DialogID])return YES;
+    if([dialog isEqual:DialogID]||ValidGroup(dialog))return YES;
     NSString *suffix=@"@s.whatsapp.net";
     if(![dialog hasSuffix:suffix]||dialog.length<=suffix.length)return NO;
     NSString *digits=[dialog substringToIndex:dialog.length-suffix.length];
@@ -327,7 +347,15 @@ static BOOL ValidDialog(id value) {
         [[NSCharacterSet characterSetWithCharactersInString:@"0123456789"] invertedSet]].location==NSNotFound;
 }
 static NSArray *EventKey(NSDictionary *event) {
-    return ValidDialog(event[@"dialog"])?MessageKey(event[@"dialog"],event[@"id"]):nil;
+    if(!ValidDialog(event[@"dialog"]))return nil;
+    NSArray *key=MessageKey(event[@"dialog"],event[@"id"]);
+    if(!key)return nil;
+    id participant=event[@"participant"];
+    if(ValidGroup(key[0])){
+        if(!ValidParticipant(participant)||[key[1] lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>160)return nil;
+        return @[key[0],key[1],participant];
+    }
+    return participant?nil:key;
 }
 static NSArray *SelfEventKey(NSDictionary *event) {
     if(![DialogID isEqual:event[@"dialog"]])return nil;
@@ -347,11 +375,16 @@ static BOOL RoutingContract(void) {
         MessageKey(@"",@"m")==nil&&MessageKey(@"a",@1)==nil&&
         EventKey(@{@"dialog":@"15550000001@s.whatsapp.net",@"id":@"m"})!=nil&&
         EventKey(@{@"dialog":@"15550000001@lid",@"id":@"m"})==nil&&
-        EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m"})==nil;
+        EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m"})==nil&&
+        EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m",@"participant":@"123@lid"})!=nil&&
+        ![EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m",@"participant":@"123@lid"}) isEqual:
+            EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m",@"participant":@"124@lid"})]&&
+        EventKey(@{@"dialog":@"123-456@g.us",@"id":@"m",@"participant":@"123@g.us"})==nil;
 }
 
 @interface ZFLLiveMessage : NGMessage
 @property(nonatomic,copy) NSArray *routeKey;
+@property(nonatomic,copy) NSString *participant;
 @property(nonatomic,assign) BOOL localSubmitted;
 @property(nonatomic,copy) NSString *delivery;
 @property(nonatomic,strong) NSData *thumbnail;
@@ -559,6 +592,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(![message isKindOfClass:[ZFLLiveMessage class]]) return message.text;
     ZFLLiveMessage *m=(ZFLLiveMessage*)message;
     NSString *body=m.mediaReference?[message.text stringByAppendingString:@"\nTap to open attachment"]:message.text;
+    if(m.participant.length&&!m.isOutgoing){
+        NSString *label=[m.participant hasSuffix:@"@lid"]?[NSString stringWithFormat:@"Participant %@",m.participant]:
+            [@"+" stringByAppendingString:[[m.participant componentsSeparatedByString:@"@"] firstObject]];
+        body=[NSString stringWithFormat:@"%@\n%@",label,body];
+    }
     return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",body,m.delivery] : body;
 }
 
@@ -875,7 +913,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (void)openPersonalArchive:(id)account {
-    if(_archiveAccepting||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||[account isEqual:DialogID]){
+    if(_archiveAccepting||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||ValidGroup(account)||[account isEqual:DialogID]){
         [self setStatus:@"Connected — local history unavailable"];
         return;
     }
@@ -1057,7 +1095,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     else [self rememberStatus:status key:key];
 }
 - (void)recordLocalAck:(NSString*)status dialog:(NSString*)dialog identifier:(id)identifier {
-    if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
+    if(!ValidDialog(dialog)||ValidGroup(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
     NSArray *key=MessageKey(dialog,identifier);
     if(!key)return;
     ZFLLiveMessage *m=[self find:key];
@@ -1074,7 +1112,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]])return nil;
     BOOL outgoing=[event[@"outgoing"] boolValue];
     BOOL own=[key[0] isEqual:DialogID];
-    if((own&&!outgoing)||(!own&&!_allowDirect)||(submitted&&!outgoing))return nil;
+    if((own&&!outgoing)||(!own&&!_allowDirect)||(submitted&&(!outgoing||ValidGroup(key[0]))))return nil;
     NSString *identifier=key[1],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
@@ -1105,8 +1143,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
         NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
         NSDate *date=stamp&&stamp.doubleValue>0&&stamp.doubleValue<4102444800.0?
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
-        m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
-        m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
+        NSString *participant=key.count==3?key[2]:nil;
+        NSString *modelID=participant?[NSString stringWithFormat:@"%lu:%@%@",(unsigned long)participant.length,participant,identifier]:identifier;
+        m=[[ZFLLiveMessage alloc]initWithIdentifier:modelID dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
+        m.participant=participant;m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
         if([media[@"download"] isKindOfClass:[NSDictionary class]]){m.mediaReference=media[@"download"];m.mediaKind=media[@"type"];m.mediaAnimated=[media[@"animated"] boolValue];}
         m.delivery=submitted?@"Submitted — awaiting server":(outgoing?(target==_messages?@"Synced from phone":@"Saved message · status unknown"):nil);
         [target addObject:m];
@@ -1185,6 +1225,16 @@ NSString *ZFLDisplayText(NGMessage *message) {
         @{@"dialog":a,@"name":@"Conflicting"}]]&&_historyNames[b]==nil;
     ok=ok&&[self mergeHistoryNames:@[@{@"dialog":a,@"name":[NSNull null]}]]&&
         [[self dialogFor:a].title isEqual:@"Fixture A"]&&_messages.count==4;
+    NSString *g=@"12345-67890@g.us";
+    NSDictionary *ga=@{@"dialog":g,@"id":@"same",@"participant":@"123@lid",@"outgoing":@NO,@"text":@"Group A"};
+    NSDictionary *gb=@{@"dialog":g,@"id":@"same",@"participant":@"124@lid",@"outgoing":@NO,@"text":@"Group B"};
+    ZFLLiveMessage *gma=[self record:ga submitted:NO],*gmb=[self record:gb submitted:NO];
+    __block NSUInteger gc=0;
+    [self fetchMessagesForDialogIdentifier:g completion:^(NSArray<NGMessage *> *rows){gc=rows.count;}];
+    ok=ok&&gma&&gmb&&gma!=gmb&&![gma.identifier isEqual:gmb.identifier]&&gc==2&&
+        [self record:ga submitted:NO]==gma&&[ZFLDisplayText(gma) hasPrefix:@"Participant 123@lid\n"]&&
+        ![self canSendTo:g]&&![self canRequestPhoneHistory:g]&&
+        [[self dialogFor:g].title isEqual:@"Group 12345-67890"];
     [_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
@@ -1388,7 +1438,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSDictionary *summary=_dialogSummaries[identifier];
     if(!own&&(!_allowDirect||(!last&&!summary)))return nil;
     BOOL summaryNewer=summary&&(!last||[summary[@"timestamp"] doubleValue]>=[last.date timeIntervalSince1970]);
-    NSString *name=own?@"Message yourself":(_historyNames[identifier]?:[@"+" stringByAppendingString:[[identifier componentsSeparatedByString:@"@"] firstObject]]);
+    NSString *routeName=[[identifier componentsSeparatedByString:@"@"] firstObject];
+    NSString *name=own?@"Message yourself":(_historyNames[identifier]?:[(ValidGroup(identifier)?@"Group ":@"+" ) stringByAppendingString:routeName]);
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
         lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:0];
 }
@@ -1445,7 +1496,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         (!_historyCursor||[_historyCursor[@"more"] boolValue])&&_olderRows.count+8<=Limit;
 }
 - (BOOL)canRequestPhoneHistory:(NSString*)dialog {
-    return _connected&&_allowDirect&&_engine&&!_stopping&&_archiveAccepting&&
+    return !ValidGroup(dialog)&&_connected&&_allowDirect&&_engine&&!_stopping&&_archiveAccepting&&
         [_historyDialog isEqual:dialog]&&!_historyLoading&&!_phoneHistoryDialog&&
         _historyCursor&&![_historyCursor[@"more"] boolValue]&&_historyAnchor&&_olderRows.count+8<=Limit;
 }
@@ -1507,7 +1558,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (BOOL)canSendTo:(NSString*)dialog {
-    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
+    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&!ValidGroup(dialog)&&
         ([dialog isEqual:DialogID]||(_allowDirect&&[self dialogFor:dialog]!=nil));
 }
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
