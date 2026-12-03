@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G1.3",
+  "next_step": "G2.1",
   "steps": [
     {
       "id": "G0.1",
@@ -57,12 +57,11 @@
     },
     {
       "id": "G1.3",
-      "status": "BLOCKED",
-      "reason": "Owner approval of full portable parity scope (VoIP and other R+ requirements), or explicitly narrower scope, is not documented. See docs/agy-g13-scope-contract.md; do not infer consent.",
+      "status": "PASS",
       "evidence": [
-        "https://github.com/LMhdez/zapfast-legacy/blob/54aff28e0df428d7c4518a3c36244f10dd5db307/docs/adr/0005-archive-durability-and-recovery.md",
-        "https://github.com/LMhdez/zapfast-legacy/blob/7d33ffddf0a30d392462f5840a85de4600ec723b/docs/agy-g12-upstream-parity.md",
-        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47194951083"
+        "https://github.com/LMhdez/zapfast-legacy/blob/f1067ea4152a8bf6dc025bdf6e6bc21d2b57de27/docs/agy-g13-scope-decision.md",
+        "https://github.com/LMhdez/zapfast-legacy/blob/bcdf691638cbb6bd25d4cd6199d1d653e9a62bbe/docs/agy-g13-scope-contract.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47206926587"
       ]
     },
     {
@@ -129,8 +128,7 @@
   "observed_blockers": [
     "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
     "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
-    "Scope, environment/quota and physical/live authorization remain to be resolved in prescribed steps.",
-    "Integration drift observed 4e551897b1e0ceaf66dc3ea16f51f10cdc6c5f17: package verifier/staging scripts and one regression test added/changed; native sources unchanged. CI72 read-only staging failed before device mutation; correction pending actual staging. Reconcile package coverage in G3/G5 and exact baseline in G6.1.",
-    "G1.3: owner approval required for scope contract (portable functional parity including VoIP and other R+ versus explicitly narrower target). No approval inferred."
+    "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
+    "Integration drift observed 4e551897b1e0ceaf66dc3ea16f51f10cdc6c5f17: package verifier/staging scripts and one regression test added/changed; native sources unchanged. CI72 read-only staging failed before device mutation; correction pending actual staging. Reconcile package coverage in G3/G5 and exact baseline in G6.1."
   ]
 }
