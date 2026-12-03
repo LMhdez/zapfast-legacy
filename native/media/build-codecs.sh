@@ -14,7 +14,9 @@ if [[ $# == 4 ]]; then
     export CC="$toolbin/clang -target armv7-apple-ios9.0 -isysroot $sdk"
     export AR="$toolbin/llvm-ar"
     export RANLIB="$toolbin/llvm-ranlib"
-    export CFLAGS="-O2 -fPIC -miphoneos-version-min=9.0"
+    # Legacy Darwin SDK cannot link the compiler-generated memset_pattern16.
+    # Keep normal optimization, but disable implicit libc builtin lowering.
+    export CFLAGS="-O2 -fPIC -fno-builtin -miphoneos-version-min=9.0"
     export LDFLAGS="-target armv7-apple-ios9.0 -isysroot $sdk -miphoneos-version-min=9.0"
     args+=(--host=arm-apple-darwin)
 else
@@ -48,3 +50,12 @@ done
 for lib in webpdemux webp sharpyuv opusfile opus ogg; do
     test -s "$prefix/lib/lib$lib.a"
 done
+
+# Fail at the codec boundary rather than at the final application link.
+if [[ $# == 4 ]]; then
+    llvm-nm --undefined-only "$prefix"/lib/*.a > "$build/codec-undefined-symbols.txt"
+    if grep -E '[[:space:]]_memset_pattern16$' "$build/codec-undefined-symbols.txt"; then
+        echo "Legacy iOS codec archive imports unsupported memset_pattern16" >&2
+        exit 1
+    fi
+fi
