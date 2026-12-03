@@ -140,10 +140,54 @@ async fn direct_dialog(client:&crate::Client, chat:&crate::Jid) -> Option<String
     if crate::legacy_own_chat(client,&pn) {return Some("self".into());}
     pn_dialog(&pn)
 }
+// Preserve the namespace of an authenticated group sender; strip only the
+// per-device component. Do not resolve a LID to a PN without evidence.
+fn group_message_route(chat:&crate::Jid,sender:&crate::Jid,is_group:bool,allowed:bool)->Option<(String,String)>{
+    if !is_group||!allowed{return None;}
+    let dialog=chat.to_non_ad_string();
+    let participant=sender.to_non_ad_string();
+    (canonical_group(&dialog)&&canonical_participant(&participant)).then_some((dialog,participant))
+}
+// Reuse the same envelope as history. Live group rows are display-only
+// until current lock/timer policy can authorize persistent storage.
+fn group_live_event(route:&(String,String),mut item:Value)->Option<Value>{
+    let id=item.get("id")?.as_str()?;
+    if id.is_empty()||id.len()>160{return None;}
+    let stamp=item.get("timestamp")?.as_i64()?;
+    if !(1..=4_102_444_800).contains(&stamp){return None;}
+    item["dialog"]=json!(route.0);
+    item["participant"]=json!(route.1);
+    item["archive_eligible"]=json!(false);
+    if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}
+    archive_message(&{
+        let mut v=item.clone();v.as_object_mut()?.remove("archive_eligible");v
+    })?;
+    Some(item)
+}
+fn offline_group_receive_contract()->bool{
+    let Some(chat)="12345-67890@g.us".parse::<crate::Jid>().ok()else{return false;};
+    let Some(sender)="15550000002:4@s.whatsapp.net".parse::<crate::Jid>().ok()else{return false;};
+    let Some(lid)="1234@lid".parse::<crate::Jid>().ok()else{return false;};
+    let Some(route)=group_message_route(&chat,&sender,true,true)else{return false;};
+    let Some(other)=group_message_route(&chat,&lid,true,true)else{return false;};
+    if route.0!="12345-67890@g.us"||route.1!="15550000002@s.whatsapp.net"||other.1!="1234@lid"||
+        group_message_route(&chat,&sender,true,false).is_some()||
+        group_message_route(&chat,&sender,false,true).is_some()||
+        group_message_route(&chat,&chat,true,true).is_some()||
+        group_message_route(&sender,&lid,true,true).is_some(){return false;}
+    let item=json!({"kind":"message","id":"same","text":"Fixture","timestamp":100,"outgoing":false});
+    let Some(a)=group_live_event(&route,item.clone())else{return false;};
+    let Some(b)=group_live_event(&other,item.clone())else{return false;};
+    let mut media=item.clone();media["media"]=json!({"type":"photo","download":{"test":true}});
+    let mut invalid=item.clone();invalid["id"]=json!("x".repeat(161));
+    a["participant"]!=b["participant"]&&a["archive_eligible"]==false&&
+        group_live_event(&route,media).is_some_and(|v|v["media"].get("download").is_none())&&
+        group_live_event(&route,invalid).is_none()
+}
 pub(crate) fn offline_routing_contract() -> bool {
     let parse=|s:&str|s.parse::<crate::Jid>().ok();
     let route=|s:&str|parse(s).as_ref().and_then(pn_dialog);
-    route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
+    offline_group_receive_contract() && route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000001:4@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000002@s.whatsapp.net").as_deref()!=route("15550000001@s.whatsapp.net").as_deref() &&
     route("15550000001@lid").is_none() && route("123-456@g.us").is_none() &&
@@ -1394,9 +1438,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let t=mt.clone(); let s=ms.clone(); let timers=timers.clone();
             let own=crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat);
             let outgoing=ctx.info.source.is_from_me;
-            let scope=!ctx.info.source.is_group
+            let group=group_message_route(&ctx.info.source.chat,&ctx.info.source.sender,ctx.info.source.is_group,allow_direct);
+            let scope=group.is_some()||(!ctx.info.source.is_group
                 && ((own && outgoing) || (!own && allow_direct &&
-                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid())));
+                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid()))));
             let timer=if scope {timer_signal(&ctx.message)}else{TimerSignal::NotSetting};
             let valid=scope && timer==TimerSignal::NotSetting &&
                 !protected_payload(&ctx.message,ctx.ephemeral_expiration);
@@ -1418,7 +1463,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             async move {
                 if timer!=TimerSignal::NotSetting {
                     if s.load(Ordering::Acquire) {return;}
-                    let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if timer==TimerSignal::UnknownSetting {
                             if let Ok(mut rows)=timers.lock(){rows.mark_unknown(&dialog);}
@@ -1430,6 +1475,12 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     return;
                 }
                 if let Some(mut item)=item {
+                    if let Some(route)=group.as_ref(){
+                        if !s.load(Ordering::Acquire)&&timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&route.0)){
+                            if let Some(event)=group_live_event(route,item){emit(&t,&s,event);}
+                        }
+                        return;
+                    }
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
