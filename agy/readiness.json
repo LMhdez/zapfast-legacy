@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G2.1",
+  "next_step": "G2.2",
   "steps": [
     {
       "id": "G0.1",
@@ -66,8 +66,11 @@
     },
     {
       "id": "G2.1",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/94e13a535a8211bde72a67d35d8eb5b8188b8622/docs/agy-g21-architecture-audit.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47207750407"
+      ]
     },
     {
       "id": "G2.2",
