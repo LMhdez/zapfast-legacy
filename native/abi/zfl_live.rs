@@ -1680,8 +1680,127 @@ pub(crate) fn offline_disk_upload_contract(root:&Path)->bool{
 // 3 existing Opus voice clip, 4 compatible MP4 GIF-style clip.
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 enum DiskFormat{Photo,Video,Gif,Audio(&'static str),Voice,Sticker,Document(&'static str)}
-fn disk_format(_filename:&str,_mode:u32,_head:&[u8],_tail:&[u8])->Option<DiskFormat>{None}
-fn disk_message(_format:DiskFormat,_name:&str,_u:crate::upload::UploadResponse,_meta:&Value)->Option<waproto::whatsapp::Message>{None}
+fn valid_upload_name(name:&str)->bool{
+    !name.trim().is_empty()&&name.len()<=128&&
+        !name.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+}
+fn disk_webp_meta(head:&[u8])->Option<(u32,u32,bool)>{
+    if head.len()<25||&head[..4]!=b"RIFF"||&head[8..12]!=b"WEBP"{return None;}
+    let (w,h,animated)=match &head[12..16]{
+        b"VP8X" if head.len()>=30=>{
+            let u24=|i:usize|1+u32::from(head[i])+ (u32::from(head[i+1])<<8)+(u32::from(head[i+2])<<16);
+            (u24(24),u24(27),head[20]&2!=0)
+        },
+        b"VP8L" if head[20]==0x2f=>{
+            let bits=u32::from_le_bytes(head[21..25].try_into().ok()?);
+            (1+(bits&0x3fff),1+((bits>>14)&0x3fff),false)
+        },
+        b"VP8 " if head.len()>=30&&&head[23..26]==b"\x9d\x01\x2a"=>{
+            (u32::from(u16::from_le_bytes(head[26..28].try_into().ok()?)&0x3fff),
+                u32::from(u16::from_le_bytes(head[28..30].try_into().ok()?)&0x3fff),false)
+        },
+        _=>return None,
+    };
+    (w>0&&h>0&&w<=16384&&h<=16384).then_some((w,h,animated))
+}
+fn disk_format(filename:&str,mode:u32,head:&[u8],tail:&[u8])->Option<DiskFormat>{
+    use DiskFormat::*;
+    if !valid_upload_name(filename)||mode>4||head.is_empty(){return None;}
+    let ext=filename.rsplit_once('.').map(|(_,x)|x.to_ascii_lowercase()).unwrap_or_default();
+    let mime=match ext.as_str(){
+        "jpg"|"jpeg"=>"image/jpeg","png"=>"image/png","bmp"=>"image/bmp","tif"|"tiff"=>"image/tiff",
+        "webp"=>"image/webp","gif"=>"image/gif","heic"=>"image/heic","heif"=>"image/heif",
+        "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm","mkv"=>"video/x-matroska",
+        "avi"=>"video/x-msvideo","3gp"|"3gpp"=>"video/3gpp",
+        "mp3"=>"audio/mpeg","m4a"=>"audio/mp4","aac"=>"audio/aac","amr"=>"audio/amr",
+        "ogg"|"opus"=>"audio/ogg","wav"=>"audio/wav","flac"=>"audio/flac",
+        "pdf"=>"application/pdf","zip"=>"application/zip","txt"=>"text/plain",
+        "csv"=>"text/csv","html"|"htm"=>"text/html","json"=>"application/json",
+        "doc"=>"application/msword","xls"=>"application/vnd.ms-excel","ppt"=>"application/vnd.ms-powerpoint",
+        "docx"=>"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx"=>"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx"=>"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        _=>"application/octet-stream",
+    };
+    let mp4=head.len()>=12&&&head[4..8]==b"ftyp";
+    let opus=head.starts_with(b"OggS")&&head.get(26).is_some_and(|n|{
+        let start=27+usize::from(*n);head.get(start..start+8)==Some(b"OpusHead")
+    });
+    let jpeg=head.starts_with(&[0xff,0xd8,0xff])&&tail.ends_with(&[0xff,0xd9]);
+    match mode{
+        1=>return Some(Document(mime)),
+        2=>return (ext=="webp"&&disk_webp_meta(head).is_some()).then_some(Sticker),
+        3=>return opus.then_some(Voice),
+        4=>return (mime=="video/mp4"&&mp4).then_some(Gif),
+        _=>{},
+    }
+    Some(match mime{
+        "image/jpeg" if jpeg=>Photo,
+        "video/mp4" if mp4=>Video,
+        "audio/mpeg" if head.starts_with(b"ID3")||head.len()>=2&&head[0]==255&&head[1]&0xe0==0xe0=>Audio(mime),
+        "audio/mp4" if mp4=>Audio(mime),
+        "audio/aac" if head.len()>=2&&head[0]==255&&head[1]&0xf6==0xf0=>Audio(mime),
+        "audio/amr" if head.starts_with(b"#!AMR\n")||head.starts_with(b"#!AMR-WB\n")=>Audio(mime),
+        "audio/ogg" if head.starts_with(b"OggS")=>Audio(mime),
+        _=>Document(mime),
+    })
+}
+impl DiskFormat{
+    fn media_type(self)->crate::download::MediaType{
+        use crate::download::MediaType;
+        match self{Self::Photo=>MediaType::Image,Self::Video=>MediaType::Video,Self::Gif=>MediaType::Gif,
+            Self::Audio(_)=>MediaType::Audio,Self::Voice=>MediaType::Ptt,Self::Sticker=>MediaType::Sticker,
+            Self::Document(_)=>MediaType::Document}
+    }
+}
+fn disk_message(format:DiskFormat,name:&str,u:crate::upload::UploadResponse,meta:&Value)->Option<waproto::whatsapp::Message>{
+    use crate::media::{self,ImageOptions,VideoOptions,AudioOptions,DocumentOptions};
+    if !valid_upload_name(name)||!valid_media_path(&u.direct_path)||u.file_length==0{return None;}
+    let dimensions=|k:&str|meta.get(k).and_then(Value::as_u64).and_then(|v|u32::try_from(v).ok()).filter(|v|*v>0);
+    let width=dimensions("width");let height=dimensions("height");
+    let seconds=meta.get("seconds").and_then(Value::as_u64).and_then(|v|u32::try_from(v).ok());
+    let thumb=meta.get("thumb").and_then(Value::as_str).filter(|s|s.len()<=MAX_THUMB*4/3+4)
+        .and_then(|s|STANDARD.decode(s).ok()).filter(|v|v.len()<=MAX_THUMB&&v.starts_with(&[0xff,0xd8,0xff])&&v.ends_with(&[0xff,0xd9]));
+    let caption=bounded_caption(meta.get("caption").and_then(Value::as_str)).map(str::to_owned);
+    Some(match format{
+        DiskFormat::Photo=>{
+            let mut opts=ImageOptions::default().with_mimetype("image/jpeg");
+            opts.jpeg_thumbnail=thumb;opts.caption=caption;
+            let mut msg=media::image_message(u,opts);
+            msg.image_message.modify(|m|{m.width=width;m.height=height;});msg
+        },
+        DiskFormat::Video|DiskFormat::Gif=>{
+            let mut opts=VideoOptions::default().with_mimetype("video/mp4").with_gif_playback(format==DiskFormat::Gif);
+            opts.jpeg_thumbnail=thumb;opts.duration_seconds=seconds;opts.caption=caption;
+            let mut msg=media::video_message(u,opts);
+            msg.video_message.modify(|m|{m.width=width;m.height=height;});msg
+        },
+        DiskFormat::Audio(_)|DiskFormat::Voice=>{
+            let mime=match format{DiskFormat::Audio(m)=>m,_=>"audio/ogg; codecs=opus"};
+            let mut opts=AudioOptions::default().with_mimetype(mime).with_ptt(format==DiskFormat::Voice);
+            opts.duration_seconds=seconds;
+            media::audio_message(u,opts)
+        },
+        DiskFormat::Document(mime)=>{
+            let mut opts=DocumentOptions::default().with_mimetype(mime).with_file_name(name).with_title(name);
+            opts.caption=caption;opts.jpeg_thumbnail=thumb;
+            media::document_message(u,opts)
+        },
+        DiskFormat::Sticker=>{
+            let (w,h)=(width?,height?);
+            let animated=meta.get("animated")?.as_bool()?;
+            if w>16384||h>16384{return None;}
+            let mut msg=waproto::whatsapp::Message::default();
+            msg.sticker_message.modify(|m|{
+                m.url=Some(u.url);m.direct_path=Some(u.direct_path);m.media_key=Some(u.media_key.to_vec().into());
+                m.file_sha256=Some(u.file_sha256.to_vec().into());m.file_enc_sha256=Some(u.file_enc_sha256.to_vec().into());
+                m.file_length=Some(u.file_length);m.media_key_timestamp=Some(u.media_key_timestamp);
+                m.mimetype=Some("image/webp".into());m.width=Some(w);m.height=Some(h);m.is_animated=Some(animated);
+            });
+            msg
+        },
+    })
+}
 
 pub(crate) fn offline_file_formats_contract()->bool{
     use DiskFormat::*;
@@ -1745,19 +1864,42 @@ pub(crate) fn offline_file_formats_contract()->bool{
     }
     true
 }
-struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
+struct DiskAttachment{format:DiskFormat,filename:String,input:std::fs::File,spool:std::fs::File,len:u64,meta:Value}
+fn disk_attachment(filename:&str,mode:u32,input:std::fs::File,spool:std::fs::File,mut meta:Value)->Option<DiskAttachment>{
+    use std::{os::unix::fs::{FileExt,MetadataExt},io::Read};
+    let src=input.metadata().ok()?;let dst=spool.metadata().ok()?;
+    let len=src.len();
+    if !src.is_file()||!dst.is_file()||len==0||len>usize::MAX as u64-32||
+        dst.len()!=0||dst.nlink()!=0||dst.mode()&0o077!=0||
+        (src.dev()==dst.dev()&&src.ino()==dst.ino()){return None;}
+    let mut head=[0u8;512];let mut tail=[0u8;2];
+    let mut r=DiskUploadReader{file:Arc::new(input.try_clone().ok()?),position:0,len,stop:Arc::new(AtomicBool::new(false))};
+    let n=(len.min(head.len() as u64)) as usize;
+    r.read_exact(&mut head[..n]).ok()?;
+    if len>=2{input.read_exact_at(&mut tail,len-2).ok()?;}
+    let format=disk_format(filename,mode,&head[..n],&tail)?;
+    if !meta.is_object(){return None;}
+    if format==DiskFormat::Sticker{
+        let (w,h,a)=disk_webp_meta(&head[..n])?;
+        meta["width"]=json!(w);meta["height"]=json!(h);meta["animated"]=json!(a);
+    }
+    Some(DiskAttachment{format,filename:filename.into(),input,spool,len,meta})
+}
+struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>,disk:Option<DiskAttachment>}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{
         (self.dialog=="self"||(direct&&(canonical_account(&self.dialog)||canonical_group(&self.dialog))))&&
-            match &self.attachment{
-                Some(media)=>self.text.is_empty()&&media.valid(),
-                None=>!self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT,
+            match (&self.attachment,&self.disk){
+                (Some(media),None)=>self.text.is_empty()&&media.valid(),
+                (None,Some(media))=>self.text.is_empty()&&valid_upload_name(&media.filename)&&media.len>0,
+                (None,None)=>!self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT,
+                _=>false,
             }
     }
 }
 pub(crate) fn offline_direct_send_contract()->bool{
     if !offline_group_names_contract()||!offline_outbound_media_contract(){return false;}
-    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into(),attachment:None}.valid(direct);
+    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into(),attachment:None,disk:None}.valid(direct);
     valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
         !valid("15550000001@s.whatsapp.net","Hello",false)&&
         !valid("15550000001:4@s.whatsapp.net","Hello",true)&&
@@ -2096,6 +2238,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let dialog=command.dialog;
             let text=command.text;
             let attachment=command.attachment;
+            let disk=command.disk;
             let snapshot=client.persistence_manager().get_device_snapshot();
             let dest=if dialog=="self"{snapshot.pn.as_ref().and_then(pn_dialog)}
                 else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref()==Some(dialog.as_str()){None}
@@ -2114,7 +2257,37 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 use wacore::proto_helpers::MessageBuilderExt as _;
                 // Upload before registering a message ID. Upload failure
                 // has not submitted a chat message; never auto-resend.
-                let message=if let Some(media)=attachment{
+                let message=if let Some(file)=disk{
+                    if media_task.is_some(){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
+                    }
+                    let DiskAttachment{format,filename,input,spool,len,meta}=file;
+                    let media_type=format.media_type();
+                    let cancel=stop.clone();
+                    let staged=tokio::task::spawn_blocking(move||stage_file_upload(&input,spool,len,media_type,cancel)).await;
+                    let Ok(Ok((source,info)))=staged else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    // Await the actual upstream HTTP operation, not a detached timeout.
+                    // Cancellation is cooperative in reader_from/read; underlying
+                    // network I/O may finish only when its own timeout expires.
+                    let Ok(upload)=client.upload_stream(source,info,media_type).await else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    if let Some(p)=participant.as_ref(){
+                        if group_send_participant(&client,&dest).await.as_ref()!=Some(p){
+                            emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                        }
+                    }
+                    let Some(msg)=disk_message(format,&filename,upload,&meta)else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    msg
+                }else if let Some(media)=attachment{
                     if media_task.is_some(){
                         emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
                     }
@@ -2239,7 +2412,7 @@ pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,tex
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(text)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(text,n as usize)})else{return -1;};
-    let command=SendCommand{dialog:dialog.into(),text:text.into(),attachment:None};
+    let command=SendCommand{dialog:dialog.into(),text:text.into(),attachment:None,disk:None};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
@@ -2256,7 +2429,7 @@ pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
     let bytes=unsafe{std::slice::from_raw_parts(data,n as usize)};
-    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec(),preview:None})};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec(),preview:None}),disk:None};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
@@ -2273,7 +2446,27 @@ pub unsafe extern "C" fn zfl_live_send_photo(h:*mut Live,dialog:*const u8,m:u32,
     let preview=PhotoPreview{width,height,jpeg:unsafe{std::slice::from_raw_parts(thumb,t as usize)}.to_vec()};
     if !preview.valid(){return -1;}
     let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{
-        kind:OutboundMediaKind::Jpeg,filename:filename.into(),bytes:unsafe{std::slice::from_raw_parts(data,n as usize)}.to_vec(),preview:Some(preview)})};
+        kind:OutboundMediaKind::Jpeg,filename:filename.into(),bytes:unsafe{std::slice::from_raw_parts(data,n as usize)}.to_vec(),preview:Some(preview)}),disk:None};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// File-backed send ABI: duplicate both caller-owned descriptors synchronously.
+// The caller closes its copies at any time after return. 0 means queued only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_file(h:*mut Live,dialog:*const u8,m:u32,mode:u32,
+    filename:*const u8,f:u32,input_fd:i32,spool_fd:i32,metadata:*const u8,n:u32)->i32{
+    use std::os::fd::BorrowedFd;
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||metadata.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>MAX_EVENT||input_fd<0||spool_fd<0||input_fd==spool_fd{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let Ok(meta)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(metadata,n as usize)})else{return -1;};
+    let Ok(input)=(unsafe{BorrowedFd::borrow_raw(input_fd)}).try_clone_to_owned()else{return -1;};
+    let Ok(spool)=(unsafe{BorrowedFd::borrow_raw(spool_fd)}).try_clone_to_owned()else{return -1;};
+    let Some(disk)=disk_attachment(filename,mode,input.into(),spool.into(),meta)else{return -1;};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:None,disk:Some(disk)};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
