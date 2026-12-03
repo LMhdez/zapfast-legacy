@@ -31,3 +31,22 @@ Adopt reuse-first direction. A wholesale desktop ZapFast port is not preferred b
 ## Consequences and limitations
 
 P3 and P4 may proceed together rather than develop an abstract ABI disconnected from a real UI. Source retrieval was incomplete for Wazzup; Ninegram is an MVP, not a fully functional WhatsApp port. MIT permission does not automatically cover third-party assets/dependencies. No donor files were imported, compiled, or installed as part of this ADR. No new UI implementation was started. No change to device state, user account, existing Wazzup or qualified engine.
+
+
+## Provenance checkpoint — 2026-12-03
+
+The actual CI34 workflow at [a80f128](https://github.com/LMhdez/zapfast-legacy/blob/a80f128fc6bdfcea6900d035ffbd48d2c4ab335f/.github/workflows/zapfast-p43.yml) checks out the following exact sources. This is a build provenance record, not a blanket production acceptance.
+
+| Role | Repository / revision | Evidence |
+| --- | --- | --- |
+| Protocol engine | [oxidezap/whatsapp-rust](https://github.com/oxidezap/whatsapp-rust/tree/c0d5bac823da23e23d0b749de947241fb5e67000) | [MIT](https://github.com/oxidezap/whatsapp-rust/blob/c0d5bac823da23e23d0b749de947241fb5e67000/LICENSE); pinned checkout and recorded upstream commit |
+| Native UI donor | [IlyaBOT/ninegram](https://github.com/IlyaBOT/ninegram/tree/336fe613098e4cba5f14de50a2d422b3ce1f8f5e) | [MIT](https://github.com/IlyaBOT/ninegram/blob/336fe613098e4cba5f14de50a2d422b3ce1f8f5e/LICENSE); source inventory, hashes, patch and included donor license |
+| Desktop behavior reference | [crmne/zapfast](https://github.com/crmne/zapfast/tree/c50a0d511930b4b56630b4deaa77449f8dc46d4c) | Existing ADR inspection; reference/candidate, not a wholesale desktop dependency or a claim that its archive code is imported |
+| Build system | [theos/theos](https://github.com/theos/theos/tree/8167f59de02fd32cf45b16bfcb1330dfa5c9974c) | exact checkout |
+| SDK | [theos/sdks](https://github.com/theos/sdks/tree/0222fd5413cf4b9af096f37b4621afa2688572f7) | iPhoneOS9.3.sdk |
+| LLVM distribution | [L1ghtmann/llvm-project](https://github.com/L1ghtmann/llvm-project/releases/tag/test-210562a) | iOSToolchain-x86_64.tar.xz; CI records downloaded SHA256, not an independently established expected digest |
+| Local integration | [daa50b8](https://github.com/LMhdez/zapfast-legacy/commit/daa50b8a7d67ca1b75cb469cab8cc2f553afd71b) | Objective-C adapter and synthetic persistence/recovery; exact additional local source pins in workflow |
+
+GitHub and Firecrawl confirmed the two primary donor trees; GitHub LICENSE files confirm MIT for both primary repositories. Ninegram is an iOS 9/10 UIKit shell with mock backend, not a working WhatsApp or Telegram implementation. P6.7 physical acceptance is narrower than general donor/production qualification. Preserve attribution and verify dependency and asset licenses separately. Use existing upstream crypto, transport, protocol and UI components first; inspect crmne/zapfast for application behavior and portable algorithms where applicable. Do not silently advance upstream revisions or copy unlicensed Wazzup binaries/source. Any imported code must have exact source, license, local diff and qualification recorded. No production session or archive changes authorized by this record.
+
+CI34 completed both gate and rust-armv7 jobs successfully; artifact 15667678454, zapfast-p43-evidence, 34993334 bytes, digest sha256:0d130c84ed2052d855645327f126eb41cf7078efdb06e66b810c2aff66767040. Binary IPA contents and individual hashes still require independent download and preflight; physical P6.8 unqualified.
