@@ -210,3 +210,67 @@ pub fn probe_identity_lab(path:&Path)->Result<IdentityRecord,()>{
     if identity_inventory(path)?!=initial{return Err(());}
     Ok(row)
 }
+
+
+// P6.9C1: bounded read-only structural audit of the existing synthetic lab.
+// No production writer, no repair, no journal recovery, no schema migration.
+#[derive(QueryableByName,PartialEq,Eq)]
+struct SchemaEntry {
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    kind:String,
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    name:String,
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    owner:String,
+    #[diesel(sql_type=diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    definition:Option<String>,
+}
+#[derive(QueryableByName)]
+struct IntegrityRow {
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    result:String,
+}
+#[cfg(unix)]
+pub fn audit_identity_lab(path:&Path)->Result<(i64,i64),()>{
+    let initial=identity_inventory(path)?;
+    let mut db=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+    db.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-512;").map_err(|_|())?;
+    // Compare the entire schema against a reference built by this same engine
+    // from the exact versioned DDL. Include internal indexes and sqlite_sequence.
+    let mut reference=FixtureArchive::memory_fixture()?;
+    reference.db.batch_execute(include_str!("zfl-identity-v2.sql")).map_err(|_|())?;
+    let schema="SELECT type AS kind,name,tbl_name AS owner,sql AS definition FROM sqlite_schema ORDER BY type,name";
+    let expected=diesel::sql_query(schema).load::<SchemaEntry>(&mut reference.db).map_err(|_|())?;
+    let actual=diesel::sql_query(schema).load::<SchemaEntry>(&mut db).map_err(|_|())?;
+    if actual!=expected{return Err(());}
+    drop(reference);
+    let version=diesel::sql_query("SELECT user_version AS n FROM pragma_user_version").get_result::<Count>(&mut db).map_err(|_|())?;
+    if version.n!=2{return Err(());}
+    // Limit error rows and avoid returning database contents or error strings.
+    let integrity=diesel::sql_query("SELECT integrity_check AS result FROM pragma_integrity_check(1)")
+        .load::<IntegrityRow>(&mut db).map_err(|_|())?;
+    if integrity.len()!=1||integrity[0].result!="ok"{return Err(());}
+    // Burned reservations without messages are legitimate. Missing reservations
+    // and repeated use of one nonce by distinct rows are never legitimate.
+    let checks=[
+        "SELECT COUNT(*) AS n FROM zfl_nonce_v1 WHERE typeof(nonce)<>'blob' OR length(nonce)<>12 OR slot<1 OR slot>1048576",
+        "SELECT COUNT(*) AS n FROM zfl_archive_v1 WHERE typeof(sealed)<>'blob' OR length(sealed) NOT BETWEEN 29 AND 32768 OR substr(sealed,1,1)<>X'01' OR NOT EXISTS(SELECT 1 FROM zfl_nonce_v1 n WHERE n.nonce=substr(zfl_archive_v1.sealed,2,12))",
+        "SELECT COUNT(*) AS n FROM (SELECT substr(sealed,2,12) FROM zfl_archive_v1 GROUP BY substr(sealed,2,12) HAVING COUNT(*)>1)",
+        "SELECT COUNT(*) AS n FROM (SELECT slot,ROW_NUMBER() OVER(ORDER BY slot) AS expected FROM zfl_nonce_v1) WHERE slot<>expected",
+        "SELECT COUNT(*) AS n FROM zfl_identity_v1 WHERE slot<>1 OR format<>2 OR typeof(archive_id)<>'blob' OR length(archive_id)<>32 OR typeof(tag)<>'blob' OR length(tag)<>32",
+        "SELECT COUNT(*) AS n FROM sqlite_sequence WHERE name NOT IN ('zfl_nonce_v1','zfl_archive_v1') OR typeof(seq)<>'integer' OR seq<0",
+        "SELECT COUNT(*) AS n FROM (SELECT name FROM sqlite_sequence GROUP BY name HAVING COUNT(*)<>1)",
+        "SELECT CASE WHEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name='zfl_nonce_v1'),0)=COALESCE((SELECT MAX(slot) FROM zfl_nonce_v1),0) THEN 0 ELSE 1 END AS n",
+        "SELECT CASE WHEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name='zfl_archive_v1'),0)>=COALESCE((SELECT MAX(seq) FROM zfl_archive_v1),0) THEN 0 ELSE 1 END AS n",
+    ];
+    for sql in checks {
+        if diesel::sql_query(sql).get_result::<Count>(&mut db).map_err(|_|())?.n!=0{return Err(());}
+    }
+    let identities=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_identity_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    let rows=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_archive_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    let nonces=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_nonce_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    if identities!=1||rows<0||nonces<rows||nonces>1048576{return Err(());}
+    drop(db);
+    if identity_inventory(path)?!=initial{return Err(());}
+    Ok((rows,nonces))
+}
