@@ -24,6 +24,54 @@ fn bounded_caption(s: Option<&str>) -> Option<&str> {
 
 // Only direct, non-expiring media fields. Never expose a URL, media key,
 // digest, view-once wrapper, or full attachment. Missing data stays missing.
+// Preserve only the minimal encrypted CDN reference, inside the existing
+// encrypted message archive. Never log the reference or use an arbitrary URL.
+const MEDIA_FILE_MAX:u64=32*1024*1024;
+fn media_reference(d:&dyn crate::download::Downloadable,mime:Option<&str>)->Option<Value>{
+    let path=d.direct_path()?;
+    let key=d.media_key()?;
+    let hash=d.file_sha256()?;
+    let enc=d.file_enc_sha256()?;
+    let len=d.file_length()?;
+    let mime=mime.filter(|m|m.len()<=128&&!m.chars().any(char::is_control)).unwrap_or("application/octet-stream");
+    if !valid_media_path(path)||key.len()!=32||hash.len()!=32||enc.len()!=32||len==0||len>MEDIA_FILE_MAX{return None;}
+    Some(json!({"path":path,"key":STANDARD.encode(key),"sha":STANDARD.encode(hash),
+        "enc":STANDARD.encode(enc),"length":len,"mime":mime}))
+}
+fn valid_media_path(path:&str)->bool{
+    path.starts_with('/')&&!path.starts_with("//")&&path.len()<=2048&&
+        !path.contains('\\')&&!path.contains('#')&&!path.chars().any(|c|c.is_control()||c.is_whitespace())&&
+        !path.split('?').next().unwrap_or("").split('/').any(|part|part==".."||part==".")
+}
+fn media_with_reference(msg:&waproto::whatsapp::Message)->Option<Value>{
+    let mut media=inline_media(msg)?;
+    let reference=if let Some(m)=msg.image_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.video_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.audio_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.sticker_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.document_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else{None};
+    if let Some(r)=reference{media["download"]=r;}
+    Some(media)
+}
+fn media_params(kind:&str,r:&Value)->Option<crate::download::DownloadParams>{
+    use crate::download::{DownloadParams,MediaType};
+    let ty=match kind{"photo"=>MediaType::Image,"video"=>MediaType::Video,"voice"|"audio"=>MediaType::Audio,
+        "sticker"=>MediaType::Sticker,"document"=>MediaType::Document,_=>return None};
+    let path=r.get("path")?.as_str()?;
+    let len=r.get("length")?.as_u64()?;
+    if !valid_media_path(path)||len==0||len>MEDIA_FILE_MAX||r.as_object()?.len()!=6{return None;}
+    let mime=r.get("mime")?.as_str()?;
+    if mime.len()>128||mime.chars().any(char::is_control){return None;}
+    let decode=|field:&str|->Option<Vec<u8>>{
+        let text=r.get(field)?.as_str()?;
+        if text.len()!=44{return None;}
+        let b=STANDARD.decode(text).ok()?;
+        (b.len()==32).then_some(b)
+    };
+    let key=Zeroizing::new(decode("key")?);
+    DownloadParams::encrypted(path,&key,&decode("sha")?,&decode("enc")?,len,ty).ok()
+}
 fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
     if msg.view_once_message.is_set() || msg.view_once_message_v2.is_set()
         || msg.view_once_message_v2_extension.is_set() || msg.ephemeral_message.is_set() {
@@ -1023,7 +1071,7 @@ fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw
     if protected_payload(msg,None)||msg.edited_message.is_set()||
         msg.get_base_message().protocol_message.is_set(){return None;}
     let base=msg.get_base_message();
-    let mut event=if let Some(media)=inline_media(base){
+    let mut event=if let Some(media)=media_with_reference(base){
         json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media})
     }else{
         if base.image_message.is_set()||base.video_message.is_set()||base.audio_message.is_set()||
@@ -1178,8 +1226,59 @@ pub(crate) fn offline_older_request_contract()->bool{
         !OlderRequest{dialog:"self".into(),id:"a".into(),from_me:false,stamp:1}.valid()&&
         !OlderRequest{dialog:"group@g.us".into(),id:"a".into(),from_me:true,stamp:1}.valid()
 }
+struct MediaJob {token:String,kind:String,reference:Value,path:std::path::PathBuf}
+impl MediaJob {
+    fn valid(&self)->bool{
+        use std::os::unix::fs::MetadataExt;
+        if self.token.len()!=32||!self.token.bytes().all(|b|b.is_ascii_hexdigit())||!self.path.is_absolute()||
+            self.path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+            media_params(&self.kind,&self.reference).is_none(){return false;}
+        let Some(parent)=self.path.parent()else{return false;};
+        let name=format!("zfl-media-{}",self.token);
+        if parent.file_name().and_then(|n|n.to_str())!=Some(name.as_str())||
+           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.mp4"|"media.m4a"|"media.mp3"|"media.ogg"|"media.pdf"|"media.txt"|"media.bin")){return false;}
+        parent.symlink_metadata().is_ok_and(|m|m.is_dir()&&m.mode()&0o7777==0o700)&&
+            matches!(self.path.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+    }
+}
+struct MediaFile {path:std::path::PathBuf,publish:bool}
+impl Drop for MediaFile{
+    fn drop(&mut self){if !self.publish{let _=std::fs::remove_file(&self.path);}}
+}
+async fn fetch_media(client:Arc<crate::Client>,job:MediaJob)->bool{
+    use crate::download::{DownloadLimits,Downloadable};
+    use std::os::unix::fs::OpenOptionsExt;
+    if !job.valid(){return false;}
+    let Some(params)=media_params(&job.kind,&job.reference)else{return false;};
+    let Some(len)=params.file_length()else{return false;};
+    let Ok(file)=std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&job.path)else{return false;};
+    let mut cleanup=MediaFile{path:job.path,publish:false};
+    let result=tokio::time::timeout(Duration::from_secs(60),client.download_to_writer(
+        &params,file,DownloadLimits::new(len.saturating_mul(2)+65536,len))).await;
+    if let Ok(Ok(file))=result{
+        if file.metadata().is_ok_and(|m|m.len()==len)&&file.sync_all().is_ok(){
+            cleanup.publish=true;return true;
+        }
+    }
+    false
+}
+pub(crate) fn offline_media_reference_contract()->bool{
+    use crate::download::Downloadable;
+    let r=json!({"path":"/v/t62.7118-24/fixture?x=1","key":STANDARD.encode([1;32]),
+        "sha":STANDARD.encode([2;32]),"enc":STANDARD.encode([3;32]),"length":100,"mime":"image/jpeg"});
+    let Some(p)=media_params("photo",&r)else{return false;};
+    if p.file_length()!=Some(100)||p.media_key()!=Some(&[1u8;32][..]){return false;}
+    for path in ["https://example.com/a","//example.com/a","/../file","/a\\b","/a#x"]{
+        let mut v=r.clone();v["path"]=json!(path);
+        if media_params("photo",&v).is_some(){return false;}
+    }
+    let mut big=r.clone();big["length"]=json!(MEDIA_FILE_MAX+1);
+    let mut missing=r.clone();missing.as_object_mut().unwrap().remove("enc");
+    media_params("video",&big).is_none()&&media_params("photo",&missing).is_none()&&media_params("unknown",&r).is_none()
+}
 struct Live {
     tx: async_channel::Sender<String>,
+    media_tx:async_channel::Sender<MediaJob>,
     older_tx: async_channel::Sender<OlderRequest>,
     allow_direct:bool,
     rx: async_channel::Receiver<Vec<u8>>,
@@ -1201,7 +1300,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
 }
 
 async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
-                 older_cmds:async_channel::Receiver<OlderRequest>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
+                 older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
     let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
@@ -1222,6 +1321,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let history_dropped=history_partial.clone();
     let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
     let mut pending_older:Option<PendingOlder>=None;
+    let mut media_task:Option<tokio::task::JoinHandle<()>>=None;
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1252,7 +1352,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let item=if valid {
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
-                if id.len()>256 {None} else if let Some(media)=inline_media(&ctx.message) {
+                if id.len()>256 {None} else if let Some(media)=media_with_reference(&ctx.message) {
                     Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media}))
                 } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
                     // A rejected direct media (e.g. view-once) must not fall through to its caption.
@@ -1280,7 +1380,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
-                        item["archive_eligible"]=json!(timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)));
+                        let eligible=timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
+                        item["archive_eligible"]=json!(eligible);
+                        if !eligible{if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}}
                         item["dialog"]=json!(dialog);
                         if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
                     }
@@ -1362,6 +1464,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
+        if media_task.as_ref().is_some_and(|task|task.is_finished()){
+            if let Some(task)=media_task.take(){let _=task.await;}
+        }
+        if let Ok(job)=media_cmds.try_recv(){
+            if media_task.is_some()||!ready.load(Ordering::Acquire)||!client.is_logged_in(){
+                emit(&tx,&stop,json!({"kind":"media_result","token":job.token,"ok":false}));
+            }else{
+                let client=client.clone();let events=tx.clone();let stopped=stop.clone();
+                media_task=Some(tokio::spawn(async move{
+                    let token=job.token.clone();
+                    let ok=fetch_media(client,job).await;
+                    emit(&events,&stopped,json!({"kind":"media_result","token":token,"ok":ok}));
+                }));
+            }
+        }
         if pending_older.as_ref().is_some_and(|p|std::time::Instant::now()>=p.until){
             if let Some(p)=pending_older.take(){
                 emit(&tx,&stop,json!({"kind":"history_phone_result","dialog":p.request.dialog,
@@ -1470,6 +1587,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
     ready.store(false,Ordering::Release);
+    if let Some(task)=media_task.take(){task.abort();let _=task.await;}
     drop(client);
     let clean=matches!(tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await,Ok(report) if report.is_clean());
     emit(&tx,&stop,json!({"kind":"stopped","clean":clean}));
@@ -1496,6 +1614,7 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
     let (ot,orx)=async_channel::bounded(1);
+    let (media_tx,media_rx)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
     let (ht,hr)=async_channel::bounded(16);
     let history_partial=Arc::new(AtomicBool::new(false));
@@ -1504,10 +1623,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,orx,et,ht,hp,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
@@ -1523,6 +1642,20 @@ pub unsafe extern "C" fn zfl_live_send(h:*mut Live,text:*const u8,n:u32)->i32{
 
 // Explicit phone request from the current authenticated archive anchor.
 // Inputs are copied; caller retains no Rust memory. Success=queued only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_request_media(h:*mut Live,body:*const u8,n:u32,path:*const u8,m:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if body.is_null()||path.is_null()||n==0||n>8192||m==0||m>1024{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(v)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,m as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let (Some(token),Some(kind),Some(reference))=(v.get("token").and_then(Value::as_str),v.get("type").and_then(Value::as_str),v.get("reference"))else{return -1;};
+    let job=MediaJob{token:token.to_owned(),kind:kind.to_owned(),reference:reference.clone(),path:path.into()};
+    if !job.valid(){return -1;}
+    if h.media_tx.try_send(job).is_ok(){0}else{2}
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_request_older(h:*mut Live,dialog:*const u8,dn:u32,
     id:*const u8,in_:u32,from_me:u32,stamp:i64)->i32{
@@ -1606,7 +1739,8 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     if let Some(media)=v.get("media"){
         let m=media.as_object()?;
         if !matches!(m.get("type")?.as_str()?,"photo"|"video"|"voice"|"audio"|"sticker"|"document")||
-            m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated")){return None;}
+            m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated"|"download")){return None;}
+        if let Some(reference)=m.get("download"){media_params(m.get("type")?.as_str()?,reference)?;}
     }
     if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media")){return None;}
     Some((dialog,id,stamp))
