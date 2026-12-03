@@ -6,12 +6,18 @@ on:
       - 'native/archive/**'
       - 'native/media/**'
       - 'native/abi/zfl_live.rs'
+      - 'native/ui/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
   pull_request:
     paths:
       - 'native/archive/**'
       - 'native/media/**'
       - 'native/abi/zfl_live.rs'
+      - 'native/ui/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
   contents: read

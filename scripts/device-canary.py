@@ -75,6 +75,7 @@ def media_candidate(r, jobs, regression, regression_jobs, art, run, head, artifa
     def exact(obj, expected_run, path):
         return (obj.get("id") == expected_run and obj.get("head_sha") == head
                 and obj.get("head_branch") == branch and obj.get("path") == path
+                and obj.get("event") == "push"
                 and obj.get("status") == "completed" and obj.get("conclusion") == "success")
     def passed(rows, names):
         return all(len([j for j in rows if j.get("name") == name
