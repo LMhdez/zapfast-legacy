@@ -54,6 +54,13 @@ class IdentityDiagnosticContract(unittest.TestCase):
         resume=dict(result="PASS",stage="complete",cleanup=False,created=False,read_only=True,key_status=0,native_status=0,wrong_key_status=-4)
         self.assertTrue(ns["passed"](create,modes[0]))
         self.assertTrue(ns["passed"](resume,modes[1]))
+        self.assertTrue(ns["passed"](dict(create,read_only=0),modes[0]))
+        self.assertTrue(ns["passed"](dict(resume,read_only=1),modes[1]))
+        for bad in (None,0.0,1.0,"0","1",2,-1):
+            self.assertFalse(ns["passed"](dict(create,read_only=bad),modes[0]))
+            self.assertFalse(ns["passed"](dict(resume,read_only=bad),modes[1]))
+        self.assertFalse(ns["passed"](dict(create,read_only=1),modes[0]))
+        self.assertFalse(ns["passed"](dict(resume,read_only=0),modes[1]))
         for field,bad in (("read_only",False),("wrong_key_status",0),("created",True),("key_status",False),("cleanup",True)):
             self.assertFalse(ns["passed"](dict(resume,**{field:bad}),modes[1]))
         self.assertFalse(ns["passed"](dict(create,key_readback_status=-25300),modes[0]))
