@@ -1480,6 +1480,7 @@ static BOOL ZFLValidSenderName(id name){
     int32_t rc=zfl_live_destroy(&_engine);
     if(rc==2)return;
     if(_engine)return;
+    if(_attachmentPicking)[self finishAttachmentSelection];
     [self closePersonalArchive];
     if(!_mediaPreview&&!_mediaConverting&&!_mediaPlayer)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
@@ -1793,7 +1794,8 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
 }
 - (void)imagePickerControllerDidCancel:(UIImagePickerController*)picker {
     if(picker!=_photoPicker)return;
-    [picker dismissViewControllerAnimated:YES completion:^{[self finishAttachmentSelection];}];
+    NSUInteger generation=_attachmentGeneration;
+    [picker dismissViewControllerAnimated:YES completion:^{if(self->_attachmentGeneration==generation)[self finishAttachmentSelection];}];
 }
 - (void)imagePickerController:(UIImagePickerController*)picker didFinishPickingMediaWithInfo:(NSDictionary*)info {
     if(picker!=_photoPicker||!_attachmentPicking)return;
@@ -1832,18 +1834,26 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
             }
             if(cancel)dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_attachmentGeneration==generation&&self->_photoRequestActive){
-                    self->_photoRequestActive=NO;[manager cancelDataRequest:self->_photoRequest];
+                    UIViewController *p=self->_attachmentPresenter;
+                    [self finishAttachmentSelection];
+                    [self attachmentAlert:p text:@"Photo exceeds 4 MiB. Choose a smaller JPEG."];
                 }
             });
         } completionHandler:^(NSError *error){
             NSData *data=nil;
-            @synchronized(buffer){if(!error&&!oversized)data=[buffer copy];[buffer setLength:0];}
+            @synchronized(buffer){if(!error&&!oversized)data=buffer;else [buffer setLength:0];}
             dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_attachmentGeneration!=generation)return;
                 self->_photoRequestActive=NO;
                 if([self attachmentCurrent:generation])[self prepareAttachment:data filename:@"photo.jpg" generation:generation];
             });
         }];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,30*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+            if(self->_attachmentGeneration==generation&&self->_photoRequestActive){
+                UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
+                [self attachmentAlert:p text:@"Local photo read timed out."];
+            }
+        });
     }];
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
