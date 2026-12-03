@@ -111,6 +111,16 @@ impl FixtureArchive {
             .bind::<BigInt,_>(before.1).bind::<BigInt,_>(i64::from(limit))
             .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
     }
+    // Latest message per distinct conversation at a stable watermark.
+    // Reuse the route/time and recent indexes; no duplicate metadata table.
+    pub fn dialogs(&mut self,watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<RecentArchiveRow>,()>{
+        if watermark<0||before.0<1||before.0>4102444801||before.1<1||
+            !(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query("SELECT a.seq,a.timestamp,a.route_token,a.message_token,a.sealed FROM zfl_archive_v1 a WHERE a.seq<=? AND (a.timestamp,a.seq)<(?,?) AND a.seq=(SELECT b.seq FROM zfl_archive_v1 b WHERE b.route_token=a.route_token AND b.seq<=? ORDER BY b.timestamp DESC,b.seq DESC LIMIT 1) ORDER BY a.timestamp DESC,a.seq DESC LIMIT ?")
+            .bind::<BigInt,_>(watermark).bind::<BigInt,_>(before.0)
+            .bind::<BigInt,_>(before.1).bind::<BigInt,_>(watermark)
+            .bind::<BigInt,_>(i64::from(limit)).load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
+    }
     // A separate personal archive, never the existing diagnostic or session DB.
     // Explicit creation, same DDL and one additional recent-list index.
     pub fn create_personal(path:&Path,id:&[u8;32],tag:&[u8;32])->Result<Self,()>{
