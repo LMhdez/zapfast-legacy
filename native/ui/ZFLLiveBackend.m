@@ -29,6 +29,14 @@ extern int32_t zfl_archive_demo_page(uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_archive_persistence_fixture(const uint8_t*,uint32_t,const uint8_t*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_archive_identity_lab(const uint8_t*,uint32_t,const uint8_t*,const uint8_t*,uint32_t);
 
+typedef struct zfl_personal_archive zfl_personal_archive;
+extern int32_t zfl_personal_archive_open(const uint8_t*,uint32_t,const uint8_t*,const uint8_t*,const uint8_t*,uint32_t,uint32_t,zfl_personal_archive**);
+extern int32_t zfl_personal_archive_append(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*);
+extern int32_t zfl_personal_archive_page(zfl_personal_archive*,const uint8_t*,uint32_t,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_personal_archive_close(zfl_personal_archive**);
+static zfl_personal_archive *ZFLPersonalOpen(NSString *account);
+static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
+
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
 static NSString *const DialogID=@"self";
@@ -437,6 +445,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     UIBackgroundTaskIdentifier _backgroundTask;
     NSMutableDictionary *_diagnostics;
     NSString *_diagnosticPath;
+    // A single serial queue owns the native SQLite handle. Never run
+    // Keychain, encryption, or database reads on the main run loop.
+    dispatch_queue_t _archiveQueue;
+    zfl_personal_archive *_archive;
+    NSUInteger _archiveGeneration;
+    NSUInteger _archivePending;
+    BOOL _archiveAccepting;
 }
 + (instancetype)shared {
     static ZFLLiveBackend *b;
@@ -446,6 +461,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (instancetype)init {
     if((self=[super init])){
+        _archiveQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.history",DISPATCH_QUEUE_SERIAL);
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
         _historyNames=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
@@ -494,6 +510,68 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _status=[s copy];
     [[NSNotificationCenter defaultCenter] postNotificationName:StatusChanged object:self];
 }
+- (void)closePersonalArchive {
+    _archiveAccepting=NO;
+    dispatch_async(_archiveQueue,^{
+        if(self->_archive)zfl_personal_archive_close(&self->_archive);
+    });
+}
+- (void)openPersonalArchive:(id)account {
+    if(_archiveAccepting||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||[account isEqual:DialogID]){
+        [self setStatus:@"Connected — local history unavailable"];
+        return;
+    }
+    _archiveAccepting=YES;
+    NSUInteger generation=_archiveGeneration;
+    NSString *owner=[account copy];
+    NSString *dialog=_allowDirect?nil:DialogID;
+    dispatch_async(_archiveQueue,^{
+        @autoreleasepool {
+            if(self->_archive)zfl_personal_archive_close(&self->_archive);
+            self->_archive=ZFLPersonalOpen(owner);
+            NSArray *recent=self->_archive?ZFLPersonalRecent(self->_archive,dialog):nil;
+            if(!recent&&self->_archive)zfl_personal_archive_close(&self->_archive);
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_archiveGeneration!=generation)return;
+                if(!recent){
+                    self->_archiveAccepting=NO;
+                    if(self->_connected)[self setStatus:@"Connected — local history unavailable; existing files preserved"];
+                    return;
+                }
+                // Restore only the bounded initial window. Archived rows
+                // pass through the same message/media presentation path.
+                for(NSDictionary *event in [recent reverseObjectEnumerator])
+                    [self record:event submitted:NO];
+                [self changed];
+            });
+        }
+    });
+}
+- (void)archiveMessage:(NSDictionary*)event {
+    if(!_archiveAccepting||![event[@"archive_eligible"] isEqual:@YES])return;
+    if(_archivePending>=32){
+        [self setStatus:@"Connected — local history busy; a message was not saved"];
+        return;
+    }
+    _archivePending++;
+    NSUInteger generation=_archiveGeneration;
+    NSDictionary *copy=[event copy];
+    dispatch_async(_archiveQueue,^{
+        @autoreleasepool {
+            uint8_t nonce[12]={0};
+            NSData *body=[NSJSONSerialization dataWithJSONObject:copy options:0 error:nil];
+            int32_t rc=-2;
+            if(self->_archive&&body.length>0&&body.length<=32768&&ZFLSystemRandom(nonce,sizeof(nonce)))
+                rc=zfl_personal_archive_append(self->_archive,body.bytes,(uint32_t)body.length,nonce);
+            ZFLWipe(nonce,sizeof(nonce));
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_archiveGeneration!=generation)return;
+                if(self->_archivePending)self->_archivePending--;
+                if(rc<0&&self->_connected)[self setStatus:@"Connected — a message was not saved to local history"];
+            });
+        }
+    });
+}
 - (void)start:(NSString*)phone direct:(BOOL)direct {
     NSAssert([NSThread isMainThread],@"main thread");
     if(_engine||!_session) return;
@@ -503,6 +581,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
+    _archiveGeneration++;_archivePending=0;[self closePersonalArchive];
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
     [_messages removeAllObjects];[_historyNames removeAllObjects];[self changed];
@@ -711,9 +790,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats read-only":@"Connected — self-chat only"];[self changed];}
+        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats read-only":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
     }else if([kind isEqual:@"message"]){
-        if([self record:event submitted:NO]){[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
+        if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
         ZFLLiveMessage *m=[self record:event submitted:YES];
         if(m)[self count:@"submitted"];
@@ -776,6 +855,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     int32_t rc=zfl_live_destroy(&_engine);
     if(rc==2)return;
     if(_engine)return;
+    [self closePersonalArchive];
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
@@ -1005,6 +1085,73 @@ static BOOL ZFLFlushDirectory(NSString *path){
     if(fd<0)return NO;
     int synced=fsync(fd),closed=close(fd);
     return synced==0&&closed==0;
+}
+// Real personal archive, distinct from all diagnostic fixtures and the
+// engine session. Existing partial/mismatched archives are never replaced.
+// Called exclusively by the history queue after authenticated connection.
+static zfl_personal_archive *ZFLPersonalOpen(NSString *account){
+    NSString *support=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
+    if(!support)return NULL;
+    NSString *root=[support stringByAppendingPathComponent:@"ZapFastArchiveV1"];
+    NSString *meta=[root stringByAppendingPathComponent:@"archive-id"];
+    NSString *db=[root stringByAppendingPathComponent:@"archive.sqlite"];
+    uint8_t idBytes[32]={0},key[32]={0};
+    zfl_personal_archive *archive=NULL;
+    do{
+        BOOL create=ZFLAbsentPath(root);
+        if(create){
+            if(mkdir(root.fileSystemRepresentation,0700)!=0||!ZFLPrivateDirectory(root)||
+               !ZFLSystemRandom(idBytes,32))break;
+            int fd=open(meta.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+            if(fd<0)break;
+            ssize_t n=write(fd,idBytes,32);
+            int synced=fsync(fd),closed=close(fd);
+            if(n!=32||synced!=0||closed!=0||!ZFLFlushDirectory(root))break;
+        }else{
+            if(!ZFLPrivateDirectory(root)||!ZFLRecoveryReadIdentity(meta.fileSystemRepresentation,getuid(),idBytes))break;
+            NSError *error=nil;
+            NSArray *entries=[[NSFileManager defaultManager]contentsOfDirectoryAtPath:root error:&error];
+            if(error||entries.count!=2||![entries containsObject:@"archive-id"]||![entries containsObject:@"archive.sqlite"])break;
+        }
+        NSData *idData=[NSData dataWithBytes:idBytes length:32];
+        if(ZFLArchiveKeychainAcquire(idData,create,key)!=errSecSuccess)break;
+        if(create&&ZFLArchiveKeychainAcquire(idData,NO,key)!=errSecSuccess)break;
+        NSData *p=[db dataUsingEncoding:NSUTF8StringEncoding];
+        NSData *a=[account dataUsingEncoding:NSUTF8StringEncoding];
+        if(p.length==0||p.length>1024||a.length==0||a.length>256)break;
+        if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,create?1:0,&archive)!=0)break;
+    }while(0);
+    ZFLWipe(idBytes,32);ZFLWipe(key,32);
+    return archive;
+}
+// Initial UI window, up to 32 rows, newest first. Further per-dialog
+// keyset pages already have a native ABI; scroll integration follows.
+static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog){
+    NSData *d=[dialog dataUsingEncoding:NSUTF8StringEncoding];
+    NSMutableData *buffer=[NSMutableData dataWithLength:8*32768+2048];
+    NSMutableArray *rows=[NSMutableArray array];
+    int64_t watermark=-1,stamp=4102444801LL,seq=INT64_MAX;
+    for(NSUInteger i=0;i<4;i++){
+        @autoreleasepool{
+            uint32_t n=0;
+            int32_t rc=zfl_personal_archive_page(archive,d.bytes,(uint32_t)d.length,watermark,stamp,seq,
+                buffer.mutableBytes,(uint32_t)buffer.length,&n);
+            if(rc!=0||n==0||n>buffer.length)return nil;
+            id page=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer.bytes length:n] options:0 error:nil];
+            if(![page isKindOfClass:[NSDictionary class]]||![page[@"rows"] isKindOfClass:[NSArray class]]||
+               [page[@"rows"] count]>8||![page[@"watermark"] isKindOfClass:[NSNumber class]]||
+               ![page[@"before_timestamp"] isKindOfClass:[NSNumber class]]||
+               ![page[@"before_seq"] isKindOfClass:[NSNumber class]]||![page[@"more"] isKindOfClass:[NSNumber class]])return nil;
+            for(id row in page[@"rows"]){
+                if(![row isKindOfClass:[NSDictionary class]])return nil;
+                [rows addObject:row];
+            }
+            watermark=[page[@"watermark"] longLongValue];
+            stamp=[page[@"before_timestamp"] longLongValue];seq=[page[@"before_seq"] longLongValue];
+            if(![page[@"more"] boolValue])break;
+        }
+    }
+    return [rows copy];
 }
 // P6.9B laboratory only. Separate fixed service and root; neither is
 // used by the real client or previous P6.8 recovery qualification.
