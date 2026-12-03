@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G1.1",
+  "next_step": "G0.4",
   "steps": [
     {
       "id": "G0.1",
@@ -18,7 +18,7 @@
       "id": "G0.2",
       "status": "PASS",
       "evidence": [
-        "docs/agy-g0-audit.md",
+        "https://github.com/LMhdez/zapfast-legacy/blob/6a96a5783add3eca8839832a484572170c9413c3/docs/agy-g0-audit.md",
         "https://github.com/LMhdez/zapfast-legacy/tree/54aff28e0df428d7c4518a3c36244f10dd5db307"
       ]
     },
@@ -26,10 +26,15 @@
       "id": "G0.3",
       "status": "PASS",
       "evidence": [
-        "docs/agy-g0-audit.md",
+        "https://github.com/LMhdez/zapfast-legacy/blob/6a96a5783add3eca8839832a484572170c9413c3/docs/agy-g0-audit.md",
         "https://github.com/LMhdez/zapfast-legacy/tree/54aff28e0df428d7c4518a3c36244f10dd5db307",
         "https://github.com/LMhdez/zapfast-legacy/actions/runs/47188192032"
       ]
+    },
+    {
+      "id": "G0.4",
+      "status": "PENDING",
+      "evidence": []
     },
     {
       "id": "G1.1",
