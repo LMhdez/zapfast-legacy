@@ -134,6 +134,36 @@ mod tests {
         assert_eq!(fs::read(&other).unwrap(),b"preserve");
     }
     #[test]
+    fn one_shot_writer_burns_nonces_even_on_failure_or_reopen(){
+        use whatsapp_rust_sqlite_storage::zfl_archive_db::FixtureArchive;
+        let l=Lab::new();
+        let mut db=FixtureArchive::create(&l.path).unwrap();
+        let route=[1u8;32];
+        let seal=|n:&[u8;12]|{
+            let mut out=vec![0u8;29];
+            out[0]=1;out[1..13].copy_from_slice(n);Some(out)
+        };
+        assert_eq!(db.write_once(&[1;12],&route,&[1;32],100,seal),Ok(()));
+        assert_eq!(db.counts(),Ok((1,1)));
+        assert_eq!(db.write_once(&[1;12],&route,&[2;32],100,|_|panic!("reused nonce reached encryption")),Err(()));
+        assert_eq!(db.write_once(&[2;12],&route,&[2;32],100,|_|None),Err(()));
+        assert_eq!(db.write_once(&[2;12],&route,&[2;32],100,|_|panic!("failed seal nonce reused")),Err(()));
+        assert_eq!(db.write_once(&[3;12],&route,&[2;32],100,|_|seal(&[1;12])),Err(()));
+        db.fail_insert_fixture(true).unwrap();
+        assert_eq!(db.write_once(&[4;12],&route,&[2;32],100,seal),Err(()));
+        db.fail_insert_fixture(false).unwrap();
+        assert_eq!(db.counts(),Ok((1,4)));
+        drop(db);
+        // Existing fixture reopen is for this host-only test, not the
+        // authenticated real-account archive opener.
+        let mut db=FixtureArchive::reopen(&l.path).unwrap();
+        for n in 1u8..=4 {
+            assert_eq!(db.write_once(&[n;12],&route,&[2;32],100,|_|panic!("reserved nonce reused after reopen")),Err(()));
+        }
+        assert_eq!(db.write_once(&[5;12],&route,&[2;32],100,seal),Ok(()));
+        assert_eq!(db.counts(),Ok((2,5)));
+    }
+    #[test]
     fn known_vector_and_domain(){
         let expected=[0xe1,0x2c,0x61,0xae,0xff,0xb1,0x73,0xf1,0x88,0x93,0xfa,0x20,0xb0,0xe0,0x8e,0x7a,0xa5,0x89,0x81,0x63,0x55,0xf2,0xc5,0x95,0xa2,0x96,0xc5,0x1e,0x71,0xa8,0xd3,0xbc];
         assert_eq!(identity_tag(&MASTER,&ID,ACCOUNT).unwrap(),expected);
