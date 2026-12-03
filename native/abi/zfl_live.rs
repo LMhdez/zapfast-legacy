@@ -1458,7 +1458,9 @@ impl OutboundMedia{
 }
 fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::UploadResponse,preview:Option<PhotoPreview>)->Option<waproto::whatsapp::Message>{
     if preview.as_ref().is_some_and(|p|kind!=OutboundMediaKind::Jpeg||!p.valid()){return None;}
-    if !valid_media_path(&u.direct_path)||u.file_length==0||u.file_length>OUTBOUND_MEDIA_MAX as u64{return None;}
+    // Upload admission belongs to the transport, not protobuf metadata.
+    // Buffered callers retain their independent 4 MiB memory guard.
+    if !valid_media_path(&u.direct_path)||u.file_length==0{return None;}
     let mut msg=waproto::whatsapp::Message::default();
     macro_rules! fields {($m:ident,$mime:expr)=>{
         $m.url=Some(u.url.clone());$m.direct_path=Some(u.direct_path.clone());
