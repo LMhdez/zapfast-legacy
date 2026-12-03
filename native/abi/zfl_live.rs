@@ -1675,6 +1675,76 @@ pub(crate) fn offline_disk_upload_contract(root:&Path)->bool{
     matches!(test,Ok(true))
 }
 
+// File-mode format semantics are tested independently of the CDN. Explicit
+// modes: 0 ordinary attachment, 1 original document, 2 sticker,
+// 3 existing Opus voice clip, 4 compatible MP4 GIF-style clip.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum DiskFormat{Photo,Video,Gif,Audio(&'static str),Voice,Sticker,Document(&'static str)}
+fn disk_format(_filename:&str,_mode:u32,_head:&[u8],_tail:&[u8])->Option<DiskFormat>{None}
+fn disk_message(_format:DiskFormat,_name:&str,_u:crate::upload::UploadResponse,_meta:&Value)->Option<waproto::whatsapp::Message>{None}
+
+pub(crate) fn offline_file_formats_contract()->bool{
+    use DiskFormat::*;
+    let jpg=[0xff,0xd8,0xff,0xe0,0xff,0xd9];
+    let mp4=b"\x00\x00\x00\x18ftypisom";
+    let opus=b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x13OpusHead";
+    let webp=b"RIFF\x1e\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00";
+    let cases=[
+        ("a.JPG",0,&jpg[..],&jpg[4..],Some(Photo)),
+        ("a.jpg",1,&jpg[..],&jpg[4..],Some(Document("image/jpeg"))),
+        ("a.jpg",0,b"not jpeg".as_slice(),b"xx".as_slice(),Some(Document("image/jpeg"))),
+        ("a.png",0,b"\x89PNG\r\n\x1a\n",b"",Some(Document("image/png"))),
+        ("a.bmp",0,b"BM",b"",Some(Document("image/bmp"))),
+        ("a.tiff",0,b"II",b"",Some(Document("image/tiff"))),
+        ("a.heic",0,mp4,b"",Some(Document("image/heic"))),
+        ("a.heif",0,mp4,b"",Some(Document("image/heif"))),
+        ("a.mp4",0,mp4,b"",Some(Video)),
+        ("a.mp4",4,mp4,b"",Some(Gif)),
+        ("a.mov",0,mp4,b"",Some(Document("video/quicktime"))),
+        ("a.webm",0,b"\x1a\x45\xdf\xa3",b"",Some(Document("video/webm"))),
+        ("a.mkv",0,b"\x1a\x45\xdf\xa3",b"",Some(Document("video/x-matroska"))),
+        ("a.avi",0,b"RIFF",b"",Some(Document("video/x-msvideo"))),
+        ("a.3gp",0,mp4,b"",Some(Document("video/3gpp"))),
+        ("a.mp3",0,b"ID3",b"",Some(Audio("audio/mpeg"))),
+        ("a.m4a",0,mp4,b"",Some(Audio("audio/mp4"))),
+        ("a.aac",0,b"\xff\xf1",b"",Some(Audio("audio/aac"))),
+        ("a.amr",0,b"#!AMR\n",b"",Some(Audio("audio/amr"))),
+        ("a.ogg",0,opus,b"",Some(Audio("audio/ogg"))),
+        ("a.opus",3,opus,b"",Some(Voice)),
+        ("a.ogg",3,b"OggS",b"",None),
+        ("a.webp",2,webp,b"",Some(Sticker)),
+        ("a.webp",0,webp,b"",Some(Document("image/webp"))),
+        ("a.gif",0,b"GIF89a",b"",Some(Document("image/gif"))),
+        ("a.pdf",0,b"%PDF-1.4",b"",Some(Document("application/pdf"))),
+        ("a.zip",0,b"PK",b"",Some(Document("application/zip"))),
+        ("a.docx",0,b"PK",b"",Some(Document("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))),
+        ("a.unknown",0,b"arbitrary",b"",Some(Document("application/octet-stream"))),
+        ("../a.pdf",0,b"%PDF",b"",None),
+        ("a.txt",5,b"fixture",b"",None),
+    ];
+    for (name,mode,head,tail,want) in cases{
+        if disk_format(name,mode,head,tail)!=want{
+            eprintln!("FILE FORMATS RED: classification contract");return false;
+        }
+    }
+    let upload=||crate::upload::UploadResponse{url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],file_length:16*1024*1024,
+        media_key_timestamp:100,streaming_sidecar:Some(vec![9;10])};
+    let meta=json!({"width":512,"height":512,"seconds":3,"animated":true});
+    for (format,label) in [(Photo,"photo"),(Video,"video"),(Gif,"video"),(Audio("audio/mpeg"),"audio"),
+        (Voice,"voice"),(Sticker,"sticker"),(Document("application/zip"),"document")]{
+        let Some(msg)=disk_message(format,"fixture.bin",upload(),&meta)else{return false;};
+        let Some(media)=media_with_reference(&msg)else{return false;};
+        if media["type"]!=label||media["download"]["length"]!=16*1024*1024{return false;}
+        if matches!(format,Video|Gif)&&!msg.video_message.as_option().is_some_and(|m|
+            m.streaming_sidecar.as_deref()==Some(&[9u8;10][..])&&m.gif_playback.unwrap_or(false)==(format==Gif)&&m.seconds==Some(3)){return false;}
+        if matches!(format,Audio(_)|Voice)&&!msg.audio_message.as_option().is_some_and(|m|
+            m.streaming_sidecar.as_deref()==Some(&[9u8;10][..])&&m.ptt.unwrap_or(false)==(format==Voice)&&m.seconds==Some(3)){return false;}
+        if format==Sticker&&!msg.sticker_message.as_option().is_some_and(|m|m.is_animated==Some(true)&&m.width==Some(512)){return false;}
+        if matches!(format,Document(_))&&!msg.document_message.as_option().is_some_and(|m|m.file_name.as_deref()==Some("fixture.bin")){return false;}
+    }
+    true
+}
 struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{
