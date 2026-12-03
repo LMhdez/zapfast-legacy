@@ -85,6 +85,9 @@ static NSString * const NGMessageCellIdentifier'''),
         self.navigationItem.rightBarButtonItem.title=[self.navigationItem.prompt hasPrefix:@"Load failed"]?@"Retry":@"Older";
     }
     if(ZFLPersonalIsBackend(self.backend)){
+        [self.backend fetchDialogWithIdentifier:self.dialog.identifier completion:^(NGDialog *dialog) {
+            if(dialog&&[dialog.identifier isEqual:self.dialog.identifier])self.title=dialog.title;
+        }];
         BOOL hidden=!ZFLPersonalCanSend(self.backend,self.dialog.identifier);
         if(self.inputBar.hidden!=hidden){self.inputBar.hidden=hidden;[self.view setNeedsLayout];}
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
