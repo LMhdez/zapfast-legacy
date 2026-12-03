@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
+#import <Photos/Photos.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Security/Security.h>
 #import "NGMessagingBackend.h"
@@ -23,6 +24,7 @@ extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uin
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_to(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_media(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
+extern int32_t zfl_live_send_photo(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
@@ -561,12 +563,48 @@ static BOOL DeliveryContract(void) {
         [MergeDelivery(read,nack) isEqual:read] &&
         [MergeDelivery(ack,ack) isEqual:ack];
 }
+// ImageIO subsampling: bounded output, no application-owned full-size
+// UIImage. The OS decoder's actual peak RSS still requires measurement.
+static NSDictionary *ZFLPhotoPreview(NSData *data){
+    if(data.length<5||data.length>4*1024*1024)return nil;
+    const uint8_t *b=data.bytes;NSUInteger n=data.length;
+    if(b[0]!=0xff||b[1]!=0xd8||b[2]!=0xff||b[n-2]!=0xff||b[n-1]!=0xd9)return nil;
+    NSDictionary *noCache=@{(__bridge NSString*)kCGImageSourceShouldCache:@NO};
+    CGImageSourceRef src=CGImageSourceCreateWithData((__bridge CFDataRef)data,(__bridge CFDictionaryRef)noCache);
+    if(!src)return nil;
+    NSDictionary *props=CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src,0,(__bridge CFDictionaryRef)noCache));
+    uint64_t w=[props[(__bridge NSString*)kCGImagePropertyPixelWidth] unsignedLongLongValue];
+    uint64_t h=[props[(__bridge NSString*)kCGImagePropertyPixelHeight] unsignedLongLongValue];
+    if(CGImageSourceGetCount(src)!=1||!w||!h||w>8192||h>8192||w*h>12000000){CFRelease(src);return nil;}
+    NSMutableDictionary *opts=[noCache mutableCopy];
+    opts[(__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways]=@YES;
+    opts[(__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform]=@YES;
+    opts[(__bridge NSString*)kCGImageSourceThumbnailMaxPixelSize]=@160;
+    CGImageRef image=CGImageSourceCreateThumbnailAtIndex(src,0,(__bridge CFDictionaryRef)opts);
+    CFRelease(src);
+    if(!image)return nil;
+    NSData *jpeg=nil;
+    if(CGImageGetWidth(image)<=160&&CGImageGetHeight(image)<=160){
+        for(NSNumber *quality in @[@0.65,@0.4,@0.2]){
+            NSMutableData *encoded=[NSMutableData data];
+            CGImageDestinationRef dst=CGImageDestinationCreateWithData((__bridge CFMutableDataRef)encoded,CFSTR("public.jpeg"),1,NULL);
+            if(!dst)break;
+            CGImageDestinationAddImage(dst,image,(__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality:quality});
+            BOOL ok=CGImageDestinationFinalize(dst);CFRelease(dst);
+            if(ok&&encoded.length>=5&&encoded.length<=12*1024){jpeg=encoded;break;}
+        }
+    }
+    CGImageRelease(image);
+    return jpeg?@{@"width":@(w),@"height":@(h),@"jpeg":jpeg}:nil;
+}
 static BOOL PresentationContract(void) {
     if(!DeliveryContract()||!RoutingContract())return NO;
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(4,4),YES,1);
     [[UIColor redColor]setFill];UIRectFill(CGRectMake(0,0,4,4));
     UIImage *image=UIGraphicsGetImageFromCurrentImageContext();UIGraphicsEndImageContext();
     NSData *jpg=UIImageJPEGRepresentation(image,0.7);
+    NSDictionary *photo=ZFLPhotoPreview(jpg);
+    if(![photo[@"width"] isEqual:@4]||![photo[@"height"] isEqual:@4]||!DecodePreview(photo[@"jpeg"])||ZFLPhotoPreview([NSData data]))return NO;
     UIImage *decoded=DecodePreview(jpg);
     uint8_t wave[]={0,20,80,40};
     NSData *actual=[NSData dataWithBytes:wave length:sizeof(wave)];
@@ -603,7 +641,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",body,m.delivery] : body;
 }
 
-@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate,UIDocumentPickerDelegate>
+@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate,UIDocumentPickerDelegate,UIImagePickerControllerDelegate,UINavigationControllerDelegate,UIPopoverPresentationControllerDelegate>
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *code;
 @property(nonatomic,readonly) BOOL active;
@@ -640,7 +678,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_attachmentDialog;
     __weak UIViewController *_attachmentPresenter;
     UIDocumentPickerViewController *_attachmentPicker;
+    UIImagePickerController *_photoPicker;
     NSUInteger _attachmentGeneration;
+    NSUInteger _attachmentSession;
+    PHAssetResourceDataRequestID _photoRequest;
+    BOOL _photoRequestActive;
     NSString *_session;
     NSString *_status;
     NSString *_code;
@@ -1036,6 +1078,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)stop {
     if(!_engine||_stopping)return;
+    [self finishAttachmentSelection];
     _stopping=YES;_connected=NO;_code=nil;_codeExpiry=nil;
     zfl_live_stop(_engine);
     [self setStatus:@"Disconnecting…"];
@@ -1688,7 +1731,8 @@ static NSData *ZFLReadAttachment(NSURL *url){
     return [self canSendTo:dialog]&&!_pending&&!_attachmentPicking&&!_mediaToken&&!_mediaPreview&&!_mediaConverting;
 }
 - (void)finishAttachmentSelection {
-    _attachmentPicking=NO;_attachmentDialog=nil;_attachmentPresenter=nil;_attachmentPicker=nil;
+    _attachmentPicking=NO;_attachmentGeneration++;_attachmentDialog=nil;_attachmentPresenter=nil;_attachmentPicker=nil;_photoPicker=nil;
+    if(_photoRequestActive){_photoRequestActive=NO;[[PHAssetResourceManager defaultManager] cancelDataRequest:_photoRequest];}
     [self changed];
 }
 - (void)attachmentAlert:(UIViewController*)presenter text:(NSString*)text {
@@ -1697,13 +1741,110 @@ static NSData *ZFLReadAttachment(NSURL *url){
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [presenter presentViewController:a animated:YES completion:nil];
 }
+// Wait only for an already-dismissed system picker/choice sheet. Never
+// present a confirmation over an unrelated modal.
+static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(^done)(BOOL)){
+    if(!presenter.view.window){done(NO);return;}
+    if(!presenter.presentedViewController){done(YES);return;}
+    if(!attempts){done(NO);return;}
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.15*NSEC_PER_SEC)),dispatch_get_main_queue(),^{ZFLAfterPicker(presenter,attempts-1,done);});
+}
+- (BOOL)attachmentCurrent:(NSUInteger)generation {
+    return _attachmentPicking&&_attachmentGeneration==generation&&_attachmentSession==_archiveGeneration&&[self canSendTo:_attachmentDialog]&&!_pending;
+}
 - (void)pickAttachment:(NSString*)dialog presenter:(UIViewController*)presenter {
     if(![self canAttachTo:dialog]||!presenter.view.window||presenter.presentedViewController)return;
-    _attachmentPicking=YES;_attachmentDialog=[dialog copy];_attachmentPresenter=presenter;_attachmentGeneration=_archiveGeneration;
-    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initWithDocumentTypes:@[@"public.jpeg",@"com.adobe.pdf"] inMode:UIDocumentPickerModeImport];
-    picker.delegate=self;_attachmentPicker=picker;
-    [presenter presentViewController:picker animated:YES completion:nil];
-    [self changed];
+    _attachmentPicking=YES;_attachmentDialog=[dialog copy];_attachmentPresenter=presenter;_attachmentSession=_archiveGeneration;
+    NSUInteger generation=++_attachmentGeneration;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Attach" message:@"Choose an existing JPEG photo or PDF. Original photos may include location metadata." preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Files" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+        ZFLAfterPicker(presenter,12,^(BOOL ready){
+            if(![self attachmentCurrent:generation])return;
+            if(!ready){[self finishAttachmentSelection];return;}
+            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initWithDocumentTypes:@[@"public.jpeg",@"com.adobe.pdf"] inMode:UIDocumentPickerModeImport];
+            picker.delegate=self;self->_attachmentPicker=picker;
+            [presenter presentViewController:picker animated:YES completion:nil];
+        });
+    }]];
+    if([UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]){
+        [a addAction:[UIAlertAction actionWithTitle:@"Original photo" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+            ZFLAfterPicker(presenter,12,^(BOOL ready){
+                if(![self attachmentCurrent:generation])return;
+                if(!ready){[self finishAttachmentSelection];return;}
+                UIImagePickerController *picker=[[UIImagePickerController alloc]init];
+                picker.sourceType=UIImagePickerControllerSourceTypePhotoLibrary;
+                picker.mediaTypes=@[@"public.image"];picker.allowsEditing=NO;picker.delegate=self;
+                self->_photoPicker=picker;
+                if(UI_USER_INTERFACE_IDIOM()==UIUserInterfaceIdiomPad){
+                    picker.modalPresentationStyle=UIModalPresentationPopover;
+                    UIPopoverPresentationController *pop=picker.popoverPresentationController;
+                    pop.sourceView=presenter.view;pop.sourceRect=CGRectMake(CGRectGetMidX(presenter.view.bounds),CGRectGetMidY(presenter.view.bounds),1,1);
+                    pop.permittedArrowDirections=0;pop.delegate=self;
+                }
+                [presenter presentViewController:picker animated:YES completion:nil];
+            });
+        }]];
+    }
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
+    [presenter presentViewController:a animated:YES completion:nil];[self changed];
+}
+- (void)popoverPresentationControllerDidDismissPopover:(UIPopoverPresentationController*)controller {
+    if(controller.presentedViewController==_photoPicker)[self finishAttachmentSelection];
+}
+- (void)imagePickerControllerDidCancel:(UIImagePickerController*)picker {
+    if(picker!=_photoPicker)return;
+    [picker dismissViewControllerAnimated:YES completion:^{[self finishAttachmentSelection];}];
+}
+- (void)imagePickerController:(UIImagePickerController*)picker didFinishPickingMediaWithInfo:(NSDictionary*)info {
+    if(picker!=_photoPicker||!_attachmentPicking)return;
+    NSURL *url=info[UIImagePickerControllerReferenceURL]; // Do not retain OriginalImage.
+    NSUInteger generation=_attachmentGeneration;
+    _photoPicker=nil;
+    [picker dismissViewControllerAnimated:YES completion:^{
+        if(![self attachmentCurrent:generation])return;
+        if(![url isKindOfClass:[NSURL class]]||[PHPhotoLibrary authorizationStatus]!=PHAuthorizationStatusAuthorized){
+            UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
+            [self attachmentAlert:p text:@"Photo access is unavailable. Use Files or allow Photos access."];return;
+        }
+        PHAsset *asset=[[PHAsset fetchAssetsWithALAssetURLs:@[url] options:nil] firstObject];
+        PHAssetResource *resource=nil;
+        if(asset.pixelWidth&&asset.pixelHeight&&asset.pixelWidth<=8192&&asset.pixelHeight<=8192&&
+            (uint64_t)asset.pixelWidth*asset.pixelHeight<=12000000){
+            for(PHAssetResource *candidate in [PHAssetResource assetResourcesForAsset:asset]){
+                if(candidate.type==PHAssetResourceTypePhoto&&[candidate.uniformTypeIdentifier isEqual:@"public.jpeg"]){resource=candidate;break;}
+            }
+        }
+        if(!resource){
+            UIViewController *p=self->_attachmentPresenter;[self finishAttachmentSelection];
+            [self attachmentAlert:p text:@"Only original JPEG photos up to 12 megapixels are supported."];return;
+        }
+        PHAssetResourceRequestOptions *opts=[[PHAssetResourceRequestOptions alloc]init];opts.networkAccessAllowed=NO;
+        NSMutableData *buffer=[NSMutableData data];__block BOOL oversized=NO;
+        PHAssetResourceManager *manager=[PHAssetResourceManager defaultManager];
+        self->_photoRequestActive=YES;
+        self->_photoRequest=[manager requestDataForAssetResource:resource options:opts dataReceivedHandler:^(NSData *chunk){
+            BOOL cancel=NO;
+            @synchronized(buffer){
+                if(!oversized){
+                    if(chunk.length>4*1024*1024-buffer.length){oversized=YES;cancel=YES;[buffer setLength:0];}
+                    else [buffer appendData:chunk];
+                }
+            }
+            if(cancel)dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_attachmentGeneration==generation&&self->_photoRequestActive){
+                    self->_photoRequestActive=NO;[manager cancelDataRequest:self->_photoRequest];
+                }
+            });
+        } completionHandler:^(NSError *error){
+            NSData *data=nil;
+            @synchronized(buffer){if(!error&&!oversized)data=[buffer copy];[buffer setLength:0];}
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(self->_attachmentGeneration!=generation)return;
+                self->_photoRequestActive=NO;
+                if([self attachmentCurrent:generation])[self prepareAttachment:data filename:@"photo.jpg" generation:generation];
+            });
+        }];
+    }];
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
     if(controller==_attachmentPicker)[self finishAttachmentSelection];
@@ -1711,46 +1852,53 @@ static NSData *ZFLReadAttachment(NSURL *url){
 - (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentAtURL:(NSURL*)url {
     if(controller!=_attachmentPicker||!_attachmentPicking)return;
     _attachmentPicker=nil;
-    NSString *dialog=[_attachmentDialog copy],*filename=[url.lastPathComponent copy];
     NSUInteger generation=_attachmentGeneration;
-    __weak UIViewController *weakPresenter=_attachmentPresenter;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
         @autoreleasepool {
-            NSData *data=ZFLReadAttachment(url);
-            const uint8_t *b=data.bytes;NSUInteger n=data.length;
-            uint32_t kind=0;
-            if(n>=5&&memcmp(b,"%PDF-",5)==0)kind=2;
-            if(n>=5&&b[0]==0xff&&b[1]==0xd8&&b[2]==0xff&&b[n-2]==0xff&&b[n-1]==0xd9)kind=1;
+            NSData *data=ZFLReadAttachment(url);NSString *filename=[url.lastPathComponent copy];
+            dispatch_async(dispatch_get_main_queue(),^{if([self attachmentCurrent:generation])[self prepareAttachment:data filename:filename generation:generation];});
+        }
+    });
+}
+- (void)prepareAttachment:(NSData*)data filename:(NSString*)filename generation:(NSUInteger)generation {
+    if(![self attachmentCurrent:generation])return;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+        @autoreleasepool {
+            NSDictionary *preview=ZFLPhotoPreview(data);
+            uint32_t kind=preview?1:0;
+            if(data.length>=5&&memcmp(data.bytes,"%PDF-",5)==0)kind=2;
             dispatch_async(dispatch_get_main_queue(),^{
-                UIViewController *presenter=weakPresenter;
-                if(!self->_attachmentPicking||self->_attachmentGeneration!=generation)return;
-                if(generation!=self->_archiveGeneration||![self canSendTo:dialog]||self->_pending||
-                    !presenter.view.window||presenter.presentedViewController){
-                    [self finishAttachmentSelection];return;
-                }
-                NSData *name=[filename dataUsingEncoding:NSUTF8StringEncoding];
-                if(!kind||!name.length||name.length>128){
-                    [self finishAttachmentSelection];[self attachmentAlert:presenter text:@"Choose a JPEG or PDF no larger than 4 MiB."];return;
-                }
-                NSString *title=[self dialogFor:dialog].title?:dialog;
-                UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Send attachment?"
-                    message:[NSString stringWithFormat:@"%@ (%lu KB)\nTo: %@",filename,(unsigned long)((n+1023)/1024),title]
-                    preferredStyle:UIAlertControllerStyleAlert];
-                [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
-                [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
-                    if(generation!=self->_archiveGeneration||![self canSendTo:dialog]||self->_pending||!self->_attachmentPicking){
-                        [self finishAttachmentSelection];return;
+                if(![self attachmentCurrent:generation])return;
+                UIViewController *presenter=self->_attachmentPresenter;
+                ZFLAfterPicker(presenter,12,^(BOOL ready){
+                    if(![self attachmentCurrent:generation])return;
+                    NSData *name=[filename dataUsingEncoding:NSUTF8StringEncoding];
+                    if(!ready||!kind||!name.length||name.length>128){
+                        [self finishAttachmentSelection];
+                        if(ready)[self attachmentAlert:presenter text:@"Choose a local JPEG (up to 12 MP) or PDF no larger than 4 MiB."];
+                        return;
                     }
-                    NSData *route=[dialog dataUsingEncoding:NSUTF8StringEncoding];
-                    int32_t rc=zfl_live_send_media(self->_engine,route.bytes,(uint32_t)route.length,kind,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length);
-                    if(rc==0){
-                        self->_pendingDialog=[dialog copy];
-                        self->_pending=[^(NGMessage *m){if(!m)[self setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
-                        [self setStatus:@"Uploading attachment…"];
-                    }else [self setStatus:@"Attachment not queued"];
-                    [self finishAttachmentSelection];
-                }]];
-                [presenter presentViewController:a animated:YES completion:nil];
+                    NSString *dialog=[self->_attachmentDialog copy];
+                    NSString *title=[self dialogFor:dialog].title?:dialog;
+                    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Send attachment?"
+                        message:[NSString stringWithFormat:@"%@ (%lu KB)\nTo: %@",filename,(unsigned long)((data.length+1023)/1024),title]
+                        preferredStyle:UIAlertControllerStyleAlert];
+                    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
+                    [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+                        if(![self attachmentCurrent:generation]){[self finishAttachmentSelection];return;}
+                        NSData *route=[dialog dataUsingEncoding:NSUTF8StringEncoding],*thumb=preview[@"jpeg"];
+                        int32_t rc=kind==1?zfl_live_send_photo(self->_engine,route.bytes,(uint32_t)route.length,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length,
+                            [preview[@"width"] unsignedIntValue],[preview[@"height"] unsignedIntValue],thumb.bytes,(uint32_t)thumb.length):
+                            zfl_live_send_media(self->_engine,route.bytes,(uint32_t)route.length,kind,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length);
+                        if(rc==0){
+                            self->_pendingDialog=[dialog copy];
+                            self->_pending=[^(NGMessage *m){if(!m)[self setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
+                            [self setStatus:@"Uploading attachment…"];
+                        }else [self setStatus:@"Attachment not queued"];
+                        [self finishAttachmentSelection];
+                    }]];
+                    [presenter presentViewController:a animated:YES completion:nil];
+                });
             });
         }
     });
