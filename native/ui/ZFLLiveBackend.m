@@ -1095,10 +1095,18 @@ NSString *ZFLDisplayText(NGMessage *message) {
     else [self rememberStatus:status key:key];
 }
 - (void)recordLocalAck:(NSString*)status dialog:(NSString*)dialog identifier:(id)identifier {
-    if(!ValidDialog(dialog)||ValidGroup(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
+    if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
     NSArray *key=MessageKey(dialog,identifier);
     if(!key)return;
-    ZFLLiveMessage *m=[self find:key];
+    ZFLLiveMessage *m=nil;
+    if(ValidGroup(dialog)){
+        // ACKs identify the local send, not a participant receipt.
+        for(ZFLLiveMessage *candidate in _messages){
+            if(candidate.localSubmitted&&[candidate.routeKey[0] isEqual:dialog]&&[candidate.routeKey[1] isEqual:identifier]){
+                if(m)return; m=candidate;
+            }
+        }
+    }else m=[self find:key];
     if(m.localSubmitted){[self applyStatus:status message:m];return;}
     // An ACK without a source cannot be attributed to a phone-synced row.
     // Wait only during an explicit outstanding local submission.
@@ -1112,7 +1120,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]])return nil;
     BOOL outgoing=[event[@"outgoing"] boolValue];
     BOOL own=[key[0] isEqual:DialogID];
-    if((own&&!outgoing)||(!own&&!_allowDirect)||(submitted&&(!outgoing||ValidGroup(key[0]))))return nil;
+    if((own&&!outgoing)||(!own&&!_allowDirect)||(submitted&&!outgoing))return nil;
     NSString *identifier=key[1],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
@@ -1235,6 +1243,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [self record:ga submitted:NO]==gma&&[ZFLDisplayText(gma) hasPrefix:@"Participant 123@lid\n"]&&
         ![self canSendTo:g]&&![self canRequestPhoneHistory:g]&&
         [[self dialogFor:g].title isEqual:@"Group 12345-67890"];
+    _pending=[^(NGMessage *unused){} copy];_pendingDialog=g;
+    [self recordLocalAck:@"Server accepted" dialog:g identifier:@"group-send"];
+    NSDictionary *gs=@{@"dialog":g,@"id":@"group-send",@"participant":@"125@lid",@"outgoing":@YES,@"text":@"Group send"};
+    ZFLLiveMessage *gsm=[self record:gs submitted:YES];
+    ok=ok&&gsm.localSubmitted&&[gsm.delivery isEqual:@"Server accepted"]&&gma.delivery==nil&&gmb.delivery==nil;
+    [self recordLocalAck:@"Server accepted" dialog:g identifier:@"same"];
+    ok=ok&&gma.delivery==nil&&gmb.delivery==nil;
+    _pending=nil;_pendingDialog=nil;[self clearLocalEarly];
     [_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
@@ -1263,7 +1279,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
         }
     }else if([kind isEqual:@"local_ack"]){
-        if(EventKey(event)&&([event[@"dialog"] isEqual:DialogID]||_allowDirect)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
+        if(ValidDialog(event[@"dialog"])&&MessageKey(event[@"dialog"],event[@"id"])&&([event[@"dialog"] isEqual:DialogID]||_allowDirect)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
             [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
             [self recordLocalAck:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" dialog:event[@"dialog"] identifier:event[@"id"]];
         }
@@ -1278,7 +1294,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     }else if([kind isEqual:@"send_refused"]){
         NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
         if(completion)completion(nil);
-        [self setStatus:[event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":@"Send refused before transmission — correlation capacity"];
+        [self setStatus:[event[@"reason"] isEqual:@"group_policy"]?@"Send refused — group membership or settings unsupported":([event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":@"Send refused before transmission — correlation capacity")];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
@@ -1558,7 +1574,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (BOOL)canSendTo:(NSString*)dialog {
-    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&!ValidGroup(dialog)&&
+    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
         ([dialog isEqual:DialogID]||(_allowDirect&&[self dialogFor:dialog]!=nil));
 }
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
@@ -2330,7 +2346,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
         _label.text=@"Enter 8–15 digits including country code, without +.";return;
     }
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Link independent test client?"
-        message:@"With chats and groups enabled, you can send text in existing individual chats and receive group messages. Eligible phone history is saved locally. New live group messages are temporary. This unofficial client may affect your account. Continue only if authorized."
+        message:@"With chats and groups enabled, you can send text in existing individual chats and supported groups. Eligible phone history is saved locally. New live group messages are temporary. This unofficial client may affect your account. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
@@ -2341,7 +2357,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 - (void)resume {
     if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Enable chats and groups?"
-        message:@"Text sending is enabled in existing individual chats. Groups are read-only; new live group messages are temporary. Eligible phone history is saved locally and may be incomplete. Continue only if authorized."
+        message:@"Text sending is enabled in existing individual chats and supported groups. New live group messages are temporary. Eligible phone history is saved locally and may be incomplete. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
