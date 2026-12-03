@@ -106,3 +106,77 @@ impl FixtureArchive {
         self.db.batch_execute(sql).map_err(|_|())
     }
 }
+
+
+// P6.9A: read-only identity probe, restricted to a synthetic lab directory.
+// This is NOT a writer, migration, or a production archive opener.
+#[derive(QueryableByName)]
+pub struct IdentityRecord {
+    #[diesel(sql_type=BigInt)]
+    pub format:i64,
+    #[diesel(sql_type=Binary)]
+    pub archive_id:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub tag:Vec<u8>,
+}
+
+fn identity_uri(path:&Path)->Result<String,()>{
+    if !path.is_absolute(){return Err(());}
+    let raw=path.to_str().ok_or(())?;
+    if raw.contains('\0'){return Err(());}
+    // Encode every byte except URI unreserved characters and path separators.
+    // In particular, '%' '?' and '#' cannot inject URI options.
+    let mut uri=String::from("file:");
+    for b in raw.bytes(){
+        if b.is_ascii_alphanumeric()||matches!(b,b'/'|b'-'|b'_'|b'.'|b'~'){
+            uri.push(char::from(b));
+        }else{
+            use std::fmt::Write;
+            write!(&mut uri,"%{b:02X}").map_err(|_|())?;
+        }
+    }
+    uri.push_str("?mode=ro&cache=private");
+    Ok(uri)
+}
+
+#[cfg(unix)]
+fn identity_inventory(path:&Path)->Result<(u64,u64,u64,u64),()>{
+    use std::os::unix::fs::MetadataExt;
+    if path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+    let parent=path.parent().ok_or(())?;
+    if parent.file_name().and_then(|n|n.to_str())!=Some("ZFLArchiveIdentityLabV1"){return Err(());}
+    let dir=parent.symlink_metadata().map_err(|_|())?;
+    let db=path.symlink_metadata().map_err(|_|())?;
+    if !dir.is_dir()||dir.mode()&0o7777!=0o700||!db.is_file()||
+        db.mode()&0o7777!=0o600||db.nlink()!=1||db.uid()!=dir.uid(){return Err(());}
+    // No implicit recovery: even a legitimate journal is a blocked state.
+    let mut entries=std::fs::read_dir(parent).map_err(|_|())?;
+    if entries.next().ok_or(())?.map_err(|_|())?.file_name()!="archive.sqlite"||
+        entries.next().is_some(){return Err(());}
+    Ok((dir.dev(),dir.ino(),db.dev(),db.ino()))
+}
+
+#[cfg(unix)]
+pub fn probe_identity_lab(path:&Path)->Result<IdentityRecord,()>{
+    let initial=identity_inventory(path)?;
+    // Diesel 2.4 uses SQLITE_OPEN_URI; mode=ro overrides CREATE/READWRITE.
+    // Never call FixtureArchive::connect or modify journal_mode here.
+    let mut db=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+    db.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-512;").map_err(|_|())?;
+    let version=diesel::sql_query("SELECT user_version AS n FROM pragma_user_version")
+        .get_result::<Count>(&mut db).map_err(|_|())?;
+    if version.n!=2{return Err(());}
+    let shape=diesel::sql_query("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name='zfl_identity_v1' AND type='table' AND sql LIKE 'CREATE TABLE %'")
+        .get_result::<Count>(&mut db).map_err(|_|())?;
+    if shape.n!=1{return Err(());}
+    // Bound result allocation even if an untrusted schema contains oversized
+    // values. No payload reads; reject a second identity instead of masking it.
+    let mut records=diesel::sql_query("SELECT CASE WHEN typeof(format)='integer' THEN format ELSE -1 END AS format, CASE WHEN typeof(archive_id)='blob' AND length(archive_id)=32 THEN archive_id ELSE X'' END AS archive_id, CASE WHEN typeof(tag)='blob' AND length(tag)=32 THEN tag ELSE X'' END AS tag FROM zfl_identity_v1 LIMIT 2")
+        .load::<IdentityRecord>(&mut db).map_err(|_|())?;
+    if records.len()!=1{return Err(());}
+    let row=records.pop().ok_or(())?;
+    if row.format!=2||row.archive_id.len()!=32||row.tag.len()!=32{return Err(());}
+    drop(db);
+    if identity_inventory(path)?!=initial{return Err(());}
+    Ok(row)
+}
