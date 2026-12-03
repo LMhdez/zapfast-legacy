@@ -1,6 +1,15 @@
 # ADR 0005 — Archive durability and non-destructive recovery
 
-Status: PROPOSED — P6.9C1, 2026-12-03. No production authorization.
+Status: PROPOSED — revised for personal single-device use, 2026-12-03. No live archive activation yet.
+> **Scope correction — 2026-12-03, user direction:** ZapFast Legacy is a personal single-user client on one iPad, not a production service. The extensive production gates below are historical proposals, not release requirements. Keep the existing identity/Keychain, encrypted SQLite, bounded pages and one writer. No permanent external anchor service, anti-rollback infrastructure, multi-device coordination or automated journal repair. A backup restored to an uncertain nonce state is opened read-only; continued writing requires a fresh key/archive (no automatic migration or replacement). Ordinary SQLite transaction recovery for the existing database remains to be tested; preserve ambiguous files and avoid automatic destructive repair. Prioritize usable messaging/history and media with one integrated test build rather than separate physical builds per internal change. Retain tests that are useful and already implemented; do not make laboratory anchor freshness a runtime requirement. User accepts a personal-use scope, not an exemption from basic data integrity.
+
+## Immediate implementation
+
+- CI 47094453241 compiled but 12/16 tests passed, four structural false negatives. The SQLite table-valued pragma argument 1 was interpreted as a table name; use direct PRAGMA integrity_check(1) and the correct result column (af95b4d6537184cd86848ac2f1d9d6345853a704). Confirm against pinned CI.
+- 6f1a89eaa7a08211fc095e68ef98168d1db30240 encapsulates reserve-before-encrypt in write_once, with private reserve and insert and a single-use FnOnce callback. Failed writes burn reservations; envelope nonce must match. No new schema or dependency.
+- 191ef2108ae2e23569cf14d717380675f669a470 updates existing synthetic writer call; 7fb0c891f97b67dd7ace148d6251eef4e5992cf4 adds collision, seal failure, mismatched envelope, insert failure and reopen tests. Host CI 47098365509 pending; integrated ARM build still uses the previously qualified pin, so live call-site compilation remains unverified.
+- Next useful milestone: authenticated, account-scoped local message archive with bounded UI history and a single combined ARMv7 qualification. Do not equate synthetic tests with actual WhatsApp history persistence. No link/account action in this change.
+
 
 ## Context
 
