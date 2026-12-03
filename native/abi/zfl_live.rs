@@ -1242,3 +1242,164 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
     unsafe{*slot=std::ptr::null_mut();}
     if h.worker.take().is_some_and(|w|w.join().is_ok()){0}else{-3}
 }
+
+
+// Personal history adapter: one connection and existing AEAD/nonce writer.
+// UI supplies the private path, Keychain master and archive ID; account
+// comes from the authenticated engine snapshot, never pairing input.
+const PERSONAL_PAGE:u32=8;
+const PERSONAL_PAGE_MAX:usize=PERSONAL_PAGE as usize*ARCHIVE_ENVELOPE_MAX+2048;
+pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys}
+fn canonical_account(s:&str)->bool{
+    s.parse::<crate::Jid>().ok().as_ref().and_then(pn_dialog).as_deref()==Some(s)
+}
+fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
+    if v.get("kind")?.as_str()? != "message"{return None;}
+    let dialog=v.get("dialog")?.as_str()?;
+    let id=v.get("id")?.as_str()?;
+    let outgoing=v.get("outgoing")?.as_bool()?;
+    let stamp=v.get("timestamp")?.as_i64()?;
+    if id.is_empty()||id.len()>256||!(1..=4_102_444_800).contains(&stamp)||
+       (dialog=="self"&&!outgoing)||(dialog!="self"&&!canonical_account(dialog))||
+       v.get("text")?.as_str()?.len()>MAX_TEXT{return None;}
+    if let Some(media)=v.get("media"){
+        let m=media.as_object()?;
+        if !matches!(m.get("type")?.as_str()?,"photo"|"video"|"voice"|"audio"|"sticker"|"document")||
+            m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated")){return None;}
+    }
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media")){return None;}
+    Some((dialog,id,stamp))
+}
+impl PersonalArchive {
+    fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
+        use subtle::ConstantTimeEq;
+        if !canonical_account(account){return None;}
+        let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
+        let db=if create {
+            FixtureArchive::create_personal(path,id,&tag).ok()?
+        }else{
+            FixtureArchive::reopen_personal(path,|row|
+                bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()))).ok()?
+        };
+        Some(Self{db,keys:ArchiveKeys::derive(master,id)?})
+    }
+    fn append(&mut self,mut event:Value,nonce:&[u8;12])->FixtureWrite{
+        if event.as_object_mut().and_then(|m|m.remove("archive_eligible"))!=Some(Value::Bool(true)){
+            return FixtureWrite::Rejected;
+        }
+        let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
+        let Ok(body)=serde_json::to_vec(&event)else{return FixtureWrite::Rejected;};
+        fixture_archive_write(&mut self.db,&self.keys,dialog,id,timestamp,&body,nonce)
+    }
+    // One bounded, authenticated page; no partially decrypted rows on error.
+    // The global window reconstructs recent conversations; per-dialog pages
+    // use the existing composite index and a stable insertion watermark.
+    fn page(&mut self,dialog:Option<&str>,watermark:i64,before:(i64,i64))->Option<Vec<u8>>{
+        let watermark=if watermark==-1{self.db.watermark().ok()?}else{watermark};
+        let mut rows=Vec::new();
+        if let Some(dialog)=dialog{
+            if dialog!="self"&&!canonical_account(dialog){return None;}
+            let (route,_)=self.keys.tokens(dialog,"page")?;
+            for row in self.db.page(&route,watermark,before,PERSONAL_PAGE).ok()?{
+                rows.push((row.seq,row.timestamp,route,row.message_token,row.sealed));
+            }
+        }else{
+            for row in self.db.recent(watermark,before,PERSONAL_PAGE).ok()?{
+                rows.push((row.seq,row.timestamp,row.route_token.as_slice().try_into().ok()?,row.message_token,row.sealed));
+            }
+        }
+        let mut next=before;
+        let mut events=Vec::with_capacity(rows.len());
+        for (seq,timestamp,route,message,sealed) in rows{
+            if seq<=0||seq>watermark||(timestamp,seq)>=next{return None;}
+            let token:&[u8;32]=message.as_slice().try_into().ok()?;
+            let plain=self.keys.open(&route,token,timestamp,&sealed)?;
+            let event:Value=serde_json::from_slice(&plain).ok()?;
+            let (d,id,t)=archive_message(&event)?;
+            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,id)?!=(route,*token){return None;}
+            events.push(event);next=(timestamp,seq);
+        }
+        let bytes=serde_json::to_vec(&json!({"rows":events,"watermark":watermark,
+            "before_timestamp":next.0,"before_seq":next.1,"more":events.len()==PERSONAL_PAGE as usize})).ok()?;
+        (bytes.len()<=PERSONAL_PAGE_MAX).then_some(bytes)
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*const u8,id:*const u8,
+    account:*const u8,m:u32,create:u32,out:*mut *mut PersonalArchive)->i32{
+    if path.is_null()||master.is_null()||id.is_null()||account.is_null()||out.is_null()||
+        n==0||n>1024||m==0||m>256||create>1||!unsafe{*out}.is_null(){return -1;}
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)})else{return -1;};
+    let Ok(account)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(account,m as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
+    let id=unsafe{&*id.cast::<[u8;32]>()};
+    let Some(h)=PersonalArchive::open(Path::new(path),&master,id,account,create==1)else{return -2;};
+    unsafe{*out=Box::into_raw(Box::new(h));}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if body.is_null()||nonce.is_null()||n==0||n as usize>MAX_EVENT{return -1;}
+    let Ok(value)=serde_json::from_slice(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    match h.append(value,unsafe{&*nonce.cast::<[u8;12]>()}){
+        FixtureWrite::Inserted=>0,FixtureWrite::Duplicate=>1,FixtureWrite::Rejected=>-2
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_page(h:*mut PersonalArchive,dialog:*const u8,m:u32,
+    watermark:i64,before_timestamp:i64,before_seq:i64,out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null()||m>256||(m>0&&dialog.is_null()){return -1;}
+    let dialog=if m==0{None}else{
+        let Ok(s)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};Some(s)
+    };
+    let Some(bytes)=h.page(dialog,watermark,(before_timestamp,before_seq))else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_close(slot:*mut *mut PersonalArchive)->i32{
+    if slot.is_null(){return -1;}
+    let h=unsafe{*slot};
+    if !h.is_null(){unsafe{drop(Box::from_raw(h));*slot=std::ptr::null_mut();}}
+    0
+}
+
+pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
+    use std::os::unix::fs::DirBuilderExt;
+    let dir=root.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_err(){return false;}
+    let path=dir.join("archive.sqlite");
+    let master=[0x31;32];let id=[0x32;32];let account="15550000001@s.whatsapp.net";
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,true)else{return false;};
+    let item=|i:u8,d:&str|json!({"kind":"message","dialog":d,"id":format!("m{i}"),"timestamp":100+i as i64,
+        "outgoing":true,"text":format!("Fixture {i}"),"archive_eligible":true});
+    for i in 1u8..=12{
+        if a.append(item(i,"self"),&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    let peer="15550000002@s.whatsapp.net";
+    let mut media=item(13,peer);media["media"]=json!({"type":"voice","duration":12,"waveform":"ABQ="});
+    if a.append(media,&[13;12])!=FixtureWrite::Inserted||
+        a.append(item(12,"self"),&[14;12])!=FixtureWrite::Duplicate{return false;}
+    let mut forbidden=item(14,peer);forbidden["archive_eligible"]=json!(false);
+    if a.append(forbidden,&[15;12])!=FixtureWrite::Rejected||a.db.counts()!=Ok((13,13)){return false;}
+    drop(a);
+    let Ok(original)=std::fs::read(&path)else{return false;};
+    if PersonalArchive::open(&path,&master,&id,account,true).is_some()||
+       PersonalArchive::open(&path,&[0x33;32],&id,account,false).is_some()||
+       PersonalArchive::open(&path,&master,&id,peer,false).is_some()||
+       std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let parse=|bytes:Vec<u8>|serde_json::from_slice::<Value>(&bytes).ok();
+    let Some(first)=a.page(None,-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["media"]["type"]!="voice"{return false;}
+    let (Some(w),Some(t),Some(s))=(first["watermark"].as_i64(),first["before_timestamp"].as_i64(),first["before_seq"].as_i64())else{return false;};
+    let Some(second)=a.page(None,w,(t,s)).and_then(parse)else{return false;};
+    if second["rows"].as_array().is_none_or(|v|v.len()!=5)||second["rows"][4]["id"]!="m1"{return false;}
+    let Some(self_page)=a.page(Some("self"),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    if self_page["rows"][0]["id"]!="m12"||self_page["rows"].as_array().is_none_or(|v|v.len()!=8){return false;}
+    drop(a);
+    std::fs::read(&path).ok().as_ref()==Some(&original)
+}
