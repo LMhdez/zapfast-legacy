@@ -1,0 +1,18 @@
+# AGY one-shot readiness plan (AGY-PREP-01)
+Date: 2026-12-03. Status: IN PROGRESS / NO-GO. Baseline: 54aff28e0df428d7c4518a3c36244f10dd5db307 (PR #3, evolving). Isolated preparation branch; no merge or deployment implied.
+## Objective and finish line
+One autonomous AGY launch on paid Google AI Pro, aiming to finish the agreed personal-use native ARMv7 iOS 9.3.5 WhatsApp port. Maximize verified functionality per quota, not number of commits. No fixed token allowance or guarantee of five-hour completion. Preserve existing account/data, upstream protocol/format parity, streaming and security boundaries. Distinguish implementation complete, automated qualification, and device acceptance. Advanced hardening explicitly deferred by existing ADRs remains tracked, not silently counted as done.
+## Preparation gates (all mandatory for GO)
+- G0 Snapshot and audit: pin integration SHA, enumerate source/tests/workflows, latest CI and unresolved regressions; compare with integration head immediately before handoff.
+- G1 Scope: trace each pending P0-P8 milestone and media format to one measurable acceptance item; keep prior accepted evidence and note physical/manual requirements; distinguish voice messages from calls and explicitly resolve any scope ambiguity before declaring 100%.
+- G2 Architecture: audit actual code for duplicate abstractions and reusable upstream paths; preserve Rust/C ABI/UIKit and encrypted storage; no speculative rewrite. Document decisions with evidence.
+- G3 Test/CI: inventory existing commands and triggers, identify equivalent duplicate work; provide deterministic local fast/full entrypoints and integrated ARMv7 qualification. Do not remove any coverage, weaken RED/GREEN/REFACTOR/QUALIFY, or replace device evidence with mocks. Only consolidate workflows after equivalence demonstrated.
+- G4 Handoff: concise AGENTS.md, acceptance matrix, pinned upstream references, launch prompt and machine-readable resumable backlog/checkpoint; no full chronological roadmap rereads.
+- G5 Rehearsal: run test entrypoints and checkpoint/selection tests, confirm baseline CI and actual environment (agy models, /usage, toolchain, GitHub credentials/permissions and runner capacity; no secrets recorded). Verify a dry run can select next item, fail safely and resume, without mutating device/account.
+- G6 Release to AGY: exact reproducible commit, no stale integration snapshot, all G0-G5 PASS with evidence. Otherwise NO-GO with blockers. Use separate worktree/branch, no auto merge; bounded retries; commit tested increments. No actual AGY execution until GO.
+## Execution during AGY
+Prefer a single model (candidate Neon High; verify available models and quota in account). No speculative orchestrator/swarm. For each item: inspect relevant upstream, add regression, prove RED when applicable, minimal implementation, GREEN and cumulative tests, checkpoint. Batch expensive cross-builds only at dependency/integration boundaries. Stop on unsafe or unresolvable failures; persist exact SHA, failing command and next task. Reserve capacity for integration and final validation. Never delete existing sessions/history or copy credentials. Physical acceptance and destructive changes require explicit authorization; protect unrelated Wazzup.
+## Exit criteria for the port
+Every in-scope acceptance item supported by real evidence (not status flags), global suite and ARMv7 packaging pass on final SHA, successful authorized device validation of required flows; list any deferred or blocked items separately. Do not equate synthetic fixtures with real-account or physical evidence.
+## Progress
+G0 started: baseline SHA captured and preparation branch isolated. G1-G6 pending. Readiness remains NO-GO until recorded gates pass.
