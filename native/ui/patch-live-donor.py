@@ -38,6 +38,7 @@ extern void ZFLArchiveDemoLoad(id);
 extern void ZFLArchiveDemoClose(id);
 extern void ZFLArchiveDemoAnchor(id,BOOL,CGFloat);
 extern BOOL ZFLPersonalIsBackend(id);
+extern BOOL ZFLPersonalCanSend(id,NSString *);
 extern void ZFLPersonalOpenMedia(id,NGMessage *,UIViewController *);
 extern void ZFLPersonalHistoryOpen(id,NSString *);
 extern void ZFLPersonalHistoryClose(id,NSString *);
@@ -49,8 +50,8 @@ extern void ZFLPersonalHistoryRequestPhone(id,NSString *);
 
 static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
-    self.inputBar.hidden=![self.dialog.identifier isEqualToString:@"self"];
-    if(self.inputBar.hidden) self.navigationItem.prompt=@"Read-only preview";'''),
+    self.inputBar.hidden=ZFLPersonalIsBackend(self.backend)?!ZFLPersonalCanSend(self.backend,self.dialog.identifier):![self.dialog.identifier isEqualToString:@"self"];
+    if(self.inputBar.hidden) self.navigationItem.prompt=@"Connect to send";'''),
     ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
 
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
@@ -84,6 +85,8 @@ static NSString * const NGMessageCellIdentifier'''),
         self.navigationItem.rightBarButtonItem.title=[self.navigationItem.prompt hasPrefix:@"Load failed"]?@"Retry":@"Older";
     }
     if(ZFLPersonalIsBackend(self.backend)){
+        BOOL hidden=!ZFLPersonalCanSend(self.backend,self.dialog.identifier);
+        if(self.inputBar.hidden!=hidden){self.inputBar.hidden=hidden;[self.view setNeedsLayout];}
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
     }
