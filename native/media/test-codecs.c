@@ -7,11 +7,14 @@
 extern int zfl_webp_first_rgba(const uint8_t*,size_t,uint8_t**,int*,int*);
 extern void zfl_codec_free(void*);
 extern int zfl_opus_to_wav(const char*,const char*);
+extern void *zfl_webp_animation_open(const uint8_t*,size_t,int*,int*);
+extern int zfl_webp_animation_next(void*,uint8_t**,int*);
+extern void zfl_webp_animation_close(void*);
 static uint32_t le32(const uint8_t *p){
     return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
 }
 int main(int argc,char **argv){
-    assert(argc==4);
+    assert(argc==5);
     FILE *f=fopen(argv[1],"rb");assert(f);
     uint8_t data[65536],*rgba=NULL;
     size_t n=fread(data,1,sizeof(data),f);assert(feof(f));fclose(f);
@@ -29,6 +32,19 @@ int main(int argc,char **argv){
     assert(!zfl_opus_to_wav(argv[2],argv[3]));
     assert(!zfl_opus_to_wav(argv[1],argv[3]));
     assert(!stat(argv[3],&s)&&s.st_size==19244);
-    puts("PASS: WebP RGBA and Ogg/Opus PCM, truncated input rejection, exclusive WAV output");
+    f=fopen(argv[4],"rb");assert(f);
+    n=fread(data,1,sizeof(data),f);assert(feof(f));fclose(f);
+    void *anim=zfl_webp_animation_open(data,n,&w,&h);
+    assert(anim&&w==16&&h==16);
+    int delay=0;
+    for(int i=0;i<5;i++){
+        assert(zfl_webp_animation_next(anim,&rgba,&delay)&&rgba&&delay>=50&&delay<=10000);
+        if(i%2==0)assert(rgba[0]>200&&rgba[2]<40);
+        else assert(rgba[0]<40&&rgba[2]>200);
+        zfl_codec_free(rgba);rgba=NULL;
+    }
+    zfl_webp_animation_close(anim);
+    assert(!zfl_webp_animation_open(data,8,&w,&h));
+    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, malformed input, exclusive WAV output");
     return 0;
 }
