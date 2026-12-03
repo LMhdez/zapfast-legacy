@@ -1499,6 +1499,31 @@ fn offline_outbound_media_contract()->bool{
         !PhotoPreview{width:640,height:480,jpeg:vec![0;MAX_THUMB+1]}.valid()&&
         outbound_media_message(OutboundMediaKind::Pdf,"fixture.pdf",upload(),Some(PhotoPreview{width:640,height:480,jpeg})).is_none()
 }
+// RED: the file length encoded in an upload response is not a RAM budget.
+// A streaming backend must be able to describe files above the old 4 MiB
+// buffered ABI ceiling without materializing any of those bytes in a Vec.
+// These lengths are regression fixtures, not a declaration of server limits.
+pub(crate) fn offline_outbound_large_contract()->bool{
+    let upload=|size|crate::upload::UploadResponse{
+        url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],
+        file_length:size,media_key_timestamp:100,streaming_sidecar:None,
+    };
+    let photo_len=16*1024*1024u64+1;
+    let document_len=48*1024*1024u64+3;
+    let Some(photo)=outbound_media_message(OutboundMediaKind::Jpeg,"large.jpg",upload(photo_len),None)else{
+        eprintln!("OUTBOUND LARGE RED: image message rejects valid streamed length");
+        return false;
+    };
+    let Some(doc)=outbound_media_message(OutboundMediaKind::Pdf,"large.pdf",upload(document_len),None)else{
+        eprintln!("OUTBOUND LARGE RED: document message rejects valid streamed length");
+        return false;
+    };
+    photo.image_message.as_option().is_some_and(|p|p.file_length==Some(photo_len))&&
+        doc.document_message.as_option().is_some_and(|p|p.file_length==Some(document_len))&&
+        outbound_media_message(OutboundMediaKind::Jpeg,"empty.jpg",upload(0),None).is_none()&&
+        OUTBOUND_MEDIA_MAX==4*1024*1024
+}
 struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{
