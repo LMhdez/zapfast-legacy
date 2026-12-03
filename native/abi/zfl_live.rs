@@ -1285,8 +1285,24 @@ pub(crate) fn offline_media_reference_contract()->bool{
     let mut missing=r.clone();missing.as_object_mut().unwrap().remove("enc");
     media_params("video",&big).is_none()&&media_params("photo",&missing).is_none()&&media_params("unknown",&r).is_none()
 }
+struct SendCommand {dialog:String,text:String}
+impl SendCommand {
+    fn valid(&self,direct:bool)->bool{
+        (self.dialog=="self"||(direct&&canonical_account(&self.dialog)))&&
+            !self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT
+    }
+}
+pub(crate) fn offline_direct_send_contract()->bool{
+    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into()}.valid(direct);
+    valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
+        !valid("15550000001@s.whatsapp.net","Hello",false)&&
+        !valid("15550000001:4@s.whatsapp.net","Hello",true)&&
+        !valid("1234@lid","Hello",true)&&!valid("123-456@g.us","Hello",true)&&
+        !valid("status@broadcast","Hello",true)&&!valid("self"," ",true)&&
+        !valid("self",&"a".repeat(MAX_TEXT+1),true)
+}
 struct Live {
-    tx: async_channel::Sender<String>,
+    tx: async_channel::Sender<SendCommand>,
     media_tx:async_channel::Sender<MediaJob>,
     older_tx: async_channel::Sender<OlderRequest>,
     allow_direct:bool,
@@ -1308,7 +1324,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
     stop.store(true, Ordering::Release);
 }
 
-async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
+async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<SendCommand>,
                  older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
@@ -1562,19 +1578,28 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 Err(async_channel::TrySendError::Closed(_))=>{history_rows.clear();break;},
             }
         }
-        if let Ok(text)=cmds.try_recv() {
+        if let Ok(command)=cmds.try_recv() {
             if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
                 fail("not connected"); break;
             }
-            // Exact qualified self-chat destination; no caller-supplied JID.
+            // Explicit single-chat send through the existing authenticated client.
+            // Self-only mode cannot submit peer commands. Known enabled or
+            // ambiguous disappearing-message settings are not sent as ordinary
+            // text until native timer-aware sending is implemented.
+            if !command.valid(allow_direct)||!send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&command.dialog)){
+                emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+            }
+            let dialog=command.dialog;
+            let text=command.text;
             let snapshot=client.persistence_manager().get_device_snapshot();
-            if let Some(pn)=snapshot.pn.as_ref() {
-                use wacore_binary::JidExt as _;
-                let dest=pn.to_non_ad();
+            let dest=if dialog=="self"{snapshot.pn.as_ref().and_then(pn_dialog)}
+                else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref()==Some(dialog.as_str()){None}
+                else{Some(dialog.clone())};
+            if let Some(dest)=dest.and_then(|route|route.parse::<crate::Jid>().ok()) {
                 use wacore::proto_helpers::MessageBuilderExt as _;
                 let id=client.generate_message_id();
                 let registered=ledger.lock().ok().is_some_and(|mut l|
-                    l.register(id.as_str(),"self",std::time::Instant::now()));
+                    l.register(id.as_str(),&dialog,std::time::Instant::now()));
                 if !registered {
                     emit(&tx,&stop,json!({"kind":"send_refused","reason":"correlation_capacity"}));
                     continue;
@@ -1585,13 +1610,13 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 match tokio::time::timeout(Duration::from_secs(30),client.send(request)).await {
                     Ok(Ok(sent)) if sent.message_id==id=>{
                         let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d|d.as_secs());
-                        let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed("self"));
-                        emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":id.as_str(),
+                        let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
+                        emit(&tx,&stop,json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),
                             "text":text,"timestamp":stamp,"archive_eligible":eligible}));
                     },
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
-            } else {emit(&tx,&stop,json!({"kind":"send_uncertain"}));}
+            } else {emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));}
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
@@ -1641,12 +1666,18 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send(h:*mut Live,text:*const u8,n:u32)->i32{
+    unsafe{zfl_live_send_to(h,b"self".as_ptr(),4,text,n)}
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,text:*const u8,n:u32)->i32{
     let Some(h)=(unsafe{h.as_mut()})else{return -1;};
-    if text.is_null()||n==0||n as usize>MAX_TEXT{return -1;}
+    if text.is_null()||dialog.is_null()||m==0||m>256||n==0||n as usize>MAX_TEXT{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(text)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(text,n as usize)})else{return -1;};
-    if text.trim().is_empty(){return -1;}
-    if h.tx.try_send(text.to_owned()).is_ok(){0}else{2}
+    let command=SendCommand{dialog:dialog.into(),text:text.into()};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
 }
 
 // Explicit phone request from the current authenticated archive anchor.
@@ -1776,12 +1807,11 @@ impl PersonalArchive {
         // timestamp for a matching self-chat text; never replace its body or
         // mistake send-return for server delivery. Uncertain sends never arrive.
         if event.get("kind").and_then(Value::as_str)==Some("submitted"){
-            if event.get("dialog").and_then(Value::as_str)!=Some("self")||
-               event.get("outgoing").and_then(Value::as_bool)!=Some(true)||event.get("media").is_some(){return FixtureWrite::Rejected;}
+            if event.get("outgoing").and_then(Value::as_bool)!=Some(true)||event.get("media").is_some(){return FixtureWrite::Rejected;}
             event["kind"]=json!("message");
         }
         let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
-        if dialog=="self"&&event.get("media").is_none(){
+        if event.get("outgoing").and_then(Value::as_bool)==Some(true)&&event.get("media").is_none(){
             let Some((route,message))=self.keys.tokens(dialog,id)else{return FixtureWrite::Rejected;};
             match self.db.lookup(&route,&message){
                 Ok(Some(row))=>{
