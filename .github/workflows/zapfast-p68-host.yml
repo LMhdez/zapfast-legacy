@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - qualification/p68-host-persistence
+      - qualification/p68-recovery
   pull_request:
     paths:
       - 'scripts/*p68*.py'
@@ -20,3 +21,4 @@ jobs:
         run: |
           python3 -m py_compile scripts/preview-update-preflight-p68.py scripts/preview-install-p68.py scripts/preview-diagnostic-p68.py scripts/test-p68-host-contract.py
           python3 scripts/test-p68-host-contract.py
+          python3 scripts/test-p68-recovery-host.py
