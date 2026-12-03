@@ -219,6 +219,21 @@ struct TimerObservations {
     rows:std::collections::VecDeque<(String,TimerObservation)>,
 }
 impl TimerObservations {
+    // Archive ordinary decrypted messages only. The message-level
+    // expiration/view-once guard runs before this. An explicitly observed
+    // enabled or ambiguous timer blocks storage until a disabled setting.
+    // Missing stanza metadata alone is not a timer setting (upstream
+    // InboundMessage::ephemeral_expiration is optional).
+    fn archive_allowed(&self,dialog:&str)->bool{
+        self.rows.iter().find(|(d,_)|d==dialog).is_none_or(|(_,v)|v.seconds==Some(0))
+    }
+    fn mark_unknown(&mut self,dialog:&str){
+        if let Some(index)=self.rows.iter().position(|(d,_)|d==dialog){
+            self.rows.remove(index);
+        }
+        if self.rows.len()>=TIMER_LIMIT {self.rows.pop_front();}
+        self.rows.push_back((dialog.to_owned(),TimerObservation{at:0,seconds:None}));
+    }
     fn observe(&mut self,dialog:&str,signal:TimerSignal)->Option<TimerObservation> {
         if dialog.is_empty() || dialog.len()>256 {return None;}
         let TimerSignal::Setting{seconds,at}=signal else {return None;};
@@ -252,13 +267,16 @@ pub(crate) fn offline_timer_contract()->bool {
     let mut rows=TimerObservations::default();
     let a="15550000001@s.whatsapp.net";
     let b="15550000002@s.whatsapp.net";
-    if rows.observe(a,signal).and_then(|v|v.seconds)!=Some(0) ||
+    if !rows.archive_allowed(a) || rows.observe(a,signal).and_then(|v|v.seconds)!=Some(0) ||
         rows.observe(a,signal).is_some() ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_699_999_999}).is_some() ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_000}).is_none_or(|v|v.seconds.is_some()) ||
         rows.observe(a,signal).is_some() ||
         rows.observe(b,TimerSignal::Setting{seconds:604800,at:1_700_000_001}).and_then(|v|v.seconds)!=Some(604800) ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_002}).and_then(|v|v.seconds)!=Some(86400) {return false;}
+    if rows.archive_allowed(a)||rows.archive_allowed(b){return false;}
+    rows.mark_unknown(a);
+    if rows.archive_allowed(a){return false;}
     for i in 0..TIMER_LIMIT {
         if rows.observe(&format!("fixture-{i}"),signal).is_none() {return false;}
     }
@@ -1062,6 +1080,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if timer==TimerSignal::UnknownSetting {
+                            if let Ok(mut rows)=timers.lock(){rows.mark_unknown(&dialog);}
                             emit(&t,&s,json!({"kind":"timer_unknown"}));
                         }else if let Some(next)=timers.lock().ok().and_then(|mut rows|rows.observe(&dialog,timer)){
                             emit(&t,&s,json!({"kind":if next.seconds.is_some() {"timer_observed"}else{"timer_conflict"}}));
@@ -1073,6 +1092,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
+                        item["archive_eligible"]=json!(timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)));
                         item["dialog"]=json!(dialog);
                         if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
                     }
@@ -1133,7 +1153,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     }
     if connected && !stop.load(Ordering::Acquire) {
         ready.store(true,Ordering::Release);
-        emit(&tx,&stop,json!({"kind":"connected"}));
+        let account=client.persistence_manager().get_device_snapshot().pn.as_ref().and_then(pn_dialog);
+        emit(&tx,&stop,json!({"kind":"connected","archive_account":account}));
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
