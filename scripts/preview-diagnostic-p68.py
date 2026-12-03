@@ -194,6 +194,19 @@ def exact_int(d,key,value):
     return type(d.get(key)) is int and d[key]==value
 def correlated(d,agg,mode):
     return isinstance(d,dict) and exact_int(d,"schema",1) and d.get("mode")==mode and type(d.get("launch_pid")) is int and d["launch_pid"]>0 and d["launch_pid"]==agg.get("launch_pid") and isinstance(d.get("request_nonce"),str) and re.fullmatch(r"[0-9a-f]{32}",d["request_nonce"]) is not None and all(type(d.get(k)) in (int,float) and math.isfinite(d[k]) for k in ("started_at","finished_at")) and type(agg.get("started_at")) in (int,float) and math.isfinite(agg["started_at"]) and d["finished_at"]>=d["started_at"]>=agg["started_at"]-1
+def lifecycle_ok(agg,detail,mode,nonce,started,previous_pid,processes):
+    """Terminal native evidence does not require UIKit to remain foreground."""
+    counters=("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events","errors")
+    if not isinstance(agg,dict) or not isinstance(detail,dict):return False
+    if not correlated(detail,agg,mode) or detail.get("request_nonce")!=nonce:return False
+    if agg["launch_pid"]==previous_pid or agg["started_at"]<started-1 or detail["started_at"]<started-1:return False
+    if type(agg.get("active")) is not bool:return False
+    contract=agg.get("presentation_contract")
+    if not (contract is True or (type(contract) is int and contract==1)):return False
+    if not all(exact_int(agg,k,0) for k in counters):return False
+    if not isinstance(processes,list):return False
+    if not processes:return agg["active"] is False
+    return len(processes)==1 and isinstance(processes[0],dict) and exact_int(processes[0],"pid",agg["launch_pid"])
 def passed(d,mode):
     if d.get("result")!="PASS":return False
     if mode=="persist-recover":
@@ -282,22 +295,17 @@ try:
                 (not before or (d["launch_pid"],d["started_at"])!=(before.get("launch_pid"),before.get("started_at"))):
                 latest=d
                 if t and t.get("request_nonce")==nonce and t.get("launch_pid")==d["launch_pid"]:
-                    detail=t
-                    if t.get("result") in ("FAIL","CANCELLED") or (t.get("result")=="PASS" and type(t.get("finished_at")) in (int,float)):
+                    if t.get("result") in ("FAIL","CANCELLED","PASS") and correlated(t,d,a.diagnostic):
+                        detail=t
                         break
             time.sleep(1)
         require(latest is not None and detail is not None,"fresh correlated reports absent")
-        contract=latest.get("presentation_contract")
-        require(contract is True or (type(contract) is int and contract==1),"presentation contract failed")
         counters=("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events","errors")
-        require(all(type(latest.get(k)) is int and latest[k]==0 for k in counters),"unexpected activity")
-        require(latest.get("active") is True,"Preview no longer active")
-        require(any(x["pid"]==latest["launch_pid"] for x in (snapshot(app) or [])),"matching Preview process absent")
-        print("Launch PID:",latest["launch_pid"],"started_at:",latest["started_at"],flush=True)
-        require(correlated(detail,latest,a.diagnostic),"diagnostic schema, mode or timestamps mismatch")
-        require(latest["launch_pid"]!=before.get("launch_pid"),"independent process PID required")
+        # Show correlated native evidence before the lifecycle gate.
         fields=("mode","result","stage","cleanup","created","verified_rows","key_status","native_status","delete_status","after_delete_status")
+        print("Launch PID:",latest["launch_pid"],"started_at:",latest["started_at"],"active:",latest.get("active"),flush=True)
         print(json.dumps({k:detail[k] for k in fields if k in detail},indent=2),flush=True)
+        require(lifecycle_ok(latest,detail,a.diagnostic,nonce,started,before.get("launch_pid"),snapshot(app)),"terminal lifecycle evidence not qualified; reconcile read-only, no retry")
         require(passed(detail,a.diagnostic),"phase failed; preserve fixture, no automatic recovery")
         post=fixture_inventory()
         require(normal_fixture(post) if a.diagnostic=="persist-create" else post is None,"fixture postcondition failed")
@@ -341,8 +349,14 @@ finally:
 require(results==[True],"diagnostic not qualified; no automatic retry")
 # Successful phase only: require inactive zero-activity report following
 # verified display teardown, and stop the exact correlated process.
-after=report(docs+"/zfl-preview-report.plist")
-require(after is not None and after.get("active") is False and after.get("launch_pid")==latest["launch_pid"] and after.get("started_at")==latest["started_at"] and all(exact_int(after,k,0) for k in counters),"phase finished but inactive checkpoint not confirmed; do not stop automatically")
+deadline=time.monotonic()+10
+while True:
+    after=report(docs+"/zfl-preview-report.plist")
+    running=snapshot("ZapFastPreview")
+    require(lifecycle_ok(after,detail,a.diagnostic,nonce,started,before.get("launch_pid"),running) and after["started_at"]==latest["started_at"],"terminal evidence changed after display teardown; no signal")
+    if after["active"] is False:break
+    require(time.monotonic()<deadline,"inactive checkpoint not confirmed; do not stop automatically")
+    time.sleep(1)
 require(phase_report(a.diagnostic)==detail,"phase report changed")
 pid=latest["launch_pid"]
 running=snapshot("ZapFastPreview")
@@ -350,7 +364,9 @@ require(running is not None,"process inventory unavailable")
 if running:
     require(len(running)==1 and running[0]["pid"]==pid,"unexpected process; no signal")
     empty_session()
+    require(read(f"test ! -e {q(request)} && test ! -L {q(request)} && echo ABSENT",15).strip()==b"ABSENT","request remains before stop")
     require(fixture_inventory()==post,"fixture changed before stop")
+    require(report(docs+"/zfl-preview-report.plist")==after and phase_report(a.diagnostic)==detail,"terminal reports changed before stop")
     command=f"""set -e
 set -- $(ps -p {pid} -o pid,user,stat,comm)
 test "$#" -eq 8
@@ -370,5 +386,7 @@ require(report(docs+"/zfl-preview-report.plist")==after and phase_report(a.diagn
 require(fixture_inventory()==post,"fixture changed after stop")
 empty_session()
 preserve_history()
+for previous,old in prior.items():
+    if previous!=a.diagnostic:require(phase_report(previous)==old,"previous phase report changed after stop")
 require(read(f"test ! -e {q(request)} && test ! -L {q(request)} && echo ABSENT",15).strip()==b"ABSENT","request remains")
 print("PASS:",a.diagnostic,"correlated synthetic diagnostic, display teardown and verified stop; no physical display-state claim",flush=True)
