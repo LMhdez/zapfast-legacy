@@ -25,4 +25,16 @@ class StageContract(unittest.TestCase):
         self.assertEqual(len(set(v["MODES"])),8)
         self.assertEqual(len(set(v["PIDS"])),8)
         self.assertEqual(len(set(v["NONCES"])),8)
+class InstallContract(unittest.TestCase):
+    def test_exact_record(self):
+        p=Path(__file__).with_name("install-p69-identity.py")
+        compile(p.read_bytes(),str(p),"exec")
+        i=runpy.run_path(str(p))
+        c={"candidate":"fixture"}
+        r=dict(schema=1,candidate=c,rollback_ipa_sha256="old",rollback_executable_sha256="bin",prior_sha256=i["PRIOR"],previous_stage=i["PREVIOUS"],device_changed=False)
+        self.assertTrue(i["valid_stage"](r,c,"old","bin"))
+        for k,bad in (("device_changed",True),("prior_sha256",{}),("candidate",{}),("previous_stage","/tmp/other")):
+            self.assertFalse(i["valid_stage"](dict(r,**{k:bad}),c,"old","bin"))
+        self.assertEqual(len(i["PRIOR"]),21)
+        with self.assertRaises(RuntimeError):i["check_evidence"]({})
 if __name__=="__main__":unittest.main(verbosity=2)
