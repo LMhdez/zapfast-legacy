@@ -1,0 +1,63 @@
+name: AGY host entrypoint rehearsal
+on:
+  push:
+    branches: [prep/agy-oneshot]
+    paths:
+      - 'scripts/host-regression.py'
+      - 'scripts/host-checks/**'
+      - 'agy/test_host_entrypoints.py'
+      - '.github/workflows/agy-host-rehearsal.yml'
+permissions:
+  contents: read
+jobs:
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 54aff28e0df428d7c4518a3c36244f10dd5db307
+          path: historical-source
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a619615ec0334020e4ba80bba597f14be72e9936
+          path: integration-source
+          persist-credentials: false
+      - name: Exact source and entrypoint inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C historical-source rev-parse HEAD)" = 54aff28e0df428d7c4518a3c36244f10dd5db307
+          test "$(git -C integration-source rev-parse HEAD)" = a619615ec0334020e4ba80bba597f14be72e9936
+          python3 scripts/host-regression.py verify-equivalence --source integration-source
+          python3 -m unittest discover -s agy -p 'test_host_entrypoints.py' -v
+      - name: Execute both fast suites with network namespace isolated and original uid
+        shell: bash
+        run: |
+          set -euo pipefail
+          isolated=(sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --)
+          "${isolated[@]}" python3 scripts/host-regression.py fast --source historical-source --historical-baseline
+          "${isolated[@]}" python3 scripts/host-regression.py fast --source integration-source
+  global:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a619615ec0334020e4ba80bba597f14be72e9936
+          path: integration-source
+          persist-credentials: false
+      - name: Prepare runner-only codec prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends ffmpeg; fi
+      - name: Run global host entrypoint
+        run: python3 scripts/host-regression.py global --source integration-source

@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+set -euo pipefail
+set -euo pipefail
+storage=upstream/storages/sqlite-storage/src
+cp native/archive/zfl_archive_db.rs "$storage/"
+cp native/archive/schema-v1.sql "$storage/zfl-schema-v1.sql"
+cp native/archive/nonce-ledger-v1.sql "$storage/zfl-nonce-v1.sql"
+cp native/archive/page-v1.sql "$storage/zfl-page-v1.sql"
+printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
+cp native/archive/zfl_archive_identity.rs upstream/tests/zfl_archive_identity.rs
+cp native/archive/identity-v2.sql "$storage/zfl-identity-v2.sql"
+python3 scripts/test-archive-sql.py
+(
+cd upstream
+cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
+)
+set -euo pipefail
+cp native/abi/zfl_live.rs upstream/src/zfl_live.rs
+cp native/archive/zfl_archive_identity.rs upstream/src/zfl_archive_identity.rs
+cat >> upstream/src/lib.rs <<'RUST'
+mod zfl_live;
+mod zfl_archive_identity;
+fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
+    use wacore::types::jid::JidExt as _;
+    use wacore_binary::JidExt as _;
+    let own = client.persistence_manager().get_device_snapshot();
+    own.pn.iter().chain(own.lid.iter()).any(|j| j.is_same_chat_as(chat))
+}
+// One named dispatch for every offline contract. Integration tests
+// report each independently rather than short-circuiting on the first failure.
+pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
+    match name{
+        "media"=>zfl_live::offline_media_contract(),
+        "routing"=>zfl_live::offline_routing_contract(),
+        "receipt"=>zfl_live::offline_receipt_contract(),
+        "outbound"=>zfl_live::offline_outbound_contract(),
+        "timer"=>zfl_live::offline_timer_contract(),
+        "history_metadata"=>zfl_live::offline_history_metadata_contract(),
+        "history_stage"=>zfl_live::offline_history_stage_contract(),
+        "history_transfer"=>zfl_live::offline_history_transfer_contract(),
+        "archive_crypto"=>zfl_live::offline_archive_crypto_contract(),
+        "archive_writer"=>zfl_live::offline_archive_writer_contract(&root.join("writer.sqlite")),
+        "archive_page"=>zfl_live::offline_archive_page_contract(&root.join("page.sqlite")),
+        "archive_persistence"=>zfl_live::offline_archive_persistence_contract(root),
+        "history_import"=>zfl_live::offline_history_import_contract(),
+        "older_request"=>zfl_live::offline_older_request_contract(),
+        "media_reference"=>zfl_live::offline_media_reference_contract(),
+        "direct_send"=>zfl_live::offline_direct_send_contract(),
+        "outbound_large"=>zfl_live::offline_outbound_large_contract(),
+        "disk_upload"=>zfl_live::offline_disk_upload_contract(root),
+        "file_formats"=>zfl_live::offline_file_formats_contract(),
+        "file_abi"=>zfl_live::offline_file_abi_contract(root),
+        "personal_history"=>zfl_live::offline_personal_history_contract(root),
+        _=>false,
+    }
+}
+RUST
+# Fail closed if a new or existing offline contract is omitted from this harness.
+python3 - <<'PY'
+import pathlib,re
+source=pathlib.Path("native/abi/zfl_live.rs").read_text()
+harness=pathlib.Path("upstream/src/lib.rs").read_text()
+expected=set(re.findall(r"pub[(]crate[)] fn (offline_[A-Za-z0-9_]+_contract)[(]",source))
+actual=set(re.findall(r"zfl_live::(offline_[A-Za-z0-9_]+_contract)[(]",harness))
+assert expected and actual==expected,(sorted(expected-actual),sorted(actual-expected))
+print(f"Global offline contract inventory: {len(expected)}")
+PY
+cat > upstream/tests/zfl_personal_history.rs <<'RUST'
+fn run(name:&str){
+    let dir=std::env::temp_dir().join(format!("zfl-global-{}-{}",std::process::id(),name));
+    std::fs::create_dir(&dir).unwrap();
+    let ok=whatsapp_rust::legacy_global_host_check(name,&dir);
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert!(ok,"contract failed: {name}");
+}
+#[test] fn media(){run("media");}
+#[test] fn routing(){run("routing");}
+#[test] fn receipt(){run("receipt");}
+#[test] fn outbound(){run("outbound");}
+#[test] fn timer(){run("timer");}
+#[test] fn history_metadata(){run("history_metadata");}
+#[test] fn history_stage(){run("history_stage");}
+#[test] fn history_transfer(){run("history_transfer");}
+#[test] fn archive_crypto(){run("archive_crypto");}
+#[test] fn archive_writer(){run("archive_writer");}
+#[test] fn archive_page(){run("archive_page");}
+#[test] fn archive_persistence(){run("archive_persistence");}
+#[test] fn history_import(){run("history_import");}
+#[test] fn older_request(){run("older_request");}
+#[test] fn media_reference(){run("media_reference");}
+#[test] fn direct_send(){run("direct_send");}
+#[test] fn outbound_large(){run("outbound_large");}
+#[test] fn disk_upload(){run("disk_upload");}
+#[test] fn file_formats(){run("file_formats");}
+#[test] fn file_abi(){run("file_abi");}
+#[test] fn personal_history(){run("personal_history");}
+RUST
+cd upstream
+cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
