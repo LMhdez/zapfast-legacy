@@ -1,0 +1,115 @@
+{
+  "plan": "AGY-PREP-01",
+  "baseline": "54aff28e0df428d7c4518a3c36244f10dd5db307",
+  "integration_pr": 3,
+  "prep_branch": "prep/agy-oneshot",
+  "decision": "NO-GO",
+  "next_step": "G1.1",
+  "steps": [
+    {
+      "id": "G0.1",
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/commit/90b34f5585ff6a44af0c320f21b17bf011b3afad",
+        "https://github.com/LMhdez/zapfast-legacy/pull/3"
+      ]
+    },
+    {
+      "id": "G0.2",
+      "status": "PASS",
+      "evidence": [
+        "docs/agy-g0-audit.md",
+        "https://github.com/LMhdez/zapfast-legacy/tree/54aff28e0df428d7c4518a3c36244f10dd5db307"
+      ]
+    },
+    {
+      "id": "G0.3",
+      "status": "PASS",
+      "evidence": [
+        "docs/agy-g0-audit.md",
+        "https://github.com/LMhdez/zapfast-legacy/tree/54aff28e0df428d7c4518a3c36244f10dd5db307",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47188192032"
+      ]
+    },
+    {
+      "id": "G1.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G1.2",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G1.3",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G2.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G2.2",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G3.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G3.2",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G3.3",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G4.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G4.2",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G5.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G5.2",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G5.3",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G6.1",
+      "status": "PENDING",
+      "evidence": []
+    },
+    {
+      "id": "G6.2",
+      "status": "PENDING",
+      "evidence": []
+    }
+  ],
+  "observed_blockers": [
+    "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
+    "P6.9A PR codecs job in progress at G0 inspection; not green baseline.",
+    "Scope, environment/quota and physical/live authorization remain to be resolved in prescribed steps."
+  ]
+}
