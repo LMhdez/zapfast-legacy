@@ -28,6 +28,10 @@ P0.12 physical evidence: [CI 46837075869](https://github.com/LMhdez/zapfast-lega
 
 This order expresses priorities, not a rigid waterfall: start baseline measurements and license inventory alongside P1; do not defer security to P8. P4–P7 may require further ADRs. No phase is approved for deployment merely by a passing CI.
 
+## Current milestone — P6.9D/E (2026-12-03)
+
+The canonical roadmap remains **P0–P8**. Personal-use prioritization and deferring advanced security do not renumber or restart the project. The most recent personal archive integration was incorrectly labeled P2; it belongs to P6.9D (writer and pagination integration) and the initial P6.9E (eligible real-message persistence). P2 remains the original resource-budget/optimization phase. P6.9A/B physically qualified within scope; P6.9C basic durability/one-shot nonce reservation host tests passed, with advanced work deferred to FINAL-01..05. P6.9D/E implementation exists but integrated build and physical acceptance remain unconfirmed in this record. Finish practical history, multimedia and UI gaps under their existing P5/P6 identifiers, then proceed to P7 lifecycle and notifications, followed by P8 packaging/final stabilization and the advanced security backlog after full functional completion. No prior acceptance is invalidated and no new phase is approved by this numbering correction.
+
 ## Development method
 
 Apply pragmatic TDD per [ADR-0002](adr/0002-pragmatic-test-driven-development.md): RED → GREEN → REFACTOR → physical QUALIFY where hardware-sensitive. Use the existing Rust test harness, upstream fixtures, GitHub Actions and SSH canaries; avoid redundant frameworks and blanket coverage targets. Documentation and exploratory/UI work may use reproducible acceptance checks instead of artificial failing tests. Batch low-risk physical checks when practical; preserve strict security and meaningful regression tests. No additional permanent infrastructure.
@@ -730,7 +734,7 @@ Owner requested that work excluded from the immediate personal-use milestone be 
 These items do not block the immediate milestone. Preserve basic integrity, encryption, Keychain, nonce single-use, transactions and backups now; uncertain restored archives remain read-only or require a fresh key/archive for writes. Reuse earlier laboratory evidence. Keep implementation proportional to single-user personal use, not enterprise production. ADR 0005 final-phase backlog updated in sole Draft PR #3 commit baaffa4d57790eb9272254253ab410e00a2eb8ef. This clarification supersedes any earlier implication of permanent removal. Documentation only; no code, installation, test result or acceptance changes.
 
 
-### P2 — Personal live message archive and recent history (2026-12-03)
+### P6.9D/E — Personal live message archive and recent history (2026-12-03)
 
 P6.9 one-shot writer host CI 47098365509 completed success, 17/17 Rust tests (job 144225268497). Focus now on functional personal app; FINAL-01..05 remain deferred.
 
