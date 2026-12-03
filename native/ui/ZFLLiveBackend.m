@@ -1248,7 +1248,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
+        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — chats and groups":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
     }else if([kind isEqual:@"message"]){
         if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
@@ -2300,7 +2300,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     _keytest=[self button:@"Test isolated Keychain item" selector:@selector(confirmKeychainFixture)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
-    _directLabel.text=@"Enable direct chats";[self.view addSubview:_directLabel];
+    _directLabel.text=@"Enable chats and groups";[self.view addSubview:_directLabel];
     [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:StatusChanged object:nil];
     [self refresh];
 }
@@ -2320,7 +2320,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
-    _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or direct chats.\nEligible messages saved locally; history may be partial.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
+    _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or chats and groups.\nEligible messages saved locally; history may be partial.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
     _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
 }
 - (void)pair {
@@ -2330,7 +2330,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
         _label.text=@"Enter 8–15 digits including country code, without +.";return;
     }
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Link independent test client?"
-        message:@"With direct chats enabled, you can send text in existing individual conversations. Eligible messages and available phone history are saved locally. This unofficial client may affect your account. History can be incomplete. Continue only if authorized."
+        message:@"With chats and groups enabled, you can send text in existing individual chats and receive group messages. Eligible phone history is saved locally. New live group messages are temporary. This unofficial client may affect your account. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
@@ -2340,8 +2340,8 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 }
 - (void)resume {
     if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Enable direct chats?"
-        message:@"Text sending is enabled in existing individual conversations. Eligible messages and available phone history are saved locally. History can be incomplete. Continue only if authorized."
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Enable chats and groups?"
+        message:@"Text sending is enabled in existing individual chats. Groups are read-only; new live group messages are temporary. Eligible phone history is saved locally and may be incomplete. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
