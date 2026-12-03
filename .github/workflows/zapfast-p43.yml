@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0402d81aac7d17a8e2be271107df3f31ecd2b76d
+          ref: ba60a2a3696345bb6b52ac67db9a19e528256891
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1975,7 +1975,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
