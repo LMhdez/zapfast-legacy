@@ -1357,10 +1357,32 @@ pub(crate) fn offline_media_reference_contract()->bool{
     let mut missing=r.clone();missing.as_object_mut().unwrap().remove("enc");
     media_params("video",&big).is_none()&&media_params("photo",&missing).is_none()&&media_params("unknown",&r).is_none()
 }
+// Explicit group send preflight uses fresh server metadata. The upstream
+// send path still owns routing, sender keys and encryption.
+fn group_send_policy(parent:bool,announcement:bool,admin:bool,member:bool,
+    missing:bool,count:usize,reported:Option<u32>,expiration:Option<Option<u32>>)->bool{
+    !parent&&(!announcement||admin)&&member&&!missing&&count>0&&count<=512&&
+        reported.is_none_or(|n|n as usize==count)&&matches!(expiration,None|Some(Some(0)))
+}
+async fn group_send_participant(client:&crate::Client,dest:&crate::Jid)->Option<String>{
+    use wacore::types::message::AddressingMode;
+    let meta=tokio::time::timeout(Duration::from_secs(12),client.groups().fetch_metadata(dest)).await.ok()?.ok()?;
+    if meta.id.to_non_ad_string()!=dest.to_non_ad_string(){return None;}
+    let snapshot=client.persistence_manager().get_device_snapshot();
+    let own=match meta.addressing_mode{AddressingMode::Pn=>snapshot.pn.as_ref(),AddressingMode::Lid=>snapshot.lid.as_ref()}?;
+    let participant=own.to_non_ad_string();
+    if !canonical_participant(&participant){return None;}
+    let mut matching=meta.participants.iter().filter(|p|p.jid.to_non_ad_string()==participant);
+    let member=matching.next()?;
+    if matching.next().is_some(){return None;}
+    group_send_policy(meta.is_parent_group,meta.is_announcement,member.is_admin(),true,
+        meta.has_missing_participant_identification,meta.participants.len(),meta.participant_count,
+        meta.ephemeral.as_ref().map(|e|e.expiration)).then_some(participant)
+}
 struct SendCommand {dialog:String,text:String}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{
-        (self.dialog=="self"||(direct&&canonical_account(&self.dialog)))&&
+        (self.dialog=="self"||(direct&&(canonical_account(&self.dialog)||canonical_group(&self.dialog))))&&
             !self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT
     }
 }
@@ -1369,7 +1391,18 @@ pub(crate) fn offline_direct_send_contract()->bool{
     valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
         !valid("15550000001@s.whatsapp.net","Hello",false)&&
         !valid("15550000001:4@s.whatsapp.net","Hello",true)&&
-        !valid("1234@lid","Hello",true)&&!valid("123-456@g.us","Hello",true)&&
+        !valid("1234@lid","Hello",true)&&valid("123-456@g.us","Hello",true)&&
+        !valid("123-456@g.us","Hello",false)&&!valid("123--456@g.us","Hello",true)&&
+        group_send_policy(false,false,false,true,false,3,Some(3),None)&&
+        group_send_policy(false,true,true,true,false,3,None,Some(Some(0)))&&
+        !group_send_policy(false,true,false,true,false,3,None,None)&&
+        !group_send_policy(false,false,false,false,false,3,None,None)&&
+        !group_send_policy(true,false,true,true,false,3,None,None)&&
+        !group_send_policy(false,false,true,true,true,3,None,None)&&
+        !group_send_policy(false,false,true,true,false,513,None,None)&&
+        !group_send_policy(false,false,true,true,false,3,Some(4),None)&&
+        !group_send_policy(false,false,true,true,false,3,None,Some(None))&&
+        !group_send_policy(false,false,true,true,false,3,None,Some(Some(86400)))&&
         !valid("status@broadcast","Hello",true)&&!valid("self"," ",true)&&
         !valid("self",&"a".repeat(MAX_TEXT+1),true)
 }
@@ -1518,6 +1551,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 match event.as_ref() {
                     Event::ServerAck(a) if a.class.as_deref()==Some("message") => {
                         let source=match a.from.as_ref() {
+                            Some(j) if canonical_group(&j.to_non_ad_string())=>Some(j.to_non_ad_string()),
                             Some(j)=>match direct_dialog(&client,j).await {Some(d)=>Some(d),None=>return},
                             None=>None,
                         };
@@ -1675,6 +1709,16 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref()==Some(dialog.as_str()){None}
                 else{Some(dialog.clone())};
             if let Some(dest)=dest.and_then(|route|route.parse::<crate::Jid>().ok()) {
+                let participant=if canonical_group(&dialog){
+                    let Some(p)=group_send_participant(&client,&dest).await else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    Some(p)
+                }else{None};
                 use wacore::proto_helpers::MessageBuilderExt as _;
                 let id=client.generate_message_id();
                 let registered=ledger.lock().ok().is_some_and(|mut l|
@@ -1690,8 +1734,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     Ok(Ok(sent)) if sent.message_id==id=>{
                         let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d|d.as_secs());
                         let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
-                        emit(&tx,&stop,json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),
-                            "text":text,"timestamp":stamp,"archive_eligible":eligible}));
+                        let mut event=json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),
+                            "text":text,"timestamp":stamp,"archive_eligible":eligible&&participant.is_none()});
+                        if let Some(p)=participant{event["participant"]=json!(p);}
+                        emit(&tx,&stop,event);
                     },
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
