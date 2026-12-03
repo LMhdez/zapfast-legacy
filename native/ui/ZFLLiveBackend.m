@@ -1902,7 +1902,8 @@ static void ZFLAfterPicker(UIViewController *presenter,NSUInteger attempts,void(
                             zfl_live_send_media(self->_engine,route.bytes,(uint32_t)route.length,kind,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length);
                         if(rc==0){
                             self->_pendingDialog=[dialog copy];
-                            self->_pending=[^(NGMessage *m){if(!m)[self setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
+                            __weak ZFLLiveBackend *weakBackend=self;
+                            self->_pending=[^(NGMessage *m){if(!m)[weakBackend setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
                             [self setStatus:@"Uploading attachment…"];
                         }else [self setStatus:@"Attachment not queued"];
                         [self finishAttachmentSelection];
