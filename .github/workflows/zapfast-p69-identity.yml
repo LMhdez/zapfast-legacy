@@ -96,8 +96,8 @@ jobs:
           import pathlib,re
           source=pathlib.Path("native/abi/zfl_live.rs").read_text()
           harness=pathlib.Path("upstream/src/lib.rs").read_text()
-          expected=set(re.findall(r"pub\\(crate\\) fn (offline_\\w+_contract)\\(",source))
-          actual=set(re.findall(r"zfl_live::(offline_\\w+_contract)\\(",harness))
+          expected=set(re.findall(r"pub[(]crate[)] fn (offline_[A-Za-z0-9_]+_contract)[(]",source))
+          actual=set(re.findall(r"zfl_live::(offline_[A-Za-z0-9_]+_contract)[(]",harness))
           assert expected and actual==expected,(sorted(expected-actual),sorted(actual-expected))
           print(f"Global offline contract inventory: {len(expected)}")
           PY
