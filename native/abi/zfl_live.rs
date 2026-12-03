@@ -1767,6 +1767,34 @@ pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys}
 fn canonical_account(s:&str)->bool{
     s.parse::<crate::Jid>().ok().as_ref().and_then(pn_dialog).as_deref()==Some(s)
 }
+// Group route identity is distinct from an authenticated PN account.
+fn canonical_group(s:&str)->bool{
+    let Some(user)=s.strip_suffix("@g.us")else{return false;};
+    if user.is_empty()||user.len()>64{return false;}
+    let mut parts=user.split('-');
+    let digits=|p:&str|!p.is_empty()&&p.len()<=32&&p.bytes().all(|b|b.is_ascii_digit());
+    if !parts.next().is_some_and(digits)||parts.next().is_some_and(|p|!digits(p))||parts.next().is_some(){return false;}
+    s.parse::<crate::Jid>().ok().is_some_and(|jid|jid.to_non_ad_string()==s)
+}
+fn canonical_participant(s:&str)->bool{
+    if canonical_account(s){return true;}
+    let Some(user)=s.strip_suffix("@lid")else{return false;};
+    !user.is_empty()&&user.len()<=32&&user.bytes().all(|b|b.is_ascii_digit())&&
+        s.parse::<crate::Jid>().ok().is_some_and(|jid|jid.is_lid()&&jid.to_non_ad_string()==s)
+}
+// Only new group rows use a participant-scoped storage ID. Existing direct
+// message tokens and archive account authentication remain unchanged.
+fn archive_storage_id(v:&Value,dialog:&str,id:&str)->Option<String>{
+    if canonical_group(dialog){
+        let participant=v.get("participant")?.as_str()?;
+        if !canonical_participant(participant)||id.len()>160{return None;}
+        let key=format!("{}:{}{}",participant.len(),participant,id);
+        (key.len()<=256).then_some(key)
+    }else{
+        if v.get("participant").is_some(){return None;}
+        Some(id.to_owned())
+    }
+}
 fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     if v.get("kind")?.as_str()? != "message"{return None;}
     let dialog=v.get("dialog")?.as_str()?;
@@ -1774,15 +1802,16 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     let outgoing=v.get("outgoing")?.as_bool()?;
     let stamp=v.get("timestamp")?.as_i64()?;
     if id.is_empty()||id.len()>256||!(1..=4_102_444_800).contains(&stamp)||
-       (dialog=="self"&&!outgoing)||(dialog!="self"&&!canonical_account(dialog))||
+       (dialog=="self"&&!outgoing)||(dialog!="self"&&!canonical_account(dialog)&&!canonical_group(dialog))||
        v.get("text")?.as_str()?.len()>MAX_TEXT{return None;}
+    archive_storage_id(v,dialog,id)?;
     if let Some(media)=v.get("media"){
         let m=media.as_object()?;
         if !matches!(m.get("type")?.as_str()?,"photo"|"video"|"voice"|"audio"|"sticker"|"document")||
             m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated"|"download")){return None;}
         if let Some(reference)=m.get("download"){media_params(m.get("type")?.as_str()?,reference)?;}
     }
-    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media")){return None;}
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant")){return None;}
     Some((dialog,id,stamp))
 }
 impl PersonalArchive {
@@ -1811,8 +1840,9 @@ impl PersonalArchive {
             event["kind"]=json!("message");
         }
         let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
+        let Some(storage_id)=archive_storage_id(&event,dialog,id)else{return FixtureWrite::Rejected;};
         if event.get("outgoing").and_then(Value::as_bool)==Some(true)&&event.get("media").is_none(){
-            let Some((route,message))=self.keys.tokens(dialog,id)else{return FixtureWrite::Rejected;};
+            let Some((route,message))=self.keys.tokens(dialog,&storage_id)else{return FixtureWrite::Rejected;};
             match self.db.lookup(&route,&message){
                 Ok(Some(row))=>{
                     let Some(plain)=self.keys.open(&route,&message,row.timestamp,&row.sealed)else{return FixtureWrite::Rejected;};
@@ -1826,7 +1856,7 @@ impl PersonalArchive {
             }
         }
         let Ok(body)=serde_json::to_vec(&event)else{return FixtureWrite::Rejected;};
-        fixture_archive_write(&mut self.db,&self.keys,dialog,id,timestamp,&body,nonce)
+        fixture_archive_write(&mut self.db,&self.keys,dialog,&storage_id,timestamp,&body,nonce)
     }
     // One bounded, authenticated page; no partially decrypted rows on error.
     // The global window reconstructs recent conversations; per-dialog pages
@@ -1838,7 +1868,7 @@ impl PersonalArchive {
         let watermark=if watermark==-1{self.db.watermark().ok()?}else{watermark};
         let mut rows=Vec::new();
         if let Some(dialog)=dialog{
-            if dialog!="self"&&!canonical_account(dialog){return None;}
+            if dialog!="self"&&!canonical_account(dialog)&&!canonical_group(dialog){return None;}
             let (route,_)=self.keys.tokens(dialog,"page")?;
             for row in self.db.page(&route,watermark,before,PERSONAL_PAGE).ok()?{
                 rows.push((row.seq,row.timestamp,route,row.message_token,row.sealed));
@@ -1857,7 +1887,7 @@ impl PersonalArchive {
             let plain=self.keys.open(&route,token,timestamp,&sealed)?;
             let event:Value=serde_json::from_slice(&plain).ok()?;
             let (d,id,t)=archive_message(&event)?;
-            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,id)?!=(route,*token){return None;}
+            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,&archive_storage_id(&event,d,id)?)?!=(route,*token){return None;}
             if dialogs{
                 let text=event.get("text")?.as_str()?.chars().take(160).collect::<String>();
                 let media=event.get("media").and_then(|m|m.get("type")).and_then(Value::as_str);
@@ -1987,5 +2017,34 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     let Some(second)=a.page_impl(None,w,(t,s),true).and_then(parse)else{return false;};
     if second["rows"].as_array().is_none_or(|v|v.len()!=4)||second["rows"][3]["id"]!="m13"{return false;}
     let mut routes=std::collections::HashSet::new();
-    first["rows"].as_array().unwrap().iter().chain(second["rows"].as_array().unwrap()).all(|v|routes.insert(v["dialog"].as_str().unwrap()))&&routes.len()==12
+    if !first["rows"].as_array().unwrap().iter().chain(second["rows"].as_array().unwrap()).all(|v|routes.insert(v["dialog"].as_str().unwrap()))||routes.len()!=12{return false;}
+    // Group archive qualification, deliberately no live group routing yet.
+    let g="12345-67890@g.us";let h="123456789@g.us";
+    let p="15550000002@s.whatsapp.net";let q="123456789@lid";
+    if !canonical_group(g)||!canonical_group(h)||canonical_account(g)||
+        ["@g.us","123--456@g.us","123-@g.us","123:4@g.us","123@broadcast","abc@g.us"].iter().any(|v|canonical_group(v)){
+        return false;
+    }
+    let group=|dialog:&str,participant:&str|json!({"kind":"message","dialog":dialog,"participant":participant,
+        "id":"shared-id","timestamp":200,"outgoing":false,"text":"Fixture group","archive_eligible":true});
+    if a.append(group(g,p),&[81;12])!=FixtureWrite::Inserted||
+        a.append(group(g,q),&[82;12])!=FixtureWrite::Inserted||
+        a.append(group(h,p),&[83;12])!=FixtureWrite::Inserted||
+        a.append(group(g,p),&[84;12])!=FixtureWrite::Duplicate{return false;}
+    let mut conflict=group(g,p);conflict["text"]=json!("changed");
+    let mut missing=group(g,p);missing.as_object_mut().unwrap().remove("participant");
+    if a.append(conflict,&[85;12])!=FixtureWrite::Rejected||
+        a.append(missing,&[86;12])!=FixtureWrite::Rejected||
+        a.append(group(g,g),&[87;12])!=FixtureWrite::Rejected||
+        a.append(group(g,"15550000002:1@s.whatsapp.net"),&[88;12])!=FixtureWrite::Rejected||
+        a.append(group(peer,p),&[89;12])!=FixtureWrite::Rejected{return false;}
+    drop(a);
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let Some(page)=a.page(Some(g),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    let Some(rows)=page["rows"].as_array()else{return false;};
+    rows.len()==2&&rows[0]["participant"]==q&&rows[1]["participant"]==p&&
+        rows.iter().all(|v|v["dialog"]==g&&v["id"]=="shared-id")&&
+        a.page(Some(h),-1,(4_102_444_801,i64::MAX)).and_then(parse).is_some_and(|v|
+            v["rows"].as_array().is_some_and(|r|r.len()==1&&r[0]["participant"]==p))&&
+        PersonalArchive::open(&path,&master,&id,g,false).is_none()
 }
