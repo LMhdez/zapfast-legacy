@@ -347,7 +347,7 @@ mod checkpoint {
         fn valid_reservation_and_duplicate_use_rejected(){
             let l=Lab::new();l.sql(RESERVE);l.sql(INSERT);
             assert_eq!(l.verify(Some(&l.anchor(1))),Ok((1,1)));
-            l.sql("INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT route_token,randomblob(32),timestamp,sealed FROM zfl_archive_v1;");
+            l.sql("INSERT INTO zfl_nonce_v1(nonce) VALUES(X'020202020202020202020202'); INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT route_token,randomblob(32),timestamp,sealed FROM zfl_archive_v1;");
             let before=fs::read(&l.path).unwrap();
             assert_eq!(l.verify(Some(&l.anchor(2))),Err(Error::Structure));
             assert_eq!(fs::read(&l.path).unwrap(),before);
@@ -373,6 +373,61 @@ mod checkpoint {
             assert_eq!(l.verify(Some(&a)),Err(Error::Snapshot));
             assert_eq!(fs::read(&journal).unwrap(),b"synthetic interrupted transaction");
             assert_eq!(fs::read(&l.path).unwrap(),before);
+        }
+        // Test harness only. An isolated child exits with an uncommitted
+        // transaction and deliberately bypasses all Rust destructors.
+        #[test]
+        fn interrupted_writer_child(){
+            let Some(p)=std::env::var_os("ZFL_CHECKPOINT_CRASH_CHILD") else{return;};
+            let path=PathBuf::from(p);
+            let root=path.parent().unwrap().parent().unwrap();
+            assert!(root.file_name().unwrap().to_string_lossy().starts_with("zfl-checkpoint-"));
+            assert_eq!(audit_identity_lab(&path),Ok((12,12)));
+            let mut db=SqliteConnection::establish(path.to_str().unwrap()).unwrap();
+            db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=EXTRA; PRAGMA cache_size=1; PRAGMA cache_spill=ON; BEGIN IMMEDIATE; DELETE FROM zfl_archive_v1;").unwrap();
+            // Dirty pages are forced out by the tiny cache. The parent
+            // independently checks the actual hot journal magic and rollback.
+            std::process::exit(73);
+        }
+        #[test]
+        fn interrupted_transaction_recovery_on_copy_only(){
+            use std::{process::Command,os::unix::fs::PermissionsExt};
+            let original=Lab::new();
+            for n in 1u8..=12 {
+                let nonce=format!("{n:02x}").repeat(12);
+                let token=format!("{n:02x}").repeat(32);
+                let sealed=format!("01{nonce}{}","ab".repeat(8192));
+                original.sql(&format!("INSERT INTO zfl_nonce_v1(nonce) VALUES(X'{nonce}'); INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) VALUES(zeroblob(32),X'{token}',100,X'{sealed}');"));
+            }
+            let anchor=original.anchor(1);
+            let baseline=fs::read(&original.path).unwrap();
+            assert_eq!(original.verify(Some(&anchor)),Ok((12,12)));
+            let status=Command::new(std::env::current_exe().unwrap())
+                .args(["--exact","checkpoint::cases::interrupted_writer_child","--nocapture"])
+                .env("ZFL_CHECKPOINT_CRASH_CHILD",&original.path).status().unwrap();
+            assert_eq!(status.code(),Some(73));
+            let journal=original.path.with_file_name("archive.sqlite-journal");
+            let db_bytes=fs::read(&original.path).unwrap();
+            let j_bytes=fs::read(&journal).unwrap();
+            assert!(j_bytes.len()>512&&j_bytes.len()<=2*MAX as usize);
+            assert_eq!(&j_bytes[..8],&[0xd9,0xd5,0x05,0xf9,0x20,0xa1,0x63,0xd7]);
+            assert_ne!(db_bytes,baseline,"no actual dirty-page spill observed");
+            assert_eq!(original.verify(Some(&anchor)),Err(Error::Snapshot));
+            // Copy to another exclusive, private test directory; never open
+            // the interrupted original with write access or delete its journal.
+            let copy=Lab::new();
+            fs::write(&copy.path,&db_bytes).unwrap();
+            let copy_journal=copy.path.with_file_name("archive.sqlite-journal");
+            fs::write(&copy_journal,&j_bytes).unwrap();
+            fs::set_permissions(&copy_journal,fs::Permissions::from_mode(0o600)).unwrap();
+            let mut connection=SqliteConnection::establish(copy.path.to_str().unwrap()).unwrap();
+            connection.batch_execute("PRAGMA synchronous=EXTRA; SELECT COUNT(*) FROM zfl_archive_v1;").unwrap();
+            drop(connection);
+            assert!(!copy_journal.exists());
+            assert_eq!(copy.verify(Some(&anchor)),Ok((12,12)));
+            assert_eq!(fs::read(&copy.path).unwrap(),baseline);
+            assert_eq!(fs::read(&original.path).unwrap(),db_bytes);
+            assert_eq!(fs::read(&journal).unwrap(),j_bytes);
         }
         #[test]
         fn corrupt_bytes_not_parsed_without_matching_anchor(){
