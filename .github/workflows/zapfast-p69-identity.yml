@@ -66,6 +66,7 @@ jobs:
           pub fn legacy_personal_history_host_check(root:&std::path::Path)->bool{
               zfl_live::offline_timer_contract() &&
               zfl_live::offline_history_import_contract() &&
+              zfl_live::offline_media_reference_contract() &&
               zfl_live::offline_older_request_contract() &&
               zfl_live::offline_archive_writer_contract(&root.join("writer.sqlite")) &&
               zfl_live::offline_archive_page_contract(&root.join("page.sqlite")) &&
