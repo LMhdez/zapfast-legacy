@@ -38,6 +38,7 @@ extern void ZFLArchiveDemoLoad(id);
 extern void ZFLArchiveDemoClose(id);
 extern void ZFLArchiveDemoAnchor(id,BOOL,CGFloat);
 extern BOOL ZFLPersonalIsBackend(id);
+extern void ZFLPersonalOpenMedia(id,NGMessage *,UIViewController *);
 extern void ZFLPersonalHistoryOpen(id,NSString *);
 extern void ZFLPersonalHistoryClose(id,NSString *);
 extern BOOL ZFLPersonalHistoryCanLoad(id,NSString *);
@@ -68,6 +69,14 @@ static NSString * const NGMessageCellIdentifier'''),
 }'''),
     ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
 @property (nonatomic, assign) NSUInteger reloadGeneration;'''),
+    ('- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {', '''- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+    if(indexPath.section>=self.sectionedMessages.count)return;
+    NSArray *rows=self.sectionedMessages[indexPath.section];
+    if(indexPath.row>=rows.count)return;
+    ZFLPersonalOpenMedia(self.backend,rows[indexPath.row],self);
+}
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {'''),
     ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note {
     if(ZFLArchiveDemoIsBackend(self.backend)){
         self.navigationItem.prompt=ZFLArchiveDemoStatus(self.backend);
