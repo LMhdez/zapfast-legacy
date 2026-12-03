@@ -717,14 +717,85 @@ static NSDictionary *ZFLFilePhotoInfo(ZFLAttachmentFile *file){
     }
     CFRelease(src);return meta;
 }
-static BOOL ZFLFilePresentationContract(NSData *jpeg){
+// Optional conversion, never the only way to transmit a large photo.
+// The output resolution is explicitly communicated to the user.
+// This limits decoded pixels, not original file size.
+static size_t ZFLWriteJPEGBytes(void *info,const void *bytes,size_t count){
+    ZFLAttachmentFile *file=(__bridge ZFLAttachmentFile*)info;
+    if(!ZFLSpoolRoom(file,file.length+count,count))return 0;
+    size_t done=0;
+    while(done<count){
+        ssize_t n=write(file.fd,(const uint8_t*)bytes+done,MIN((size_t)8192,count-done));
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0)break;
+        done+=(size_t)n;
+    }
+    return done;
+}
+static ZFLAttachmentFile *ZFLJPEGFileFromImage(CGImageRef image){
+    if(!image||CGImageGetWidth(image)>2048||CGImageGetHeight(image)>2048)return nil;
+    ZFLAttachmentFile *file=[ZFLAttachmentFile scratch];
+    if(!file)return nil;
+    CGDataConsumerCallbacks callbacks={ZFLWriteJPEGBytes,NULL};
+    CGDataConsumerRef consumer=CGDataConsumerCreate((__bridge void*)file,&callbacks);
+    if(!consumer)return nil;
+    CGImageDestinationRef dest=CGImageDestinationCreateWithDataConsumer(consumer,CFSTR("public.jpeg"),1,NULL);
+    CGDataConsumerRelease(consumer);
+    if(!dest)return nil;
+    CGImageDestinationAddImage(dest,image,(__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality:@0.88});
+    BOOL ok=CGImageDestinationFinalize(dest);CFRelease(dest);
+    return ok&&file.length?file:nil;
+}
+static ZFLAttachmentFile *ZFLCompatibleJPEG(ZFLAttachmentFile *source,BOOL webp){
+    if(!source.length)return nil;
+    CGImageRef image=NULL;
+    if(webp){
+        // Reuse the already-qualified bounded WebP decoder. This decode
+        // budget does not constrain original-as-document or sticker send.
+        if(source.length>4*1024*1024)return nil;
+        NSMutableData *data=[NSMutableData dataWithLength:(NSUInteger)source.length];
+        if(ZFLReadImageBytes((__bridge void*)source,data.mutableBytes,0,data.length)!=data.length)return nil;
+        uint8_t *rgba=NULL;int w=0,h=0;
+        if(!zfl_webp_first_rgba(data.bytes,data.length,&rgba,&w,&h))return nil;
+        CGDataProviderRef provider=CGDataProviderCreateWithData(NULL,rgba,(size_t)w*h*4,ZFLReleaseRGBA);
+        if(!provider){zfl_codec_free(rgba);return nil;}
+        CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+        if(space){image=CGImageCreate(w,h,8,32,(size_t)w*4,space,kCGImageAlphaLast|kCGBitmapByteOrder32Big,provider,NULL,false,kCGRenderingIntentDefault);CGColorSpaceRelease(space);}
+        CGDataProviderRelease(provider);
+    }else{
+        CGImageSourceRef src=ZFLImageSourceForFile(source);
+        if(!src)return nil;
+        NSDictionary *props=CFBridgingRelease(CGImageSourceCopyPropertiesAtIndex(src,0,NULL));
+        uint64_t w=[props[(__bridge NSString*)kCGImagePropertyPixelWidth] unsignedLongLongValue];
+        uint64_t h=[props[(__bridge NSString*)kCGImagePropertyPixelHeight] unsignedLongLongValue];
+        if(CGImageSourceGetCount(src)==1&&w&&h&&w<=8192&&h<=8192&&w*h<=12000000){
+            NSDictionary *opts=@{(__bridge NSString*)kCGImageSourceShouldCache:@NO,
+                (__bridge NSString*)kCGImageSourceCreateThumbnailFromImageAlways:@YES,
+                (__bridge NSString*)kCGImageSourceCreateThumbnailWithTransform:@YES,
+                (__bridge NSString*)kCGImageSourceThumbnailMaxPixelSize:@2048};
+            image=CGImageSourceCreateThumbnailAtIndex(src,0,(__bridge CFDictionaryRef)opts);
+        }
+        CFRelease(src);
+    }
+    ZFLAttachmentFile *result=ZFLJPEGFileFromImage(image);
+    if(image)CGImageRelease(image);
+    return result;
+}
+static BOOL ZFLFilePresentationContract(NSData *jpeg,NSData *png){
     ZFLAttachmentFile *file=[ZFLAttachmentFile scratch];
     if(!file||![file append:jpeg]||file.length!=jpeg.length)return NO;
     struct stat st;
     if(fstat(file.fd,&st)!=0||st.st_nlink!=0||(st.st_mode&077)!=0)return NO;
     NSDictionary *meta=ZFLFilePhotoInfo(file);
     NSData *thumb=[[NSData alloc]initWithBase64EncodedString:meta[@"thumb"]?:@"" options:0];
-    return [meta[@"width"] isEqual:@4]&&[meta[@"height"] isEqual:@4]&&DecodePreview(thumb)!=nil;
+    if(![meta[@"width"] isEqual:@4]||![meta[@"height"] isEqual:@4]||!DecodePreview(thumb))return NO;
+    ZFLAttachmentFile *original=[ZFLAttachmentFile scratch];
+    if(!original||![original append:png])return NO;
+    ZFLAttachmentFile *converted=ZFLCompatibleJPEG(original,NO);
+    uint8_t magic[3]={0};
+    if(!converted||pread(converted.fd,magic,3,0)!=3||magic[0]!=255||magic[1]!=216||magic[2]!=255||original.length!=png.length)return NO;
+    NSDictionary *convertedMeta=ZFLFilePhotoInfo(converted);
+    return [convertedMeta[@"width"] isEqual:@4]&&[convertedMeta[@"height"] isEqual:@4];
 }
 static BOOL PresentationContract(void) {
     if(!DeliveryContract()||!RoutingContract())return NO;
@@ -734,7 +805,7 @@ static BOOL PresentationContract(void) {
     NSData *jpg=UIImageJPEGRepresentation(image,0.7);
     NSDictionary *photo=ZFLPhotoPreview(jpg);
     if(![photo[@"width"] isEqual:@4]||![photo[@"height"] isEqual:@4]||!DecodePreview(photo[@"jpeg"])||ZFLPhotoPreview([NSData data]))return NO;
-    if(!ZFLFilePresentationContract(jpg))return NO;
+    if(!ZFLFilePresentationContract(jpg,UIImagePNGRepresentation(image)))return NO;
     UIImage *decoded=DecodePreview(jpg);
     uint8_t wave[]={0,20,80,40};
     NSData *actual=[NSData dataWithBytes:wave length:sizeof(wave)];
@@ -1991,7 +2062,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         AVAssetTrack *track=[[asset tracksWithMediaType:AVMediaTypeVideo] firstObject];
         if(track){
             CGSize size=track.naturalSize;
-            if(size.width>0&&size.height>0&&size.width<=UINT32_MAX&&size.height<=UINT32_MAX){
+            if(size.width>0&&size.height>0&&(double)size.width<=4294967295.0&&(double)size.height<=4294967295.0){
                 meta[@"width"]=@((uint32_t)size.width);meta[@"height"]=@((uint32_t)size.height);
             }
             if(size.width>0&&size.height>0&&size.width*size.height<=12000000){
@@ -2024,6 +2095,30 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }else [self setStatus:@"Attachment not queued — format or storage unsupported"];
     [self finishAttachmentSelection];
 }
+- (void)convertAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename generation:(NSUInteger)generation {
+    if(![self attachmentCurrent:generation])return;
+    [self setStatus:@"Preparing compatible JPEG…"];
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+        @autoreleasepool {
+            ZFLAttachmentFile *converted=ZFLCompatibleJPEG(file,[filename.pathExtension.lowercaseString isEqual:@"webp"]);
+            NSDictionary *meta=converted?ZFLFilePhotoInfo(converted):@{};
+            NSString *newName=[[filename stringByDeletingPathExtension] stringByAppendingPathExtension:@"jpg"];
+            dispatch_async(dispatch_get_main_queue(),^{
+                if(![self attachmentCurrent:generation])return;
+                if(!converted){
+                    UIViewController *presenter=self->_attachmentPresenter;
+                    ZFLAfterPicker(presenter,12,^(BOOL ready){
+                        if(![self attachmentCurrent:generation])return;
+                        [self finishAttachmentSelection];
+                        if(ready)[self attachmentAlert:presenter text:@"Conversion exceeded the decoder budget or format is unsupported. Re-select and send the original as a document."];
+                    });
+                    return;
+                }
+                [self submitAttachmentFile:converted filename:newName meta:meta mode:0 generation:generation];
+            });
+        }
+    });
+}
 - (void)prepareAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename url:(NSURL*)url generation:(NSUInteger)generation {
     if(![self attachmentCurrent:generation])return;
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
@@ -2053,6 +2148,8 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
                     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
                     [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(0);}]];
                     [a addAction:[UIAlertAction actionWithTitle:@"Send original as document" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(1);}]];
+                    if([@[@"png",@"bmp",@"tif",@"tiff",@"webp"] containsObject:ext])
+                        [a addAction:[UIAlertAction actionWithTitle:@"Send compatible JPEG (max 2048 px)" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){[self convertAttachmentFile:file filename:filename generation:generation];}]];
                     if([ext isEqual:@"webp"])[a addAction:[UIAlertAction actionWithTitle:@"Send as sticker" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(2);}]];
                     if([@[@"ogg",@"opus"] containsObject:ext])[a addAction:[UIAlertAction actionWithTitle:@"Send as voice clip" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(3);}]];
                     if([@[@"mp4",@"m4v"] containsObject:ext])[a addAction:[UIAlertAction actionWithTitle:@"Send as looping GIF" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){submit(4);}]];
