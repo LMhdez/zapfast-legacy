@@ -47,3 +47,16 @@ A host subprocess exits without destructors inside an uncommitted transaction af
 - SQLite locking and hot journal rollback: https://www.sqlite.org/lockingv3.html
 - SQLite integrity and durability settings: https://www.sqlite.org/pragma.html
 - NIST SP 800-38D GCM/IV uniqueness: https://csrc.nist.gov/pubs/sp/800/38/d/final
+
+
+## Final-phase backlog (deferred, not rejected) — 2026-12-03
+
+The owner explicitly requests that advanced work previously excluded from the immediate personal-use scope be retained for the final phase, after messaging, history, media and performance are usable. The following items are **DEFERRED**, not cancelled, and do not block the personal-use milestone:
+
+- FINAL-01: Independent durable checkpoint/anchor persistence, monotonic generation, authenticated logical commitments and resistance to coordinated rollback, with a stated trust boundary.
+- FINAL-02: Advanced crash-consistent nonce/anchor ordering, key epochs and controlled restore/migration; preserve existing single-use nonce safety now.
+- FINAL-03: Advanced non-destructive recovery pipeline: journal/corruption analysis, isolated recovery, verified restore and explicit promotion/rollback; basic SQLite transactions and backups remain immediate requirements.
+- FINAL-04: Multi-device coordination and writer exclusion beyond the current single-device design, only if useful to the owner.
+- FINAL-05: Extended fault-injection and physical qualification (power-loss, storage/I/O failures, locked Keychain, concurrent access, rollback), plus resource measurements and optional operational tooling.
+
+Revisit in the final stabilization/hardening phase. Reuse existing laboratory evidence rather than repeat it. No commitment to enterprise infrastructure; choose the smallest implementation justified by personal use. This section supersedes wording that could imply permanent removal of these proposals. All implementation and acceptance states remain unchanged.
