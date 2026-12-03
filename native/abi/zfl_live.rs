@@ -1970,5 +1970,22 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
         dialogs["rows"][0]["media_type"]!="voice"||dialogs["rows"][0].get("media").is_some()||
         dialogs["rows"][1]["id"]!="m12"{return false;}
     drop(a);
-    std::fs::read(&path).ok().as_ref()==Some(&original)
+    if std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
+    // Many messages in one conversation must not crowd older dialogs out.
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    for i in 20u8..=29{
+        let d=format!("155500000{i:02}@s.whatsapp.net");
+        if a.append(item(i,&d),&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    for i in 40u8..=79{
+        if a.append(item(i,"self"),&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    let Some(first)=a.page_impl(None,-1,(4_102_444_801,i64::MAX),true).and_then(parse)else{return false;};
+    let (Some(w),Some(t),Some(s))=(first["watermark"].as_i64(),first["before_timestamp"].as_i64(),first["before_seq"].as_i64())else{return false;};
+    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["id"]!="m79"{return false;}
+    if a.append(item(80,peer),&[80;12])!=FixtureWrite::Inserted{return false;}
+    let Some(second)=a.page_impl(None,w,(t,s),true).and_then(parse)else{return false;};
+    if second["rows"].as_array().is_none_or(|v|v.len()!=4)||second["rows"][3]["id"]!="m13"{return false;}
+    let mut routes=std::collections::HashSet::new();
+    first["rows"].as_array().unwrap().iter().chain(second["rows"].as_array().unwrap()).all(|v|routes.insert(v["dialog"].as_str().unwrap()))&&routes.len()==12
 }
