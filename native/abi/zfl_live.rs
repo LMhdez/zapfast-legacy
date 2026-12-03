@@ -1135,8 +1135,53 @@ pub(crate) fn offline_history_import_contract()->bool{
 }
 type Events = async_channel::Sender<Vec<u8>>;
 
-pub struct Live {
+pub // One explicit phone request at a time; no automatic retry or prefetch.
+// Correlate with the exact engine-generated PDO ID, not progress=100.
+const PHONE_HISTORY_COUNT:i32=32;
+const PHONE_HISTORY_TIMEOUT:Duration=Duration::from_secs(45);
+struct OlderRequest {dialog:String,id:String,from_me:bool,stamp:i64}
+impl OlderRequest {
+    fn valid(&self)->bool{
+        (self.dialog=="self"||canonical_account(&self.dialog))&&
+            !self.id.is_empty()&&self.id.len()<=256&&!self.id.chars().any(char::is_control)&&
+            (1..=4_102_444_800).contains(&self.stamp)&&(self.dialog!="self"||self.from_me)
+    }
+    fn matches_row(&self,row:&[u8])->bool{
+        serde_json::from_slice::<Value>(row).ok().is_some_and(|v|
+            v.get("dialog").and_then(Value::as_str)==Some(self.dialog.as_str())&&
+            v.get("id").and_then(Value::as_str).is_some_and(|id|id!=self.id)&&
+            v.get("timestamp").and_then(Value::as_i64).is_some_and(|t|t<=self.stamp))
+    }
+}
+struct PendingOlder {
+    request:OlderRequest,session:String,until:std::time::Instant,answered:bool,
+}
+impl PendingOlder {
+    fn matches(&self,chunk:&wacore::types::events::LazyHistorySync)->bool{
+        std::time::Instant::now()<self.until&&chunk.sync_type()==6&&
+            chunk.peer_data_request_session_id()==Some(self.session.as_str())
+    }
+}
+pub(crate) fn offline_older_request_contract()->bool{
+    use wacore::types::events::LazyHistorySync;
+    let req=OlderRequest{dialog:"15550000001@s.whatsapp.net".into(),id:"anchor".into(),from_me:false,stamp:200};
+    if !req.valid(){return false;}
+    let row=|dialog:&str,id:&str,t:i64|serde_json::to_vec(&json!({"dialog":dialog,"id":id,"timestamp":t})).unwrap();
+    if !req.matches_row(&row(&req.dialog,"older",199))||!req.matches_row(&row(&req.dialog,"tie",200))||
+        req.matches_row(&row(&req.dialog,"anchor",200))||req.matches_row(&row(&req.dialog,"new",201))||
+        req.matches_row(&row("15550000002@s.whatsapp.net","older",199)){return false;}
+    let pending=PendingOlder{request:req,session:"test-session".into(),until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false};
+    let event=|kind,session:Option<&str>|LazyHistorySync::new(vec![1].into(),1,kind,Some(0),Some(100))
+        .with_peer_data_request_session_id(session.map(str::to_owned));
+    pending.matches(&event(6,Some("test-session")))&&!pending.matches(&event(6,Some("other")))&&
+        !pending.matches(&event(6,None))&&!pending.matches(&event(3,Some("test-session")))&&
+        !OlderRequest{dialog:"self".into(),id:"a".into(),from_me:false,stamp:1}.valid()&&
+        !OlderRequest{dialog:"group@g.us".into(),id:"a".into(),from_me:true,stamp:1}.valid()
+}
+struct Live {
     tx: async_channel::Sender<String>,
+    older_tx: async_channel::Sender<OlderRequest>,
+    allow_direct:bool,
     rx: async_channel::Receiver<Vec<u8>>,
     history_rx: async_channel::Receiver<Vec<u8>>,
     history_partial: Arc<AtomicBool>,
@@ -1156,7 +1201,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
 }
 
 async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
-                 tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
+                 older_cmds:async_channel::Receiver<OlderRequest>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
     let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
@@ -1176,6 +1221,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let (chunk_tx,chunk_rx)=async_channel::bounded::<wacore::types::events::LazyHistorySync>(2);
     let history_dropped=history_partial.clone();
     let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
+    let mut pending_older:Option<PendingOlder>=None;
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1246,8 +1292,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             async move {
                 if !allow_direct{return;}
                 if let Event::HistorySync(chunk)=event.as_ref(){
-                    // Initial/bootstrap, full and recent account history only.
-                    if !matches!(chunk.sync_type(),0|2|3){return;}
+                    // Type 6 is accepted only after correlation in session.
+                    if !matches!(chunk.sync_type(),0|2|3|6){return;}
                     if chunk.compressed_bytes().len()>IMPORT_COMPRESSED_MAX||
                         chunk.decompressed_size() as u64>IMPORT_INFLATED_MAX||
                         chunks.try_send((**chunk).clone()).is_err(){
@@ -1316,10 +1362,42 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
+        if pending_older.as_ref().is_some_and(|p|std::time::Instant::now()>=p.until){
+            if let Some(p)=pending_older.take(){
+                emit(&tx,&stop,json!({"kind":"history_phone_result","dialog":p.request.dialog,
+                    "answered":p.answered}));
+            }
+        }
+        if let Ok(request)=older_cmds.try_recv(){
+            if !allow_direct||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                !request.valid()||pending_older.is_some(){
+                emit(&tx,&stop,json!({"kind":"history_phone_refused","dialog":request.dialog}));
+            }else{
+                let snap=client.persistence_manager().get_device_snapshot();
+                let route=if request.dialog=="self"{snap.pn.as_ref().and_then(pn_dialog)}else{Some(request.dialog.clone())};
+                if let Some(dest)=route.and_then(|s|s.parse::<crate::Jid>().ok()){
+                    let id=client.generate_message_id();
+                    // Publish correlation BEFORE awaiting transmission.
+                    pending_older=Some(PendingOlder{request,session:id.as_str().to_owned(),
+                        until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false});
+                    let p=pending_older.as_ref().expect("just assigned");
+                    let sent=tokio::time::timeout(Duration::from_secs(12),
+                        client.fetch_message_history_with_id(&dest,&p.request.id,p.request.from_me,
+                            p.request.stamp,PHONE_HISTORY_COUNT,&id)).await;
+                    if !matches!(sent,Ok(Ok(()))){
+                        // Outcome may be uncertain; retain correlation until
+                        // deadline, so a response is still accepted if sent.
+                        emit(&tx,&stop,json!({"kind":"history_phone_uncertain","dialog":p.request.dialog}));
+                    }
+                }else{emit(&tx,&stop,json!({"kind":"history_phone_refused","dialog":request.dialog}));}
+            }
+        }
         // Bulk history never occupies the live message/receipt queue.
         // Consume one bounded chunk only after authenticating the account.
         if allow_direct&&history_rows.is_empty(){
             if let Ok(chunk)=chunk_rx.try_recv(){
+                let on_demand=chunk.sync_type()==6;
+                if on_demand&&!pending_older.as_ref().is_some_and(|p|p.matches(&chunk)){continue;}
                 let snapshot=client.persistence_manager().get_device_snapshot();
                 let account=snapshot.pn.as_ref().and_then(pn_dialog);
                 if let Some(account)=account{
@@ -1333,8 +1411,16 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         }
                     }
                     match import_chunk(chunk.compressed_bytes(),&account,&|jid|aliases.get(&jid.to_non_ad_string()).cloned()){
-                        Ok(parsed)=>{
+                        Ok(mut parsed)=>{
                             if parsed.partial {history_partial.store(true,Ordering::Release);}
+                            if on_demand{
+                                if let Some(p)=pending_older.as_mut(){
+                                    if p.matches(&chunk){
+                                        parsed.rows.retain(|row|p.request.matches_row(row));
+                                        p.answered=true;
+                                    }else{parsed.rows.clear();}
+                                }else{parsed.rows.clear();}
+                            }
                             history_rows=parsed.rows;
                         }
                         Err(())=>history_partial.store(true,Ordering::Release),
@@ -1409,6 +1495,7 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     } else if !std::fs::symlink_metadata(p).is_ok_and(|x|x.file_type().is_file()){return -2;}
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
+    let (ot,orx)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
     let (ht,hr)=async_channel::bounded(16);
     let history_partial=Arc::new(AtomicBool::new(false));
@@ -1417,10 +1504,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,et,ht,hp,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,orx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
@@ -1432,6 +1519,21 @@ pub unsafe extern "C" fn zfl_live_send(h:*mut Live,text:*const u8,n:u32)->i32{
     let Ok(text)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(text,n as usize)})else{return -1;};
     if text.trim().is_empty(){return -1;}
     if h.tx.try_send(text.to_owned()).is_ok(){0}else{2}
+}
+
+// Explicit phone request from the current authenticated archive anchor.
+// Inputs are copied; caller retains no Rust memory. Success=queued only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_request_older(h:*mut Live,dialog:*const u8,dn:u32,
+    id:*const u8,in_:u32,from_me:u32,stamp:i64)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||id.is_null()||dn==0||dn>256||in_==0||in_>256||from_me>1{return -1;}
+    if !h.allow_direct||h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,dn as usize)})else{return -1;};
+    let Ok(id)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(id,in_ as usize)})else{return -1;};
+    let request=OlderRequest{dialog:dialog.to_owned(),id:id.to_owned(),from_me:from_me==1,stamp};
+    if !request.valid(){return -1;}
+    if h.older_tx.try_send(request).is_ok(){0}else{2}
 }
 
 #[unsafe(no_mangle)]
