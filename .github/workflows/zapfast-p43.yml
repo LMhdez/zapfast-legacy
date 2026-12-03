@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 940c4b8d736ab0b9eeb50472f867db660fc6e86c
+          ref: 4613d1ad6b4a6197ce29aaac446f366b74a6ef83
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1225,6 +1225,8 @@ jobs:
               use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, time::Duration};
               if !crate::zfl_live::offline_media_contract() { eprintln!("P61 INLINE MEDIA CONTRACT FAIL"); return 81; }
               eprintln!("P61 INLINE MEDIA CONTRACT PASS");
+              if !crate::zfl_live::offline_media_reference_contract() { eprintln!("MEDIA REFERENCE CONTRACT FAIL"); return 96; }
+              eprintln!("MEDIA REFERENCE CONTRACT PASS");
               if !crate::zfl_live::offline_routing_contract() { eprintln!("P46 DIRECT ROUTING CONTRACT FAIL"); return 82; }
               eprintln!("P46 DIRECT ROUTING CONTRACT PASS");
               if !crate::zfl_live::offline_receipt_contract() { eprintln!("P47 RECEIPT ROUTING CONTRACT FAIL"); return 83; }
@@ -1962,7 +1964,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
