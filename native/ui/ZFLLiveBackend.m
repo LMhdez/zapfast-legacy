@@ -21,6 +21,7 @@
 typedef struct zfl_live zfl_live;
 extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,zfl_live**);
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
+extern int32_t zfl_live_send_to(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
@@ -570,6 +571,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)start:(NSString *)phone direct:(BOOL)direct;
 - (void)stop;
 - (void)openHistory:(NSString*)dialog;
+- (BOOL)canSendTo:(NSString*)dialog;
 - (void)closeHistory:(NSString*)dialog;
 - (void)olderHistory:(NSString*)dialog;
 - (BOOL)canLoadHistory:(NSString*)dialog;
@@ -586,6 +588,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSMutableDictionary<NSString *,NSString *> *_historyNames;
     NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
+    NSString *_pendingDialog;
     NSString *_session;
     NSString *_status;
     NSString *_code;
@@ -980,7 +983,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)clearLocalEarly {
     for(NSArray *key in [_early.allKeys copy])
-        if([key[0] isEqual:@"local"]) [_early removeObjectForKey:key];
+        if([key[0] hasPrefix:@"local:"]) [_early removeObjectForKey:key];
 }
 - (void)applyStatus:(NSString*)status message:(ZFLLiveMessage*)m {
     if(!m.isOutgoing)return;
@@ -994,14 +997,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(m)[self applyStatus:status message:m];
     else [self rememberStatus:status key:key];
 }
-- (void)recordLocalAck:(NSString*)status identifier:(id)identifier {
-    NSArray *key=MessageKey(DialogID,identifier);
+- (void)recordLocalAck:(NSString*)status dialog:(NSString*)dialog identifier:(id)identifier {
+    if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
+    NSArray *key=MessageKey(dialog,identifier);
     if(!key)return;
     ZFLLiveMessage *m=[self find:key];
     if(m.localSubmitted){[self applyStatus:status message:m];return;}
     // An ACK without a source cannot be attributed to a phone-synced row.
     // Wait only during an explicit outstanding local submission.
-    if(_pending)[self rememberStatus:status key:MessageKey(@"local",identifier)];
+    if(_pending&&[_pendingDialog isEqual:dialog])[self rememberStatus:status key:MessageKey([@"local:" stringByAppendingString:dialog],identifier)];
 }
 - (ZFLLiveMessage*)record:(NSDictionary*)event submitted:(BOOL)submitted {
     return [self record:event submitted:submitted into:_messages];
@@ -1011,7 +1015,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!key||![event[@"outgoing"] isKindOfClass:[NSNumber class]])return nil;
     BOOL outgoing=[event[@"outgoing"] boolValue];
     BOOL own=[key[0] isEqual:DialogID];
-    if((own&&!outgoing)||(!own&&(!_allowDirect||submitted)))return nil;
+    if((own&&!outgoing)||(!own&&!_allowDirect)||(submitted&&!outgoing))return nil;
     NSString *identifier=key[1],*text=event[@"text"];
     if(![identifier isKindOfClass:[NSString class]]||identifier.length==0||identifier.length>256||
        ![text isKindOfClass:[NSString class]]||[text lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>4096)return nil;
@@ -1055,7 +1059,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(m.isOutgoing&&early)m.delivery=MergeDelivery(m.delivery,early);
     if(submitted&&m.isOutgoing){
         m.localSubmitted=YES;
-        NSString *local=[self takeStatus:MessageKey(@"local",identifier)];
+        NSString *local=[self takeStatus:MessageKey([@"local:" stringByAppendingString:key[0]],identifier)];
         if(local)m.delivery=MergeDelivery(m.delivery,local);
     }
     return m;
@@ -1074,7 +1078,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     ZFLLiveMessage *mb=[self record:synced submitted:NO];
     ok=ok&&ma&&mb&&ma!=mb&&ma.delivery==nil&&[mb.delivery isEqual:@"Synced from phone"]&&
         [self record:incoming submitted:NO]==ma&&_messages.count==2&&
-        [self record:synced submitted:YES]==nil&&
+        [self record:incoming submitted:YES]==nil&&
         [self record:@{@"dialog":@"self",@"id":@"invalid",@"outgoing":@NO,@"text":@"X"} submitted:NO]==nil;
     [self recordStatus:@"Read event" event:incoming];
     ok=ok&&ma.delivery==nil;
@@ -1088,12 +1092,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     ok=ok&&[ml.delivery isEqual:@"Read event"];
     NSDictionary *echo=@{@"dialog":@"self",@"id":@"echo",@"outgoing":@YES,@"text":@"Echo"};
     ZFLLiveMessage *me=[self record:echo submitted:NO];
-    [self recordLocalAck:@"Server accepted" identifier:@"echo"];
+    [self recordLocalAck:@"Server accepted" dialog:DialogID identifier:@"echo"];
     ok=ok&&[me.delivery isEqual:@"Synced from phone"];
-    _pending=[^(NGMessage *unused){} copy];
-    [self recordLocalAck:@"Server accepted" identifier:@"echo"];
+    _pending=[^(NGMessage *unused){} copy];_pendingDialog=DialogID;
+    [self recordLocalAck:@"Server accepted" dialog:DialogID identifier:@"echo"];
     ok=ok&&[me.delivery isEqual:@"Synced from phone"];
-    [self record:echo submitted:YES];_pending=nil;[self clearLocalEarly];
+    [self record:echo submitted:YES];_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
     ok=ok&&me.localSubmitted&&[me.delivery isEqual:@"Server accepted"];
     NSArray *stale=MessageKey(a,@"stale");
     [self rememberStatus:@"Delivered" key:stale];
@@ -1107,6 +1111,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self fetchMessagesForDialogIdentifier:b completion:^(NSArray<NGMessage *> *rows){bc=rows.count;}];
     [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *rows){dc=rows.count;}];
     ok=ok&&ac==1&&bc==2&&dc==3;
+    _pending=[^(NGMessage *unused){} copy];_pendingDialog=b;
+    [self recordLocalAck:@"Server accepted" dialog:a identifier:@"peer-send"];
+    [self recordLocalAck:@"Server accepted" dialog:b identifier:@"peer-send"];
+    NSDictionary *peer=@{@"dialog":b,@"id":@"peer-send",@"outgoing":@YES,@"text":@"Peer"};
+    ZFLLiveMessage *pm=[self record:peer submitted:YES];
+    ok=ok&&pm.localSubmitted&&[pm.delivery isEqual:@"Server accepted"]&&_early[MessageKey([@"local:" stringByAppendingString:a],@"peer-send")]==nil;
+    [_messages removeObject:pm];_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
     NSString *unseen=@"15550000003@s.whatsapp.net";
     ok=ok&&[self offlineHistoryBridgeContract];
     ok=ok&&[[self dialogFor:a].title isEqual:@"Fixture A"]&&[self dialogFor:unseen]==nil;
@@ -1127,13 +1138,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats read-only":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
+        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — direct chats":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
     }else if([kind isEqual:@"message"]){
         if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
-        ZFLLiveMessage *m=[self record:event submitted:YES];
+        ZFLLiveMessage *m=(_pending&&[_pendingDialog isEqual:event[@"dialog"]])?[self record:event submitted:YES]:nil;
         if(m){[self archiveMessage:event];[self count:@"submitted"];}
-        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];
+        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
         if(completion)completion(m);
         [self changed];
     }else if([kind isEqual:@"ack"]){
@@ -1142,9 +1153,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self recordStatus:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" event:event];
         }
     }else if([kind isEqual:@"local_ack"]){
-        if(SelfEventKey(event)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
+        if(EventKey(event)&&([event[@"dialog"] isEqual:DialogID]||_allowDirect)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
             [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
-            [self recordLocalAck:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" identifier:event[@"id"]];
+            [self recordLocalAck:[event[@"accepted"] boolValue]?@"Server accepted":@"Server rejected" dialog:event[@"dialog"] identifier:event[@"id"]];
         }
     }else if([kind isEqual:@"receipt"]){
         [self count:@"receipt_events"];
@@ -1155,12 +1166,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
         BOOL own=[event[@"dialog"] isEqual:DialogID];
         if(s&&own==[s hasPrefix:@"Own "])[self recordStatus:s event:event];
     }else if([kind isEqual:@"send_refused"]){
-        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];
+        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
         if(completion)completion(nil);
-        [self setStatus:@"Send refused before transmission — correlation capacity"];
+        [self setStatus:[event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":@"Send refused before transmission — correlation capacity"];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
-        NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
+        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
         [self setStatus:@"Send outcome uncertain — no automatic retry"];
     }else if([kind isEqual:@"timer_observed"]||[kind isEqual:@"timer_unknown"]||[kind isEqual:@"timer_conflict"]){
         // Aggregate only: no conversation identifiers, timer values or timestamps in diagnostics.
@@ -1237,7 +1248,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!_mediaPreview&&!_mediaConverting&&!_mediaPlayer)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
-    NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
+    NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
     [self endBackground];[self changed];
     // Ensure account UI observes the handle becoming available.
@@ -1425,11 +1436,16 @@ NSString *ZFLDisplayText(NGMessage *message) {
         }
     });
 }
+- (BOOL)canSendTo:(NSString*)dialog {
+    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
+        ([dialog isEqual:DialogID]||(_allowDirect&&[self dialogFor:dialog]!=nil));
+}
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
-    if(!_connected||!_engine||_stopping||_pending||![identifier isEqual:DialogID]){completion(nil);return;}
-    NSData *d=[text dataUsingEncoding:NSUTF8StringEncoding];
-    if(d.length==0||d.length>4096||zfl_live_send(_engine,d.bytes,(uint32_t)d.length)!=0){completion(nil);return;}
-    _pending=[completion copy];
+    if(![self canSendTo:identifier]||_pending){completion(nil);return;}
+    NSData *d=[text dataUsingEncoding:NSUTF8StringEncoding],*route=[identifier dataUsingEncoding:NSUTF8StringEncoding];
+    if(d.length==0||d.length>4096||route.length==0||route.length>256||
+        zfl_live_send_to(_engine,route.bytes,(uint32_t)route.length,d.bytes,(uint32_t)d.length)!=0){completion(nil);return;}
+    _pendingDialog=[identifier copy];_pending=[completion copy];
 }
 @end
 
@@ -2023,6 +2039,7 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 // Narrow hooks called by the existing donor controller. Other backends
 // retain exactly their existing behaviour.
 BOOL ZFLPersonalIsBackend(id backend){return [backend isKindOfClass:[ZFLLiveBackend class]];}
+BOOL ZFLPersonalCanSend(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canSendTo:dialog];}
 void ZFLPersonalOpenMedia(id backend,NGMessage *message,UIViewController *presenter){
     if(ZFLPersonalIsBackend(backend)&&[message isKindOfClass:[ZFLLiveMessage class]])[backend openMedia:(ZFLLiveMessage*)message presenter:presenter];
 }
@@ -2162,7 +2179,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     _keytest=[self button:@"Test isolated Keychain item" selector:@selector(confirmKeychainFixture)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
-    _directLabel.text=@"Receive direct chats (read-only)";[self.view addSubview:_directLabel];
+    _directLabel.text=@"Enable direct chats";[self.view addSubview:_directLabel];
     [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:StatusChanged object:nil];
     [self refresh];
 }
@@ -2182,7 +2199,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
-    _label.text=[NSString stringWithFormat:@"Experimental native client. Sending: self-chat only.\nOptional direct chats: read-only, memory only; no history import.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
+    _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or direct chats.\nEligible messages saved locally; history may be partial.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
     _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
 }
 - (void)pair {
@@ -2192,7 +2209,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
         _label.text=@"Enter 8–15 digits including country code, without +.";return;
     }
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Link independent test client?"
-        message:@"Sending is limited to your self-chat. With direct chats enabled, eligible incoming messages and available phone history are saved locally. This unofficial client may affect your account. History can be incomplete. Continue only if authorized."
+        message:@"With direct chats enabled, you can send text in existing individual conversations. Eligible messages and available phone history are saved locally. This unofficial client may affect your account. History can be incomplete. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
@@ -2202,8 +2219,8 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 }
 - (void)resume {
     if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Receive direct chats?"
-        message:@"Eligible direct messages and available phone history are saved locally. History can be incomplete; sends to other contacts are not enabled. Continue only if authorized."
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Enable direct chats?"
+        message:@"Text sending is enabled in existing individual conversations. Eligible messages and available phone history are saved locally. History can be incomplete. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
