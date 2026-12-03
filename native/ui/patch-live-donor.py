@@ -43,6 +43,8 @@ extern void ZFLPersonalHistoryClose(id,NSString *);
 extern BOOL ZFLPersonalHistoryCanLoad(id,NSString *);
 extern NSString *ZFLPersonalHistoryStatus(id,NSString *);
 extern void ZFLPersonalHistoryLoad(id,NSString *);
+extern BOOL ZFLPersonalHistoryCanRequestPhone(id,NSString *);
+extern void ZFLPersonalHistoryRequestPhone(id,NSString *);
 
 static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
@@ -81,11 +83,16 @@ static NSString * const NGMessageCellIdentifier'''),
 - (void)zflRefreshHistoryButton {
     if(!ZFLPersonalIsBackend(self.backend))return;
     self.navigationItem.prompt=ZFLPersonalHistoryStatus(self.backend,self.dialog.identifier);
-    self.navigationItem.rightBarButtonItem.enabled=ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier);
+    BOOL phone=ZFLPersonalHistoryCanRequestPhone(self.backend,self.dialog.identifier);
+    self.navigationItem.rightBarButtonItem.enabled=ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier)||phone;
+    self.navigationItem.rightBarButtonItem.title=phone?@"From phone":@"Older";
 }
 - (void)zflLoadOlder {
     if(ZFLPersonalIsBackend(self.backend)){
-        ZFLPersonalHistoryLoad(self.backend,self.dialog.identifier);
+        if(ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier))
+            ZFLPersonalHistoryLoad(self.backend,self.dialog.identifier);
+        else if(ZFLPersonalHistoryCanRequestPhone(self.backend,self.dialog.identifier))
+            ZFLPersonalHistoryRequestPhone(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
     }else ZFLArchiveDemoLoad(self.backend);
 }
