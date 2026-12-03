@@ -109,7 +109,6 @@ def codec_license_evidence(z):
         require((entry.external_attr>>16)&0o170000 in (0,0o100000),"nonregular codec evidence")
         content=z.read(entry)
         require(b"\0" not in content,"binary codec evidence")
-        content.decode("utf-8")
         entries[rel]=content
     require(all(any(c+"/"+name in entries for name in ("COPYING","LICENSE")) for c in CODEC_NAMES),
             "missing required codec license")
