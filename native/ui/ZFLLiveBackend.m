@@ -22,6 +22,7 @@ extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uin
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
 extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
@@ -431,6 +432,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)closeHistory:(NSString*)dialog;
 - (void)olderHistory:(NSString*)dialog;
 - (BOOL)canLoadHistory:(NSString*)dialog;
+- (BOOL)canRequestPhoneHistory:(NSString*)dialog;
+- (void)requestPhoneHistory:(NSString*)dialog;
 - (NSString*)historyStatus:(NSString*)dialog;
 @end
 
@@ -465,6 +468,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_historyDialog;
     NSMutableArray<ZFLLiveMessage*> *_olderRows;
     NSDictionary *_historyCursor;
+    NSDictionary *_historyAnchor;
+    NSString *_phoneHistoryDialog;
+    NSDate *_phoneHistoryDeadline;
+    NSString *_phoneHistoryNotice;
     NSUInteger _historyGeneration;
     BOOL _historyLoading;
     BOOL _historyFailed;
@@ -595,6 +602,22 @@ NSString *ZFLDisplayText(NGMessage *message) {
                         ZFLLiveMessage *old=[self find:EventKey(copy)];
                         ZFLLiveMessage *m=[self record:copy submitted:NO];
                         if(!old&&m.isOutgoing)m.delivery=@"Saved message · status unknown";
+                        // Only extend the currently exhausted saved window.
+                        // A newer page is otherwise discovered through its
+                        // normal cursor; no unbounded history cache.
+                        if([self->_historyDialog isEqual:copy[@"dialog"]]&&self->_historyCursor&&
+                            ![self->_historyCursor[@"more"] boolValue]&&self->_historyAnchor&&
+                            [copy[@"timestamp"] longLongValue]<=[self->_historyAnchor[@"timestamp"] longLongValue]){
+                            if(self->_olderRows.count<Limit){
+                                ZFLLiveMessage *loaded=[self record:copy submitted:NO into:self->_olderRows];
+                                if(loaded&&[copy[@"timestamp"] longLongValue]<[self->_historyAnchor[@"timestamp"] longLongValue])
+                                    self->_historyAnchor=@{@"id":copy[@"id"],@"timestamp":copy[@"timestamp"],@"outgoing":copy[@"outgoing"]};
+                            }else{
+                                // Keep DB rows, but allow another local page
+                                // after the window is closed/reopened.
+                                self->_phoneHistoryNotice=@"Saved history window limit reached";
+                            }
+                        }
                         self->_historyUIChanged=YES;
                     }else if(rc<0){
                         self->_historyPartial=YES;self->_historyUIChanged=YES;
@@ -614,7 +637,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
     _archiveGeneration++;_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
-    _historyGeneration++;_historyCursor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
+    _historyGeneration++;_historyCursor=nil;_historyAnchor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
+    _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
     [_messages removeAllObjects];[_historyNames removeAllObjects];[self changed];
@@ -866,6 +890,17 @@ NSString *ZFLDisplayText(NGMessage *message) {
     }else if([kind isEqual:@"timer_observed"]||[kind isEqual:@"timer_unknown"]||[kind isEqual:@"timer_conflict"]){
         // Aggregate only: no conversation identifiers, timer values or timestamps in diagnostics.
         [self count:kind];
+    }else if([kind isEqual:@"history_phone_result"]||[kind isEqual:@"history_phone_refused"]||[kind isEqual:@"history_phone_uncertain"]){
+        if(_phoneHistoryDialog&&[_phoneHistoryDialog isEqual:event[@"dialog"]]){
+            if([kind isEqual:@"history_phone_uncertain"]){
+                _phoneHistoryNotice=@"Request not confirmed; waiting for phone";
+            }else{
+                _phoneHistoryNotice=[kind isEqual:@"history_phone_refused"]?@"Phone request refused":
+                    ([event[@"answered"] boolValue]?@"Phone replied · history may be partial":@"No phone response · tap From phone to retry");
+                _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;
+            }
+            [self changed];
+        }
     }else if([kind isEqual:@"disconnected"]){
         _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
     }else if([kind isEqual:@"error"]){
@@ -908,6 +943,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [self archiveMessage:event historical:YES];
         }
     }
+    if(_phoneHistoryDeadline&&[_phoneHistoryDeadline timeIntervalSinceNow]<=0){
+        _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;
+        _phoneHistoryNotice=@"Phone request timed out · no automatic retry";_historyUIChanged=YES;
+    }
     if(_historyUIChanged){
         _historyUIChanged=NO;
         if(_connected)[self setStatus:[NSString stringWithFormat:@"Connected · %lu history messages saved%@",
@@ -918,6 +957,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc==2)return;
     if(_engine)return;
     [self closePersonalArchive];
+    _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
@@ -1032,24 +1072,47 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
     if(![_historyDialog isEqual:dialog]){
         _historyGeneration++;_historyDialog=[dialog copy];_olderRows=[NSMutableArray array];
-        _historyCursor=nil;_historyLoading=NO;_historyFailed=NO;
+        _historyCursor=nil;_historyAnchor=nil;_phoneHistoryNotice=nil;_historyLoading=NO;_historyFailed=NO;
     }
     if(!_historyCursor&&!_historyFailed&&[self canLoadHistory:dialog])[self olderHistory:dialog];
 }
 - (void)closeHistory:(NSString*)dialog {
     if(![_historyDialog isEqual:dialog])return;
-    _historyGeneration++;_historyDialog=nil;_olderRows=nil;_historyCursor=nil;
+    _historyGeneration++;_historyDialog=nil;_olderRows=nil;_historyCursor=nil;_historyAnchor=nil;_phoneHistoryNotice=nil;
     _historyLoading=NO;_historyFailed=NO;
 }
 - (BOOL)canLoadHistory:(NSString*)dialog {
     return _archiveAccepting&&[_historyDialog isEqual:dialog]&&!_historyLoading&&
         (!_historyCursor||[_historyCursor[@"more"] boolValue])&&_olderRows.count+8<=Limit;
 }
+- (BOOL)canRequestPhoneHistory:(NSString*)dialog {
+    return _connected&&_allowDirect&&_engine&&!_stopping&&_archiveAccepting&&
+        [_historyDialog isEqual:dialog]&&!_historyLoading&&!_phoneHistoryDialog&&
+        _historyCursor&&![_historyCursor[@"more"] boolValue]&&_historyAnchor&&_olderRows.count+8<=Limit;
+}
+- (void)requestPhoneHistory:(NSString*)dialog {
+    if(![self canRequestPhoneHistory:dialog])return;
+    NSData *route=[dialog dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *identifier=[_historyAnchor[@"id"] dataUsingEncoding:NSUTF8StringEncoding];
+    if(route.length==0||route.length>256||identifier.length==0||identifier.length>256)return;
+    int32_t rc=zfl_live_request_older(_engine,route.bytes,(uint32_t)route.length,identifier.bytes,
+        (uint32_t)identifier.length,[_historyAnchor[@"outgoing"] boolValue]?1:0,[_historyAnchor[@"timestamp"] longLongValue]);
+    if(rc==0){
+        _phoneHistoryDialog=[dialog copy];_phoneHistoryDeadline=[NSDate dateWithTimeIntervalSinceNow:65];
+        _phoneHistoryNotice=@"Waiting for older messages from phone…";
+    }else _phoneHistoryNotice=@"Phone request not queued · try again";
+    [self changed];
+}
 - (NSString*)historyStatus:(NSString*)dialog {
     if(![_historyDialog isEqual:dialog])return @"";
     if(_historyLoading)return @"Loading older messages…";
     if(_historyFailed)return @"Load failed — tap Older";
-    if(_historyCursor&&![_historyCursor[@"more"] boolValue])return @"Start of saved history";
+    if([_phoneHistoryDialog isEqual:dialog])return _phoneHistoryNotice?:@"Waiting for phone…";
+    if(_historyCursor&&![_historyCursor[@"more"] boolValue]){
+        if(_phoneHistoryNotice)return _phoneHistoryNotice;
+        if([self canRequestPhoneHistory:dialog])return @"Start of saved history · request more from phone";
+        return @"Start of saved history";
+    }
     if(_olderRows.count+8>Limit)return @"History window limit reached";
     if(!_archiveAccepting)return @"Connect to load saved history";
     return @"Scroll up for older saved messages";
@@ -1071,7 +1134,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
                 self->_historyLoading=NO;
                 if(!page){self->_historyFailed=YES;[self changed];return;}
                 for(NSDictionary *event in page[@"rows"]){
-                    if([event[@"dialog"] isEqual:route])[self record:event submitted:NO into:self->_olderRows];
+                    if([event[@"dialog"] isEqual:route]){
+                        ZFLLiveMessage *m=[self record:event submitted:NO into:self->_olderRows];
+                        if(m)self->_historyAnchor=@{@"id":event[@"id"],@"timestamp":event[@"timestamp"],@"outgoing":event[@"outgoing"]};
+                    }
                 }
                 // Cursor carries only scalar metadata, not message payloads.
                 self->_historyCursor=@{@"watermark":page[@"watermark"],@"before_timestamp":page[@"before_timestamp"],
@@ -1684,6 +1750,8 @@ void ZFLPersonalHistoryClose(id backend,NSString *dialog){if(ZFLPersonalIsBacken
 BOOL ZFLPersonalHistoryCanLoad(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canLoadHistory:dialog];}
 NSString *ZFLPersonalHistoryStatus(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)?[backend historyStatus:dialog]:nil;}
 void ZFLPersonalHistoryLoad(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend olderHistory:dialog];}
+BOOL ZFLPersonalHistoryCanRequestPhone(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canRequestPhoneHistory:dialog];}
+void ZFLPersonalHistoryRequestPhone(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend requestPhoneHistory:dialog];}
 BOOL ZFLArchiveDemoIsBackend(id backend){return [backend isKindOfClass:[ZFLArchiveDemoBackend class]];}
 NSString *ZFLArchiveDemoStatus(id backend){
     if(!ZFLArchiveDemoIsBackend(backend))return nil;
