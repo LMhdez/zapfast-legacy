@@ -135,30 +135,61 @@ docs=roots[bid][0]+"/Documents"
 request=docs+"/zfl-qualification-request.plist"
 require(read(f"test ! -L {q(docs)} && test -d {q(docs)} && test ! -e {q(request)} && test ! -L {q(request)} && echo ABSENT",15).strip()==b"ABSENT","prior request exists or documents unavailable")
 # Only inspect file metadata, never read archive identity, database or key.
+# Legacy iOS SSH may have neither id nor BSD stat. Use numeric POSIX ls
+# and resolve the exact mobile account via the local passwd database.
 fixture=roots[bid][0]+"/Library/Application Support/ZFLPersistenceFixtureV1"
-uid=int(read("id -u mobile",15).strip())
+def parse_metadata(raw):
+    lines=raw.decode("ascii",errors="strict").splitlines()
+    require(len(lines)==1,"expected one numeric metadata row")
+    fields=lines[0].split(None,5)
+    require(len(fields)==6,"malformed numeric metadata")
+    mode,links,owner,group,size,_=fields
+    require(re.fullmatch(r"[d-](?:[r-][w-][x-]){3}[@+.]?",mode) is not None,"unsupported file type or mode")
+    require(all(re.fullmatch(r"[0-9]+",v) for v in (links,owner,group,size)),"nonnumeric metadata")
+    bits=0
+    for bit,c in enumerate(mode[1:10]):
+        if c!="-":bits|=1<<(8-bit)
+    require(int(links)>0,"invalid link count")
+    return mode[0],bits,int(links),int(owner),int(size)
+def metadata(path):
+    p=q(path)
+    return parse_metadata(read(f"test ! -L {p} && LC_ALL=C ls -ldn {p}",15))
+def mobile_uid(raw):
+    require(re.fullmatch(rb"[0-9]+\n",raw) is not None,"mobile account UID missing or ambiguous")
+    uid=int(raw)
+    require(0<uid<=2147483647,"invalid mobile account UID")
+    return uid
+uid=mobile_uid(read("""while IFS=: read -r account ignored uid rest; do
+    if test "$account" = mobile; then printf '%s\\n' "$uid"; fi
+done < /etc/passwd""",15))
+# Exercise the exact metadata reader on real known directory and file
+# before any request, key creation or foreground action.
+home=metadata("/private/var/mobile")
+document=metadata(docs)
+sample=metadata(docs+"/zfl-preview-report.plist")
+require(home[0]==document[0]=="d" and home[3]==document[3]==uid,"mobile directory ownership not corroborated")
+require(sample[0]=="-" and sample[2]==1 and sample[3]==uid and 0<sample[4]<=32768,"mobile report metadata probe failed")
+print("PASS: legacy numeric metadata reader; mobile UID",uid,flush=True)
 def fixture_inventory():
     f=q(fixture)
-    raw=read(f"if test -L {f}; then exit 31; elif test ! -e {f}; then echo ABSENT; elif test -d {f}; then stat -f '%u %Lp %l %z' {f} && ls -A {f}; else exit 32; fi",15).decode().splitlines()
-    if raw==["ABSENT"]:return None
-    require(raw and len(raw[0].split())==4,"invalid fixture directory metadata")
-    u,perm,links,size=raw[0].split()
-    require(u==str(uid) and perm=="700","unsafe fixture directory")
-    names=raw[1:]
+    raw=read(f"if test -L {f}; then exit 31; elif test ! -e {f}; then echo ABSENT; elif test -d {f}; then echo PRESENT; else exit 32; fi",15).strip()
+    if raw==b"ABSENT":return None
+    require(raw==b"PRESENT","invalid fixture directory state")
+    kind,mode,links,owner,size=metadata(fixture)
+    require(kind=="d" and mode==0o700 and owner==uid,"unsafe fixture directory")
+    names=read(f"LC_ALL=C ls -A {f}",15).decode("ascii",errors="strict").splitlines()
     require(len(names)==len(set(names)) and set(names)<= {"archive-id","fixture.sqlite","fixture.sqlite-journal"} and "archive-id" in names,"unsafe fixture names")
     out={}
     for name in names:
-        path=q(fixture+"/"+name)
-        line=read(f"test ! -L {path} && test -f {path} && stat -f '%u %Lp %l %z' {path}",15).decode().split()
-        require(len(line)==4 and line[:3]==[str(uid),"600","1"],"unsafe fixture file metadata")
-        count=int(line[3])
+        kind,mode,links,owner,count=metadata(fixture+"/"+name)
+        require(kind=="-" and mode==0o600 and links==1 and owner==uid,"unsafe fixture file metadata")
         require((name=="archive-id" and count==32) or (name!="archive-id" and 0<=count<=2097152),"invalid fixture size")
         out[name]=count
     return out
 def phase_report(mode):
     return report(docs+"/zfl-persistence-"+mode.removeprefix("persist-")+".plist")
 def normal_fixture(inv):
-    return inv is not None and set(inv)=={"archive-id","fixture.sqlite"} and 1<=inv["fixture.sqlite"]<=1048576
+    return inv is not None and set(inv)=={"archive-id","fixture.sqlite"} and inv["archive-id"]==32 and 1<=inv["fixture.sqlite"]<=1048576
 def exact_int(d,key,value):
     return type(d.get(key)) is int and d[key]==value
 def correlated(d,agg,mode):
