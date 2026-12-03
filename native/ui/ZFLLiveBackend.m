@@ -23,6 +23,7 @@ extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
+extern int32_t zfl_live_request_media(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
 extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
@@ -217,6 +218,8 @@ static BOOL RoutingContract(void) {
 @property(nonatomic,copy) NSString *delivery;
 @property(nonatomic,strong) NSData *thumbnail;
 @property(nonatomic,strong) NSData *waveform;
+@property(nonatomic,copy) NSDictionary *mediaReference;
+@property(nonatomic,copy) NSString *mediaKind;
 @end
 @implementation ZFLLiveMessage
 @end
@@ -415,11 +418,12 @@ static BOOL PresentationContract(void) {
 // Used by the donor cell for display only. Do not modify the original body.
 NSString *ZFLDisplayText(NGMessage *message) {
     if(![message isKindOfClass:[ZFLLiveMessage class]]) return message.text;
-    NSString *status=((ZFLLiveMessage*)message).delivery;
-    return status.length ? [NSString stringWithFormat:@"%@\n%@",message.text,status] : message.text;
+    ZFLLiveMessage *m=(ZFLLiveMessage*)message;
+    NSString *body=m.mediaReference?[message.text stringByAppendingString:@"\nTap to open attachment"]:message.text;
+    return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",body,m.delivery] : body;
 }
 
-@interface ZFLLiveBackend : NSObject <NGMessagingBackend>
+@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate>
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *code;
 @property(nonatomic,readonly) BOOL active;
@@ -434,6 +438,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (BOOL)canLoadHistory:(NSString*)dialog;
 - (BOOL)canRequestPhoneHistory:(NSString*)dialog;
 - (void)requestPhoneHistory:(NSString*)dialog;
+- (void)openMedia:(ZFLLiveMessage*)message presenter:(UIViewController*)presenter;
 - (NSString*)historyStatus:(NSString*)dialog;
 @end
 
@@ -462,6 +467,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSUInteger _archiveGeneration;
     NSUInteger _archivePending;
     BOOL _archiveAccepting;
+    NSString *_mediaToken;
+    NSString *_mediaDirectory;
+    NSString *_mediaPath;
+    NSNumber *_mediaLength;
+    __weak UIViewController *_mediaPresenter;
+    UIDocumentInteractionController *_mediaPreview;
     NSUInteger _historyImported;
     BOOL _historyPartial;
     BOOL _historyUIChanged;
@@ -532,6 +543,76 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)setStatus:(NSString*)s {
     _status=[s copy];
     [[NSNotificationCenter defaultCenter] postNotificationName:StatusChanged object:self];
+}
+- (void)mediaAlert:(NSString*)text presenter:(UIViewController*)presenter {
+    if(!presenter.view.window||presenter.presentedViewController||
+        (presenter.navigationController&&presenter.navigationController.topViewController!=presenter))return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Attachment" message:text preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [presenter presentViewController:a animated:YES completion:nil];
+}
+- (void)clearMedia {
+    // Only the app-created temporary file and its exclusive directory.
+    if(_mediaPath)unlink(_mediaPath.fileSystemRepresentation);
+    if(_mediaDirectory)rmdir(_mediaDirectory.fileSystemRepresentation);
+    _mediaToken=nil;_mediaPath=nil;_mediaDirectory=nil;_mediaLength=nil;_mediaPreview=nil;_mediaPresenter=nil;
+}
+- (void)openMedia:(ZFLLiveMessage*)message presenter:(UIViewController*)presenter {
+    if(!message.mediaReference||!message.mediaKind)return;
+    if(!_connected||!_engine||_stopping){[self mediaAlert:@"Connect to download this attachment." presenter:presenter];return;}
+    if(_mediaToken||_mediaPreview){[self mediaAlert:@"An attachment is already open or downloading." presenter:presenter];return;}
+    NSDictionary *r=message.mediaReference;
+    if(![r[@"length"] isKindOfClass:[NSNumber class]]||[r[@"length"] unsignedLongLongValue]==0||
+        [r[@"length"] unsignedLongLongValue]>32ULL*1024*1024)return;
+    NSString *mime=[r[@"mime"] isKindOfClass:[NSString class]]?[r[@"mime"] lowercaseString]:@"";
+    mime=[[mime componentsSeparatedByString:@";"] firstObject];
+    NSDictionary *exts=@{@"image/jpeg":@"jpg",@"image/png":@"png",@"image/webp":@"webp",
+        @"video/mp4":@"mp4",@"audio/mp4":@"m4a",@"audio/m4a":@"m4a",@"audio/x-m4a":@"m4a",
+        @"audio/mpeg":@"mp3",@"audio/ogg":@"ogg",@"application/ogg":@"ogg",
+        @"application/pdf":@"pdf",@"text/plain":@"txt"};
+    NSString *ext=exts[mime]?:@"bin";
+    NSString *token=[[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
+    if(token.length!=32)return;
+    NSString *dir=[NSTemporaryDirectory() stringByAppendingPathComponent:[@"zfl-media-" stringByAppendingString:token]];
+    NSString *path=[dir stringByAppendingPathComponent:[@"media." stringByAppendingString:ext]];
+    if(mkdir(dir.fileSystemRepresentation,0700)!=0){[self mediaAlert:@"Temporary storage unavailable." presenter:presenter];return;}
+    _mediaToken=token;_mediaDirectory=dir;_mediaPath=path;_mediaPresenter=presenter;_mediaLength=r[@"length"];
+    NSData *request=[NSJSONSerialization dataWithJSONObject:@{@"token":token,@"type":message.mediaKind,@"reference":r} options:0 error:nil];
+    NSData *dest=[path dataUsingEncoding:NSUTF8StringEncoding];
+    if(!request.length||request.length>8192||dest.length>1024||
+        zfl_live_request_media(_engine,request.bytes,(uint32_t)request.length,dest.bytes,(uint32_t)dest.length)!=0){
+        [self clearMedia];[self mediaAlert:@"Download could not be queued." presenter:presenter];return;
+    }
+    [self setStatus:@"Downloading attachment…"];
+}
+- (void)mediaResult:(NSDictionary*)event {
+    if(!_mediaToken||![_mediaToken isEqual:event[@"token"]])return;
+    UIViewController *presenter=_mediaPresenter;
+    struct stat s;
+    BOOL valid=[event[@"ok"] isEqual:@YES]&&_mediaPath&&lstat(_mediaPath.fileSystemRepresentation,&s)==0&&
+        S_ISREG(s.st_mode)&&s.st_uid==getuid()&&s.st_nlink==1&&(s.st_mode&07777)==0600&&
+        s.st_size>0&&(unsigned long long)s.st_size==[_mediaLength unsignedLongLongValue];
+    if(!valid){
+        [self clearMedia];[self setStatus:@"Attachment download failed"];
+        [self mediaAlert:@"The attachment could not be downloaded or verified. It may have expired." presenter:presenter];return;
+    }
+    if(!_connected||!presenter.view.window||presenter.presentedViewController||
+        (presenter.navigationController&&presenter.navigationController.topViewController!=presenter)){
+        [self clearMedia];return;
+    }
+    [self setStatus:@"Attachment downloaded"];
+    _mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:_mediaPath]];
+    _mediaPreview.delegate=self;
+    if(![_mediaPreview presentPreviewAnimated:YES]){
+        [self clearMedia];
+        [self mediaAlert:@"Download verified, but this format is not supported by the iOS 9 viewer." presenter:presenter];
+    }
+}
+- (UIViewController*)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController*)controller {
+    return _mediaPresenter;
+}
+- (void)documentInteractionControllerDidEndPreview:(UIDocumentInteractionController*)controller {
+    if(controller==_mediaPreview)[self clearMedia];
 }
 - (void)closePersonalArchive {
     _archiveAccepting=NO;
@@ -770,6 +851,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             [NSDate dateWithTimeIntervalSince1970:stamp.doubleValue]:[NSDate date];
         m=[[ZFLLiveMessage alloc]initWithIdentifier:identifier dialogIdentifier:key[0] text:text date:date outgoing:outgoing];
         m.routeKey=key;m.thumbnail=thumb;m.waveform=wave;
+        if([media[@"download"] isKindOfClass:[NSDictionary class]]){m.mediaReference=media[@"download"];m.mediaKind=media[@"type"];}
         m.delivery=submitted?@"Submitted — awaiting server":(outgoing?(target==_messages?@"Synced from phone":@"Saved message · status unknown"):nil);
         [target addObject:m];
         [target sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){NSComparisonResult order=[a.date compare:b.date];return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;}];
@@ -890,6 +972,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
     }else if([kind isEqual:@"timer_observed"]||[kind isEqual:@"timer_unknown"]||[kind isEqual:@"timer_conflict"]){
         // Aggregate only: no conversation identifiers, timer values or timestamps in diagnostics.
         [self count:kind];
+    }else if([kind isEqual:@"media_result"]){
+        [self mediaResult:event];
     }else if([kind isEqual:@"history_phone_result"]||[kind isEqual:@"history_phone_refused"]||[kind isEqual:@"history_phone_uncertain"]){
         if(_phoneHistoryDialog&&[_phoneHistoryDialog isEqual:event[@"dialog"]]){
             if([kind isEqual:@"history_phone_uncertain"]){
@@ -957,6 +1041,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc==2)return;
     if(_engine)return;
     [self closePersonalArchive];
+    if(!_mediaPreview)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
@@ -1745,6 +1830,9 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 // Narrow hooks called by the existing donor controller. Other backends
 // retain exactly their existing behaviour.
 BOOL ZFLPersonalIsBackend(id backend){return [backend isKindOfClass:[ZFLLiveBackend class]];}
+void ZFLPersonalOpenMedia(id backend,NGMessage *message,UIViewController *presenter){
+    if(ZFLPersonalIsBackend(backend)&&[message isKindOfClass:[ZFLLiveMessage class]])[backend openMedia:(ZFLLiveMessage*)message presenter:presenter];
+}
 void ZFLPersonalHistoryOpen(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend openHistory:dialog];}
 void ZFLPersonalHistoryClose(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend closeHistory:dialog];}
 BOOL ZFLPersonalHistoryCanLoad(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canLoadHistory:dialog];}
