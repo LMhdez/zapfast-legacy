@@ -39,6 +39,8 @@ extern void ZFLArchiveDemoClose(id);
 extern void ZFLArchiveDemoAnchor(id,BOOL,CGFloat);
 extern BOOL ZFLPersonalIsBackend(id);
 extern BOOL ZFLPersonalCanSend(id,NSString *);
+extern BOOL ZFLPersonalCanAttach(id,NSString *);
+extern void ZFLPersonalPickAttachment(id,NSString *,UIViewController *);
 extern void ZFLPersonalOpenMedia(id,NGMessage *,UIViewController *);
 extern void ZFLPersonalHistoryOpen(id,NSString *);
 extern void ZFLPersonalHistoryClose(id,NSString *);
@@ -64,6 +66,7 @@ static NSString * const NGMessageCellIdentifier'''),
     }else if(ZFLPersonalIsBackend(self.backend)){
         self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Older"
             style:UIBarButtonItemStylePlain target:self action:@selector(zflLoadOlder)];
+        self.navigationItem.rightBarButtonItems=@[self.navigationItem.rightBarButtonItem,[[UIBarButtonItem alloc]initWithTitle:@"Attach" style:UIBarButtonItemStylePlain target:self action:@selector(zflAttach)]];
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
     }
@@ -101,6 +104,10 @@ static NSString * const NGMessageCellIdentifier'''),
     BOOL phone=ZFLPersonalHistoryCanRequestPhone(self.backend,self.dialog.identifier);
     self.navigationItem.rightBarButtonItem.enabled=ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier)||phone;
     self.navigationItem.rightBarButtonItem.title=phone?@"From phone":@"Older";
+    if(self.navigationItem.rightBarButtonItems.count>1)self.navigationItem.rightBarButtonItems[1].enabled=ZFLPersonalCanAttach(self.backend,self.dialog.identifier);
+}
+- (void)zflAttach {
+    ZFLPersonalPickAttachment(self.backend,self.dialog.identifier,self);
 }
 - (void)zflLoadOlder {
     if(ZFLPersonalIsBackend(self.backend)){
