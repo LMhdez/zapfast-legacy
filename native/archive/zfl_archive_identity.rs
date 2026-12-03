@@ -2,7 +2,7 @@
 use std::path::Path;
 use subtle::ConstantTimeEq;
 use wacore::libsignal::crypto::{RustCryptoProvider,SymmetricCryptoProvider};
-use whatsapp_rust_sqlite_storage::zfl_archive_db::probe_identity_lab;
+use whatsapp_rust_sqlite_storage::zfl_archive_db::{create_identity_lab,probe_identity_lab};
 use zeroize::Zeroizing;
 
 #[derive(Debug,PartialEq,Eq)]
@@ -44,12 +44,40 @@ pub fn authenticate_identity_lab(path:&Path,id:&[u8;32],master:Option<&[u8;32]>,
     Ok(())
 }
 
+// Deliberately fixed synthetic account. No caller-supplied account,
+// arbitrary archive name, output buffers, key export, or cleanup operation.
+const LAB_ACCOUNT:&[u8]=b"synthetic-owner-1";
+
+// Modes: 0 = explicit new lab, 1 = read-only resume. The caller must
+// independently supply the expected ID and existing master. No key fallback.
+// SAFETY: path points to path_len readable bytes, key and id to 32 readable
+// bytes each, for this synchronous invocation only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_archive_identity_lab(path:*const u8,path_len:u32,
+    master:*const u8,id:*const u8,mode:u32)->i32{
+    if path.is_null()||master.is_null()||id.is_null()||
+        path_len==0||path_len>1024||mode>1{return -1;}
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,path_len as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let path=Path::new(path);
+    let master=unsafe{&*master.cast::<[u8;32]>()};
+    let id=unsafe{&*id.cast::<[u8;32]>()};
+    if mode==0{
+        let Ok(tag)=identity_tag(master,id,LAB_ACCOUNT)else{return -2;};
+        if create_identity_lab(path,id,&tag).is_err(){return -2;}
+    }
+    match authenticate_identity_lab(path,id,Some(master),Some(LAB_ACCOUNT)){
+        Ok(())=>0,
+        Err(IdentityError::AuthenticationFailed)=>-4,
+        Err(_)=>-3,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use diesel::{Connection,RunQueryDsl,connection::SimpleConnection,sqlite::SqliteConnection,sql_types::Binary};
+    use diesel::{Connection,connection::SimpleConnection,sqlite::SqliteConnection};
     use std::{fs,os::unix::fs::DirBuilderExt,path::PathBuf,sync::atomic::{AtomicUsize,Ordering}};
-    use whatsapp_rust_sqlite_storage::zfl_archive_db::FixtureArchive;
     const MASTER:[u8;32]=[0x41;32];
     const ID:[u8;32]=[0x42;32];
     const ACCOUNT:&[u8]=b"synthetic-owner-1";
@@ -64,18 +92,11 @@ mod tests {
             fs::DirBuilder::new().mode(0o700).create(&parent).unwrap();
             Self{root,path:parent.join("archive.sqlite")}
         }
-        fn create(&self){
-            drop(FixtureArchive::create(&self.path).unwrap());
-            let mut db=SqliteConnection::establish(self.path.to_str().unwrap()).unwrap();
-            db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
-                db.batch_execute(include_str!("identity-v2.sql"))?;
-                diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
-                    .bind::<Binary,_>(ID.as_slice())
-                    .bind::<Binary,_>(identity_tag(&MASTER,&ID,ACCOUNT).unwrap().as_slice())
-                    .execute(db)?;
-                Ok(())
-            }).unwrap();
+        fn call(&self,master:&[u8;32],id:&[u8;32],mode:u32)->i32{
+            let path=self.path.to_str().unwrap().as_bytes();
+            unsafe{zfl_archive_identity_lab(path.as_ptr(),path.len() as u32,master.as_ptr(),id.as_ptr(),mode)}
         }
+        fn create(&self){assert_eq!(self.call(&MASTER,&ID,0),0);}
         fn verify(&self)->Result<(),IdentityError>{
             authenticate_identity_lab(&self.path,&ID,Some(&MASTER),Some(ACCOUNT))
         }
@@ -86,6 +107,32 @@ mod tests {
     }
     impl Drop for Lab {fn drop(&mut self){let _=fs::remove_dir_all(&self.root);}}
 
+    #[test]
+    fn abi_provision_resume_are_distinct(){
+        let l=Lab::new();
+        assert_eq!(l.call(&MASTER,&ID,1),-3);
+        assert!(!l.path.exists());
+        assert_eq!(l.call(&MASTER,&ID,2),-1);
+        assert!(!l.path.exists());
+        assert_eq!(l.call(&MASTER,&ID,0),0);
+        let bytes=fs::read(&l.path).unwrap();
+        assert_eq!(l.call(&MASTER,&ID,0),-2);
+        assert_eq!(l.call(&[0x99;32],&ID,0),-2);
+        assert_eq!(l.call(&MASTER,&ID,1),0);
+        assert_eq!(l.call(&[0x99;32],&ID,1),-4);
+        assert_eq!(l.call(&MASTER,&[0x99;32],1),-4);
+        assert_eq!(fs::read(&l.path).unwrap(),bytes);
+        assert_eq!(fs::read_dir(l.path.parent().unwrap()).unwrap().count(),1);
+    }
+    #[test]
+    fn provisioning_refuses_existing_unknown_entry(){
+        let l=Lab::new();
+        let other=l.path.with_file_name("unknown");
+        fs::write(&other,b"preserve").unwrap();
+        assert_eq!(l.call(&MASTER,&ID,0),-2);
+        assert!(!l.path.exists());
+        assert_eq!(fs::read(&other).unwrap(),b"preserve");
+    }
     #[test]
     fn known_vector_and_domain(){
         let expected=[0xe1,0x2c,0x61,0xae,0xff,0xb1,0x73,0xf1,0x88,0x93,0xfa,0x20,0xb0,0xe0,0x8e,0x7a,0xa5,0x89,0x81,0x63,0x55,0xf2,0xc5,0x95,0xa2,0x96,0xc5,0x1e,0x71,0xa8,0xd3,0xbc];
