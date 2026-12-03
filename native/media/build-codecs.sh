@@ -31,7 +31,7 @@ fetch libwebp-1.6.0 https://storage.googleapis.com/downloads.webmproject.org/rel
 fetch libogg-1.3.6 https://downloads.xiph.org/releases/ogg/libogg-1.3.6.tar.gz 83e6704730683d004d20e21b8f7f55dcb3383cdf84c0daedf30bde175f774638
 fetch opus-1.6.1 https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz 6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
 fetch opusfile-0.12 https://downloads.xiph.org/releases/opus/opusfile-0.12.tar.gz 118d8601c12dd6a44f52423e68ca9083cc9f2bfe72da7a8c1acb22a80ae3550b
-(cd libwebp-1.6.0; ./configure "${args[@]}" --disable-sdl --disable-gl --disable-png --disable-jpeg --disable-tiff --disable-gif --disable-wic --disable-libwebpmux --enable-libwebpdemux --disable-experimental; make -j2; make install)
+(cd libwebp-1.6.0; ./configure "${args[@]}" --disable-sdl --disable-gl --disable-png --disable-jpeg --disable-tiff --disable-gif --disable-wic --disable-libwebpmux --enable-libwebpdemux --disable-experimental; make -C sharpyuv -j2; make -C sharpyuv install; make -C src -j2; make -C src install)
 (cd libogg-1.3.6; ./configure "${args[@]}"; make -j2; make install)
 (cd opus-1.6.1; ./configure "${args[@]}" --disable-extra-programs --disable-doc --disable-deep-plc --disable-dred --disable-osce --disable-rtcd; make -j2; make install)
 export CPPFLAGS="-I$prefix/include -I$prefix/include/opus"
