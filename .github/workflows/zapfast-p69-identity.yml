@@ -1,0 +1,47 @@
+name: P6.9A archive identity laboratory
+on:
+  push:
+    branches: [main, qualification/p69-archive-identity]
+    paths:
+      - 'native/archive/**'
+      - '.github/workflows/zapfast-p69-identity.yml'
+  pull_request:
+    paths:
+      - 'native/archive/**'
+      - '.github/workflows/zapfast-p69-identity.yml'
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Checkout the qualified upstream revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: oxidezap/whatsapp-rust
+          ref: c0d5bac823da23e23d0b749de947241fb5e67000
+          path: upstream
+          persist-credentials: false
+      - name: Prepare exact existing archive adapter and identity tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          storage=upstream/storages/sqlite-storage/src
+          cp native/archive/zfl_archive_db.rs "$storage/"
+          cp native/archive/schema-v1.sql "$storage/zfl-schema-v1.sql"
+          cp native/archive/nonce-ledger-v1.sql "$storage/zfl-nonce-v1.sql"
+          cp native/archive/page-v1.sql "$storage/zfl-page-v1.sql"
+          printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
+          cp native/archive/zfl_archive_identity.rs upstream/tests/zfl_archive_identity.rs
+          cp native/archive/identity-v2.sql upstream/tests/identity-v2.sql
+          python3 scripts/test-archive-sql.py
+      - name: Install qualified Rust toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Exercise read-only identity authentication and non-destructive failure
+        working-directory: upstream
+        run: |
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
