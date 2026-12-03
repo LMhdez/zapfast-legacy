@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7d455cab91655492b459a0c8d21e9a9b2a5c692d
+          ref: 303245e0b3e1f6a19ff91d77f9830ce1943c302c
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1977,7 +1977,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
