@@ -13,7 +13,7 @@ pub enum IdentityError {
     AuthenticationFailed,
 }
 
-fn identity_tag(master:&[u8;32],id:&[u8;32],account:&[u8])->Result<[u8;32],IdentityError>{
+pub(crate) fn identity_tag(master:&[u8;32],id:&[u8;32],account:&[u8])->Result<[u8;32],IdentityError>{
     if account.is_empty()||account.len()>256{return Err(IdentityError::AccountUnavailable);}
     let mut key=Zeroizing::new([0u8;32]);
     wacore::crypto::hkdf_sha256_into(master,Some(id),
