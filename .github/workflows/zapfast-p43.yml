@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4613d1ad6b4a6197ce29aaac446f366b74a6ef83
+          ref: 0402d81aac7d17a8e2be271107df3f31ecd2b76d
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -1888,6 +1888,16 @@ jobs:
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
           (cd ../out && sha256sum ZapFastLab.ipa > UI-SHA256SUMS)
+      - name: Build pinned static media codecs for ARMv7
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          command -v pkg-config
+          bash "$GITHUB_WORKSPACE/ui-source/native/media/build-codecs.sh" "$PWD/codec-source" "$PWD/codecs" \
+            "$PWD/theos/toolchain/linux/iphone/bin" "$PWD/theos/sdks/iPhoneOS9.3.sdk" 2>&1 | tee out/codecs-build.log
+          cp -a codecs/licenses out/codec-licenses
+          sha256sum codecs/lib/*.a > out/codec-static.sha256
       - name: Compile independent real self-chat preview
         shell: bash
         run: |
@@ -1898,6 +1908,7 @@ jobs:
           git restore -- App Backends Core UI
           sha256sum -c ../out/donor-source.sha256
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLiveBackend.m" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/media/zfl_codecs.c" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
           python3 patch-live-donor.py
           git diff -- App Backends Core UI > ../out/live-donor.patch
@@ -1910,10 +1921,10 @@ jobs:
           DEBUG := 1
           include $(THEOS)/makefiles/common.mk
           TOOL_NAME := ZapFastPreview
-          ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m
-          ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
+          ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
+          ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
           ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation ImageIO
-          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a
+          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
           cp Makefile ../out/Preview-Theos-Makefile
@@ -1964,7 +1975,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
@@ -1973,6 +1984,7 @@ jobs:
           mkdir -p "$dest"
           install -m755 "$bin" "$dest/ZapFastPreview"
           cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          cp -a ../codecs/licenses "$dest/Codec-Licenses"
           python3 - "$dest" <<'PY'
           import pathlib,plistlib,struct,sys
           root=pathlib.Path(sys.argv[1])
