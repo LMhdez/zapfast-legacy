@@ -3,7 +3,11 @@ on:
   workflow_dispatch:
   push:
     branches: [main, qualification/p68-recovery, qualification/p69-archive-identity]
-    paths: ['.github/workflows/zapfast-p43.yml']
+    paths:
+      - 'native/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
   contents: read
   actions: read
@@ -40,6 +44,21 @@ jobs:
           persist-credentials: false
       - name: Validate exact native recovery metadata policy offline
         run: python3 recovery-policy-source/scripts/test-p68-recovery-policy.py
+      - name: Checkout exact candidate for cumulative host regression
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: candidate-source
+          persist-credentials: false
+      - name: Run cumulative current host regressions without device access
+        working-directory: candidate-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in scripts/test-*.py; do
+            echo "=== $test ==="
+            python3 "$test"
+          done
       - name: Require both exact prerequisite runs to succeed
         id: check
         shell: bash
@@ -56,7 +75,7 @@ jobs:
             if ! jq -e '.status == "completed" and .conclusion == "success"' <<< "$r" >/dev/null; then
               echo "Not qualified: $run"
               echo "ready=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              exit 1
             fi
           done
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -87,12 +106,17 @@ jobs:
           ref: 58c53c633fcc4a935969bbeb09bc994512884f4b
           path: abi-source
           persist-credentials: false
-      - name: Checkout pinned integrated UI qualification source
+      - name: Checkout exact integrated candidate source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 91e07c04c606c5dc84b8bbed5789820cfc3c4953
+          ref: ${{ github.sha }}
           path: ui-source
           persist-credentials: false
+      - name: Record exact candidate provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C ui-source rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Restore and verify qualified compiler artifact
         shell: bash
         env:
