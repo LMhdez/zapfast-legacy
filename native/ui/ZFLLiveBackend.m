@@ -21,6 +21,7 @@ typedef struct zfl_live zfl_live;
 extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,zfl_live**);
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
 extern int32_t zfl_history_fixture(uint8_t*,uint32_t,uint32_t*);
@@ -458,6 +459,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSUInteger _archiveGeneration;
     NSUInteger _archivePending;
     BOOL _archiveAccepting;
+    NSUInteger _historyImported;
+    BOOL _historyPartial;
+    BOOL _historyUIChanged;
     NSString *_historyDialog;
     NSMutableArray<ZFLLiveMessage*> *_olderRows;
     NSDictionary *_historyCursor;
@@ -563,6 +567,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (void)archiveMessage:(NSDictionary*)event {
+    [self archiveMessage:event historical:NO];
+}
+- (void)archiveMessage:(NSDictionary*)event historical:(BOOL)historical {
     if(!_archiveAccepting||![event[@"archive_eligible"] isEqual:@YES])return;
     if(_archivePending>=32){
         [self setStatus:@"Connected — local history busy; a message was not saved"];
@@ -582,7 +589,17 @@ NSString *ZFLDisplayText(NGMessage *message) {
             dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_archiveGeneration!=generation)return;
                 if(self->_archivePending)self->_archivePending--;
-                if(rc<0&&self->_connected)[self setStatus:@"Connected — a message was not saved to local history"];
+                if(historical){
+                    if(rc==0){
+                        self->_historyImported++;
+                        ZFLLiveMessage *old=[self find:EventKey(copy)];
+                        ZFLLiveMessage *m=[self record:copy submitted:NO];
+                        if(!old&&m.isOutgoing)m.delivery=@"Saved message · status unknown";
+                        self->_historyUIChanged=YES;
+                    }else if(rc<0){
+                        self->_historyPartial=YES;self->_historyUIChanged=YES;
+                    }
+                }else if(rc<0&&self->_connected)[self setStatus:@"Connected — a message was not saved to local history"];
             });
         }
     });
@@ -596,7 +613,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
-    _archiveGeneration++;_archivePending=0;[self closePersonalArchive];
+    _archiveGeneration++;_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
     _historyGeneration++;_historyCursor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
@@ -872,6 +889,30 @@ NSString *ZFLDisplayText(NGMessage *message) {
         id event=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer length:n] options:0 error:nil];
         if(![event isKindOfClass:[NSDictionary class]]){[self stop];break;}
         [self event:event];
+    }
+    // Dedicated history lane, only when authorized and storage has space.
+    // Live sends/receipts above always take priority over bulk history.
+    if(_connected&&_allowDirect&&_archiveAccepting&&!_stopping){
+        for(unsigned i=0;i<4&&_archivePending<16;i++){
+            uint32_t n=0;
+            int32_t status=zfl_live_poll_history(_engine,buffer,sizeof(buffer),&n);
+            if(status==1)break;
+            if(status!=0||n==0||n>sizeof(buffer)){_historyPartial=YES;_historyUIChanged=YES;break;}
+            id event=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer length:n] options:0 error:nil];
+            if(![event isKindOfClass:[NSDictionary class]]||[event[@"kind"] isEqual:@"history_partial"]){
+                _historyPartial=YES;_historyUIChanged=YES;continue;
+            }
+            if(![event[@"kind"] isEqual:@"message"]||![event[@"archive_eligible"] isEqual:@YES]){
+                _historyPartial=YES;_historyUIChanged=YES;continue;
+            }
+            [self archiveMessage:event historical:YES];
+        }
+    }
+    if(_historyUIChanged){
+        _historyUIChanged=NO;
+        if(_connected)[self setStatus:[NSString stringWithFormat:@"Connected · %lu history messages saved%@",
+            (unsigned long)_historyImported,_historyPartial?@" · partial":@""]];
+        [self changed];
     }
     int32_t rc=zfl_live_destroy(&_engine);
     if(rc==2)return;
@@ -1802,7 +1843,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
         _label.text=@"Enter 8–15 digits including country code, without +.";return;
     }
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Link independent test client?"
-        message:@"Sending is limited to your self-chat. If enabled, direct chats are received in memory only. This unofficial client skips history sync and may affect your account. Do not link until you accept these limitations."
+        message:@"Sending is limited to your self-chat. With direct chats enabled, eligible incoming messages and available phone history are saved locally. This unofficial client may affect your account. History can be incomplete. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Link" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
@@ -1813,7 +1854,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 - (void)resume {
     if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Receive direct chats?"
-        message:@"New direct messages may appear in memory. No history import or sends to other contacts. Continue only if authorized."
+        message:@"Eligible direct messages and available phone history are saved locally. History can be incomplete; sends to other contacts are not enabled. Continue only if authorized."
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
