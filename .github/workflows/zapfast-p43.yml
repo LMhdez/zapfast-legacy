@@ -1271,6 +1271,8 @@ jobs:
               eprintln!("OLDER REQUEST CONTRACT PASS");
               if !crate::zfl_live::offline_direct_send_contract() { eprintln!("DIRECT SEND CONTRACT FAIL"); return 97; }
               eprintln!("DIRECT SEND CONTRACT PASS");
+              if !crate::zfl_live::offline_outbound_large_contract() { eprintln!("OUTBOUND LARGE CONTRACT FAIL"); return 99; }
+              eprintln!("OUTBOUND LARGE CONTRACT PASS");
               if !crate::zfl_live::offline_archive_crypto_contract() { eprintln!("P57 ARCHIVE CRYPTO CONTRACT FAIL"); return 89; }
               eprintln!("P57 ARCHIVE CRYPTO CONTRACT PASS");
               eprintln!("P07 01 HKDF begin");
