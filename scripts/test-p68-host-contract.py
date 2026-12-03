@@ -7,7 +7,7 @@ FILES=("preview-update-preflight-p68.py","preview-install-p68.py","preview-diagn
 for name in FILES:
     compile((BASE/name).read_bytes(),name,"exec")
 tree=ast.parse((BASE/FILES[2]).read_text())
-names={"require","exact_int","correlated","passed","normal_fixture","parse_metadata","mobile_uid"}
+names={"require","exact_int","correlated","passed","normal_fixture","parse_metadata","mobile_uid","lifecycle_ok"}
 defs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
 assert len(defs)==len(names)
 ns={"math":math,"re":re}
@@ -60,6 +60,27 @@ class Contract(unittest.TestCase):
         self.assertEqual(uid(b"501\n"),501)
         for raw in (b"",b"0\n",b"mobile\n",b"501\n501\n",b"-1\n",b"2147483648\n"):
             with self.subTest(raw=raw),self.assertRaises(RuntimeError):uid(raw)
+    def test_terminal_lifecycle(self):
+        check=ns["lifecycle_ok"]
+        counters=("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events","errors")
+        agg=dict(self.agg,active=True,presentation_contract=1,**dict.fromkeys(counters,0))
+        def valid(a=agg,d=self.create,p=None,nonce="a"*32,previous=7,started=100):
+            return check(a,d,"persist-create",nonce,started,previous,[{"pid":9,"state":"Ss"}] if p is None else p)
+        self.assertTrue(valid())
+        self.assertTrue(valid(dict(agg,active=False)))
+        self.assertTrue(valid(dict(agg,active=False),p=[]))
+        self.assertFalse(valid(p=[]))
+        self.assertFalse(valid(dict(agg,active=0)))
+        self.assertFalse(valid(dict(agg,connected=1)))
+        self.assertFalse(valid(dict(agg,presentation_contract=0)))
+        self.assertFalse(valid(dict(agg,active=False),p=[{"pid":10}]))
+        self.assertFalse(valid(p=[{"pid":9},{"pid":10}]))
+        self.assertFalse(valid(p=[{"pid":True}]))
+        self.assertFalse(valid(nonce="b"*32))
+        self.assertFalse(valid(previous=9))
+        self.assertFalse(valid(started=102))
+        self.assertFalse(valid(d=dict(self.create,finished_at=99)))
+        self.assertFalse(check(agg,self.create,"persist-create","a"*32,100,7,None))
     def test_signature(self):
         runpy.run_path(str(BASE/FILES[0]))["self_test"]()
 
