@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G2.2",
+  "next_step": "G3.1",
   "steps": [
     {
       "id": "G0.1",
@@ -74,8 +74,11 @@
     },
     {
       "id": "G2.2",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/487d443bc35e3f4294ae3752b82e1aa7a8795ef0/docs/agy-g22-architecture-decision.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47209289671"
+      ]
     },
     {
       "id": "G3.1",
@@ -132,6 +135,6 @@
     "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
     "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
     "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
-    "Integration drift observed 4e551897b1e0ceaf66dc3ea16f51f10cdc6c5f17: package verifier/staging scripts and one regression test added/changed; native sources unchanged. CI72 read-only staging failed before device mutation; correction pending actual staging. Reconcile package coverage in G3/G5 and exact baseline in G6.1."
+    "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1."
   ]
 }
