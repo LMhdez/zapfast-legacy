@@ -1,0 +1,19 @@
+name: P6.8 recovery policy qualification
+on:
+  push:
+    branches: [qualification/p68-recovery]
+  pull_request:
+    paths:
+      - 'native/ui/ZFLLiveBackend.m'
+      - 'scripts/test-p68-recovery-policy.py'
+      - '.github/workflows/zapfast-p68-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-p68-recovery-policy.py
