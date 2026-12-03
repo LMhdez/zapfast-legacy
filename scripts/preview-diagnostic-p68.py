@@ -106,7 +106,7 @@ require(signed_entitlements(installed)==ENTITLEMENTS,"installed entitlement mism
 del installed
 print("PASS: installed XML/DER entitlement group matches exact CI 34",flush=True)
 def report(path):
-    raw=read(f"if test -L {q(path)}; then exit 31; elif test -f {q(path)}; then cat {q(path)}; fi",15)
+    raw=read(f"if test -L {q(path)}; then exit 31; elif test -f {q(path)}; then cat {q(path)}; elif test -e {q(path)}; then exit 32; fi",15)
     if not raw:return None
     require(len(raw)<=32768,"oversized report")
     d=plistlib.loads(raw)
@@ -162,7 +162,7 @@ def normal_fixture(inv):
 def exact_int(d,key,value):
     return type(d.get(key)) is int and d[key]==value
 def correlated(d,agg,mode):
-    return isinstance(d,dict) and exact_int(d,"schema",1) and d.get("mode")==mode and type(d.get("launch_pid")) is int and d["launch_pid"]>0 and d["launch_pid"]==agg.get("launch_pid") and isinstance(d.get("request_nonce"),str) and re.fullmatch(r"[0-9a-f]{32}",d["request_nonce"]) is not None and all(type(d.get(k)) in (int,float) and math.isfinite(d[k]) for k in ("started_at","finished_at")) and d["finished_at"]>=d["started_at"]>=agg.get("started_at",float("inf"))-1
+    return isinstance(d,dict) and exact_int(d,"schema",1) and d.get("mode")==mode and type(d.get("launch_pid")) is int and d["launch_pid"]>0 and d["launch_pid"]==agg.get("launch_pid") and isinstance(d.get("request_nonce"),str) and re.fullmatch(r"[0-9a-f]{32}",d["request_nonce"]) is not None and all(type(d.get(k)) in (int,float) and math.isfinite(d[k]) for k in ("started_at","finished_at")) and type(agg.get("started_at")) in (int,float) and math.isfinite(agg["started_at"]) and d["finished_at"]>=d["started_at"]>=agg["started_at"]-1
 def passed(d,mode):
     if d.get("result")!="PASS":return False
     if mode=="persist-recover":
@@ -182,6 +182,7 @@ def preserve_history():
 before=report(docs+"/zfl-preview-report.plist")
 counters=("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events","errors")
 require(before is not None and before.get("active") is False and all(exact_int(before,k,0) for k in counters),"prior report not inactive and zero-activity")
+initial=before
 prior={m:phase_report(m) for m in ("persist-create","persist-reopen","persist-recover")}
 inv=fixture_inventory()
 if a.diagnostic=="persist-create":
@@ -209,6 +210,7 @@ try:
     for mode,app,bid,filename in APPS:
         path=roots[bid][0]+"/Documents/"+filename
         before=report(path)
+        require(before==initial,"prior presentation report changed")
         require(before is not None and before.get("active") is False and all(type(before.get(k)) is int and before[k]==0 for k in ("connected","submitted","inbound_text","inbound_media","server_ack","server_nack","receipt_events","errors")),"prior report not inactive and zero-activity")
         # No activation of a potentially existing live session.
         require(snapshot(app)==[],"Preview process present or inventory unavailable")
@@ -232,6 +234,8 @@ try:
         remote(f"chown mobile {q(temp)} && chmod 0600 {q(temp)} && ln {q(temp)} {q(request)} && rm {q(temp)}",timeout=15,check=True)
         empty_session()
         require(snapshot(app)==[] and fixture_inventory()==inv,"unexpected Preview process or fixture before launch")
+        require(report(path)==initial and all(phase_report(m)==d for m,d in prior.items()),"prior report changed before launch")
+        preserve_history()
         print("Request:",a.diagnostic,nonce,flush=True)
         attempted=True
         result=remote("su mobile -c "+q(q(exe)+" "+mode),timeout=30,capture_output=True)
