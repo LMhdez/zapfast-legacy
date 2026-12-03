@@ -2,7 +2,7 @@ name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, qualification/p68-recovery]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity]
     paths: ['.github/workflows/zapfast-p43.yml']
 permissions:
   contents: read
@@ -90,7 +90,7 @@ jobs:
       - name: Checkout pinned integrated UI qualification source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7e8d6993ebfe2fc553bba014816183cac958bf46
+          ref: 3a0e2ace09c4e8597422d39baebf479552f9979b
           path: ui-source
           persist-credentials: false
       - name: Restore and verify qualified compiler artifact
@@ -282,6 +282,10 @@ jobs:
           cp "$archive/schema-v1.sql" "$storage/zfl-schema-v1.sql"
           cp "$archive/nonce-ledger-v1.sql" "$storage/zfl-nonce-v1.sql"
           cp "$archive/page-v1.sql" "$storage/zfl-page-v1.sql"
+          cp "$archive/identity-v2.sql" "$storage/zfl-identity-v2.sql"
+          cp "$archive/zfl_archive_identity.rs" src/zfl_archive_identity.rs
+          cp "$archive/identity-v2.sql" "$archive/zfl_archive_identity.rs" ../out/
+          printf '\nmod zfl_archive_identity;\n' >> src/lib.rs
           cp "$archive/zfl_archive_db.rs" "$archive/schema-v1.sql" "$archive/nonce-ledger-v1.sql" "$archive/page-v1.sql" ../out/
           printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
           printf '\nmod zfl_live;\n' >> src/lib.rs
@@ -1948,7 +1952,7 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture; do
+          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
