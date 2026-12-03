@@ -140,20 +140,50 @@ fn identity_uri(path:&Path)->Result<String,()>{
 }
 
 #[cfg(unix)]
-fn identity_inventory(path:&Path)->Result<(u64,u64,u64,u64),()>{
+fn identity_lab_parent(path:&Path)->Result<(&Path,std::fs::Metadata),()>{
     use std::os::unix::fs::MetadataExt;
-    if path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+    if !path.is_absolute()||path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+        path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
     let parent=path.parent().ok_or(())?;
     if parent.file_name().and_then(|n|n.to_str())!=Some("ZFLArchiveIdentityLabV1"){return Err(());}
     let dir=parent.symlink_metadata().map_err(|_|())?;
+    if !dir.is_dir()||dir.mode()&0o7777!=0o700{return Err(());}
+    Ok((parent,dir))
+}
+
+#[cfg(unix)]
+fn identity_inventory(path:&Path)->Result<(u64,u64,u64,u64),()>{
+    use std::os::unix::fs::MetadataExt;
+    let (parent,dir)=identity_lab_parent(path)?;
     let db=path.symlink_metadata().map_err(|_|())?;
-    if !dir.is_dir()||dir.mode()&0o7777!=0o700||!db.is_file()||
-        db.mode()&0o7777!=0o600||db.nlink()!=1||db.uid()!=dir.uid(){return Err(());}
+    if !db.is_file()||db.mode()&0o7777!=0o600||db.nlink()!=1||
+        db.uid()!=dir.uid()||db.len()==0||db.len()>1048576{return Err(());}
     // No implicit recovery: even a legitimate journal is a blocked state.
     let mut entries=std::fs::read_dir(parent).map_err(|_|())?;
     if entries.next().ok_or(())?.map_err(|_|())?.file_name()!="archive.sqlite"||
         entries.next().is_some(){return Err(());}
     Ok((dir.dev(),dir.ino(),db.dev(),db.ino()))
+}
+
+// Explicit create of a NEW synthetic laboratory archive only. Never called
+// by the read-only probe; failures leave evidence in place, not a rollback
+// that deletes an identity or a database.
+#[cfg(unix)]
+pub fn create_identity_lab(path:&Path,id:&[u8;32],tag:&[u8;32])->Result<(),()>{
+    let (parent,_)=identity_lab_parent(path)?;
+    if std::fs::read_dir(parent).map_err(|_|())?.next().is_some(){return Err(());}
+    let mut a=FixtureArchive::create(path)?;
+    a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
+        db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
+        let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
+            .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice())
+            .execute(db)?;
+        if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
+        Ok(())
+    }).map_err(|_|())?;
+    drop(a);
+    identity_inventory(path)?;
+    Ok(())
 }
 
 #[cfg(unix)]
