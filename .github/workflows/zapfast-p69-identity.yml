@@ -4,11 +4,13 @@ on:
     branches: [main, qualification/p69-archive-identity]
     paths:
       - 'native/archive/**'
+      - 'native/media/**'
       - 'native/abi/zfl_live.rs'
       - '.github/workflows/zapfast-p69-identity.yml'
   pull_request:
     paths:
       - 'native/archive/**'
+      - 'native/media/**'
       - 'native/abi/zfl_live.rs'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
@@ -85,3 +87,29 @@ jobs:
           RUST
           cd upstream
           cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
+
+
+  codecs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact pinned codec libraries and decode real synthetic samples
+        shell: bash
+        run: |
+          set -euxo pipefail
+          if ! command -v ffmpeg; then sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          prefix="$RUNNER_TEMP/codec-prefix"
+          bash native/media/build-codecs.sh "$RUNNER_TEMP/codec-source" "$prefix"
+          cc -std=gnu11 -O2 -Wall -Wextra -Werror -I"$prefix/include" -I"$prefix/include/opus" \
+            native/media/zfl_codecs.c native/media/test-codecs.c \
+            "$prefix"/lib/libwebpdemux.a "$prefix"/lib/libwebp.a "$prefix"/lib/libsharpyuv.a \
+            "$prefix"/lib/libopusfile.a "$prefix"/lib/libopus.a "$prefix"/lib/libogg.a \
+            -lm -pthread -o "$RUNNER_TEMP/test-codecs"
+          cd "$RUNNER_TEMP"
+          ffmpeg -v error -f lavfi -i color=c=red:s=16x16:d=0.1 -frames:v 1 -c:v libwebp -lossless 1 fixture.webp
+          ffmpeg -v error -f lavfi -i sine=frequency=440:sample_rate=48000:duration=0.2 -c:a libopus fixture.ogg
+          ./test-codecs fixture.webp fixture.ogg fixture.wav
+          ffprobe -v error -show_streams fixture.wav
