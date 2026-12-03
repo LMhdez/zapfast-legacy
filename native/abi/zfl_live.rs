@@ -1832,6 +1832,9 @@ impl PersonalArchive {
     // The global window reconstructs recent conversations; per-dialog pages
     // use the existing composite index and a stable insertion watermark.
     fn page(&mut self,dialog:Option<&str>,watermark:i64,before:(i64,i64))->Option<Vec<u8>>{
+        self.page_impl(dialog,watermark,before,false)
+    }
+    fn page_impl(&mut self,dialog:Option<&str>,watermark:i64,before:(i64,i64),dialogs:bool)->Option<Vec<u8>>{
         let watermark=if watermark==-1{self.db.watermark().ok()?}else{watermark};
         let mut rows=Vec::new();
         if let Some(dialog)=dialog{
@@ -1841,7 +1844,8 @@ impl PersonalArchive {
                 rows.push((row.seq,row.timestamp,route,row.message_token,row.sealed));
             }
         }else{
-            for row in self.db.recent(watermark,before,PERSONAL_PAGE).ok()?{
+            let results=if dialogs{self.db.dialogs(watermark,before,PERSONAL_PAGE)}else{self.db.recent(watermark,before,PERSONAL_PAGE)}.ok()?;
+            for row in results{
                 rows.push((row.seq,row.timestamp,row.route_token.as_slice().try_into().ok()?,row.message_token,row.sealed));
             }
         }
@@ -1854,7 +1858,12 @@ impl PersonalArchive {
             let event:Value=serde_json::from_slice(&plain).ok()?;
             let (d,id,t)=archive_message(&event)?;
             if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,id)?!=(route,*token){return None;}
-            events.push(event);next=(timestamp,seq);
+            if dialogs{
+                let text=event.get("text")?.as_str()?.chars().take(160).collect::<String>();
+                let media=event.get("media").and_then(|m|m.get("type")).and_then(Value::as_str);
+                events.push(json!({"dialog":d,"id":id,"timestamp":timestamp,"text":text,"media_type":media}));
+            }else{events.push(event);}
+            next=(timestamp,seq);
         }
         let bytes=serde_json::to_vec(&json!({"rows":events,"watermark":watermark,
             "before_timestamp":next.0,"before_seq":next.1,"more":events.len()==PERSONAL_PAGE as usize})).ok()?;
@@ -1892,6 +1901,16 @@ pub unsafe extern "C" fn zfl_personal_archive_page(h:*mut PersonalArchive,dialog
         let Ok(s)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};Some(s)
     };
     let Some(bytes)=h.page(dialog,watermark,(before_timestamp,before_seq))else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_dialogs(h:*mut PersonalArchive,watermark:i64,before_timestamp:i64,before_seq:i64,
+    out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null(){return -1;}
+    let Some(bytes)=h.page_impl(None,watermark,(before_timestamp,before_seq),true)else{return -2;};
     unsafe{*n=bytes.len() as u32;}
     if (cap as usize)<bytes.len(){return 2;}
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
@@ -1946,6 +1965,10 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     if second["rows"].as_array().is_none_or(|v|v.len()!=5)||second["rows"][4]["id"]!="m1"{return false;}
     let Some(self_page)=a.page(Some("self"),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
     if self_page["rows"][0]["id"]!="m12"||self_page["rows"].as_array().is_none_or(|v|v.len()!=8){return false;}
+    let Some(dialogs)=a.page_impl(None,-1,(4_102_444_801,i64::MAX),true).and_then(parse)else{return false;};
+    if dialogs["rows"].as_array().is_none_or(|v|v.len()!=2)||dialogs["rows"][0]["dialog"]!=peer||
+        dialogs["rows"][0]["media_type"]!="voice"||dialogs["rows"][0].get("media").is_some()||
+        dialogs["rows"][1]["id"]!="m12"{return false;}
     drop(a);
     std::fs::read(&path).ok().as_ref()==Some(&original)
 }
