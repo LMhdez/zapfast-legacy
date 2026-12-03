@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <ImageIO/ImageIO.h>
+#import <AVFoundation/AVFoundation.h>
 #import <Security/Security.h>
 #import "NGMessagingBackend.h"
 #import "NGDialog.h"
@@ -41,6 +42,31 @@ static zfl_personal_archive *ZFLPersonalOpen(NSString *account);
 static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
 static NSDictionary *ZFLPersonalPage(zfl_personal_archive *archive,NSString *dialog,int64_t watermark,int64_t stamp,int64_t seq);
 
+extern int zfl_webp_first_rgba(const uint8_t*,size_t,uint8_t**,int*,int*);
+extern void zfl_codec_free(void*);
+extern int zfl_opus_to_wav(const char*,const char*);
+static void ZFLReleaseRGBA(void *info,const void *data,size_t size){
+    (void)info;(void)size;zfl_codec_free((void*)data);
+}
+static BOOL ZFLWebPToPNG(NSString *input,NSString *output){
+    NSData *data=[NSData dataWithContentsOfFile:input options:NSDataReadingMappedIfSafe error:nil];
+    uint8_t *rgba=NULL;int w=0,h=0;
+    if(!data||!zfl_webp_first_rgba(data.bytes,data.length,&rgba,&w,&h))return NO;
+    CGDataProviderRef provider=CGDataProviderCreateWithData(NULL,rgba,(size_t)w*h*4,ZFLReleaseRGBA);
+    if(!provider){zfl_codec_free(rgba);return NO;}
+    CGColorSpaceRef space=CGColorSpaceCreateDeviceRGB();
+    CGImageRef image=space?CGImageCreate(w,h,8,32,(size_t)w*4,space,kCGImageAlphaLast|kCGBitmapByteOrder32Big,provider,NULL,false,kCGRenderingIntentDefault):NULL;
+    CGDataProviderRelease(provider);
+    if(space)CGColorSpaceRelease(space);
+    if(!image)return NO;
+    CGImageDestinationRef dest=CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:output],CFSTR("public.png"),1,NULL);
+    BOOL ok=NO;
+    if(dest){CGImageDestinationAddImage(dest,image,NULL);ok=CGImageDestinationFinalize(dest);CFRelease(dest);}
+    CGImageRelease(image);
+    if(ok)ok=chmod(output.fileSystemRepresentation,0600)==0;
+    if(!ok)unlink(output.fileSystemRepresentation);
+    return ok;
+}
 static NSString *const Changed=@"ZFLLiveMessagesChanged";
 static NSString *const StatusChanged=@"ZFLLiveStatusChanged";
 static NSString *const DialogID=@"self";
@@ -470,6 +496,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_mediaToken;
     NSString *_mediaDirectory;
     NSString *_mediaPath;
+    NSString *_mediaConverted;
+    BOOL _mediaConverting;
+    AVAudioPlayer *_mediaAudio;
     NSNumber *_mediaLength;
     __weak UIViewController *_mediaPresenter;
     UIDocumentInteractionController *_mediaPreview;
@@ -553,6 +582,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)clearMedia {
     // Only the app-created temporary file and its exclusive directory.
+    [_mediaAudio stop];_mediaAudio=nil;
+    if(_mediaConverted)unlink(_mediaConverted.fileSystemRepresentation);
+    _mediaConverted=nil;_mediaConverting=NO;
     if(_mediaPath)unlink(_mediaPath.fileSystemRepresentation);
     if(_mediaDirectory)rmdir(_mediaDirectory.fileSystemRepresentation);
     _mediaToken=nil;_mediaPath=nil;_mediaDirectory=nil;_mediaLength=nil;_mediaPreview=nil;_mediaPresenter=nil;
@@ -600,8 +632,53 @@ NSString *ZFLDisplayText(NGMessage *message) {
         (presenter.navigationController&&presenter.navigationController.topViewController!=presenter)){
         [self clearMedia];return;
     }
+    NSString *ext=_mediaPath.pathExtension;
+    if([ext isEqual:@"webp"]||[ext isEqual:@"ogg"]){
+        // Keep the original until the background conversion has finished.
+        // On shutdown, the callback owns cleanup; do not race the decoder.
+        _mediaConverting=YES;
+        NSString *token=[_mediaToken copy],*input=[_mediaPath copy];
+        BOOL audio=[ext isEqual:@"ogg"];
+        NSString *output=[_mediaDirectory stringByAppendingPathComponent:audio?@"decoded.wav":@"decoded.png"];
+        _mediaConverted=output;
+        [self setStatus:@"Decoding attachment…"];
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+            @autoreleasepool{
+                BOOL ok=audio?zfl_opus_to_wav(input.fileSystemRepresentation,output.fileSystemRepresentation):ZFLWebPToPNG(input,output);
+                dispatch_async(dispatch_get_main_queue(),^{
+                    if(![self->_mediaToken isEqual:token])return;
+                    self->_mediaConverting=NO;
+                    UIViewController *p=self->_mediaPresenter;
+                    if(!ok||!self->_connected||!p.view.window||p.presentedViewController||
+                       (p.navigationController&&p.navigationController.topViewController!=p)){
+                        [self clearMedia];
+                        if(!ok)[self mediaAlert:@"Could not decode this attachment. WebP is limited to 1 megapixel; Opus to 10 minutes." presenter:p];
+                        return;
+                    }
+                    if(audio){
+                        NSError *error=nil;
+                        self->_mediaAudio=[[AVAudioPlayer alloc]initWithContentsOfURL:[NSURL fileURLWithPath:output] error:&error];
+                        if(!self->_mediaAudio||![self->_mediaAudio play]){
+                            [self clearMedia];[self mediaAlert:@"Audio playback failed." presenter:p];return;
+                        }
+                        UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Voice / audio"
+                            message:@"Playing decoded Opus audio." preferredStyle:UIAlertControllerStyleAlert];
+                        [a addAction:[UIAlertAction actionWithTitle:@"Close" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action){
+                            [self clearMedia];
+                        }]];
+                        [p presentViewController:a animated:YES completion:nil];
+                        [self setStatus:@"Playing attachment"];
+                    }else [self presentMediaAtPath:output presenter:p];
+                });
+            }
+        });
+        return;
+    }
+    [self presentMediaAtPath:_mediaPath presenter:presenter];
+}
+- (void)presentMediaAtPath:(NSString*)path presenter:(UIViewController*)presenter {
     [self setStatus:@"Attachment downloaded"];
-    _mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:_mediaPath]];
+    _mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:path]];
     _mediaPreview.delegate=self;
     if(![_mediaPreview presentPreviewAnimated:YES]){
         [self clearMedia];
@@ -1041,7 +1118,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(rc==2)return;
     if(_engine)return;
     [self closePersonalArchive];
-    if(!_mediaPreview)[self clearMedia];
+    if(!_mediaPreview&&!_mediaConverting&&!_mediaAudio)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;[self clearLocalEarly];if(completion)completion(nil);
