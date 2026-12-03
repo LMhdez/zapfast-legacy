@@ -94,7 +94,7 @@ def pinned(name,digest):
     require(hashlib.sha1(b"blob "+str(len(raw)).encode()+b"\0"+raw).hexdigest()==digest,"helper blob mismatch")
     return runpy.run_path(str(path))
 v=pinned("preview-recovery-package.py","17e367b12f18f5c610d1a03f4287f3ff36012982")
-u=runpy.run_path(str(Path(__file__).with_name("preview-recovery-update.py")))
+u=pinned("preview-recovery-update.py","be156be1408091bf45b94a0d259efc1e0c5a9923")
 package,manifest=v["candidate"](v["recovery_pin"](a.artifact,a.digest))
 stage=u["local_stage"](a.staged)
 require(stage.get("candidate")==manifest and stage.get("historical_sha256")==u["HISTORY"] and stage.get("device_changed") is False,"staging manifest mismatch")
@@ -267,13 +267,22 @@ inv=fixture_inventory()
 index=MODES.index(a.diagnostic)
 require(all(prior[m] is None for m in MODES[index:]),"current or future report already exists; no replay")
 require(all(passed(prior[m],m) for m in MODES[:index]),"earlier scenario not qualified")
+def evidence_path(m):
+    return a.staged/("accepted-"+m+".json")
+previous_evidence={}
+for m in MODES[:index]:
+    ev=json.loads(u["local_file"](evidence_path(m),32768))
+    require(ev.get("schema")==1 and ev.get("mode")==m and ev.get("candidate")==manifest and ev.get("stopped") is True and ev.get("report_sha256")==report_hash("zfl-"+m+".plist"),"prior phase acceptance evidence mismatch")
+    previous_evidence[m]=ev
+for m in MODES[index:]:
+    require(not evidence_path(m).exists() and not evidence_path(m).is_symlink(),"unexpected local evidence; no replay")
 for n in range(0,index-1,2):
     x,y=prior[MODES[n]],prior[MODES[n+1]]
     require(x["launch_pid"]!=y["launch_pid"] and x["finished_at"]<=y["started_at"] and x["request_nonce"]!=y["request_nonce"],"previous scenario correlation mismatch")
 if index==0:
     require(report_hash("zfl-preview-report.plist")==u["HISTORY"]["zfl-preview-report.plist"],"initial CI34 checkpoint mismatch")
 else:
-    require(correlated(prior[MODES[index-1]],before,MODES[index-1]),"prior phase not correlated to stopped aggregate")
+    require(correlated(prior[MODES[index-1]],before,MODES[index-1]) and report_hash("zfl-preview-report.plist")==previous_evidence[MODES[index-1]]["aggregate_sha256"],"prior phase not correlated to stopped aggregate")
 if cleanup:require(expected_fixture(inv,scenario),"cleanup requires expected retained fixture")
 else:require(inv is None,"new scenario must be absent")
 print("Read-only fixture inventory:",json.dumps(inv),flush=True)
@@ -427,4 +436,10 @@ preserve_history()
 for previous,old in prior.items():
     if previous!=a.diagnostic:require(phase_report(previous)==old,"previous phase report changed after stop")
 require(read(f"test ! -e {q(request)} && test ! -L {q(request)} && echo ABSENT",15).strip()==b"ABSENT","request remains")
+for m,ev in previous_evidence.items():
+    require(report_hash("zfl-"+m+".plist")==ev["report_sha256"],"prior recovery report bytes changed")
+evidence={"schema":1,"candidate":manifest,"mode":a.diagnostic,"nonce":nonce,"pid":pid,"report_sha256":report_hash("zfl-"+a.diagnostic+".plist"),"aggregate_sha256":report_hash("zfl-preview-report.plist"),"stopped":True,"fixture":post}
+require(report(docs+"/zfl-preview-report.plist")==after and phase_report(a.diagnostic)==detail,"report changed during acceptance")
+u["private_write"](evidence_path(a.diagnostic),(json.dumps(evidence,indent=2)+"\n").encode())
 print("PASS:",a.diagnostic,"correlated recovery checkpoint, display teardown and verified stop; no physical display-state claim",flush=True)
+print("Local acceptance evidence:",evidence_path(a.diagnostic),flush=True)
