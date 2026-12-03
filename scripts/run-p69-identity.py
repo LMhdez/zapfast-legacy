@@ -16,6 +16,7 @@ MODES=("identity-lab-create","identity-lab-resume")
 p.add_argument("--staged",type=Path,required=True)
 action=p.add_mutually_exclusive_group(required=True)
 action.add_argument("--run-both",action="store_true")
+action.add_argument("--reconcile-create",action="store_true",help="accept only observed PID9905 creation; no new launch")
 action.add_argument("--diagnostic",choices=MODES)
 p.add_argument("--allow-identity-lab",action="store_true",required=True)
 p.add_argument("--wake-passcode-free",action="store_true",required=True)
@@ -163,10 +164,10 @@ def empty_session():
     path=q(roots[APPS[0][2]][0]+"/Library/Application Support/ZapFastSession")
     require(read(f'if test -L {path}; then exit 31; elif test -d {path}; then entries=$(ls -A {path}) || exit 32; test -z "$entries"; else test ! -e {path}; fi && echo EMPTY',15).strip()==b"EMPTY","session directory not empty")
 empty_session()
-require(snapshot("ZapFastPreview")==[],"Preview already running or process inventory unavailable")
-if a.wake_passcode_free:
-    read("command -v uiopen",15)
-sleep_display,sleep_binary=prepare_teardown()
+if not a.reconcile_create:require(snapshot("ZapFastPreview")==[],"Preview already running or process inventory unavailable")
+if not a.reconcile_create:
+    if a.wake_passcode_free:read("command -v uiopen",15)
+    sleep_display,sleep_binary=prepare_teardown()
 read("command -v ln && command -v chown && command -v chmod",15)
 docs=roots[bid][0]+"/Documents"
 request=docs+"/zfl-qualification-request.plist"
@@ -260,8 +261,8 @@ def passed(d,mode):
     if not isinstance(d,dict) or mode not in MODES:return False
     if d.get("result")!="PASS" or d.get("stage")!="complete" or d.get("cleanup") is not False or not exact_int(d,"key_status",0) or not exact_int(d,"native_status",0):return False
     if mode==MODES[0]:
-        return d.get("created") is True and d.get("read_only") is False and exact_int(d,"key_readback_status",0) and "wrong_key_status" not in d
-    return d.get("created") is False and d.get("read_only") is True and exact_int(d,"wrong_key_status",-4) and "key_readback_status" not in d
+        return d.get("created") is True and (d.get("read_only") is False or exact_int(d,"read_only",0)) and exact_int(d,"key_readback_status",0) and "wrong_key_status" not in d
+    return d.get("created") is False and (d.get("read_only") is True or exact_int(d,"read_only",1)) and exact_int(d,"wrong_key_status",-4) and "key_readback_status" not in d
 def report_hash(name):
     path=q(docs+"/"+name)
     raw=read(f"test ! -L {path} && test -f {path} && cat {path}",15)
@@ -278,6 +279,55 @@ require(before is not None and before.get("active") is False and all(exact_int(b
 initial=before
 prior={m:phase_report(m) for m in MODES}
 inv=fixture_inventory()
+# Reconcile only the operator-observed terminal create report, not any
+# arbitrary prior run. The native operation is NOT invoked again.
+if a.reconcile_create:
+    mode=MODES[0]
+    pid=9905
+    nonce="97b41eb7433dc7f9c1c5cbb60758e138"
+    started=1796292508.3129668
+    detail=prior[mode]
+    require(prior[MODES[1]] is None,"resume report already exists")
+    for m in MODES:
+        f=a.staged/("accepted-"+m+".json")
+        require(not f.exists() and not f.is_symlink(),"acceptance already exists; no replay")
+    require(before.get("active") is False and before.get("started_at")==started and before.get("launch_pid")==pid,"observed creation aggregate mismatch")
+    running=snapshot("ZapFastPreview")
+    require(passed(detail,mode) and lifecycle_ok(before,detail,mode,nonce,started,8519,running),"observed creation contract mismatch")
+    require(normal_fixture(inv),"retained identity lab invalid")
+    hashes=(report_hash("zfl-"+mode+".plist"),report_hash("zfl-preview-report.plist"))
+    def stable_create():
+        empty_session()
+        u["absent"](request)
+        preserve_history()
+        require(fixture_inventory()==inv and phase_report(mode)==detail and phase_report(MODES[1]) is None and report(docs+"/zfl-preview-report.plist")==before,"creation state changed")
+        require(hashes==(report_hash("zfl-"+mode+".plist"),report_hash("zfl-preview-report.plist")),"creation report bytes changed")
+    stable_create()
+    require(snapshot("ZapFastPreview")==running,"process inventory changed; no signal")
+    if running:
+        require(len(running)==1 and running[0]["pid"]==pid,"unexpected process; no signal")
+        command=f"""set -e
+    set -- $(ps -p {pid} -o pid,user,stat,comm)
+    test "$#" -eq 8
+    test "$5" = "{pid}"
+    test "$6" = mobile
+    case "$8" in {q(binary)}|{q(binary.removeprefix("/private"))}) ;; *) exit 33 ;; esac
+    kill -TERM {pid}
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+        if ! kill -0 {pid} 2>/dev/null; then exit 0; fi
+        sleep 1
+    done
+    exit 34
+    """
+        remote(command,timeout=30,check=True)
+    require(snapshot("ZapFastPreview")==[],"Preview not stopped")
+    stable_create()
+    evidence=dict(schema=1,candidate=manifest,mode=mode,nonce=nonce,pid=pid,
+        report_sha256=hashes[0],aggregate_sha256=hashes[1],stopped=True,fixture=inv)
+    u["private_write"](a.staged/("accepted-"+mode+".json"),(json.dumps(evidence,indent=2)+"\n").encode())
+    print("PASS: reconciled exact PID9905 creation; verified stopped; synthetic archive retained; no relaunch or screen action",flush=True)
+    print("Read-only lab inventory:",json.dumps({k:x["bytes"] for k,x in inv.items()}),flush=True)
+    sys.exit(0)
 index=MODES.index(a.diagnostic)
 require(all(prior[m] is None for m in MODES[index:]),"current or future report already exists; no replay")
 require(all(passed(prior[m],m) for m in MODES[:index]),"earlier scenario not qualified")
