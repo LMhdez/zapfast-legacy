@@ -998,6 +998,141 @@ pub unsafe extern "C" fn zfl_archive_demo_page(index:u32,out:*mut u8,cap:u32,n:*
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
     0
 }
+// P6.9E/P5: import the actual linked-device history payload using the
+// upstream streaming decoder and the existing archive/display envelope.
+// No full history protobuf retained; bounded independently from live traffic.
+const IMPORT_COMPRESSED_MAX:usize=1024*1024;
+const IMPORT_INFLATED_MAX:u64=8*1024*1024;
+const IMPORT_CONVERSATION_MAX:usize=512*1024;
+const IMPORT_BYTES_MAX:usize=2*1024*1024;
+const IMPORT_ROWS_MAX:usize=2048;
+fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw_route:&str)->Option<Value>{
+    use wacore::proto_helpers::MessageExt as _;
+    let info=entry.message.as_option()?;
+    let key=info.key.as_option()?;
+    let id=key.id.as_deref()?;
+    let outgoing=key.from_me?;
+    let stamp=i64::try_from(info.message_timestamp?).ok()?;
+    let remote=key.remote_jid.as_deref()?.parse::<crate::Jid>().ok()?;
+    if remote.to_non_ad_string()!=raw_route||id.is_empty()||id.len()>256||
+        (dialog=="self"&&!outgoing)||!(1..=4_102_444_800).contains(&stamp)||
+        info.ephemeral_duration.unwrap_or(0)>0||info.ephemeral_start_timestamp.unwrap_or(0)>0||
+        info.ephemeral_expiration_timestamp.unwrap_or(0)>0||info.revoke_message_timestamp.unwrap_or(0)>0||
+        info.broadcast.unwrap_or(false)||info.message_stub_type.is_some(){return None;}
+    let msg=info.message.as_option()?;
+    if protected_payload(msg,None)||msg.edited_message.is_set()||
+        msg.get_base_message().protocol_message.is_set(){return None;}
+    let base=msg.get_base_message();
+    let mut event=if let Some(media)=inline_media(base){
+        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media})
+    }else{
+        if base.image_message.is_set()||base.video_message.is_set()||base.audio_message.is_set()||
+            base.sticker_message.is_set()||base.document_message.is_set(){return None;}
+        let text=msg.text_content().filter(|v|!v.is_empty()&&v.len()<=MAX_TEXT)?;
+        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text})
+    };
+    event["archive_eligible"]=json!(true);
+    Some(event)
+}
+struct ImportedChunk {rows:std::collections::VecDeque<Vec<u8>>,partial:bool}
+fn import_chunk<F>(compressed:&[u8],account:&str,verified:&F)->Result<ImportedChunk,()>
+where F:Fn(&crate::Jid)->Option<String>{
+    if !canonical_account(account)||compressed.is_empty()||compressed.len()>IMPORT_COMPRESSED_MAX{return Err(());}
+    let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,IMPORT_INFLATED_MAX);
+    let mut result=ImportedChunk{rows:Default::default(),partial:false};
+    let mut routes=std::collections::HashSet::new();
+    let mut size=0usize;
+    while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|())?{
+        if bytes.len()>IMPORT_CONVERSATION_MAX{result.partial=true;continue;}
+        let mut conv=waproto::whatsapp::Conversation::default();
+        waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
+        let Some(pn)=history_route(&conv.id,verified)else{result.partial=true;continue;};
+        let raw=conv.id.parse::<crate::Jid>().map_err(|_|())?.to_non_ad_string();
+        // Locked/unknown-lock routes and known expiring conversations are
+        // excluded. A conflicting duplicate route rejects this whole chunk.
+        if !routes.insert(pn.clone()){return Err(());}
+        if routes.len()>512{return Err(());}
+        if conv.locked!=Some(false)||conv.ephemeral_expiration.unwrap_or(0)>0||
+            conv.after_read_duration.unwrap_or(0)>0||conv.acp2_history_withheld.unwrap_or(false){
+            result.partial=true;continue;
+        }
+        let dialog=if pn==account{"self"}else{pn.as_str()};
+        for entry in &conv.messages{
+            let Some(event)=history_import_event(entry,dialog,&raw)else{result.partial=true;continue;};
+            let body=serde_json::to_vec(&event).map_err(|_|())?;
+            if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD||
+                result.rows.len()>=IMPORT_ROWS_MAX||size.saturating_add(body.len())>IMPORT_BYTES_MAX{
+                result.partial=true;continue;
+            }
+            size+=body.len();result.rows.push_back(body);
+        }
+    }
+    Ok(result)
+}
+// Collect the LIDs that are relevant to this bounded chunk; only the
+// authenticated client's persisted mapping can resolve them, not the
+// untrusted history Conversation.pnJid field.
+fn import_lids(compressed:&[u8])->Result<Vec<crate::Jid>,()>{
+    if compressed.is_empty()||compressed.len()>IMPORT_COMPRESSED_MAX{return Err(());}
+    let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,IMPORT_INFLATED_MAX);
+    let mut out=Vec::new();
+    while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|())?{
+        if bytes.len()>IMPORT_CONVERSATION_MAX{continue;}
+        let mut conv=waproto::whatsapp::Conversation::default();
+        waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
+        if conv.locked!=Some(false){continue;}
+        if let Ok(jid)=conv.id.parse::<crate::Jid>(){
+            if jid.is_lid()&&!out.iter().any(|old:&crate::Jid|old.to_non_ad_string()==jid.to_non_ad_string()){
+                if out.len()>=64{return Err(());}
+                out.push(jid);
+            }
+        }
+    }
+    Ok(out)
+}
+pub(crate) fn offline_history_import_contract()->bool{
+    use std::io::Write as _;
+    use waproto::whatsapp::{Conversation,HistorySync,HistorySyncMsg,WebMessageInfo,MessageKey,Message};
+    use wacore::proto_helpers::MessageBuilderExt as _;
+    let account="15550000001@s.whatsapp.net";
+    let peer="15550000002@s.whatsapp.net";
+    let entry=|route:&str,id:&str,from_me:bool,msg:Message|{
+        let mut key=MessageKey::default();
+        key.remote_jid=Some(route.into());key.id=Some(id.into());key.from_me=Some(from_me);
+        let mut info=WebMessageInfo::default();info.key=key.into();info.message=msg.into();info.message_timestamp=Some(100);
+        let mut row=HistorySyncMsg::default();row.message=info.into();row
+    };
+    let conv=|route:&str,locked:Option<bool>,messages:Vec<HistorySyncMsg>|{
+        let mut c=Conversation::default();c.id=route.into();c.locked=locked;c.messages=messages;c
+    };
+    let mut audio=Message::default();
+    audio.audio_message.modify(|m|{m.ptt=Some(true);m.seconds=Some(12);m.waveform=Some(vec![0,20,80].into());});
+    let mut protected=Message::default();protected.image_message.modify(|m|m.view_once=Some(true));
+    let mut expiring=entry(peer,"expiring",false,Message::text("protected".into()));
+    expiring.message.modify(|m|m.ephemeral_duration=Some(86400));
+    let direct=conv(peer,Some(false),vec![entry(peer,"text",false,Message::text("Fixture".into())),
+        entry(peer,"audio",true,audio),entry(peer,"protected",false,protected),expiring,
+        entry(account,"wrong-route",true,Message::text("Wrong".into()))]);
+    let own=conv(account,Some(false),vec![entry(account,"self",true,Message::text("Own".into()))]);
+    let locked=conv("15550000003@s.whatsapp.net",Some(true),vec![entry("15550000003@s.whatsapp.net","locked",false,Message::text("Locked".into()))]);
+    let lid=conv("1234@lid",Some(false),vec![entry("1234@lid","alias",false,Message::text("Alias".into()))]);
+    let mut h=HistorySync::default();h.conversations=vec![direct.clone(),own,locked,lid];
+    let compress=|h:&HistorySync|{
+        let mut enc=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+        enc.write_all(&h.encode_to_vec()).ok()?;enc.finish().ok()
+    };
+    let Some(bytes)=compress(&h)else{return false;};
+    if import_lids(&bytes).ok().is_none_or(|v|v.len()!=1){return false;}
+    let verified=|jid:&crate::Jid|(jid.to_non_ad_string()=="1234@lid").then(||"15550000004@s.whatsapp.net".into());
+    let Ok(result)=import_chunk(&bytes,account,&verified)else{return false;};
+    let rows=result.rows.iter().map(|b|serde_json::from_slice::<Value>(b)).collect::<Result<Vec<_>,_>>();
+    let Ok(rows)=rows else{return false;};
+    if !result.partial||rows.len()!=4||rows[0]["text"]!="Fixture"||rows[1]["media"]["type"]!="voice"||
+        rows[2]["dialog"]!="self"||rows[3]["dialog"]!="15550000004@s.whatsapp.net"{return false;}
+    h.conversations=vec![direct.clone(),direct];
+    compress(&h).is_some_and(|b|import_chunk(&b,account,&verified).is_err())&&
+        import_chunk(&[1,2,3],account,&verified).is_err()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
 pub struct Live {
