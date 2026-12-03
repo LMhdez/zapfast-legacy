@@ -1266,6 +1266,15 @@ pub(crate) fn offline_media_reference_contract()->bool{
     use crate::download::Downloadable;
     let r=json!({"path":"/v/t62.7118-24/fixture?x=1","key":STANDARD.encode([1;32]),
         "sha":STANDARD.encode([2;32]),"enc":STANDARD.encode([3;32]),"length":100,"mime":"image/jpeg"});
+    let mut image=waproto::whatsapp::Message::default();
+    image.image_message.modify(|m|{
+        m.direct_path=Some("/v/t62.7118-24/fixture?x=1".into());m.media_key=Some(vec![1;32].into());
+        m.file_sha256=Some(vec![2;32].into());m.file_enc_sha256=Some(vec![3;32].into());
+        m.file_length=Some(100);m.mimetype=Some("image/jpeg".into());
+    });
+    if media_with_reference(&image).is_none_or(|v|v.get("download")!=Some(&r)){return false;}
+    image.image_message.modify(|m|m.view_once=Some(true));
+    if media_with_reference(&image).is_some(){return false;}
     let Some(p)=media_params("photo",&r)else{return false;};
     if p.file_length()!=Some(100)||p.media_key()!=Some(&[1u8;32][..]){return false;}
     for path in ["https://example.com/a","//example.com/a","/../file","/a\\b","/a#x"]{
@@ -1884,7 +1893,9 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     echo["text"]=json!("conflicting body");
     if a.append(echo,&[17;12])!=FixtureWrite::Rejected{return false;}
     let peer="15550000002@s.whatsapp.net";
-    let mut media=item(13,peer);media["media"]=json!({"type":"voice","duration":12,"waveform":"ABQ="});
+    let mut media=item(13,peer);media["media"]=json!({"type":"voice","duration":12,"waveform":"ABQ=",
+        "download":{"path":"/v/t62.7118-24/fixture","key":STANDARD.encode([1;32]),
+            "sha":STANDARD.encode([2;32]),"enc":STANDARD.encode([3;32]),"length":100,"mime":"audio/ogg"}});
     if a.append(media,&[13;12])!=FixtureWrite::Inserted||
         a.append(item(12,"self"),&[14;12])!=FixtureWrite::Duplicate{return false;}
     let mut forbidden=item(14,peer);forbidden["archive_eligible"]=json!(false);
@@ -1898,7 +1909,8 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
     let parse=|bytes:Vec<u8>|serde_json::from_slice::<Value>(&bytes).ok();
     let Some(first)=a.page(None,-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
-    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["media"]["type"]!="voice"{return false;}
+    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["media"]["type"]!="voice"||
+        media_params("voice",&first["rows"][0]["media"]["download"]).is_none(){return false;}
     let (Some(w),Some(t),Some(s))=(first["watermark"].as_i64(),first["before_timestamp"].as_i64(),first["before_seq"].as_i64())else{return false;};
     let Some(second)=a.page(None,w,(t,s)).and_then(parse)else{return false;};
     if second["rows"].as_array().is_none_or(|v|v.len()!=5)||second["rows"][4]["id"]!="m1"{return false;}
