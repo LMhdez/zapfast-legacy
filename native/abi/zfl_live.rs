@@ -1033,6 +1033,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let ledger=Arc::new(std::sync::Mutex::new(OutboundLedger::default()));
     let ack_ledger=ledger.clone();
     let timers=Arc::new(std::sync::Mutex::new(TimerObservations::default()));
+    let send_timers=timers.clone();
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1179,7 +1180,12 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     .with_options(crate::SendOptions::default().with_message_id(id.clone()));
                 // Timeout is uncertain, not a negative delivery result. Never retry.
                 match tokio::time::timeout(Duration::from_secs(30),client.send(request)).await {
-                    Ok(Ok(sent)) if sent.message_id==id=>emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":id.as_str(),"text":text})),
+                    Ok(Ok(sent)) if sent.message_id==id=>{
+                        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d|d.as_secs());
+                        let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed("self"));
+                        emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":id.as_str(),
+                            "text":text,"timestamp":stamp,"archive_eligible":eligible}));
+                    },
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
             } else {emit(&tx,&stop,json!({"kind":"send_uncertain"}));}
@@ -1308,7 +1314,30 @@ impl PersonalArchive {
         if event.as_object_mut().and_then(|m|m.remove("archive_eligible"))!=Some(Value::Bool(true)){
             return FixtureWrite::Rejected;
         }
+        // Local send-return and phone echo are the same message identity.
+        // Normalize to the ordinary display envelope. Keep first authenticated
+        // timestamp for a matching self-chat text; never replace its body or
+        // mistake send-return for server delivery. Uncertain sends never arrive.
+        if event.get("kind").and_then(Value::as_str)==Some("submitted"){
+            if event.get("dialog").and_then(Value::as_str)!=Some("self")||
+               event.get("outgoing").and_then(Value::as_bool)!=Some(true)||event.get("media").is_some(){return FixtureWrite::Rejected;}
+            event["kind"]=json!("message");
+        }
         let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
+        if dialog=="self"&&event.get("media").is_none(){
+            let Some((route,message))=self.keys.tokens(dialog,id)else{return FixtureWrite::Rejected;};
+            match self.db.lookup(&route,&message){
+                Ok(Some(row))=>{
+                    let Some(plain)=self.keys.open(&route,&message,row.timestamp,&row.sealed)else{return FixtureWrite::Rejected;};
+                    let Ok(mut prior)=serde_json::from_slice::<Value>(&plain)else{return FixtureWrite::Rejected;};
+                    if archive_message(&prior)!=Some((dialog,id,row.timestamp)) {return FixtureWrite::Rejected;}
+                    prior["timestamp"]=json!(timestamp);
+                    return if prior==event{FixtureWrite::Duplicate}else{FixtureWrite::Rejected};
+                }
+                Ok(None)=>{},
+                Err(())=>return FixtureWrite::Rejected,
+            }
+        }
         let Ok(body)=serde_json::to_vec(&event)else{return FixtureWrite::Rejected;};
         fixture_archive_write(&mut self.db,&self.keys,dialog,id,timestamp,&body,nonce)
     }
@@ -1398,8 +1427,14 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     let item=|i:u8,d:&str|json!({"kind":"message","dialog":d,"id":format!("m{i}"),"timestamp":100+i as i64,
         "outgoing":true,"text":format!("Fixture {i}"),"archive_eligible":true});
     for i in 1u8..=12{
-        if a.append(item(i,"self"),&[i;12])!=FixtureWrite::Inserted{return false;}
+        let mut v=item(i,"self");
+        if i==12{v["kind"]=json!("submitted");}
+        if a.append(v,&[i;12])!=FixtureWrite::Inserted{return false;}
     }
+    let mut echo=item(12,"self");echo["timestamp"]=json!(113);
+    if a.append(echo.clone(),&[16;12])!=FixtureWrite::Duplicate{return false;}
+    echo["text"]=json!("conflicting body");
+    if a.append(echo,&[17;12])!=FixtureWrite::Rejected{return false;}
     let peer="15550000002@s.whatsapp.net";
     let mut media=item(13,peer);media["media"]=json!({"type":"voice","duration":12,"waveform":"ABQ="});
     if a.append(media,&[13;12])!=FixtureWrite::Inserted||
