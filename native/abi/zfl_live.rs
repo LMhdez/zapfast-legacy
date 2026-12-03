@@ -1433,16 +1433,65 @@ async fn group_send_participant(client:&crate::Client,dest:&crate::Jid)->Option<
         meta.has_missing_participant_identification,meta.participants.len(),meta.participant_count,
         meta.ephemeral.as_ref().map(|e|e.expiration)).then_some(participant)
 }
-struct SendCommand {dialog:String,text:String}
+// First outbound media increment: existing JPEG/PDF bytes only, no transcoding.
+const OUTBOUND_MEDIA_MAX:usize=4*1024*1024;
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum OutboundMediaKind{Jpeg,Pdf}
+struct OutboundMedia{kind:OutboundMediaKind,filename:String,bytes:Vec<u8>}
+impl OutboundMedia{
+    fn valid(&self)->bool{
+        !self.filename.trim().is_empty()&&self.filename.len()<=128&&
+        !self.filename.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))&&
+        self.bytes.len()<=OUTBOUND_MEDIA_MAX&&match self.kind{
+            OutboundMediaKind::Jpeg=>self.bytes.len()>=5&&self.bytes.starts_with(&[0xff,0xd8,0xff])&&self.bytes.ends_with(&[0xff,0xd9]),
+            OutboundMediaKind::Pdf=>self.bytes.starts_with(b"%PDF-"),
+        }
+    }
+}
+fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::UploadResponse)->Option<waproto::whatsapp::Message>{
+    if !valid_media_path(&u.direct_path)||u.file_length==0||u.file_length>OUTBOUND_MEDIA_MAX as u64{return None;}
+    let mut msg=waproto::whatsapp::Message::default();
+    macro_rules! fields {($m:ident,$mime:expr)=>{
+        $m.url=Some(u.url.clone());$m.direct_path=Some(u.direct_path.clone());
+        $m.mimetype=Some($mime.into());$m.media_key=Some(u.media_key.to_vec().into());
+        $m.file_sha256=Some(u.file_sha256.to_vec().into());$m.file_enc_sha256=Some(u.file_enc_sha256.to_vec().into());
+        $m.file_length=Some(u.file_length);$m.media_key_timestamp=Some(u.media_key_timestamp);
+    }}
+    match kind{
+        OutboundMediaKind::Jpeg=>msg.image_message.modify(|m|{fields!(m,"image/jpeg");}),
+        OutboundMediaKind::Pdf=>msg.document_message.modify(|m|{fields!(m,"application/pdf");m.file_name=Some(filename.into());}),
+    }
+    Some(msg)
+}
+fn offline_outbound_media_contract()->bool{
+    let valid=|kind,filename:&str,bytes:Vec<u8>|OutboundMedia{kind,filename:filename.into(),bytes}.valid();
+    if !valid(OutboundMediaKind::Pdf,"fixture.pdf",b"%PDF-1.4".to_vec())||
+        !valid(OutboundMediaKind::Jpeg,"fixture.jpg",vec![255,216,255,255,217])||
+        valid(OutboundMediaKind::Pdf,"../fixture.pdf",b"%PDF-1.4".to_vec())||
+        valid(OutboundMediaKind::Pdf,"x.pdf",vec![0;OUTBOUND_MEDIA_MAX+1])||
+        valid(OutboundMediaKind::Jpeg,"x.jpg",b"not jpeg".to_vec()){return false;}
+    let upload=||crate::upload::UploadResponse{url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],file_length:16,media_key_timestamp:100,streaming_sidecar:None};
+    for (kind,label,mime) in [(OutboundMediaKind::Jpeg,"photo","image/jpeg"),(OutboundMediaKind::Pdf,"document","application/pdf")]{
+        let Some(msg)=outbound_media_message(kind,"fixture.pdf",upload())else{return false;};
+        let Some(media)=media_with_reference(&msg)else{return false;};
+        if media["type"]!=label||media["download"]["mime"]!=mime||media_params(label,&media["download"]).is_none(){return false;}
+    }
+    true
+}
+struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
 impl SendCommand {
     fn valid(&self,direct:bool)->bool{
         (self.dialog=="self"||(direct&&(canonical_account(&self.dialog)||canonical_group(&self.dialog))))&&
-            !self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT
+            match &self.attachment{
+                Some(media)=>self.text.is_empty()&&media.valid(),
+                None=>!self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT,
+            }
     }
 }
 pub(crate) fn offline_direct_send_contract()->bool{
-    if !offline_group_names_contract(){return false;}
-    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into()}.valid(direct);
+    if !offline_group_names_contract()||!offline_outbound_media_contract(){return false;}
+    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into(),attachment:None}.valid(direct);
     valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
         !valid("15550000001@s.whatsapp.net","Hello",false)&&
         !valid("15550000001:4@s.whatsapp.net","Hello",true)&&
@@ -1780,6 +1829,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             }
             let dialog=command.dialog;
             let text=command.text;
+            let attachment=command.attachment;
             let snapshot=client.persistence_manager().get_device_snapshot();
             let dest=if dialog=="self"{snapshot.pn.as_ref().and_then(pn_dialog)}
                 else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref()==Some(dialog.as_str()){None}
@@ -1796,6 +1846,37 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     Some(p)
                 }else{None};
                 use wacore::proto_helpers::MessageBuilderExt as _;
+                // Upload before registering a message ID. Upload failure
+                // has not submitted a chat message; never auto-resend.
+                let message=if let Some(media)=attachment{
+                    if media_task.is_some(){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
+                    }
+                    let OutboundMedia{kind,filename,bytes}=media;
+                    let media_type=match kind{OutboundMediaKind::Jpeg=>crate::download::MediaType::Image,OutboundMediaKind::Pdf=>crate::download::MediaType::Document};
+                    let upload=tokio::time::timeout(Duration::from_secs(60),client.upload(bytes,media_type,crate::UploadOptions::default())).await;
+                    let Ok(Ok(upload))=upload else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    if let Some(p)=participant.as_ref(){
+                        if group_send_participant(&client,&dest).await.as_ref()!=Some(p){
+                            emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                        }
+                    }
+                    let Some(msg)=outbound_media_message(kind,&filename,upload)else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    msg
+                }else{waproto::whatsapp::Message::text(text.clone())};
+                if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                    !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                    emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                }
+                let media=media_with_reference(&message);
                 let id=client.generate_message_id();
                 let registered=ledger.lock().ok().is_some_and(|mut l|
                     l.register(id.as_str(),&dialog,std::time::Instant::now()));
@@ -1803,7 +1884,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     emit(&tx,&stop,json!({"kind":"send_refused","reason":"correlation_capacity"}));
                     continue;
                 }
-                let request=crate::SendRequest::new(&dest,waproto::whatsapp::Message::text(text.clone()))
+                let request=crate::SendRequest::new(&dest,message)
                     .with_options(crate::SendOptions::default().with_message_id(id.clone()));
                 // Timeout is uncertain, not a negative delivery result. Never retry.
                 match tokio::time::timeout(Duration::from_secs(30),client.send(request)).await {
@@ -1812,6 +1893,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
                         let mut event=json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),
                             "text":text,"timestamp":stamp,"archive_eligible":eligible&&participant.is_none()});
+                        if let Some(mut media)=media{
+                            if !eligible||participant.is_some(){if let Some(m)=media.as_object_mut(){m.remove("download");}}
+                            event["media"]=media;
+                        }
                         if let Some(p)=participant{event["participant"]=json!(p);}
                         emit(&tx,&stop,event);
                     },
@@ -1888,7 +1973,24 @@ pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,tex
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(text)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(text,n as usize)})else{return -1;};
-    let command=SendCommand{dialog:dialog.into(),text:text.into()};
+    let command=SendCommand{dialog:dialog.into(),text:text.into(),attachment:None};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// Caller-owned bytes copied once into the existing bounded command lane.
+// 1 = JPEG photo; 2 = PDF document. Success means queued, not sent.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,kind:u32,
+    filename:*const u8,f:u32,data:*const u8,n:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||data.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let kind=match kind{1=>OutboundMediaKind::Jpeg,2=>OutboundMediaKind::Pdf,_=>return -1};
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let bytes=unsafe{std::slice::from_raw_parts(data,n as usize)};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec()})};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
