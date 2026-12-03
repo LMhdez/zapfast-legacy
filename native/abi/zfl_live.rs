@@ -140,6 +140,17 @@ async fn direct_dialog(client:&crate::Client, chat:&crate::Jid) -> Option<String
     if crate::legacy_own_chat(client,&pn) {return Some("self".into());}
     pn_dialog(&pn)
 }
+// A notify/push name is a sender-supplied display label, not a verified
+// real name or an identity mapping. Reject control and bidi formatting.
+fn safe_push_name(name:&str)->Option<&str>{
+    let name=name.trim();
+    (!name.is_empty()&&name.len()<=128&&!name.chars().any(|c|c.is_control()||
+        matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))).then_some(name)
+}
+fn add_sender_label(item:&mut Value,name:Option<&str>){
+    if item.get("outgoing").and_then(Value::as_bool)!=Some(false){return;}
+    if let Some(name)=name.and_then(safe_push_name){item["sender_name"]=json!(name);}
+}
 // Preserve the namespace of an authenticated group sender; strip only the
 // per-device component. Do not resolve a LID to a PN without evidence.
 fn group_message_route(chat:&crate::Jid,sender:&crate::Jid,is_group:bool,allowed:bool)->Option<(String,String)>{
@@ -180,6 +191,12 @@ fn offline_group_receive_contract()->bool{
     let Some(b)=group_live_event(&other,item.clone())else{return false;};
     let mut media=item.clone();media["media"]=json!({"type":"photo","download":{"test":true}});
     let mut invalid=item.clone();invalid["id"]=json!("x".repeat(161));
+    let mut named=a.clone();add_sender_label(&mut named,Some("  Fixture José  "));
+    let mut outgoing=a.clone();outgoing["outgoing"]=json!(true);add_sender_label(&mut outgoing,Some("Own"));
+    let mut spoof=b.clone();add_sender_label(&mut spoof,Some("A\u{202e}B"));
+    if named["sender_name"]!="Fixture José"||outgoing.get("sender_name").is_some()||
+        spoof.get("sender_name").is_some()||safe_push_name(&"x".repeat(129)).is_some()||
+        safe_push_name("A\nB").is_some()||safe_push_name("  ").is_some(){return false;}
     a["participant"]!=b["participant"]&&a["archive_eligible"]==false&&
         group_live_event(&route,media).is_some_and(|v|v["media"].get("download").is_none())&&
         group_live_event(&route,invalid).is_none()
@@ -1519,6 +1536,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let valid=scope && timer==TimerSignal::NotSetting &&
                 !protected_payload(&ctx.message,ctx.ephemeral_expiration);
             let chat=ctx.info.source.chat.clone();
+            let sender_matches_chat=ctx.info.source.sender.to_non_ad_string()==chat.to_non_ad_string();
+            let sender_name=if valid&&!outgoing&&(group.is_some()||sender_matches_chat){
+                safe_push_name(ctx.info.push_name.as_str()).map(str::to_owned)
+            }else{None};
             let client=ctx.client.clone();
             let item=if valid {
                 let id=ctx.info.id.to_string();
@@ -1550,7 +1571,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 if let Some(mut item)=item {
                     if let Some(route)=group.as_ref(){
                         if !s.load(Ordering::Acquire)&&timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&route.0)){
-                            if let Some(event)=group_live_event(route,item){emit(&t,&s,event);}
+                            if let Some(mut event)=group_live_event(route,item){
+                                add_sender_label(&mut event,sender_name.as_deref());emit(&t,&s,event);
+                            }
                         }
                         return;
                     }
@@ -1560,6 +1583,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         let eligible=timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
                         item["archive_eligible"]=json!(eligible);
                         if !eligible{if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}}
+                        if dialog!="self"&&eligible{add_sender_label(&mut item,sender_name.as_deref());}
                         item["dialog"]=json!(dialog);
                         if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
                     }
