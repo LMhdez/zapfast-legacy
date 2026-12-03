@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## Latest checkpoint — P6.9D/E, 2026-12-03
+
+CI #46 ([run 47122937887](https://github.com/LMhdez/zapfast-legacy/actions/runs/47122937887), workflow head eeec244273cf637af8e1c133413819d2b0bef3b1) completed failure. Gate, integrated Rust ARMv7, Objective-C lab and static media codec builds passed. Final ZapFastPreview link failed on _memset_pattern16 references from libopus.a(celt_decoder.o) and libopus.a(quant_bands.o); previous WebP example-build failure no longer reproduced. Diagnostics artifact 15732205919 was published. Codec fix 80dc56bbf45c82dd368369eb61a0b78cc40854d0 disables implicit libc builtin lowering only for cross-compiled codecs (-O2 retained), adds an undefined-symbol inventory and fails if _memset_pattern16 remains. Workflow fffab5b584c123a3ce262c9039ec760cfbaeb73d pins corrected source and preserves the inventory after successful codec build. CI #47 ([run 47127518569](https://github.com/LMhdez/zapfast-legacy/actions/runs/47127518569)) observed in progress; no success or IPA acceptance claimed. Host regression flags unchanged; no new dependencies. Existing archive-backed dialog list remains implemented, pending integrated ARMv7 and physical validation. Next: group send/receive, multimedia send, integrated device validation, then P7. Contact directory and unread counts remain pending. Comprehensive security hardening remains final-stage work per personal-use scope; existing safety checks retained. Sole integration PR #3 remains Draft, no merge or device change.
+
 ## Baseline and scope
 
 Personal-use project, with one intended user. Prefer a small reliable client and incremental improvements based on actual use; no commercial feature parity, multi-tenancy, cloud backend or enterprise release process required.
