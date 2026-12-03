@@ -1526,19 +1526,51 @@ pub(crate) fn offline_outbound_large_contract()->bool{
         outbound_media_message(OutboundMediaKind::Jpeg,"empty.jpg",upload(0),None).is_none()&&
         OUTBOUND_MEDIA_MAX==4*1024*1024
 }
-// File-backed streaming seam. Deliberately unsupported until the next
-// RED is observed. No production caller is wired to this candidate yet.
-struct DiskUploadSource;
-impl wacore::upload::UploadSource for DiskUploadSource{
-    fn len(&self)->u64{0}
-    fn reader_from(&self,_offset:u64)->std::io::Result<Box<dyn std::io::Read+Send>>{
-        Err(std::io::ErrorKind::Unsupported.into())
+// File-backed ciphertext: each retry owns an independent positional cursor.
+// No path reopen, shared seek offset or full-file allocation.
+struct DiskUploadSource{file:Arc<std::fs::File>,len:u64,stop:Arc<AtomicBool>}
+struct DiskUploadReader{file:Arc<std::fs::File>,position:u64,len:u64,stop:Arc<AtomicBool>}
+impl std::io::Read for DiskUploadReader{
+    fn read(&mut self,out:&mut [u8])->std::io::Result<usize>{
+        use std::{io::ErrorKind,os::unix::fs::FileExt};
+        if self.stop.load(Ordering::Acquire){return Err(ErrorKind::ConnectionAborted.into());}
+        let n=(self.len.saturating_sub(self.position)).min(out.len() as u64).min(8192) as usize;
+        if n==0{return Ok(0);}
+        let got=self.file.read_at(&mut out[..n],self.position)?;
+        if got==0{return Err(ErrorKind::UnexpectedEof.into());}
+        self.position+=got as u64;Ok(got)
     }
 }
-fn stage_file_upload(_input:&std::fs::File,_spool:std::fs::File,_expected:u64,
-    _ty:crate::download::MediaType,_stop:Arc<AtomicBool>)
+impl wacore::upload::UploadSource for DiskUploadSource{
+    fn len(&self)->u64{self.len}
+    fn reader_from(&self,offset:u64)->std::io::Result<Box<dyn std::io::Read+Send>>{
+        if offset>self.len{return Err(std::io::ErrorKind::InvalidInput.into());}
+        if self.stop.load(Ordering::Acquire){return Err(std::io::ErrorKind::ConnectionAborted.into());}
+        Ok(Box::new(DiskUploadReader{file:self.file.clone(),position:offset,len:self.len,stop:self.stop.clone()}))
+    }
+}
+fn stage_file_upload(input:&std::fs::File,mut spool:std::fs::File,expected:u64,
+    ty:crate::download::MediaType,stop:Arc<AtomicBool>)
     ->std::io::Result<(DiskUploadSource,wacore::upload::EncryptedMediaInfo)>{
-    Err(std::io::ErrorKind::Unsupported.into())
+    use std::{io::{ErrorKind,Seek,SeekFrom},os::unix::fs::MetadataExt};
+    let src=input.metadata()?;let dst=spool.metadata()?;
+    if stop.load(Ordering::Acquire){return Err(ErrorKind::ConnectionAborted.into());}
+    if expected==0||expected>usize::MAX as u64-32||!src.is_file()||!dst.is_file()||
+        src.len()!=expected||dst.len()!=0||dst.nlink()!=0||dst.mode()&0o077!=0||
+        (src.dev()==dst.dev()&&src.ino()==dst.ino()){
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let reader=DiskUploadReader{file:Arc::new(input.try_clone()?),position:0,len:expected,stop:stop.clone()};
+    spool.seek(SeekFrom::Start(0))?;
+    let info=wacore::upload::encrypt_media_streaming(reader,&mut spool,ty)
+        .map_err(|_|std::io::Error::other("stream encryption failed"))?;
+    let len=wacore::upload::encrypted_len(expected as usize) as u64;
+    let after=input.metadata()?;
+    if stop.load(Ordering::Acquire)||info.file_length!=expected||after.len()!=expected||
+        after.mtime()!=src.mtime()||after.mtime_nsec()!=src.mtime_nsec()||spool.metadata()?.len()!=len{
+        return Err(ErrorKind::InvalidData.into());
+    }
+    Ok((DiskUploadSource{file:Arc::new(spool),len,stop},info))
 }
 
 // A real PDF with an uncompressed 2048x1024 RGB image, generated a row at
