@@ -37,7 +37,7 @@ jobs:
           cp native/archive/page-v1.sql "$storage/zfl-page-v1.sql"
           printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
           cp native/archive/zfl_archive_identity.rs upstream/tests/zfl_archive_identity.rs
-          cp native/archive/identity-v2.sql upstream/tests/identity-v2.sql
+          cp native/archive/identity-v2.sql "$storage/zfl-identity-v2.sql"
           python3 scripts/test-archive-sql.py
       - name: Install qualified Rust toolchain
         run: rustup toolchain install 1.100.0 --profile minimal
