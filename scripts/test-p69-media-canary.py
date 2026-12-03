@@ -36,7 +36,7 @@ class CandidateContract(unittest.TestCase):
         for obj,key,value in (
             (self.r,"head_sha","c"*40),(self.r,"event","pull_request"),
             (self.r,"head_branch","main"),(self.r,"status","in_progress"),
-            (self.reg,"head_sha","c"*40"),(self.reg,"conclusion","failure"),
+            (self.reg,"head_sha","c"*40),(self.reg,"conclusion","failure"),
             (self.art,"digest","sha256:"+"c"*64),(self.art,"expired",True),
             (self.art,"id",14),(self.art,"workflow_run",dict(id=12,head_sha=self.head))
         ):
