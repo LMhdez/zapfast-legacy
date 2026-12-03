@@ -68,7 +68,7 @@ def main():
     ipa=verify_local(p)
     evidence=STAGED/"installed-ci72.json"
     require(not evidence.exists() and not evidence.is_symlink(),"installation evidence already exists")
-    def checkpoint(expected):
+    def checkpoint(expected,backup=False):
         v["stopped"]()
         bundle,data=v["inventory"]()
         v["empty_session"](data)
@@ -89,10 +89,16 @@ def main():
             raw=read("cat "+path,15)
             require(0<len(raw)<=32768,"unexpected report size")
             reports[name]=sha(raw)
+            if backup:
+                saved=STAGED/("before-ci72-"+name)
+                if saved.exists() or saved.is_symlink():
+                    require(local(saved,32768)==raw,"previous report backup differs")
+                else:
+                    with saved.open("xb") as f:f.write(raw)
         require("zfl-preview-report.plist" in reports,"prior aggregate missing")
         return bundle,data,reports
-    before=checkpoint(OLD_BIN)
-    print("PASS: exact CI37, rollback, CI72 IPA, entitlements and prior report inventory",flush=True)
+    before=checkpoint(OLD_BIN,backup=True)
+    print("PASS: exact CI37, rollback, CI72 IPA, entitlements and prior reports backed up",flush=True)
     temp="/private/var/tmp/zfl-update-"+secrets.token_hex(12)
     dst=temp+"/candidate.ipa"
     remote("umask 077; mkdir "+q(temp),timeout=15,check=True)
