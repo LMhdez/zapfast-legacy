@@ -1,7 +1,11 @@
 name: P6.8 recovery policy qualification
 on:
   push:
-    branches: [qualification/p68-recovery]
+    branches: [main, qualification/p68-recovery]
+    paths:
+      - 'native/ui/ZFLLiveBackend.m'
+      - 'scripts/test-p68-recovery-policy.py'
+      - '.github/workflows/zapfast-p68-recovery.yml'
   pull_request:
     paths:
       - 'native/ui/ZFLLiveBackend.m'
