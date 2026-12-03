@@ -1108,14 +1108,14 @@ pub(crate) fn offline_history_import_contract()->bool{
     let mut audio=Message::default();
     audio.audio_message.modify(|m|{m.ptt=Some(true);m.seconds=Some(12);m.waveform=Some(vec![0,20,80].into());});
     let mut protected=Message::default();protected.image_message.modify(|m|m.view_once=Some(true));
-    let mut expiring=entry(peer,"expiring",false,Message::text("protected".into()));
+    let mut expiring=entry(peer,"expiring",false,Message::text("protected"));
     expiring.message.modify(|m|m.ephemeral_duration=Some(86400));
-    let direct=conv(peer,Some(false),vec![entry(peer,"text",false,Message::text("Fixture".into())),
+    let direct=conv(peer,Some(false),vec![entry(peer,"text",false,Message::text("Fixture")),
         entry(peer,"audio",true,audio),entry(peer,"protected",false,protected),expiring,
-        entry(account,"wrong-route",true,Message::text("Wrong".into()))]);
-    let own=conv(account,Some(false),vec![entry(account,"self",true,Message::text("Own".into()))]);
-    let locked=conv("15550000003@s.whatsapp.net",Some(true),vec![entry("15550000003@s.whatsapp.net","locked",false,Message::text("Locked".into()))]);
-    let lid=conv("1234@lid",Some(false),vec![entry("1234@lid","alias",false,Message::text("Alias".into()))]);
+        entry(account,"wrong-route",true,Message::text("Wrong"))]);
+    let own=conv(account,Some(false),vec![entry(account,"self",true,Message::text("Own"))]);
+    let locked=conv("15550000003@s.whatsapp.net",Some(true),vec![entry("15550000003@s.whatsapp.net","locked",false,Message::text("Locked"))]);
+    let lid=conv("1234@lid",Some(false),vec![entry("1234@lid","alias",false,Message::text("Alias"))]);
     let mut h=HistorySync::default();h.conversations=vec![direct.clone(),own,locked,lid];
     let compress=|h:&HistorySync|{
         let mut enc=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
@@ -1138,6 +1138,9 @@ type Events = async_channel::Sender<Vec<u8>>;
 pub struct Live {
     tx: async_channel::Sender<String>,
     rx: async_channel::Receiver<Vec<u8>>,
+    history_rx: async_channel::Receiver<Vec<u8>>,
+    history_partial: Arc<AtomicBool>,
+    history_pending: Option<Vec<u8>>,
     stop: Arc<AtomicBool>,
     ready: Arc<AtomicBool>,
     worker: Option<thread::JoinHandle<()>>,
@@ -1153,7 +1156,8 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
 }
 
 async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
-                 tx: Events, stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
+                 tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
+                 stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
     let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
     let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25), SqliteStore::open(&path)).await else {
@@ -1169,6 +1173,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let ack_ledger=ledger.clone();
     let timers=Arc::new(std::sync::Mutex::new(TimerObservations::default()));
     let send_timers=timers.clone();
+    let (chunk_tx,chunk_rx)=async_channel::bounded::<wacore::types::events::LazyHistorySync>(2);
+    let history_dropped=history_partial.clone();
+    let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1176,7 +1183,6 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         .with_http_client(crate::http::UreqHttpClient::new())
         .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
         .with_presence_policy(crate::features::PresencePolicy::Manual)
-        .skip_history_sync()
         .on_qr_code(move |_,_| { let t=qt.clone(); async move { if !pair { let _=t.try_send(false); } } })
         .on_pair_code(move |code,ttl| {
             let t=ct.clone(); let s=cs.clone();
@@ -1235,6 +1241,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             }
         })
+        .on_event_for(&[EventKind::HistorySync],move |event,_|{
+            let chunks=chunk_tx.clone();let partial=history_dropped.clone();
+            async move {
+                if !allow_direct{return;}
+                if let Event::HistorySync(chunk)=event.as_ref(){
+                    // Initial/bootstrap, full and recent account history only.
+                    if !matches!(chunk.sync_type(),0|2|3){return;}
+                    if chunk.compressed_bytes().len()>IMPORT_COMPRESSED_MAX||
+                        chunk.decompressed_size() as u64>IMPORT_INFLATED_MAX||
+                        chunks.try_send((**chunk).clone()).is_err(){
+                        partial.store(true,Ordering::Release);
+                    }
+                }
+            }
+        })
         .on_event_for(&[EventKind::Disconnected],move |_,_| {
             let t=dt.clone(); let s=ds.clone(); let r=dr.clone();
             async move { r.store(false,Ordering::Release); emit(&t,&s,json!({"kind":"disconnected"})); s.store(true,Ordering::Release); }
@@ -1274,6 +1295,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             }
         });
+    if !allow_direct {builder=builder.skip_history_sync();}
     if let Some(phone_number)=phone {builder=builder.with_pair_code(crate::pair_code::PairCodeOptions{phone_number,..Default::default()});}
     let Ok(Ok(bot))=tokio::time::timeout(Duration::from_secs(25),builder.build()).await else {fail("build");return;};
     let client=bot.client();
@@ -1294,6 +1316,40 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
+        // Bulk history never occupies the live message/receipt queue.
+        // Consume one bounded chunk only after authenticating the account.
+        if allow_direct&&history_rows.is_empty(){
+            if let Ok(chunk)=chunk_rx.try_recv(){
+                let snapshot=client.persistence_manager().get_device_snapshot();
+                let account=snapshot.pn.as_ref().and_then(pn_dialog);
+                if let Some(account)=account{
+                    let mut aliases=std::collections::HashMap::<String,String>::new();
+                    if let Ok(lids)=import_lids(chunk.compressed_bytes()){
+                        for lid in lids{
+                            if stop.load(Ordering::Acquire){break;}
+                            if let Some(route)=direct_dialog(&client,&lid).await{
+                                aliases.insert(lid.to_non_ad_string(),if route=="self"{account.clone()}else{route});
+                            }
+                        }
+                    }
+                    match import_chunk(chunk.compressed_bytes(),&account,&|jid|aliases.get(&jid.to_non_ad_string()).cloned()){
+                        Ok(parsed)=>{
+                            if parsed.partial {history_partial.store(true,Ordering::Release);}
+                            history_rows=parsed.rows;
+                        }
+                        Err(())=>history_partial.store(true,Ordering::Release),
+                    }
+                }else{history_partial.store(true,Ordering::Release);}
+            }
+        }
+        for _ in 0..4{
+            let Some(row)=history_rows.pop_front()else{break;};
+            match history_tx.try_send(row){
+                Ok(())=>{},
+                Err(async_channel::TrySendError::Full(row))=>{history_rows.push_front(row);break;},
+                Err(async_channel::TrySendError::Closed(_))=>{history_rows.clear();break;},
+            }
+        }
         if let Ok(text)=cmds.try_recv() {
             if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
                 fail("not connected"); break;
@@ -1354,14 +1410,17 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
+    let (ht,hr)=async_channel::bounded(16);
+    let history_partial=Arc::new(AtomicBool::new(false));
+    let hp=history_partial.clone();
     let stop=Arc::new(AtomicBool::new(false));let ready=Arc::new(AtomicBool::new(false));
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,et,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,rx:er,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
@@ -1385,6 +1444,24 @@ pub unsafe extern "C" fn zfl_live_poll(h:*mut Live,out:*mut u8,cap:u32,n:*mut u3
     if b.len()>cap as usize{return 2;}
     unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
     h.pending=None;0
+}
+
+// Separate bounded history drain; the UI only polls when the archive
+// queue has space. A partial notice is informational, never "sync complete".
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_poll_history(h:*mut Live,out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null(){return -1;}
+    if h.history_pending.is_none(){
+        if h.history_partial.swap(false,Ordering::AcqRel){
+            h.history_pending=Some(b"{\"kind\":\"history_partial\"}".to_vec());
+        }else{h.history_pending=h.history_rx.try_recv().ok();}
+    }
+    let Some(b)=h.history_pending.as_ref()else{return 1;};
+    unsafe{*n=b.len() as u32;}
+    if b.len()>cap as usize{return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
+    h.history_pending=None;0
 }
 
 #[unsafe(no_mangle)]
