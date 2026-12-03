@@ -625,6 +625,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
     NSMutableDictionary<NSString *,NSString *> *_historyNames;
+    NSMutableDictionary<NSString *,NSString *> *_groupNames;
     NSMutableDictionary<NSString *,NSDictionary *> *_dialogSummaries;
     NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
@@ -681,7 +682,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if((self=[super init])){
         _archiveQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.history",DISPATCH_QUEUE_SERIAL);
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
-        _historyNames=[NSMutableDictionary dictionary];_dialogSummaries=[NSMutableDictionary dictionary];
+        _historyNames=[NSMutableDictionary dictionary];_groupNames=[NSMutableDictionary dictionary];_dialogSummaries=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
         _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
@@ -1015,7 +1016,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
     _allowDirect=direct;
-    [_messages removeAllObjects];[_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];[self changed];
+    [_messages removeAllObjects];[_historyNames removeAllObjects];[_groupNames removeAllObjects];[_dialogSummaries removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
     _timer=[NSTimer timerWithTimeInterval:0.10 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
@@ -1251,7 +1252,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self recordLocalAck:@"Server accepted" dialog:g identifier:@"same"];
     ok=ok&&gma.delivery==nil&&gmb.delivery==nil;
     _pending=nil;_pendingDialog=nil;[self clearLocalEarly];
-    [_historyNames removeAllObjects];[_dialogSummaries removeAllObjects];
+    ok=ok&&[self mergeGroupNames:@[@{@"dialog":g,@"name":@"Fixture group"},@{@"dialog":@"999@g.us",@"name":@"Unseen group"}]]&&
+        [[self dialogFor:g].title isEqual:@"Fixture group"]&&[self dialogFor:@"999@g.us"]==nil;
+    ok=ok&&![self mergeGroupNames:@[@{@"dialog":g,@"name":@"Changed"},@{@"dialog":a,@"name":@"Invalid"}]]&&
+        [[self dialogFor:g].title isEqual:@"Fixture group"];
+    ok=ok&&[self mergeGroupNames:@[@{@"dialog":g,@"name":@"Renamed group"}]]&&
+        [[self dialogFor:g].title isEqual:@"Renamed group"];
+    [_historyNames removeAllObjects];[_groupNames removeAllObjects];[_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
 }
@@ -1265,6 +1272,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
         }
     }else if([kind isEqual:@"connected"]){
         if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — chats and groups":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
+    }else if([kind isEqual:@"group_names"]){
+        if(_connected&&!_stopping&&[self mergeGroupNames:event[@"rows"]])[self changed];
     }else if([kind isEqual:@"message"]){
         if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
@@ -1445,6 +1454,24 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _historyNames=next;
     [self changed];return YES;
 }
+// Authenticated session-only labels. Metadata alone does not create chats.
+- (BOOL)mergeGroupNames:(id)rows {
+    if(!_allowDirect||![rows isKindOfClass:[NSArray class]]||[rows count]>32)return NO;
+    NSMutableDictionary *next=[_groupNames mutableCopy];
+    NSMutableSet *seen=[NSMutableSet set];
+    for(id row in rows){
+        if(![row isKindOfClass:[NSDictionary class]]||[row count]!=2)return NO;
+        NSString *route=row[@"dialog"],*name=row[@"name"];
+        if(!ValidGroup(route)||![name isKindOfClass:[NSString class]]||
+            [name lengthOfBytesUsingEncoding:NSUTF8StringEncoding]>256||
+            ![[name stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]] length]||
+            [name rangeOfCharacterFromSet:[NSCharacterSet controlCharacterSet]].location!=NSNotFound||
+            [seen containsObject:route])return NO;
+        [seen addObject:route];next[route]=[name copy];
+        if(next.count>512)return NO;
+    }
+    _groupNames=next;return YES;
+}
 - (NGDialog*)dialogFor:(NSString*)identifier {
     if(!ValidDialog(identifier))return nil;
     ZFLLiveMessage *last=nil;
@@ -1455,7 +1482,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(!own&&(!_allowDirect||(!last&&!summary)))return nil;
     BOOL summaryNewer=summary&&(!last||[summary[@"timestamp"] doubleValue]>=[last.date timeIntervalSince1970]);
     NSString *routeName=[[identifier componentsSeparatedByString:@"@"] firstObject];
-    NSString *name=own?@"Message yourself":(_historyNames[identifier]?:[(ValidGroup(identifier)?@"Group ":@"+" ) stringByAppendingString:routeName]);
+    NSString *name=own?@"Message yourself":(_groupNames[identifier]?:_historyNames[identifier]?:[(ValidGroup(identifier)?@"Group ":@"+" ) stringByAppendingString:routeName]);
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
         lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:0];
 }
