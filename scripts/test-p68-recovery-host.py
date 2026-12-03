@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Offline tests for recovery runner contracts; no import of runner top-level."""
-import ast, math, re, runpy, unittest
+import ast, io, math, re, runpy, unittest, zipfile
+from unittest.mock import patch
 from pathlib import Path
 BASE=Path(__file__).parent
 FILES=("preview-recovery-package.py","preview-recovery-update.py","preview-recovery-diagnostic.py")
 for name in FILES:compile((BASE/name).read_bytes(),name,"exec")
 tree=ast.parse((BASE/FILES[2]).read_text())
-names={"exact_int","correlated","lifecycle_ok","passed","normal_fixture","expected_fixture"}
+names={"exact_int","correlated","lifecycle_ok","passed","normal_fixture","expected_fixture","local_candidate","require"}
 defs=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in names]
 assert len(defs)==len(names)
 scenarios=("identity","key","archive","key-absent")
@@ -59,6 +60,46 @@ class Contract(unittest.TestCase):
         self.assertFalse(check(agg,d,mode,"a"*32,100,7,[{"pid":10}]))
         self.assertFalse(check(dict(agg,active=True),d,mode,"a"*32,100,7,[]))
         self.assertFalse(check(dict(agg,submitted=1),d,mode,"a"*32,100,7,[{"pid":9}]))
+    def test_local_candidate(self):
+        # Exercise the actual runner function without SSH or GitHub.
+        # Synthetic IPA bytes are not genuine hashes; mock only the hash
+        # and signature boundary, so mutation/rejection paths are tested.
+        node=next(n for n in defs if n.name=="local_candidate")
+        literals=[n for n in node.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id in ("group","manifest","rollback")]
+        pins={}
+        exec(compile(ast.Module(body=literals,type_ignores=[]),"<pins>","exec"),pins)
+        candidate,rollback=pins["manifest"],pins["rollback"]
+        root=Path("/fixture")
+        history={"prior.plist":"a"*64}
+        stage=dict(schema=1,candidate=candidate.copy(),rollback=rollback.copy(),historical_sha256=history,device_changed=False)
+        files={}
+        digests={b"prior":history["prior.plist"]}
+        for name,pin,byte in (("candidate.ipa",candidate,b"c"),("rollback.ipa",rollback,b"r")):
+            binary=byte*pin["executable_bytes"]
+            out=io.BytesIO()
+            with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED) as z:
+                z.writestr("Payload/ZapFastPreview.app/ZapFastPreview",binary)
+            raw=out.getvalue()
+            files[name]=raw
+            digests[raw]=pin["ipa_sha256"]
+            digests[binary]=pin["executable_sha256"]
+        files["prior.plist"]=b"prior"
+        u={"HISTORY":history,"local_stage":lambda path:stage,"local_file":lambda path,limit:files[path.name]}
+        v={"LIMIT":128*1024*1024,"check_macho":lambda binary:None,"signed_entitlements":lambda binary:pins["group"]}
+        fn=ns["local_candidate"]
+        with patch.dict(ns,{"io":io,"zipfile":zipfile,"sha":lambda b:digests.get(b,"bad")}):
+            self.assertEqual(fn(root,15695681522,candidate["artifact_digest"],v,u),candidate)
+            with self.assertRaises(RuntimeError):fn(root,15695681523,candidate["artifact_digest"],v,u)
+            stage["candidate"]["executable_sha256"]="b"*64
+            with self.assertRaises(RuntimeError):fn(root,15695681522,candidate["artifact_digest"],v,u)
+            stage["candidate"]=candidate.copy()
+            for name in ("candidate.ipa","rollback.ipa","prior.plist"):
+                old=files[name]
+                files[name]=b"tampered"
+                with self.assertRaises(RuntimeError):fn(root,15695681522,candidate["artifact_digest"],v,u)
+                files[name]=old
+            v["signed_entitlements"]=lambda binary:{"unexpected":True}
+            with self.assertRaises(RuntimeError):fn(root,15695681522,candidate["artifact_digest"],v,u)
     def test_package(self):
         v=runpy.run_path(str(BASE/FILES[0]))
         v["self_test"]()
