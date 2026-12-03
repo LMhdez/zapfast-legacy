@@ -85,6 +85,7 @@ jobs:
                   "older_request"=>zfl_live::offline_older_request_contract(),
                   "media_reference"=>zfl_live::offline_media_reference_contract(),
                   "direct_send"=>zfl_live::offline_direct_send_contract(),
+                  "outbound_large"=>zfl_live::offline_outbound_large_contract(),
                   "personal_history"=>zfl_live::offline_personal_history_contract(root),
                   _=>false,
               }
@@ -124,11 +125,30 @@ jobs:
           #[test] fn older_request(){run("older_request");}
           #[test] fn media_reference(){run("media_reference");}
           #[test] fn direct_send(){run("direct_send");}
+          #[test] fn outbound_large(){run("outbound_large");}
           #[test] fn personal_history(){run("personal_history");}
           RUST
           cd upstream
           cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
 
+
+  upstream-media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: oxidezap/whatsapp-rust
+          ref: c0d5bac823da23e23d0b749de947241fb5e67000
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Pinned upstream offline crypto and streaming regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.0 test --locked -p wacore --lib upload::tests -- --nocapture
+          cargo +1.100.0 test --locked -p wacore --lib download::tests -- --nocapture
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --lib upload::tests -- --nocapture
 
   codecs:
     runs-on: ubuntu-24.04
