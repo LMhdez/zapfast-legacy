@@ -1079,6 +1079,13 @@ fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw
         let text=msg.text_content().filter(|v|!v.is_empty()&&v.len()<=MAX_TEXT)?;
         json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text})
     };
+    if canonical_group(dialog){
+        // Keep the original PN/LID namespace. Never infer the participant
+        // from the group ID or from an unauthenticated alias assertion.
+        let participant=key.participant.as_deref()?;
+        if !canonical_participant(participant)||id.len()>160{return None;}
+        event["participant"]=json!(participant);
+    }
     event["archive_eligible"]=json!(true);
     Some(event)
 }
@@ -1094,7 +1101,7 @@ where F:Fn(&crate::Jid)->Option<String>{
         if bytes.len()>IMPORT_CONVERSATION_MAX{result.partial=true;continue;}
         let mut conv=waproto::whatsapp::Conversation::default();
         waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
-        let Some(pn)=history_route(&conv.id,verified)else{result.partial=true;continue;};
+        let Some(pn)=(if canonical_group(&conv.id){Some(conv.id.clone())}else{history_route(&conv.id,verified)})else{result.partial=true;continue;};
         let raw=conv.id.parse::<crate::Jid>().map_err(|_|())?.to_non_ad_string();
         // Locked/unknown-lock routes and known expiring conversations are
         // excluded. A conflicting duplicate route rejects this whole chunk.
@@ -1177,6 +1184,27 @@ pub(crate) fn offline_history_import_contract()->bool{
     let Ok(rows)=rows else{return false;};
     if !result.partial||rows.len()!=4||rows[0]["text"]!="Fixture"||rows[1]["media"]["type"]!="voice"||
         rows[2]["dialog"]!="self"||rows[3]["dialog"]!="15550000004@s.whatsapp.net"{return false;}
+    let group="12345-67890@g.us";
+    let group_entry=|participant:Option<&str>,id:&str,from_me:bool|{
+        let mut row=entry(group,id,from_me,Message::text("Group fixture"));
+        row.message.modify(|m|m.key.modify(|k|k.participant=participant.map(str::to_owned)));
+        row
+    };
+    let mut expiring_group=group_entry(Some(peer),"expired",false);
+    expiring_group.message.modify(|m|m.ephemeral_duration=Some(86400));
+    h.conversations=vec![conv(group,Some(false),vec![
+        group_entry(Some(peer),"same",false),group_entry(Some("1234@lid"),"same",false),
+        group_entry(Some(account),"outgoing",true),group_entry(None,"missing",false),
+        group_entry(Some(group),"bad",false),expiring_group])];
+    let Some(bytes)=compress(&h)else{return false;};
+    let Ok(result)=import_chunk(&bytes,account,&verified)else{return false;};
+    let rows=result.rows.iter().map(|b|serde_json::from_slice::<Value>(b)).collect::<Result<Vec<_>,_>>();
+    let Ok(rows)=rows else{return false;};
+    if !result.partial||rows.len()!=3||rows[0]["participant"]!=peer||
+        rows[1]["participant"]!="1234@lid"||rows[2]["participant"]!=account||
+        !rows.iter().all(|v|v["dialog"]==group&&v["archive_eligible"]==true){return false;}
+    h.conversations=vec![conv(group,Some(true),vec![group_entry(Some(peer),"locked",false)])];
+    if compress(&h).and_then(|b|import_chunk(&b,account,&verified).ok()).is_none_or(|r|!r.partial||!r.rows.is_empty()){return false;}
     h.conversations=vec![direct.clone(),direct];
     compress(&h).is_some_and(|b|import_chunk(&b,account,&verified).is_err())&&
         import_chunk(&[1,2,3],account,&verified).is_err()
