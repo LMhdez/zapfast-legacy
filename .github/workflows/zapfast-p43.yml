@@ -1371,6 +1371,12 @@ jobs:
                   return 100;
               }
               eprintln!("DISK UPLOAD CONTRACT PASS");
+              if !crate::zfl_live::offline_file_abi_contract(&dir) {
+                  eprintln!("FILE ABI CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 102;
+              }
+              eprintln!("FILE ABI CONTRACT PASS");
               if !crate::zfl_live::offline_personal_history_contract(&dir) {
                   eprintln!("PERSONAL HISTORY CONTRACT FAIL");
                   let _=std::fs::remove_dir_all(&dir);

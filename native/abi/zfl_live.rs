@@ -2456,19 +2456,76 @@ pub unsafe extern "C" fn zfl_live_send_photo(h:*mut Live,dialog:*const u8,m:u32,
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send_file(h:*mut Live,dialog:*const u8,m:u32,mode:u32,
     filename:*const u8,f:u32,input_fd:i32,spool_fd:i32,metadata:*const u8,n:u32)->i32{
-    use std::os::fd::BorrowedFd;
+    use std::os::fd::FromRawFd;
+    unsafe extern "C"{fn dup(fd:i32)->i32;}
+    // A bad numeric descriptor is rejected by the OS, not turned into an
+    // invalid Rust BorrowedFd. The final clone uses Rust's CLOEXEC policy.
+    let duplicate=|fd:i32|->Option<std::fs::File>{
+        let fd=unsafe{dup(fd)};
+        if fd<0{return None;}
+        let file=unsafe{std::fs::File::from_raw_fd(fd)};
+        file.try_clone().ok()
+    };
     let Some(h)=(unsafe{h.as_mut()})else{return -1;};
     if dialog.is_null()||filename.is_null()||metadata.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>MAX_EVENT||input_fd<0||spool_fd<0||input_fd==spool_fd{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
     let Ok(meta)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(metadata,n as usize)})else{return -1;};
-    let Ok(input)=(unsafe{BorrowedFd::borrow_raw(input_fd)}).try_clone_to_owned()else{return -1;};
-    let Ok(spool)=(unsafe{BorrowedFd::borrow_raw(spool_fd)}).try_clone_to_owned()else{return -1;};
-    let Some(disk)=disk_attachment(filename,mode,input.into(),spool.into(),meta)else{return -1;};
+    let Some(input)=duplicate(input_fd)else{return -1;};
+    let Some(spool)=duplicate(spool_fd)else{return -1;};
+    let Some(disk)=disk_attachment(filename,mode,input,spool,meta)else{return -1;};
     let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:None,disk:Some(disk)};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// Exercise the real C ABI queue and ownership with no network or engine.
+pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
+    use std::{fs::{File,OpenOptions},io::{self,Write},os::{fd::AsRawFd,unix::fs::{FileExt,OpenOptionsExt}}};
+    fn scratch(root:&Path,name:&str)->io::Result<File>{
+        let path=root.join(name);
+        let f=OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path)?;
+        std::fs::remove_file(path)?;Ok(f)
+    }
+    let test=(||->io::Result<bool>{
+        let mut input=scratch(root,"file-abi-input")?;
+        let len=disk_upload_pdf_fixture(&mut input)?;
+        let spool=scratch(root,"file-abi-spool")?;
+        let (tx,cmds)=async_channel::bounded(1);
+        let (media_tx,_media_rx)=async_channel::bounded(1);
+        let (older_tx,_older_rx)=async_channel::bounded(1);
+        let (_events,rx)=async_channel::bounded(1);
+        let (_history,history_rx)=async_channel::bounded(1);
+        let stop=Arc::new(AtomicBool::new(false));
+        let mut live=Live{tx,media_tx,older_tx,allow_direct:false,rx,history_rx,
+            history_partial:Arc::new(AtomicBool::new(false)),history_pending:None,
+            stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:None,pending:None};
+        let call=|h:&mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
+            zfl_live_send_file(h,route.as_ptr(),route.len() as u32,mode,
+                b"fixture.pdf".as_ptr(),11,fd,sp,b"{}".as_ptr(),2)
+        };
+        if len<=OUTBOUND_MEDIA_MAX as u64||
+            call(&mut live,b"12345@g.us",input.as_raw_fd(),spool.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),input.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),9)!=-1||
+            call(&mut live,b"self",i32::MAX,spool.as_raw_fd(),0)!=-1{return Ok(false);}
+        let mut dirty=scratch(root,"file-abi-dirty")?;dirty.write_all(b"dirty")?;
+        if call(&mut live,b"self",input.as_raw_fd(),dirty.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=0||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=2{return Ok(false);}
+        // Caller can immediately close both descriptors; queued copies remain.
+        drop(input);drop(spool);
+        let Ok(cmd)=cmds.try_recv()else{return Ok(false);};
+        if !cmd.valid(false)||cmd.dialog!="self"||cmd.attachment.is_some(){return Ok(false);}
+        let Some(disk)=cmd.disk else{return Ok(false);};
+        let mut head=[0u8;5];disk.input.read_exact_at(&mut head,0)?;
+        if disk.format!=DiskFormat::Document("application/pdf")||disk.len!=len||head!=*b"%PDF-"||disk.spool.metadata()?.len()!=0{return Ok(false);}
+        stop.store(true,Ordering::Release);
+        if call(&mut live,b"self",disk.input.as_raw_fd(),disk.spool.as_raw_fd(),0)!=-2{return Ok(false);}
+        Ok(true)
+    })();
+    matches!(test,Ok(true))
 }
 
 // Explicit phone request from the current authenticated archive anchor.
