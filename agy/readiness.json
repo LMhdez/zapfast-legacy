@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G1.1",
+  "next_step": "G1.2",
   "steps": [
     {
       "id": "G0.1",
@@ -41,8 +41,11 @@
     },
     {
       "id": "G1.1",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/b58616fe2f9501152b87656d4d770f20d9724f64/docs/agy-g11-acceptance.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47193326353"
+      ]
     },
     {
       "id": "G1.2",
@@ -117,7 +120,7 @@
   ],
   "observed_blockers": [
     "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
-    "P6.9A PR codecs job in progress at G0 inspection; not green baseline.",
+    "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
     "Scope, environment/quota and physical/live authorization remain to be resolved in prescribed steps."
   ]
 }
