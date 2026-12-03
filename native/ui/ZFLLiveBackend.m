@@ -22,6 +22,7 @@ typedef struct zfl_live zfl_live;
 extern int32_t zfl_live_open(const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,zfl_live**);
 extern int32_t zfl_live_send(zfl_live*,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_to(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
+extern int32_t zfl_live_send_media(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_poll(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_poll_history(zfl_live*,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,int64_t);
@@ -602,7 +603,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",body,m.delivery] : body;
 }
 
-@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate>
+@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate,UIDocumentPickerDelegate>
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *code;
 @property(nonatomic,readonly) BOOL active;
@@ -613,6 +614,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)stop;
 - (void)openHistory:(NSString*)dialog;
 - (BOOL)canSendTo:(NSString*)dialog;
+- (BOOL)canAttachTo:(NSString*)dialog;
+- (void)pickAttachment:(NSString*)dialog presenter:(UIViewController*)presenter;
 - (void)closeHistory:(NSString*)dialog;
 - (void)olderHistory:(NSString*)dialog;
 - (BOOL)canLoadHistory:(NSString*)dialog;
@@ -633,6 +636,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSMutableDictionary<NSArray *,NSDictionary *> *_early;
     NGMessageCompletion _pending;
     NSString *_pendingDialog;
+    BOOL _attachmentPicking;
+    NSString *_attachmentDialog;
+    __weak UIViewController *_attachmentPresenter;
+    UIDocumentPickerViewController *_attachmentPicker;
+    NSUInteger _attachmentGeneration;
     NSString *_session;
     NSString *_status;
     NSString *_code;
@@ -1015,7 +1023,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
     if(rc!=0){[self setStatus:@"Could not open private session"];return;}
-    _archiveGeneration++;_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
+    _archiveGeneration++;[self finishAttachmentSelection];_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
     _historyGeneration++;_historyCursor=nil;_historyAnchor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
@@ -1352,6 +1360,7 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"send_refused"]){
         NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
         if(completion)completion(nil);
+        if([event[@"reason"] isEqual:@"media_upload"]||[event[@"reason"] isEqual:@"media_busy"]){[self setStatus:@"Attachment upload unavailable — not submitted"];[self changed];return;}
         [self setStatus:[event[@"reason"] isEqual:@"group_policy"]?@"Send refused — group membership or settings unsupported":([event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":@"Send refused before transmission — correlation capacity")];
     }else if([kind isEqual:@"send_uncertain"]){
         [self count:@"uncertain_send"];
@@ -1655,8 +1664,99 @@ static BOOL ZFLValidSenderName(id name){
     return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
         ([dialog isEqual:DialogID]||(_allowDirect&&[self dialogFor:dialog]!=nil));
 }
+// Import only a provider-selected file. Never read arbitrary paths from
+// a remote message. The import copy belongs to the provider/iOS lifecycle.
+static NSData *ZFLReadAttachment(NSURL *url){
+    if(!url.isFileURL)return nil;
+    const NSUInteger limit=4*1024*1024;
+    int fd=open(url.path.fileSystemRepresentation,O_RDONLY|O_NOFOLLOW|O_NONBLOCK);
+    if(fd<0)return nil;
+    struct stat st;
+    if(fstat(fd,&st)!=0||!S_ISREG(st.st_mode)||st.st_size<=0||st.st_size>(off_t)limit){close(fd);return nil;}
+    NSMutableData *data=[NSMutableData dataWithLength:(NSUInteger)st.st_size];
+    size_t off=0;
+    while(off<data.length){
+        ssize_t n=read(fd,(uint8_t*)data.mutableBytes+off,data.length-off);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0){close(fd);return nil;}
+        off+=(size_t)n;
+    }
+    uint8_t extra;ssize_t n=read(fd,&extra,1);close(fd);
+    return n==0?data:nil;
+}
+- (BOOL)canAttachTo:(NSString*)dialog {
+    return [self canSendTo:dialog]&&!_pending&&!_attachmentPicking&&!_mediaToken&&!_mediaPreview&&!_mediaConverting;
+}
+- (void)finishAttachmentSelection {
+    _attachmentPicking=NO;_attachmentDialog=nil;_attachmentPresenter=nil;_attachmentPicker=nil;
+    [self changed];
+}
+- (void)attachmentAlert:(UIViewController*)presenter text:(NSString*)text {
+    if(!presenter.view.window||presenter.presentedViewController)return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Attachment" message:text preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [presenter presentViewController:a animated:YES completion:nil];
+}
+- (void)pickAttachment:(NSString*)dialog presenter:(UIViewController*)presenter {
+    if(![self canAttachTo:dialog]||!presenter.view.window||presenter.presentedViewController)return;
+    _attachmentPicking=YES;_attachmentDialog=[dialog copy];_attachmentPresenter=presenter;_attachmentGeneration=_archiveGeneration;
+    UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initWithDocumentTypes:@[@"public.jpeg",@"com.adobe.pdf"] inMode:UIDocumentPickerModeImport];
+    picker.delegate=self;_attachmentPicker=picker;
+    [presenter presentViewController:picker animated:YES completion:nil];
+    [self changed];
+}
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+    if(controller==_attachmentPicker)[self finishAttachmentSelection];
+}
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentAtURL:(NSURL*)url {
+    if(controller!=_attachmentPicker||!_attachmentPicking)return;
+    _attachmentPicker=nil;
+    NSString *dialog=[_attachmentDialog copy],*filename=[url.lastPathComponent copy];
+    NSUInteger generation=_attachmentGeneration;
+    __weak UIViewController *weakPresenter=_attachmentPresenter;
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
+        @autoreleasepool {
+            NSData *data=ZFLReadAttachment(url);
+            const uint8_t *b=data.bytes;NSUInteger n=data.length;
+            uint32_t kind=0;
+            if(n>=5&&memcmp(b,"%PDF-",5)==0)kind=2;
+            if(n>=5&&b[0]==0xff&&b[1]==0xd8&&b[2]==0xff&&b[n-2]==0xff&&b[n-1]==0xd9)kind=1;
+            dispatch_async(dispatch_get_main_queue(),^{
+                UIViewController *presenter=weakPresenter;
+                if(!self->_attachmentPicking||self->_attachmentGeneration!=generation)return;
+                if(generation!=self->_archiveGeneration||![self canSendTo:dialog]||self->_pending||
+                    !presenter.view.window||presenter.presentedViewController){
+                    [self finishAttachmentSelection];return;
+                }
+                NSData *name=[filename dataUsingEncoding:NSUTF8StringEncoding];
+                if(!kind||!name.length||name.length>128){
+                    [self finishAttachmentSelection];[self attachmentAlert:presenter text:@"Choose a JPEG or PDF no larger than 4 MiB."];return;
+                }
+                NSString *title=[self dialogFor:dialog].title?:dialog;
+                UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Send attachment?"
+                    message:[NSString stringWithFormat:@"%@ (%lu KB)\nTo: %@",filename,(unsigned long)((n+1023)/1024),title]
+                    preferredStyle:UIAlertControllerStyleAlert];
+                [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:^(UIAlertAction *x){[self finishAttachmentSelection];}]];
+                [a addAction:[UIAlertAction actionWithTitle:@"Send" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+                    if(generation!=self->_archiveGeneration||![self canSendTo:dialog]||self->_pending||!self->_attachmentPicking){
+                        [self finishAttachmentSelection];return;
+                    }
+                    NSData *route=[dialog dataUsingEncoding:NSUTF8StringEncoding];
+                    int32_t rc=zfl_live_send_media(self->_engine,route.bytes,(uint32_t)route.length,kind,name.bytes,(uint32_t)name.length,data.bytes,(uint32_t)data.length);
+                    if(rc==0){
+                        self->_pendingDialog=[dialog copy];
+                        self->_pending=[^(NGMessage *m){if(!m)[self setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
+                        [self setStatus:@"Uploading attachment…"];
+                    }else [self setStatus:@"Attachment not queued"];
+                    [self finishAttachmentSelection];
+                }]];
+                [presenter presentViewController:a animated:YES completion:nil];
+            });
+        }
+    });
+}
 - (void)sendText:(NSString*)text toDialogIdentifier:(NSString*)identifier completion:(NGMessageCompletion)completion {
-    if(![self canSendTo:identifier]||_pending){completion(nil);return;}
+    if(![self canSendTo:identifier]||_pending||_attachmentPicking){completion(nil);return;}
     NSData *d=[text dataUsingEncoding:NSUTF8StringEncoding],*route=[identifier dataUsingEncoding:NSUTF8StringEncoding];
     if(d.length==0||d.length>4096||route.length==0||route.length>256||
         zfl_live_send_to(_engine,route.bytes,(uint32_t)route.length,d.bytes,(uint32_t)d.length)!=0){completion(nil);return;}
@@ -2255,6 +2355,8 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 // retain exactly their existing behaviour.
 BOOL ZFLPersonalIsBackend(id backend){return [backend isKindOfClass:[ZFLLiveBackend class]];}
 BOOL ZFLPersonalCanSend(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canSendTo:dialog];}
+BOOL ZFLPersonalCanAttach(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canAttachTo:dialog];}
+void ZFLPersonalPickAttachment(id backend,NSString *dialog,UIViewController *presenter){if(ZFLPersonalIsBackend(backend))[backend pickAttachment:dialog presenter:presenter];}
 void ZFLPersonalOpenMedia(id backend,NGMessage *message,UIViewController *presenter){
     if(ZFLPersonalIsBackend(backend)&&[message isKindOfClass:[ZFLLiveMessage class]])[backend openMedia:(ZFLLiveMessage*)message presenter:presenter];
 }
