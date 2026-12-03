@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G3.1",
+  "next_step": "G3.2",
   "steps": [
     {
       "id": "G0.1",
@@ -82,8 +82,11 @@
     },
     {
       "id": "G3.1",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/91f9761230d463636b4427c31087885b41214e67/docs/agy-g31-ci-coverage.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47210299816"
+      ]
     },
     {
       "id": "G3.2",
@@ -135,6 +138,7 @@
     "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
     "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
     "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
-    "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1."
+    "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1.",
+    "Qualified compiler artifact 15535556116 expires 2026-12-08T20:11:45Z; ensure durable verified availability before GO (G3.3/G5). Current integration has eight host tests, protected baseline seven; preserve all at reconciliation. Exact candidate canary expects push runs; G3.3 must retain or qualify equivalent provenance."
   ]
 }
