@@ -1437,18 +1437,27 @@ async fn group_send_participant(client:&crate::Client,dest:&crate::Jid)->Option<
 const OUTBOUND_MEDIA_MAX:usize=4*1024*1024;
 #[derive(Clone,Copy,PartialEq,Eq)]
 enum OutboundMediaKind{Jpeg,Pdf}
-struct OutboundMedia{kind:OutboundMediaKind,filename:String,bytes:Vec<u8>}
+struct PhotoPreview{width:u32,height:u32,jpeg:Vec<u8>}
+impl PhotoPreview{
+    fn valid(&self)->bool{
+        self.width>0&&self.height>0&&self.width<=8192&&self.height<=8192&&
+        u64::from(self.width)*u64::from(self.height)<=12_000_000&&
+        self.jpeg.len()>=5&&self.jpeg.len()<=MAX_THUMB&&self.jpeg.starts_with(&[0xff,0xd8,0xff])&&self.jpeg.ends_with(&[0xff,0xd9])
+    }
+}
+struct OutboundMedia{kind:OutboundMediaKind,filename:String,bytes:Vec<u8>,preview:Option<PhotoPreview>}
 impl OutboundMedia{
     fn valid(&self)->bool{
         !self.filename.trim().is_empty()&&self.filename.len()<=128&&
         !self.filename.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))&&
-        self.bytes.len()<=OUTBOUND_MEDIA_MAX&&match self.kind{
+        self.bytes.len()<=OUTBOUND_MEDIA_MAX&&self.preview.as_ref().is_none_or(|p|self.kind==OutboundMediaKind::Jpeg&&p.valid())&&match self.kind{
             OutboundMediaKind::Jpeg=>self.bytes.len()>=5&&self.bytes.starts_with(&[0xff,0xd8,0xff])&&self.bytes.ends_with(&[0xff,0xd9]),
             OutboundMediaKind::Pdf=>self.bytes.starts_with(b"%PDF-"),
         }
     }
 }
-fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::UploadResponse)->Option<waproto::whatsapp::Message>{
+fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::UploadResponse,preview:Option<PhotoPreview>)->Option<waproto::whatsapp::Message>{
+    if preview.as_ref().is_some_and(|p|kind!=OutboundMediaKind::Jpeg||!p.valid()){return None;}
     if !valid_media_path(&u.direct_path)||u.file_length==0||u.file_length>OUTBOUND_MEDIA_MAX as u64{return None;}
     let mut msg=waproto::whatsapp::Message::default();
     macro_rules! fields {($m:ident,$mime:expr)=>{
@@ -1458,13 +1467,16 @@ fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::
         $m.file_length=Some(u.file_length);$m.media_key_timestamp=Some(u.media_key_timestamp);
     }}
     match kind{
-        OutboundMediaKind::Jpeg=>msg.image_message.modify(|m|{fields!(m,"image/jpeg");}),
+        OutboundMediaKind::Jpeg=>msg.image_message.modify(|m|{
+            fields!(m,"image/jpeg");
+            if let Some(p)=preview{m.width=Some(p.width);m.height=Some(p.height);m.jpeg_thumbnail=Some(p.jpeg.into());}
+        }),
         OutboundMediaKind::Pdf=>msg.document_message.modify(|m|{fields!(m,"application/pdf");m.file_name=Some(filename.into());}),
     }
     Some(msg)
 }
 fn offline_outbound_media_contract()->bool{
-    let valid=|kind,filename:&str,bytes:Vec<u8>|OutboundMedia{kind,filename:filename.into(),bytes}.valid();
+    let valid=|kind,filename:&str,bytes:Vec<u8>|OutboundMedia{kind,filename:filename.into(),bytes,preview:None}.valid();
     if !valid(OutboundMediaKind::Pdf,"fixture.pdf",b"%PDF-1.4".to_vec())||
         !valid(OutboundMediaKind::Jpeg,"fixture.jpg",vec![255,216,255,255,217])||
         valid(OutboundMediaKind::Pdf,"../fixture.pdf",b"%PDF-1.4".to_vec())||
@@ -1473,11 +1485,19 @@ fn offline_outbound_media_contract()->bool{
     let upload=||crate::upload::UploadResponse{url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
         media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],file_length:16,media_key_timestamp:100,streaming_sidecar:None};
     for (kind,label,mime) in [(OutboundMediaKind::Jpeg,"photo","image/jpeg"),(OutboundMediaKind::Pdf,"document","application/pdf")]{
-        let Some(msg)=outbound_media_message(kind,"fixture.pdf",upload())else{return false;};
+        let Some(msg)=outbound_media_message(kind,"fixture.pdf",upload(),None)else{return false;};
         let Some(media)=media_with_reference(&msg)else{return false;};
         if media["type"]!=label||media["download"]["mime"]!=mime||media_params(label,&media["download"]).is_none(){return false;}
     }
-    true
+    let jpeg=vec![255,216,255,255,217];
+    let preview=PhotoPreview{width:640,height:480,jpeg:jpeg.clone()};
+    let Some(msg)=outbound_media_message(OutboundMediaKind::Jpeg,"fixture.jpg",upload(),Some(preview))else{return false;};
+    let Some(image)=msg.image_message.as_option()else{return false;};
+    image.width==Some(640)&&image.height==Some(480)&&image.jpeg_thumbnail.as_deref()==Some(jpeg.as_slice())&&
+        media_with_reference(&msg).is_some_and(|m|m["thumb"]==STANDARD.encode(&jpeg))&&
+        !PhotoPreview{width:8192,height:8192,jpeg:jpeg.clone()}.valid()&&
+        !PhotoPreview{width:640,height:480,jpeg:vec![0;MAX_THUMB+1]}.valid()&&
+        outbound_media_message(OutboundMediaKind::Pdf,"fixture.pdf",upload(),Some(PhotoPreview{width:640,height:480,jpeg})).is_none()
 }
 struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>}
 impl SendCommand {
@@ -1852,7 +1872,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     if media_task.is_some(){
                         emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
                     }
-                    let OutboundMedia{kind,filename,bytes}=media;
+                    let OutboundMedia{kind,filename,bytes,preview}=media;
                     let media_type=match kind{OutboundMediaKind::Jpeg=>crate::download::MediaType::Image,OutboundMediaKind::Pdf=>crate::download::MediaType::Document};
                     let upload=tokio::time::timeout(Duration::from_secs(60),client.upload(bytes,media_type,crate::UploadOptions::default())).await;
                     let Ok(Ok(upload))=upload else{
@@ -1867,7 +1887,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
                         }
                     }
-                    let Some(msg)=outbound_media_message(kind,&filename,upload)else{
+                    let Some(msg)=outbound_media_message(kind,&filename,upload,preview)else{
                         emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
                     };
                     msg
@@ -1990,7 +2010,24 @@ pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
     let bytes=unsafe{std::slice::from_raw_parts(data,n as usize)};
-    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec()})};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec(),preview:None})};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// JPEG with a bounded preview and source dimensions. Old media ABI retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_photo(h:*mut Live,dialog:*const u8,m:u32,
+    filename:*const u8,f:u32,data:*const u8,n:u32,width:u32,height:u32,thumb:*const u8,t:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||data.is_null()||thumb.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX||t==0||t as usize>MAX_THUMB{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let preview=PhotoPreview{width,height,jpeg:unsafe{std::slice::from_raw_parts(thumb,t as usize)}.to_vec()};
+    if !preview.valid(){return -1;}
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{
+        kind:OutboundMediaKind::Jpeg,filename:filename.into(),bytes:unsafe{std::slice::from_raw_parts(data,n as usize)}.to_vec(),preview:Some(preview)})};
     if !command.valid(h.allow_direct){return -1;}
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
