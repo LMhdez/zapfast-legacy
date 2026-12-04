@@ -1,11 +1,60 @@
-"""Conservative cloud budget gate; operator observations, not provider API telemetry."""
+"""Cloud budget gate: observed quota or explicit immutable provider-enforced policy."""
 from datetime import datetime,timezone
 import json
 import re
 from cloud_evidence import utc,require,private,sync_directory
 from validate_readiness import load
 
+PROVIDER_FIELDS={"mode","source","observed_at","window_reset_at","weekly_reset_at",
+                 "deadline","window_remaining_percent","weekly_remaining_percent",
+                 "overages","reserve_seconds","reserve_basis","initial_quota_sufficient"}
+
+def provider_policy(control):
+    """Only an explicit schema-2 GO object selects the alternative mode."""
+    if control.get("schema",1)==1:
+        require("budget_policy" not in control,"unexpected budget policy")
+        return None
+    require(control.get("schema")==2,"unknown budget policy schema")
+    d=control.get("budget_policy")
+    require(isinstance(d,dict) and set(d)==PROVIDER_FIELDS and d["mode"]=="provider-enforced",
+            "invalid provider policy")
+    require(d["source"] in {"cloud-ui","operator-verified"},"unknown quota source")
+    require(d["overages"]=="never","provider overages must be disabled")
+    require(d["initial_quota_sufficient"] is True,"initial quota not confirmed sufficient")
+    for key in ("window_remaining_percent","weekly_remaining_percent"):
+        require(type(d[key]) is int and 0<d[key]<=100,"invalid initial quota: "+key)
+    observed=utc(d["observed_at"]); deadline=utc(d["deadline"])
+    window=utc(d["window_reset_at"]); weekly=utc(d["weekly_reset_at"])
+    require(0<(window-observed).total_seconds()<=18000 and
+            observed<deadline<=min(window,weekly),"invalid fixed deadline/reset")
+    require(type(d["reserve_seconds"]) is int and 0<d["reserve_seconds"]<(deadline-observed).total_seconds()
+            and isinstance(d["reserve_basis"],str) and d["reserve_basis"].strip(),"missing measured reserve")
+    return d
+
+def initial_check(control,now=None):
+    """A provider session may only initialize from a fresh owner observation."""
+    d=provider_policy(control)
+    if d is not None:
+        now=now or datetime.now(timezone.utc)
+        require(0<=(now-utc(d["observed_at"])).total_seconds()<=300,"initial provider observation stale/future")
+        require(assess(d,control,now)["allow_new_task"],"initial deadline reserve exhausted")
+
 def assess(d,control,now=None):
+    policy=provider_policy(control)
+    if policy is not None:
+        require(d==policy,"provider receipt differs from immutable GO policy")
+        now=now or datetime.now(timezone.utc)
+        require(now>=utc(policy["observed_at"]),"provider observation in future")
+        remaining=(utc(policy["deadline"])-now).total_seconds()
+        return {"mode":"provider-enforced","allow_new_task":remaining>policy["reserve_seconds"],
+                "remaining_seconds":max(0,int(remaining)),"reserve_seconds":policy["reserve_seconds"],
+                "source":policy["source"],"observed_at":policy["observed_at"],
+                "deadline":policy["deadline"],"current_quota":"UNKNOWN",
+                "initial_window_percent":policy["window_remaining_percent"],
+                "initial_weekly_percent":policy["weekly_remaining_percent"]}
+    return assess_observed(d,control,now)
+
+def assess_observed(d,control,now=None):
     now=now or datetime.now(timezone.utc)
     require(set(d)=={"schema","observed_at","model","effort","source","window_remaining_seconds","weekly_available","window_available","reserve_seconds","reserve_basis","quota_reserve_confirmed"},"quota schema")
     require(d["schema"]==1 and d["model"]==control["model"] and d["effort"]==control["effort"],"quota model mismatch")
@@ -25,7 +74,7 @@ def read_observation(directory):
     return load(path.read_text())
 
 def read_budget(directory,control):
-    return assess(read_observation(directory),control)
+    return assess(provider_policy(control) or read_observation(directory),control)
 
 def admission_path(directory,go_ref,tip,tid):
     require(all(isinstance(x,str) and re.fullmatch(r"[a-f0-9]{40}",x)
@@ -52,7 +101,7 @@ def read_admission(directory,control,go_ref,tip,tid,hardening,now=None):
 def admit(directory,control,go_ref,tip,tid,hardening,write_new,now=None):
     """Called under the journal writer lock; preserve initial receipt on resume."""
     now=now or datetime.now(timezone.utc)
-    observation=read_observation(directory)
+    observation=provider_policy(control) or read_observation(directory)
     decision=assess(observation,control,now)
     if not decision["allow_new_task"]:
         return decision

@@ -232,11 +232,13 @@ def capture(directory,mode,test=None):
     with tempfile.NamedTemporaryFile(prefix="host-",suffix=".log",dir=directory,delete=False) as out:
         print("Executing "+" ".join(command),flush=True)
         result=subprocess.run(command,cwd=ROOT,stdout=out,stderr=subprocess.STDOUT)
+        out.flush(); os.fsync(out.fileno())
         path=Path(out.name)
     clean(); require(head()==commit,"HEAD changed during test")
     info={"file":path.name,"sha256":digest(path.read_bytes()),"commit":commit,
           "kind":mode,"exit_code":result.returncode,"command":" ".join(command)}
     write_new(path.with_suffix(".json"),canonical(info)+b"\n")
+    ce.sync_directory(directory)
     print(json.dumps(info,indent=2))
     return result.returncode
 
@@ -270,10 +272,11 @@ def locked_action(args,directory,launch,backlog,control,seed):
         decision=budget.admit(directory,control,args.go_ref,state["tip"],tid,
                               args.hardening_authorized,write_new)
         if not decision["allow_new_task"]:
-            print(json.dumps({"next":None,"stop":"QUOTA_RESERVE","budget":decision,"tip":state["tip"]},indent=2))
+            stop="DEADLINE_RESERVE" if decision.get("mode")=="provider-enforced" else "QUOTA_RESERVE"
+            print(json.dumps({"next":None,"stop":stop,"budget":decision,"tip":state["tip"]},indent=2))
             return 0
         task=next(t for t in backlog["tasks"] if t["id"]==tid)
-        print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"residual":cloud.task_context(seed,task,state["tip"],git),"tip":state["tip"]},indent=2))
+        print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"residual":cloud.task_context(seed,task,state["tip"],git),"budget":decision,"tip":state["tip"]},indent=2))
     else:
         print(json.dumps({"next":None,"final_implementation_accepted":status.get("T26")=="ACCEPTED",
                "remaining":[t["id"] for t in backlog["tasks"] if status.get(t["id"]) not in DONE],
@@ -296,6 +299,7 @@ def main():
         require(git("branch","--show-current")==control["branch"],"not authorized cloud implementation branch")
         clean()
         if args.action=="init":
+            budget.initial_check(control)
             require(head()==launch,"initial HEAD must equal exact launch candidate")
             directory.mkdir(mode=0o700,parents=True,exist_ok=False)
             write_state(directory,{"schema":1,"launch":launch,"go_ref":args.go_ref,

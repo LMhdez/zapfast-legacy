@@ -3,6 +3,7 @@
 import hashlib
 import re
 from validate_readiness import load
+from cloud_budget import provider_policy
 
 BRANCH="implementation/agy-oneshot"
 SEED="2be79b5865b9e42bc6c58da52d12eec3a9e03821"
@@ -17,8 +18,11 @@ def digest(raw): return hashlib.sha256(raw).hexdigest()
 
 def load_control(git,go_ref,launch,root):
     control=load(git("show",go_ref+":"+CONTRACT_PATH))
-    require(set(control)=={"schema","repository","branch","launch","seed","seed_sha256","backlog_sha256","model","effort","cloud_evidence"},"invalid cloud GO fields")
-    require(control["schema"]==1 and control["repository"]==REPOSITORY and control["branch"]==BRANCH and control["launch"]==launch and control["seed"]==SEED,"wrong cloud launch identity")
+    fields={"schema","repository","branch","launch","seed","seed_sha256","backlog_sha256","model","effort","cloud_evidence"}
+    require(type(control.get("schema")) is int and control["schema"] in (1,2),"invalid cloud GO schema")
+    require(set(control)==fields | ({"budget_policy"} if control["schema"]==2 else set()),"invalid cloud GO fields")
+    provider_policy(control)
+    require(control["repository"]==REPOSITORY and control["branch"]==BRANCH and control["launch"]==launch and control["seed"]==SEED,"wrong cloud launch identity")
     for k in ("model","effort","cloud_evidence"):
         require(isinstance(control[k],str) and bool(control[k].strip()),"missing actual cloud "+k)
     m=re.fullmatch(r"https://github.com/LMhdez/zapfast-legacy/blob/([a-f0-9]{40})/([A-Za-z0-9_.\-/]+)",control["cloud_evidence"])
