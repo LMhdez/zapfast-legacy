@@ -14,9 +14,9 @@ static inline void zfl_lifecycle_connected(ZFLLifecycle *s){if(s->running&&!s->s
 static inline void zfl_lifecycle_disarm(ZFLLifecycle *s){s->pending=false;s->permitted=false;}
 static inline bool zfl_lifecycle_background(ZFLLifecycle *s,bool session,bool uncertain){
     s->active=false;
-    (void)session;(void)uncertain;
-    // RED: legacy behavior stops the engine but does not remember resume intent.
     if(!s->running||s->stopping)return false;
+    s->pending=s->permitted&&s->authenticated&&session&&!uncertain;
+    if(uncertain)zfl_lifecycle_disarm(s);
     s->stopping=true;return true;
 }
 static inline void zfl_lifecycle_foreground(ZFLLifecycle *s){s->active=true;}
@@ -24,6 +24,25 @@ static inline void zfl_lifecycle_stop(ZFLLifecycle *s){zfl_lifecycle_disarm(s);i
 static inline void zfl_lifecycle_terminal(ZFLLifecycle *s,bool clean){s->clean=clean;if(!clean)zfl_lifecycle_disarm(s);}
 static inline void zfl_lifecycle_destroyed(ZFLLifecycle *s,bool joined){s->running=false;s->stopping=false;s->authenticated=false;if(!joined||!s->clean)zfl_lifecycle_disarm(s);}
 static inline bool zfl_lifecycle_take_resume(ZFLLifecycle *s,bool session){
-    (void)s;(void)session;return false;
+    if(!s->active||s->running||s->stopping||!s->pending||!s->clean)return false;
+    if(!session){zfl_lifecycle_disarm(s);return false;}
+    s->pending=false;return true;
+}
+// Same offline policy exercised by the physical presentation contract.
+static inline bool zfl_lifecycle_contract(void){
+    ZFLLifecycle s={0};
+    zfl_lifecycle_foreground(&s);
+    if(zfl_lifecycle_take_resume(&s,true)||!zfl_lifecycle_start(&s,true,true))return false;
+    zfl_lifecycle_connected(&s);
+    if(!zfl_lifecycle_background(&s,true,false)||zfl_lifecycle_background(&s,true,false))return false;
+    zfl_lifecycle_foreground(&s);
+    if(zfl_lifecycle_take_resume(&s,true))return false;
+    zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+    if(!zfl_lifecycle_take_resume(&s,true)||!s.direct||zfl_lifecycle_take_resume(&s,true))return false;
+    if(!zfl_lifecycle_start(&s,true,false))return false;
+    zfl_lifecycle_connected(&s);
+    if(!zfl_lifecycle_background(&s,true,true))return false;
+    zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+    zfl_lifecycle_foreground(&s);return !zfl_lifecycle_take_resume(&s,true);
 }
 #endif

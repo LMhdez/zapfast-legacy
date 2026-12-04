@@ -65,6 +65,7 @@ int main(void){
     assert(zfl_lifecycle_start(&s,true,false));assert(zfl_lifecycle_background(&s,true,false));
     zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
     zfl_lifecycle_foreground(&s);assert(!zfl_lifecycle_take_resume(&s,true));
+    assert(zfl_lifecycle_contract());
     puts("PASS: foreground lifecycle policy, one-shot opt-in and fail-closed teardown");
     return 0;
 }
