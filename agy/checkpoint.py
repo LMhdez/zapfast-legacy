@@ -16,6 +16,7 @@ from validate_readiness import load, validate as validate_go
 from validate_backlog import validate as validate_backlog
 import cloud_contract as cloud
 import cloud_evidence as ce
+import cloud_budget as budget
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -263,6 +264,10 @@ def locked_action(args,directory,launch,backlog,control,seed):
     require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
     tid=choose(backlog,status,args.hardening_authorized)
     if tid:
+        decision=budget.read_budget(directory,control)
+        if not decision["allow_new_task"]:
+            print(json.dumps({"next":None,"stop":"QUOTA_RESERVE","budget":decision,"tip":state["tip"]},indent=2))
+            return 0
         task=next(t for t in backlog["tasks"] if t["id"]==tid)
         print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"residual":cloud.task_context(seed,task,state["tip"],git),"tip":state["tip"]},indent=2))
     else:
