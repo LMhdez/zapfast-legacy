@@ -3,7 +3,7 @@
   "plan": "AGY-PREP-01",
   "source_baseline": "54aff28e0df428d7c4518a3c36244f10dd5db307",
   "observed_integration": "80f480d2463f8279e8971aee425d23c732d24eb2",
-  "launch_sha": null,
+  "launch_sha": "ed7b0974f568a28fc5eb96d5aa9afb815d0b1fff",
   "scope_authority": "docs/agy-g13-scope-decision.md",
   "rules": {
     "source_rows": "Historical wording in source rows retained as evidence, not unresolved scope decisions. G1.3 approved R/R+ override conditional 'if selected' or pending scope wording; only evidenced approved F/X and H04 disposition allowed. Full original acceptance applies including multi-task co-deliverables.",

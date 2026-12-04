@@ -1,28 +1,18 @@
 {
-  "schema": 3,
+  "schema": 4,
   "repository": "LMhdez/zapfast-legacy",
   "branch": "implementation/agy-oneshot",
-  "launch": "2a624807735ba4682f1a768149a2ee179104cdad",
+  "launch": "ed7b0974f568a28fc5eb96d5aa9afb815d0b1fff",
   "seed": "2be79b5865b9e42bc6c58da52d12eec3a9e03821",
   "seed_sha256": "55833bd4f2d60b166c54566c30716694d0511522d1bf0f46f97771f83dcb03db",
   "backlog_sha256": "eee71eb3705289fe63ea6b85a460247227133fd09eaeb981acb741c7100c8279",
   "model": "Hydrogen",
   "effort": "High",
-  "cloud_evidence": "https://github.com/LMhdez/zapfast-legacy/blob/769b38e14c5c3326370ecaeb74a81b3409c5851a/docs/agy-r5-cloud-observation.md",
+  "cloud_evidence": "https://github.com/LMhdez/zapfast-legacy/blob/ed7b0974f568a28fc5eb96d5aa9afb815d0b1fff/docs/agy-provider-managed-amendment.md",
   "execution_scope": "code-ci-only",
   "permission_preset": "turbo",
   "budget_policy": {
-    "mode": "provider-enforced",
-    "source": "operator-verified",
-    "observed_at": "2026-12-04T17:03:21Z",
-    "window_reset_at": "2026-12-04T19:40:00Z",
-    "weekly_reset_at": "2026-12-06T15:42:44Z",
-    "deadline": "2026-12-04T19:40:00Z",
-    "window_remaining_percent": 93,
-    "weekly_remaining_percent": 72,
-    "overages": "never",
-    "reserve_seconds": 3300,
-    "reserve_basis": "Conservative 55-minute reserve: R4 global 783.973s plus measured ARMv7 628s, one serial retry of both = 2823.946s, remaining 476.054s for queue and code-only handoff. No physical operations in this session. Earlier UI reset estimates 19:43–19:47 UTC; use 19:40 UTC as conservative reset bound, weekly 3 days displayed at 15:42 UTC conservatively bounded to 2 days. Provider may exhaust quota earlier; these bounds are not exact provider reset timestamps. Renewed five-hour observation 17:03:21 UTC: 93%, displayed reset in 2h40m (~19:43 UTC); unchanged conservative deadline. Weekly 72% is the last owner-reported/reconfirmed reference (16:03:25 UTC), NOT a fresh weekly measurement. Operator must confirm the weekly quota is still available before submitting this launch; provider enforces actual quota, credits Never. No claim current weekly percentage is 72%.",
-    "initial_quota_sufficient": true
+    "mode": "provider-managed",
+    "overages": "never"
   }
 }
