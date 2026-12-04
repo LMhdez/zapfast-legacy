@@ -47,6 +47,7 @@ fn media_with_reference(msg:&waproto::whatsapp::Message)->Option<Value>{
     let mut media=inline_media(msg)?;
     let reference=if let Some(m)=msg.image_message.as_option(){media_reference(m,m.mimetype.as_deref())}
         else if let Some(m)=msg.video_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.ptv_message.as_option(){media_reference(m,m.mimetype.as_deref())}
         else if let Some(m)=msg.audio_message.as_option(){media_reference(m,m.mimetype.as_deref())}
         else if let Some(m)=msg.sticker_message.as_option(){media_reference(m,m.mimetype.as_deref())}
         else if let Some(m)=msg.document_message.as_option(){media_reference(m,m.mimetype.as_deref())}
@@ -59,7 +60,7 @@ fn media_params(kind:&str,r:&Value)->Option<crate::download::DownloadParams>{
 }
 pub(crate) fn media_params_with_policy(kind:&str,r:&Value,policy:&MediaReceivePolicy)->Option<crate::download::DownloadParams>{
     use crate::download::{DownloadParams,MediaType};
-    let ty=match kind{"photo"=>MediaType::Image,"video"=>MediaType::Video,"voice"|"audio"=>MediaType::Audio,
+    let ty=match kind{"photo"=>MediaType::Image,"video"|"gif"|"ptv"=>MediaType::Video,"voice"|"audio"=>MediaType::Audio,
         "sticker"=>MediaType::Sticker,"document"=>MediaType::Document,_=>return None};
     let path=r.get("path")?.as_str()?;
     let len=r.get("length")?.as_u64()?;
@@ -86,7 +87,12 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
     }
     if let Some(m)=msg.video_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
-        return Some(json!({"type":"video","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"duration":m.seconds.filter(|v|*v<=86400)}));
+        let gif=m.gif_playback.unwrap_or(false);
+        return Some(json!({"type":if gif{"gif"}else{"video"},"gif_playback":gif,"thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"duration":m.seconds.filter(|v|*v<=86400),"width":m.width,"height":m.height}));
+    }
+    if let Some(m)=msg.ptv_message.as_option() {
+        if m.view_once.unwrap_or(false) {return None;}
+        return Some(json!({"type":"ptv","ptv":true,"thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"duration":m.seconds.filter(|v|*v<=86400),"width":m.width,"height":m.height}));
     }
     if let Some(m)=msg.audio_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
@@ -390,6 +396,7 @@ fn classify_message(msg: &waproto::whatsapp::Message) -> MessageClassification {
     }
     if base.image_message.is_set()
         || base.video_message.is_set()
+        || base.ptv_message.is_set()
         || base.audio_message.is_set()
         || base.sticker_message.is_set()
         || base.document_message.is_set()
@@ -1407,7 +1414,7 @@ impl MediaJob {
         if media_params_with_policy(&self.kind,&self.reference,&policy).is_none(){return false;}
         let name=format!("zfl-media-{}",self.token);
         if parent.file_name().and_then(|n|n.to_str())!=Some(name.as_str())||
-           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.mp4"|"media.m4a"|"media.mp3"|"media.ogg"|"media.pdf"|"media.txt"|"media.bin")){return false;}
+           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.gif"|"media.mp4"|"media.mov"|"media.webm"|"media.mkv"|"media.avi"|"media.3gp"|"media.m4a"|"media.mp3"|"media.aac"|"media.amr"|"media.ogg"|"media.wav"|"media.flac"|"media.pdf"|"media.txt"|"media.bin")){return false;}
         parent.symlink_metadata().is_ok_and(|m|m.is_dir()&&m.mode()&0o7777==0o700)&&
             matches!(self.path.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
     }
@@ -5553,6 +5560,84 @@ pub(crate) fn offline_image_conversion_contract() -> bool {
     inline_image_viewer_status("image/jpeg") == "supported"
         && inline_image_viewer_status("image/heic") == "unsupported_inline_document_only"
         && inline_image_viewer_status("application/octet-stream") == "unsupported_inline_document_only"
+}
+
+// T13: Video dimensions/poster/GIF playback, PTV round video notes, ordinary
+// AAC/AMR/MP4 audio, and honest document fallbacks for non-MP4/non-native formats.
+pub(crate) fn offline_video_gif_audio_contract() -> bool {
+    use waproto::whatsapp::Message;
+    // 1. MP4 video projects dimensions, duration, poster thumb, and gif_playback: false.
+    let mut vid = Message::default();
+    vid.video_message.modify(|v| {
+        v.width = Some(1280);
+        v.height = Some(720);
+        v.seconds = Some(45);
+        v.gif_playback = Some(false);
+        v.jpeg_thumbnail = Some(vec![0xff, 0xd8, 0xff, 0].into());
+    });
+    let Some(v) = inline_media(&vid) else { return false; };
+    if v["type"] != "video" || v["gif_playback"] != false || v["width"] != 1280 || v["height"] != 720 || v["duration"] != 45 {
+        return false;
+    }
+    // 2. GIF playback video projects type=gif, gif_playback=true; raw GIF image falls back to Document("image/gif").
+    let mut gif_vid = Message::default();
+    gif_vid.video_message.modify(|v| {
+        v.width = Some(480);
+        v.height = Some(360);
+        v.seconds = Some(4);
+        v.gif_playback = Some(true);
+    });
+    let Some(gv) = inline_media(&gif_vid) else { return false; };
+    if gv["type"] != "gif" || gv["gif_playback"] != true || gv["width"] != 480 {
+        return false;
+    }
+    if disk_format("anim.gif", 0, b"GIF89a", b";") != Some(DiskFormat::Document("image/gif")) {
+        return false;
+    }
+    // 3. PTV video note projects type=ptv, ptv=true, width/height/duration; view-once suppressed.
+    let mut ptv = Message::default();
+    ptv.ptv_message.modify(|p| {
+        p.width = Some(384);
+        p.height = Some(384);
+        p.seconds = Some(15);
+    });
+    let Some(pv) = inline_media(&ptv) else { return false; };
+    if pv["type"] != "ptv" || pv["ptv"] != true || pv["width"] != 384 || pv["duration"] != 15 {
+        return false;
+    }
+    ptv.ptv_message.modify(|p| p.view_once = Some(true));
+    if inline_media(&ptv).is_some() {
+        return false;
+    }
+    // 4. Non-MP4 videos (MOV/WebM/MKV/AVI/3GP) and lossless/legacy audio (WAV/FLAC) use Document fallback.
+    if disk_format("clip.mov", 0, b"\x00\x00\x00\x14ftypqt  ", b"end") != Some(DiskFormat::Document("video/quicktime"))
+        || disk_format("clip.mkv", 0, b"\x1a\x45\xdf\xa3", b"end") != Some(DiskFormat::Document("video/x-matroska"))
+        || disk_format("song.flac", 0, b"fLaC", b"end") != Some(DiskFormat::Document("audio/flac"))
+        || disk_format("tone.wav", 0, b"RIFF1234WAVE", b"end") != Some(DiskFormat::Document("audio/wav"))
+    {
+        return false;
+    }
+    // 5. Ordinary non-PTT audio (AAC/AMR/MP3/M4A/OGG) preserves audio type & duration without PTT flag.
+    let mut ord = Message::default();
+    ord.audio_message.modify(|a| {
+        a.seconds = Some(90);
+        a.ptt = Some(false);
+    });
+    let Some(oa) = inline_media(&ord) else { return false; };
+    let policy = MediaReceivePolicy::legacy_32mib();
+    let audio_ref = json!({
+        "path": "/v/t62.7118-24/audio-fixture?x=1",
+        "key": STANDARD.encode([1u8; 32]),
+        "sha": STANDARD.encode([2u8; 32]),
+        "enc": STANDARD.encode([3u8; 32]),
+        "length": 4096,
+        "mime": "audio/aac"
+    });
+    oa["type"] == "audio"
+        && oa["duration"] == 90
+        && media_params_with_policy("audio", &audio_ref, &policy).is_some()
+        && media_params_with_policy("gif", &audio_ref, &policy).is_some()
+        && media_params_with_policy("ptv", &audio_ref, &policy).is_some()
 }
 
 

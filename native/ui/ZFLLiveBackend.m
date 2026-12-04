@@ -1058,9 +1058,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [r[@"length"] unsignedLongLongValue]>32ULL*1024*1024)return;
     NSString *mime=[r[@"mime"] isKindOfClass:[NSString class]]?[r[@"mime"] lowercaseString]:@"";
     mime=[[mime componentsSeparatedByString:@";"] firstObject];
-    NSDictionary *exts=@{@"image/jpeg":@"jpg",@"image/png":@"png",@"image/webp":@"webp",
-        @"video/mp4":@"mp4",@"audio/mp4":@"m4a",@"audio/m4a":@"m4a",@"audio/x-m4a":@"m4a",
-        @"audio/mpeg":@"mp3",@"audio/ogg":@"ogg",@"application/ogg":@"ogg",
+    NSDictionary *exts=@{@"image/jpeg":@"jpg",@"image/png":@"png",@"image/webp":@"webp",@"image/gif":@"gif",
+        @"video/mp4":@"mp4",@"video/quicktime":@"mov",@"video/webm":@"webm",@"video/x-matroska":@"mkv",
+        @"video/x-msvideo":@"avi",@"video/3gpp":@"3gp",
+        @"audio/mp4":@"m4a",@"audio/m4a":@"m4a",@"audio/x-m4a":@"m4a",@"audio/aac":@"aac",@"audio/amr":@"amr",
+        @"audio/mpeg":@"mp3",@"audio/ogg":@"ogg",@"application/ogg":@"ogg",@"audio/wav":@"wav",@"audio/flac":@"flac",
         @"application/pdf":@"pdf",@"text/plain":@"txt"};
     NSString *ext=exts[mime]?:@"bin";
     NSString *token=[[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
