@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+"""Read-only G5.2 rehearsal artifact audit; no device actions or historical pin changes."""
+import importlib.util
+import io
+import json
+from pathlib import Path
+import plistlib
+import re
+import sys
+import zipfile
+
+ROOT=Path(__file__).resolve().parents[1]
+spec=importlib.util.spec_from_file_location("preview_verifier",ROOT/"scripts/preview-recovery-package.py")
+v=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(v)
+
+def main(argv):
+    archive,metadata,artifact_id,digest,head,run=argv
+    a=json.loads(Path(metadata).read_text())
+    artifact_id=int(artifact_id);run=int(run)
+    origin=a["workflow_run"]
+    digest=digest.removeprefix("sha256:")
+    v.require(re.fullmatch(r"[a-f0-9]{64}",digest) is not None,"invalid upload digest")
+    v.require(a["id"]==artifact_id and a["name"]=="zapfast-p43-evidence" and a["expired"] is False
+              and a["digest"]=="sha256:"+digest and origin["id"]==run and origin["head_sha"]==head
+              and origin["head_branch"]=="prep/agy-oneshot","artifact origin mismatch")
+    path=Path(archive)
+    v.require(0<path.stat().st_size==a["size_in_bytes"]<=v.LIMIT,"artifact size mismatch")
+    raw=path.read_bytes()
+    v.require(v.sha(raw)==digest,"uploaded ZIP digest mismatch")
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        v.require(len(z.namelist())==len(set(z.namelist())),"duplicate artifact members")
+        licenses=v.codec_license_evidence(z)
+        v.require(z.read("donor-commit.txt").decode().strip()==v.DONOR,"donor revision mismatch")
+        v.require(z.read("upstream-commit.txt").decode().strip()=="c0d5bac823da23e23d0b749de947241fb5e67000","engine revision mismatch")
+        v.require(z.read("sdk-revision.txt").decode().strip()=="0222fd5413cf4b9af096f37b4621afa2688572f7","SDK revision mismatch")
+        filename=v.APP+".ipa"
+        v.require(0<z.getinfo(filename).file_size<=v.LIMIT,"invalid IPA size")
+        ipa=z.read(filename)
+        v.require(z.read("PREVIEW-SHA256SUMS").decode().split()==[v.sha(ipa),filename],"IPA checksum mismatch")
+        for name in ("preview-requested-entitlements.plist","preview-signed-entitlements.plist"):
+            v.require(plistlib.loads(z.read(name))==v.ENTITLEMENTS,"CI entitlement evidence mismatch")
+        imports=z.read("preview-imports.txt").decode()
+        v.require(imports.strip() and not re.search(r"(_clock_gettime|_fclonefileat)$",imports,re.M),"unsupported preview import")
+        v.require("libsqlite3" not in z.read("preview-dylibs.txt").decode(),"unexpected system SQLite")
+        v.require(re.fullmatch(r"IPHONEOS_DEPLOYMENT_TARGET=9\.0(?:\.0)?",z.read("deployment-target.txt").decode().strip()),"Rust deployment mismatch")
+    base=f"Payload/{v.APP}.app/"
+    with zipfile.ZipFile(io.BytesIO(ipa)) as z:
+        v.verify_ipa_members(z,licenses)
+        info=plistlib.loads(z.read(base+"Info.plist"))
+        v.require(info["CFBundleIdentifier"]==v.BID and info["CFBundleExecutable"]==v.APP
+                  and info["CFBundleVersion"]=="1" and info["MinimumOSVersion"]=="9.3"
+                  and info["CFBundlePackageType"]=="APPL" and 2 in info["UIDeviceFamily"]
+                  and info.get("CFBundleURLTypes")==v.SCHEMES,"bundle identity mismatch")
+        v.require(b"MIT License" in z.read(base+"Ninegram-LICENSE.txt"),"donor license missing")
+        v.require(z.getinfo(base+v.APP).external_attr>>16&0o111!=0,"executable mode missing")
+        binary=z.read(base+v.APP)
+    v.check_macho(binary)
+    v.require(v.signed_entitlements(binary)==v.ENTITLEMENTS,"embedded entitlement mismatch")
+    print(json.dumps(dict(run=run,head=head,artifact=artifact_id,artifact_digest="sha256:"+digest,
+          ipa_sha256=v.sha(ipa),executable_sha256=v.sha(binary),executable_bytes=len(binary),
+          deployment="9.3",rust_deployment="9.0",embedded_entitlements=v.ENTITLEMENTS,
+          embedded_der_matches_xml=True,codec_license_sha256={k:v.sha(b) for k,b in sorted(licenses.items())},
+          device_changed=False),sort_keys=True),flush=True)
+    print("PASS: G5.2 uploaded artifact bytes, ARMv7 iOS 9.3 Preview, imports, XML/DER entitlements and licenses",flush=True)
+if __name__=="__main__":
+    main(sys.argv[1:])

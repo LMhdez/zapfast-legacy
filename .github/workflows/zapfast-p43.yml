@@ -2,7 +2,7 @@ name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
   push:
-    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot]
     paths:
       - 'native/**'
       - 'scripts/**'
@@ -2069,6 +2069,7 @@ jobs:
           PY
           (cd ../out && sha256sum ZapFastPreview.ipa > PREVIEW-SHA256SUMS)
       - name: Preserve evidence regardless of outcome
+        id: evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -2076,3 +2077,21 @@ jobs:
           path: ${{ runner.temp }}/p0/out/
           retention-days: 30
           if-no-files-found: warn
+
+      - name: Verify uploaded rehearsal artifact bytes and exact Preview package
+        if: success() && github.ref == 'refs/heads/prep/agy-oneshot'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.evidence.outputs.artifact-id }}
+          ARTIFACT_DIGEST: ${{ steps.evidence.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          test "$(git -C ui-source rev-parse HEAD)" = "$GITHUB_SHA"
+          test -n "$ARTIFACT_ID"
+          test -n "$ARTIFACT_DIGEST"
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$work/metadata.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$work/evidence.zip"
+          python3 -B ui-source/agy/verify-rehearsal-package.py "$work/evidence.zip" "$work/metadata.json" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID"

@@ -1,7 +1,7 @@
 name: P6.9A archive identity laboratory
 on:
   push:
-    branches: [main, qualification/p69-archive-identity]
+    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot]
     paths:
       - 'native/archive/**'
       - 'native/media/**'
