@@ -2892,11 +2892,12 @@ pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
         let spool=scratch(root,"file-abi-spool")?;
         let (tx,cmds)=async_channel::bounded(1);
         let (media_tx,_media_rx)=async_channel::bounded(1);
+        let (action_tx,_action_rx)=async_channel::bounded(1);
         let (older_tx,_older_rx)=async_channel::bounded(1);
         let (_events,rx)=async_channel::bounded(1);
         let (_history,history_rx)=async_channel::bounded(1);
         let stop=Arc::new(AtomicBool::new(false));
-        let mut live=Live{tx,media_tx,older_tx,allow_direct:false,rx,history_rx,
+        let mut live=Live{tx,action_tx,media_tx,older_tx,allow_direct:false,rx,history_rx,
             history_partial:Arc::new(AtomicBool::new(false)),history_pending:None,
             stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:None,pending:None};
         let call=|h:&mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
@@ -3757,6 +3758,7 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
     };
 
     let (tx, _cmds) = async_channel::bounded(1);
+    let (action_tx, _action_rx) = async_channel::bounded(1);
     let (media_tx, _media_rx) = async_channel::bounded(1);
     let (older_tx, _older_rx) = async_channel::bounded(1);
     let (ev_tx, rx) = async_channel::bounded(4);
@@ -3776,6 +3778,7 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
 
     let mut slot: *mut Live = Box::into_raw(Box::new(Live {
         tx,
+        action_tx,
         media_tx,
         older_tx,
         allow_direct: false,
@@ -4648,7 +4651,11 @@ pub(crate) fn offline_groups_admin_contract() -> bool {
         participants: vec!["15550000002@s.whatsapp.net".into()],
         confirmed: true,
     };
-    let unconfirmed = ChatActionCommand::CreateGroup { confirmed: false, ..create.clone() };
+    let unconfirmed = ChatActionCommand::CreateGroup {
+        subject: "Test Group".into(),
+        participants: vec!["15550000002@s.whatsapp.net".into()],
+        confirmed: false,
+    };
     let bad_admin = ChatActionCommand::GroupAction {
         dialog: "15550000002@s.whatsapp.net".into(),
         op: GroupAdminAction::PromoteMember,
@@ -5271,7 +5278,14 @@ pub(crate) fn offline_appstate_drafts_search_contract() -> bool {
         label_id: None,
         confirmed: true,
     };
-    let lock_unconfirmed = ChatActionCommand::AppState { confirmed: false, ..lock_ok.clone() };
+    let lock_unconfirmed = ChatActionCommand::AppState {
+        dialog: "15550000001@s.whatsapp.net".into(),
+        action: AppStateAction::LockChat,
+        enable: true,
+        msg_id: None,
+        label_id: None,
+        confirmed: false,
+    };
     lock_ok.valid(true) && !lock_ok.valid(false) && !lock_unconfirmed.valid(true)
 }
 
