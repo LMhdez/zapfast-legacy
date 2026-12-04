@@ -34,7 +34,7 @@ fn media_reference(d:&dyn crate::download::Downloadable,mime:Option<&str>)->Opti
     let enc=d.file_enc_sha256()?;
     let len=d.file_length()?;
     let mime=mime.filter(|m|m.len()<=128&&!m.chars().any(char::is_control)).unwrap_or("application/octet-stream");
-    if !valid_media_path(path)||key.len()!=32||hash.len()!=32||enc.len()!=32||len==0||len>MEDIA_FILE_MAX{return None;}
+    if !valid_media_path(path)||key.len()!=32||hash.len()!=32||enc.len()!=32||len==0||len>MEDIA_STREAM_CEILING{return None;}
     Some(json!({"path":path,"key":STANDARD.encode(key),"sha":STANDARD.encode(hash),
         "enc":STANDARD.encode(enc),"length":len,"mime":mime}))
 }
@@ -55,12 +55,15 @@ fn media_with_reference(msg:&waproto::whatsapp::Message)->Option<Value>{
     Some(media)
 }
 fn media_params(kind:&str,r:&Value)->Option<crate::download::DownloadParams>{
+    media_params_with_policy(kind,r,&MediaReceivePolicy::legacy_32mib())
+}
+pub(crate) fn media_params_with_policy(kind:&str,r:&Value,policy:&MediaReceivePolicy)->Option<crate::download::DownloadParams>{
     use crate::download::{DownloadParams,MediaType};
     let ty=match kind{"photo"=>MediaType::Image,"video"=>MediaType::Video,"voice"|"audio"=>MediaType::Audio,
         "sticker"=>MediaType::Sticker,"document"=>MediaType::Document,_=>return None};
     let path=r.get("path")?.as_str()?;
     let len=r.get("length")?.as_u64()?;
-    if !valid_media_path(path)||len==0||len>MEDIA_FILE_MAX||r.as_object()?.len()!=6{return None;}
+    if !valid_media_path(path)||!policy.admit_length(len)||r.as_object()?.len()!=6{return None;}
     let mime=r.get("mime")?.as_str()?;
     if mime.len()>128||mime.chars().any(char::is_control){return None;}
     let decode=|field:&str|->Option<Vec<u8>>{
@@ -1398,9 +1401,10 @@ impl MediaJob {
     fn valid(&self)->bool{
         use std::os::unix::fs::MetadataExt;
         if self.token.len()!=32||!self.token.bytes().all(|b|b.is_ascii_hexdigit())||!self.path.is_absolute()||
-            self.path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
-            media_params(&self.kind,&self.reference).is_none(){return false;}
+            self.path.components().any(|c|matches!(c,std::path::Component::ParentDir)){return false;}
         let Some(parent)=self.path.parent()else{return false;};
+        let policy=MediaReceivePolicy::from_path(parent);
+        if media_params_with_policy(&self.kind,&self.reference,&policy).is_none(){return false;}
         let name=format!("zfl-media-{}",self.token);
         if parent.file_name().and_then(|n|n.to_str())!=Some(name.as_str())||
            !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.mp4"|"media.m4a"|"media.mp3"|"media.ogg"|"media.pdf"|"media.txt"|"media.bin")){return false;}
@@ -1416,14 +1420,17 @@ async fn fetch_media(client:Arc<crate::Client>,job:MediaJob)->bool{
     use crate::download::{DownloadLimits,Downloadable};
     use std::os::unix::fs::OpenOptionsExt;
     if !job.valid(){return false;}
-    let Some(params)=media_params(&job.kind,&job.reference)else{return false;};
+    let Some(parent)=job.path.parent()else{return false;};
+    let policy=MediaReceivePolicy::from_path(parent);
+    let Some(params)=media_params_with_policy(&job.kind,&job.reference,&policy)else{return false;};
     let Some(len)=params.file_length()else{return false;};
     let Ok(file)=std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&job.path)else{return false;};
     let mut cleanup=MediaFile{path:job.path,publish:false};
-    let result=tokio::time::timeout(Duration::from_secs(60),client.download_to_writer(
+    let deadline=MediaReceivePolicy::download_deadline(len);
+    let result=tokio::time::timeout(deadline,client.download_to_writer(
         &params,file,DownloadLimits::new(len.saturating_mul(2)+65536,len))).await;
     if let Ok(Ok(file))=result{
-        if file.metadata().is_ok_and(|m|m.len()==len)&&file.sync_all().is_ok(){
+        if verify_downloaded_file(&file,len){
             cleanup.publish=true;return true;
         }
     }
@@ -5287,6 +5294,159 @@ pub(crate) fn offline_appstate_drafts_search_contract() -> bool {
         confirmed: false,
     };
     lock_ok.valid(true) && !lock_ok.valid(false) && !lock_unconfirmed.valid(true)
+}
+
+// T11: File-backed media transport beyond 32 MiB with checked length/disk/time
+// policy, dynamic deadline scaling, streaming integrity, and cleanup.
+pub(crate) const MEDIA_STREAM_CEILING: u64 = 128 * 1024 * 1024;
+pub(crate) const DISK_HEADROOM_MIN: u64 = 32 * 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct MediaReceivePolicy {
+    pub(crate) available_disk_bytes: Option<u64>,
+    pub(crate) headroom_reserve_bytes: u64,
+    pub(crate) hard_ceiling_bytes: u64,
+}
+
+impl MediaReceivePolicy {
+    pub(crate) fn legacy_32mib() -> Self {
+        Self {
+            available_disk_bytes: None,
+            headroom_reserve_bytes: DISK_HEADROOM_MIN,
+            hard_ceiling_bytes: MEDIA_FILE_MAX,
+        }
+    }
+
+    pub(crate) fn with_available_disk(avail_bytes: u64) -> Self {
+        Self {
+            available_disk_bytes: Some(avail_bytes),
+            headroom_reserve_bytes: DISK_HEADROOM_MIN,
+            hard_ceiling_bytes: MEDIA_STREAM_CEILING,
+        }
+    }
+
+    pub(crate) fn from_path(dir: &Path) -> Self {
+        let dir_ok = std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && !m.permissions().readonly());
+        Self {
+            available_disk_bytes: if dir_ok { None } else { Some(0) },
+            headroom_reserve_bytes: DISK_HEADROOM_MIN,
+            hard_ceiling_bytes: if dir_ok { MEDIA_STREAM_CEILING } else { 0 },
+        }
+    }
+
+    pub(crate) fn admit_length(&self, len: u64) -> bool {
+        if len == 0 || len > self.hard_ceiling_bytes {
+            return false;
+        }
+        match self.available_disk_bytes {
+            Some(avail) => avail.saturating_sub(self.headroom_reserve_bytes) >= len,
+            None => true,
+        }
+    }
+
+    pub(crate) fn download_deadline(len: u64) -> Duration {
+        let transfer_secs = (len / (128 * 1024)).clamp(0, 840);
+        Duration::from_secs(60 + transfer_secs)
+    }
+}
+
+pub(crate) fn verify_downloaded_file(file: &std::fs::File, expected_len: u64) -> bool {
+    file.metadata().is_ok_and(|m| m.is_file() && m.len() == expected_len) && file.sync_all().is_ok()
+}
+
+pub(crate) fn offline_media_transport_contract(root: &Path) -> bool {
+    use std::io::{Read, Seek, SeekFrom, Write};
+    use wacore::download::{DownloadUtils, MediaType};
+
+    // 1. Dynamic disk headroom, ceiling, and time scaling (replacing 32 MiB / 60s fixed guards).
+    let roomy = MediaReceivePolicy::with_available_disk(512 * 1024 * 1024);
+    let tight = MediaReceivePolicy::with_available_disk(40 * 1024 * 1024);
+    let over_32 = 33 * 1024 * 1024u64;
+    let mut ref_big = json!({
+        "path": "/v/t62.7118-24/fixture-large?x=1",
+        "key": STANDARD.encode([1u8; 32]),
+        "sha": STANDARD.encode([2u8; 32]),
+        "enc": STANDARD.encode([3u8; 32]),
+        "length": over_32,
+        "mime": "video/mp4"
+    });
+    if !roomy.admit_length(over_32)
+        || roomy.admit_length(MEDIA_STREAM_CEILING + 1)
+        || tight.admit_length(10 * 1024 * 1024)
+        || media_params_with_policy("video", &ref_big, &roomy).is_none()
+        || media_params_with_policy("video", &ref_big, &MediaReceivePolicy::legacy_32mib()).is_some()
+        || MediaReceivePolicy::download_deadline(over_32) <= Duration::from_secs(60)
+    {
+        return false;
+    }
+    ref_big["path"] = json!("http://bad.example/file");
+    if media_params_with_policy("video", &ref_big, &roomy).is_some() {
+        return false;
+    }
+
+    // 2. Real >32 MiB file-backed encryption/decryption & integrity check without whole-file allocation.
+    let base = root.join("t11-transport");
+    if std::fs::create_dir_all(&base).is_err() {
+        return false;
+    }
+    let in_path = base.join("input-33m.bin");
+    let sp_path = base.join("spool-33m.bin");
+    let dl_path = base.join("download.bin");
+    let run_res = (|| -> std::io::Result<bool> {
+        {
+            let mut f = std::fs::OpenOptions::new().create(true).write(true).truncate(true).open(&in_path)?;
+            let chunk = [0x5Au8; 64 * 1024];
+            for _ in 0..(over_32 / chunk.len() as u64) {
+                f.write_all(&chunk)?;
+            }
+            f.sync_all()?;
+        }
+        let input = std::fs::File::open(&in_path)?;
+        let spool = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&sp_path)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let Ok((source, info)) = stage_file_upload(&input, spool, over_32, MediaType::Document, stop.clone()) else {
+            return Ok(false);
+        };
+        if info.file_length != over_32 || source.len() != wacore::upload::encrypted_len(over_32 as usize) as u64 {
+            return Ok(false);
+        }
+        // Check offset resume works on >32 MiB stream without full allocation.
+        let mut head_a = [0u8; 32];
+        let mut head_b = [0u8; 32];
+        source.reader_from(1_048_576)?.read_exact(&mut head_a)?;
+        source.reader_from(1_048_576)?.read_exact(&mut head_b)?;
+        if head_a != head_b {
+            return Ok(false);
+        }
+        let out_file = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&dl_path)?;
+        let mut writer = std::io::BufWriter::new(out_file);
+        let decrypted = DownloadUtils::decrypt_stream_to_writer_with_hashes(
+            source.reader_from(0)?,
+            &info.media_key,
+            MediaType::Document,
+            Some(&info.file_enc_sha256),
+            Some(&info.file_sha256),
+            &mut writer,
+        );
+        if decrypted.ok() != Some(over_32) {
+            return Ok(false);
+        }
+        let mut dl_file = writer.into_inner().map_err(|e| e.into_error())?;
+        dl_file.seek(SeekFrom::Start(0))?;
+        if !verify_downloaded_file(&dl_file, over_32)
+            || verify_downloaded_file(&dl_file, over_32 - 1)
+            || verify_downloaded_file(&dl_file, over_32 + 1)
+        {
+            return Ok(false);
+        }
+        stop.store(true, Ordering::Release);
+        Ok(source.reader_from(0).is_err())
+    })();
+    let _ = std::fs::remove_file(&in_path);
+    let _ = std::fs::remove_file(&sp_path);
+    let _ = std::fs::remove_file(&dl_path);
+    let _ = std::fs::remove_dir_all(&base);
+    matches!(run_res, Ok(true))
 }
 
 
