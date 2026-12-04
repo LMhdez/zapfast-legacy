@@ -23,10 +23,16 @@ class Staged(unittest.TestCase):
         self.assertTrue(b.assess(self.control["budget_policy"],self.control,self.now)["allow_new_task"])
         for task in ("T01","T02","T23","T24","T25"):
             self.assertTrue(b.permitted_task(self.control,task,False))
-    def test_turbo_and_unknown_scope(self):
-        for key,value in (("permission_preset","turbo"),("execution_scope","full"),("schema",2)):
+    def test_unknown_preset_and_scope(self):
+        for key,value in (("permission_preset","unknown"),("execution_scope","full"),("schema",2)):
             with self.subTest(key=key),self.assertRaises(ValueError):
                 b.provider_policy(dict(self.control,**{key:value}))
+    def test_explicit_turbo_preserves_scope(self):
+        ctl=dict(self.control,permission_preset="turbo")
+        self.assertEqual(b.execution_scope(ctl),"code-ci-only")
+        self.assertTrue(b.assess(ctl["budget_policy"],ctl,self.now)["allow_new_task"])
+        self.assertFalse(b.permitted_task(ctl,"T26",False))
+        self.assertFalse(b.permitted_task(ctl,"H01",True))
     def test_denies_admission_and_replay(self):
         with tempfile.TemporaryDirectory() as name:
             d=Path(name);go="a"*40;tip="b"*40

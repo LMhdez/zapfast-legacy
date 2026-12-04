@@ -12,8 +12,8 @@ PROVIDER_FIELDS={"mode","source","observed_at","window_reset_at","weekly_reset_a
 def execution_scope(control):
     schema=control.get("schema",1)
     if schema==3:
-        require(control.get("execution_scope")=="code-ci-only" and control.get("permission_preset")=="default",
-                "code/CI GO requires scoped Default permissions")
+        require(control.get("execution_scope")=="code-ci-only" and control.get("permission_preset") in {"default","turbo"},
+                "code/CI GO requires explicitly authorized Default or Turbo permissions")
         return "code-ci-only"
     require("execution_scope" not in control and "permission_preset" not in control,"unexpected execution scope")
     return "full"
