@@ -44,7 +44,7 @@ class MediaTransportTests(unittest.TestCase):
 
     def test_objc_file_descriptor_handoff_preserved(self):
         m = BACKEND_M.read_text()
-        for snippet in ("zfl_live_send_file", "downloadMedia"):
+        for snippet in ("zfl_live_send_file", "zfl_live_request_media"):
             self.assertIn(snippet, m, f"Missing Objective-C file transport call: {snippet}")
 
 
