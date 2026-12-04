@@ -1,0 +1,45 @@
+name: AGY compiler preservation and scheduling rehearsal
+on:
+  push:
+    branches: [prep/agy-oneshot]
+    paths:
+      - '.github/workflows/agy-compiler-preservation.yml'
+      - 'scripts/verify-qualified-compiler.py'
+      - 'agy/plan_qualification.py'
+      - 'agy/test_qualification_plan.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test compiler and batching contracts
+        run: python3 -m unittest discover -s agy -p 'test_qualification_plan.py' -v
+      - name: Replay observed host-only integration range
+        run: python3 agy/plan_qualification.py 18d59f01450211037294004b7660565d3847fb36 d52a31195262903beadf5b5a1c35e54d7d7a0534
+      - name: Preserve exact original compiler ZIP
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/compiler-preserved"
+          cd "$RUNNER_TEMP/compiler-preserved"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/46725666331" > original-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15535556116" > original-artifact.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/15535556116/zip" > original-compiler.zip
+          python3 "$GITHUB_WORKSPACE/scripts/verify-qualified-compiler.py" original-compiler.zip --run-json original-run.json --artifact-json original-artifact.json
+      - name: Upload byte-identical verified original ZIP
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: agy-qualified-compiler-preserved
+          path: ${{ runner.temp }}/compiler-preserved/
+          retention-days: 90
+          compression-level: 0
+          if-no-files-found: error
