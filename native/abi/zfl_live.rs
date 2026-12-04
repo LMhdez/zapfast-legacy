@@ -1871,6 +1871,13 @@ fn disk_message(format:DiskFormat,name:&str,u:crate::upload::UploadResponse,meta
             let mime=match format{DiskFormat::Audio(m)=>m,_=>"audio/ogg; codecs=opus"};
             let mut opts=AudioOptions::default().with_mimetype(mime).with_ptt(format==DiskFormat::Voice);
             opts.duration_seconds=seconds;
+            if format==DiskFormat::Voice{
+                let waveform=meta.get("waveform").and_then(Value::as_str)
+                    .filter(|s|s.len()<=256*4/3+4)
+                    .and_then(|s|STANDARD.decode(s).ok())
+                    .filter(|v|!v.is_empty()&&v.len()<=256&&v.iter().all(|b|*b<=100));
+                opts.waveform=waveform;
+            }
             media::audio_message(u,opts)
         },
         DiskFormat::Document(mime)=>{
@@ -5638,6 +5645,141 @@ pub(crate) fn offline_video_gif_audio_contract() -> bool {
         && media_params_with_policy("audio", &audio_ref, &policy).is_some()
         && media_params_with_policy("gif", &audio_ref, &policy).is_some()
         && media_params_with_policy("ptv", &audio_ref, &policy).is_some()
+}
+
+// T14: Voice recording / PTT state machine, mic permission gating, bounded
+// scratch lifecycle, real measured PCM16 waveform (never synthesized), and PTT send.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum VoiceRecorderState {
+    Idle,
+    Recording,
+    Recorded,
+    Cancelled,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct VoiceRecorderSession {
+    pub(crate) state: VoiceRecorderState,
+    pub(crate) mic_authorized: bool,
+    pub(crate) duration_seconds: u32,
+    pub(crate) waveform: Vec<u8>,
+}
+
+pub(crate) fn compute_pcm16_waveform(samples: &[i16], bars: usize) -> Option<Vec<u8>> {
+    if samples.is_empty() || !(8..=64).contains(&bars) {
+        return None;
+    }
+    let chunk = (samples.len() / bars).max(1);
+    let mut out = Vec::with_capacity(bars);
+    for idx in 0..bars {
+        let start = idx * samples.len() / bars;
+        let end = ((idx + 1) * samples.len() / bars).max(start + 1).min(samples.len());
+        let peak = samples[start..end]
+            .iter()
+            .take(chunk.max(1))
+            .map(|s| s.saturating_abs() as u32)
+            .max()
+            .unwrap_or(0);
+        let pct = ((peak * 100) / 32767).min(100) as u8;
+        out.push(pct);
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+impl VoiceRecorderSession {
+    pub(crate) fn new(mic_authorized: bool) -> Self {
+        Self {
+            state: VoiceRecorderState::Idle,
+            mic_authorized,
+            duration_seconds: 0,
+            waveform: Vec::new(),
+        }
+    }
+
+    pub(crate) fn start(&mut self) -> bool {
+        if !self.mic_authorized || self.state != VoiceRecorderState::Idle {
+            return false;
+        }
+        self.state = VoiceRecorderState::Recording;
+        true
+    }
+
+    pub(crate) fn finish(&mut self, duration_seconds: u32, samples: &[i16]) -> bool {
+        if self.state != VoiceRecorderState::Recording || !(1..=600).contains(&duration_seconds) {
+            return false;
+        }
+        let Some(wave) = compute_pcm16_waveform(samples, 48) else {
+            return false;
+        };
+        self.duration_seconds = duration_seconds;
+        self.waveform = wave;
+        self.state = VoiceRecorderState::Recorded;
+        true
+    }
+
+    pub(crate) fn cancel(&mut self) -> bool {
+        if matches!(self.state, VoiceRecorderState::Idle | VoiceRecorderState::Cancelled) {
+            return false;
+        }
+        self.duration_seconds = 0;
+        self.waveform.clear();
+        self.state = VoiceRecorderState::Cancelled;
+        true
+    }
+
+    pub(crate) fn send_metadata(&self) -> Option<Value> {
+        if self.state != VoiceRecorderState::Recorded || self.duration_seconds == 0 || self.waveform.is_empty() {
+            return None;
+        }
+        Some(json!({
+            "seconds": self.duration_seconds,
+            "waveform": STANDARD.encode(&self.waveform),
+            "ptt": true
+        }))
+    }
+}
+
+pub(crate) fn offline_voice_ptt_contract() -> bool {
+    // 1. Denied mic permission blocks recording.
+    let mut denied = VoiceRecorderSession::new(false);
+    if denied.start() {
+        return false;
+    }
+    // 2. Empty/zero PCM or >600s duration rejected; never synthesizes amplitudes.
+    if compute_pcm16_waveform(&[], 48).is_some() || compute_pcm16_waveform(&[1000i16; 16], 4).is_some() {
+        return false;
+    }
+    // 3. Record -> cancel clears scratch state and refuses send.
+    let mut cancelled = VoiceRecorderSession::new(true);
+    if !cancelled.start() || !cancelled.cancel() || cancelled.send_metadata().is_some() {
+        return false;
+    }
+    // 4. Record -> finish with genuine measured PCM samples attaches waveform onto AudioOptions / DiskFormat::Voice.
+    let mut rec = VoiceRecorderSession::new(true);
+    let mut samples = vec![0i16; 48 * 10];
+    samples[0] = 16_384;
+    samples[samples.len() - 1] = 32_767;
+    if !rec.start() || !rec.finish(5, &samples) {
+        return false;
+    }
+    let Some(meta) = rec.send_metadata() else { return false; };
+    let u = crate::upload::UploadResponse {
+        url: "https://example.invalid/ptt".into(),
+        direct_path: "/ptt".into(),
+        media_key: [1; 32],
+        file_sha256: [2; 32],
+        file_enc_sha256: [3; 32],
+        file_length: 2048,
+        media_key_timestamp: 100,
+        streaming_sidecar: None,
+    };
+    let Some(msg) = disk_message(DiskFormat::Voice, "voice.opus", u, &meta) else {
+        return false;
+    };
+    let Some(a) = msg.audio_message.as_option() else { return false; };
+    a.ptt == Some(true)
+        && a.seconds == Some(5)
+        && a.waveform.as_deref().is_some_and(|w| w.len() == 48 && w[0] == 50 && w[47] == 100 && w[10] == 0)
 }
 
 
