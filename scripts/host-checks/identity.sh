@@ -51,6 +51,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "file_formats"=>zfl_live::offline_file_formats_contract(),
         "file_abi"=>zfl_live::offline_file_abi_contract(root),
         "personal_history"=>zfl_live::offline_personal_history_contract(root),
+        "runtime_alloc"=>zfl_live::offline_runtime_alloc_contract(),
         _=>false,
     }
 }
@@ -94,6 +95,7 @@ fn run(name:&str){
 #[test] fn file_formats(){run("file_formats");}
 #[test] fn file_abi(){run("file_abi");}
 #[test] fn personal_history(){run("personal_history");}
+#[test] fn runtime_alloc(){run("runtime_alloc");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history

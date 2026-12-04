@@ -2934,3 +2934,69 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
             v["rows"].as_array().is_some_and(|r|r.len()==1&&r[0]["participant"]==p))&&
         PersonalArchive::open(&path,&master,&id,g,false).is_none()
 }
+
+#[cfg(feature = "danger-skip-tls-verify")]
+compile_error!("zapfast-legacy requires TLS certificate verification");
+
+pub(crate) fn offline_runtime_alloc_contract() -> bool {
+    use crate::transport::{TokioWebSocketTransportFactory, TransportFactory};
+    use std::io::Write;
+    use std::net::TcpListener;
+
+    let salt = [0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c];
+    let info = [0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0xf5, 0xf6, 0xf7, 0xf8, 0xf9];
+    let Ok(hkdf_okm) = wacore::crypto::hkdf_sha256(&[0x0b; 22], 42, Some(&salt), &info) else {
+        return false;
+    };
+    let expected_hkdf = [
+        0x3c, 0xb2, 0x5f, 0x25, 0xfa, 0xac, 0xd5, 0x7a, 0x90, 0x43, 0x4f, 0x64, 0xd0, 0x36,
+        0x2f, 0x2a, 0x2d, 0x2d, 0x0a, 0x90, 0xcf, 0x1a, 0x5a, 0x4c, 0x5d, 0xb0, 0x2d, 0x56,
+        0xec, 0xc4, 0xc5, 0xbf, 0x34, 0x00, 0x72, 0x08, 0xd5, 0xb8, 0x87, 0x18, 0x58, 0x65,
+    ];
+    if hkdf_okm != expected_hkdf {
+        return false;
+    }
+
+    let mut bounded: Vec<u8> = Vec::new();
+    if bounded.try_reserve(ARCHIVE_ENVELOPE_MAX).is_err() {
+        return false;
+    }
+    if bounded.try_reserve(isize::MAX as usize).is_ok() {
+        return false;
+    }
+    if thumbnail(Some(&vec![0xff; MAX_THUMB + 1])).is_some() {
+        return false;
+    }
+
+    let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else {
+        return false;
+    };
+    rt.block_on(async {
+        let runtime = crate::TokioRuntime;
+        crate::Runtime::sleep(&runtime, Duration::from_millis(2)).await;
+        if wacore::runtime::blocking(&runtime, || 6 * 7).await != 42 {
+            return false;
+        }
+        let Ok(listener) = TcpListener::bind("127.0.0.1:0") else {
+            return false;
+        };
+        let Ok(addr) = listener.local_addr() else {
+            return false;
+        };
+        let peer = thread::spawn(move || {
+            if let Ok((mut sock, _)) = listener.accept() {
+                let _ = sock.write_all(b"HTTP/1.1 200 OK\r\n\r\n");
+                let _ = sock.shutdown(std::net::Shutdown::Both);
+            }
+        });
+        let factory = TokioWebSocketTransportFactory::new()
+            .with_url(format!("wss://127.0.0.1:{}/ws/chat", addr.port()));
+        let rejected = matches!(
+            tokio::time::timeout(Duration::from_secs(5), factory.create_transport()).await,
+            Ok(Err(_))
+        );
+        let _ = peer.join();
+        rejected
+    })
+}
+
