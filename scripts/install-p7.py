@@ -103,6 +103,8 @@ def main():
         require("zfl-preview-report.plist" in reports,"prior aggregate missing")
         return bundle,data,reports
     before=checkpoint(OLD_BIN,backup=True)
+    with (STAGED/"pre-install-ci81.json").open("x") as f:
+        json.dump(dict(bundle=before[0],data_container=before[1],reports=before[2]),f,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
     print("PASS: exact CI72, rollback, CI81 IPA, entitlements and prior reports backed up",flush=True)
     temp="/private/var/tmp/zfl-update-"+secrets.token_hex(12)
     dst=temp+"/candidate.ipa"
@@ -116,7 +118,9 @@ def main():
         print("Installing exact CI81; no uninstall",flush=True)
         remote("appinst "+q(dst),timeout=180,check=True)
         after=checkpoint(NEW_BIN)
-        require(after[1:]==before[1:],"data container or historical reports changed")
+        with (STAGED/"post-install-ci81.json").open("x") as f:
+            json.dump(dict(bundle=after[0],data_container=after[1],reports=after[2]),f,indent=2);f.write("\n");f.flush();os.fsync(f.fileno())
+        require(after[1:]==before[1:],"data container or historical reports changed; see persisted checkpoints")
         record=dict(schema=1,candidate=expected_manifest(p),stopped=True,
             data_container_unchanged=True,prior_reports_sha256=before[2])
         with evidence.open("x") as f:json.dump(record,f,indent=2);f.write("\n")
