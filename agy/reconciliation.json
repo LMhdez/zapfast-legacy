@@ -1,0 +1,40 @@
+{
+  "plan": "AGY-REC-01",
+  "parent": "AGY-PREP-01",
+  "decision": "NO-GO",
+  "snapshot": {
+    "prep": "9a7382e7fd5ef62482b0700773b5c615009636ae",
+    "integration": "9cacbb6b0624d1ad94bdbad5352383e9e58e5615",
+    "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
+    "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
+  },
+  "next_step": "R0",
+  "steps": [
+    {
+      "id": "R0",
+      "status": "PENDING",
+      "deliverable": "Published four-tree inventory; guard and remote verification pending"
+    },
+    {
+      "id": "R1",
+      "status": "PENDING"
+    },
+    {
+      "id": "R2",
+      "status": "PENDING"
+    },
+    {
+      "id": "R3",
+      "status": "PENDING"
+    },
+    {
+      "id": "R4",
+      "status": "PENDING"
+    },
+    {
+      "id": "R5",
+      "status": "PENDING"
+    }
+  ],
+  "canonical_gate": "G5.3 BLOCKED; no G6.1/G6.2 transition"
+}

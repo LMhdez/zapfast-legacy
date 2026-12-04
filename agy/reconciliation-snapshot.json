@@ -1,0 +1,2367 @@
+{
+  "schema": 1,
+  "plan": "AGY-REC-01",
+  "captured_utc": "2026-12-04",
+  "pins": {
+    "prep": "9a7382e7fd5ef62482b0700773b5c615009636ae",
+    "integration": "9cacbb6b0624d1ad94bdbad5352383e9e58e5615",
+    "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
+    "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
+  },
+  "trees": {
+    "prep": "9a7382e7fd5ef62482b0700773b5c615009636ae",
+    "integration": "9cacbb6b0624d1ad94bdbad5352383e9e58e5615",
+    "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
+    "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
+  },
+  "counts": {
+    "prep": 146,
+    "integration": 106,
+    "main": 74,
+    "merge_base": 74
+  },
+  "paths": [
+    {
+      "path": ".github/workflows/agy-compiler-preservation.yml",
+      "prep": {
+        "sha": "b655083876436d6ef5a0175378854f42f7776391",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/agy-compiler-restore.yml",
+      "prep": {
+        "sha": "da8ea46ca6cbdc652f0b1056119d45f3e9bb4c0e",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/agy-g51-rehearsal.yml",
+      "prep": {
+        "sha": "492d7c63fcd8fb18c116d166ea8928417195b499",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/agy-host-rehearsal.yml",
+      "prep": {
+        "sha": "00d81ab6c34f47494f478f6d83e70beb31875ba4",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/agy-readiness.yml",
+      "prep": {
+        "sha": "947f08795e7e2b0ea22f0ac9bdfd2dc10f6e15bb",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/zapfast-display-sleep.yml",
+      "prep": {
+        "sha": "03f9f1c0bc4d253f776e7226a0f5c1f3c111cfa3",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "03f9f1c0bc4d253f776e7226a0f5c1f3c111cfa3",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "03f9f1c0bc4d253f776e7226a0f5c1f3c111cfa3",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "03f9f1c0bc4d253f776e7226a0f5c1f3c111cfa3",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-launch-error.yml",
+      "prep": {
+        "sha": "2fcc49989549068286824d8edda6e948d378e1b6",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2fcc49989549068286824d8edda6e948d378e1b6",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "2fcc49989549068286824d8edda6e948d378e1b6",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "2fcc49989549068286824d8edda6e948d378e1b6",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-launch.yml",
+      "prep": {
+        "sha": "1936e5aff6e9f099a2690d9444d158df6bb01e16",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "1936e5aff6e9f099a2690d9444d158df6bb01e16",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "1936e5aff6e9f099a2690d9444d158df6bb01e16",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "1936e5aff6e9f099a2690d9444d158df6bb01e16",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-media-reuse.yml",
+      "prep": {
+        "sha": "0787405e2763d05aeefb5d521c3eaf77f204ee0e",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0787405e2763d05aeefb5d521c3eaf77f204ee0e",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0787405e2763d05aeefb5d521c3eaf77f204ee0e",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0787405e2763d05aeefb5d521c3eaf77f204ee0e",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p0.yml",
+      "prep": {
+        "sha": "2b73c52fa3c7fcc2b164f2e8e87307f7126d61f8",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2b73c52fa3c7fcc2b164f2e8e87307f7126d61f8",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "2b73c52fa3c7fcc2b164f2e8e87307f7126d61f8",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "2b73c52fa3c7fcc2b164f2e8e87307f7126d61f8",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p02.yml",
+      "prep": {
+        "sha": "516f5b8a9301f55762e278a2b8c7ee916b7ef106",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "516f5b8a9301f55762e278a2b8c7ee916b7ef106",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "516f5b8a9301f55762e278a2b8c7ee916b7ef106",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "516f5b8a9301f55762e278a2b8c7ee916b7ef106",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p03.yml",
+      "prep": {
+        "sha": "ded5ad3940168a72b7b8434fa1ef153ee4eac662",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "ded5ad3940168a72b7b8434fa1ef153ee4eac662",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "ded5ad3940168a72b7b8434fa1ef153ee4eac662",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "ded5ad3940168a72b7b8434fa1ef153ee4eac662",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p03b.yml",
+      "prep": {
+        "sha": "e5b9129267c00e4f8f9dc0949fb949d75e3663d4",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e5b9129267c00e4f8f9dc0949fb949d75e3663d4",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e5b9129267c00e4f8f9dc0949fb949d75e3663d4",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e5b9129267c00e4f8f9dc0949fb949d75e3663d4",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p04.yml",
+      "prep": {
+        "sha": "0b0ad9d4478dfe3a4969571ee184cdb801c17372",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0b0ad9d4478dfe3a4969571ee184cdb801c17372",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0b0ad9d4478dfe3a4969571ee184cdb801c17372",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0b0ad9d4478dfe3a4969571ee184cdb801c17372",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p05.yml",
+      "prep": {
+        "sha": "b8906be4c5c5fa4a9c738b69f683c702ca946cc1",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b8906be4c5c5fa4a9c738b69f683c702ca946cc1",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "b8906be4c5c5fa4a9c738b69f683c702ca946cc1",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "b8906be4c5c5fa4a9c738b69f683c702ca946cc1",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p06.yml",
+      "prep": {
+        "sha": "c98e6fded52e10d039e3758aa778439378d3d662",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c98e6fded52e10d039e3758aa778439378d3d662",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "c98e6fded52e10d039e3758aa778439378d3d662",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "c98e6fded52e10d039e3758aa778439378d3d662",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p07.yml",
+      "prep": {
+        "sha": "9a120a8976550dd9054c2caaff6ddacaea85a9b0",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "9a120a8976550dd9054c2caaff6ddacaea85a9b0",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "9a120a8976550dd9054c2caaff6ddacaea85a9b0",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "9a120a8976550dd9054c2caaff6ddacaea85a9b0",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p41.yml",
+      "prep": {
+        "sha": "4df6b3e5ef4fc19bba9c9d929f1f9a312b2aab37",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "4df6b3e5ef4fc19bba9c9d929f1f9a312b2aab37",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "4df6b3e5ef4fc19bba9c9d929f1f9a312b2aab37",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "4df6b3e5ef4fc19bba9c9d929f1f9a312b2aab37",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p43.yml",
+      "prep": {
+        "sha": "3f9a9654b0fb9f5d6c98e60a6e2ed4d429b5d848",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0d331ef5fc8316d1e1f6f20b4f340cc7e5274395",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "38412ea37d0bed4d64ce0b9aad963e240aefec64",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "38412ea37d0bed4d64ce0b9aad963e240aefec64",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p68-host.yml",
+      "prep": {
+        "sha": "e5b0cf9901b30acecfc92441cedee8515e0a10c6",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e5b0cf9901b30acecfc92441cedee8515e0a10c6",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e5b0cf9901b30acecfc92441cedee8515e0a10c6",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e5b0cf9901b30acecfc92441cedee8515e0a10c6",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p68-recovery.yml",
+      "prep": {
+        "sha": "e9e460dbda1ff267c938e14bc96d1b8119812cfb",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e9e460dbda1ff267c938e14bc96d1b8119812cfb",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e9e460dbda1ff267c938e14bc96d1b8119812cfb",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e9e460dbda1ff267c938e14bc96d1b8119812cfb",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": ".github/workflows/zapfast-p69-host.yml",
+      "prep": {
+        "sha": "aa1a9f563d6147210c9c320dffc0a033f7b6e2de",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "aa1a9f563d6147210c9c320dffc0a033f7b6e2de",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": ".github/workflows/zapfast-p69-identity.yml",
+      "prep": {
+        "sha": "aac7fc4cf772b52b9656ce4d8688084205d6a8b2",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b9e5e0c42b58a0ea0bb7021f89d9c2076c59768a",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "AGENTS.md",
+      "prep": {
+        "sha": "169c04052ce5d287140407d3025177466e8847cd",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/backlog.json",
+      "prep": {
+        "sha": "e01e70b7fe413b4d312d25a0c8bc98cb7fd3e6bc",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/checkpoint.py",
+      "prep": {
+        "sha": "7ed454051fa500384f914e4f63268e12920cbb5f",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/cloud-preflight-prompt.md",
+      "prep": {
+        "sha": "22e23e31b05b3efe528d35e0aedfa9fefcfbedc1",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/launch-prompt.md",
+      "prep": {
+        "sha": "dd76691df0519d69b5bf23134163ad453c5582db",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/plan_qualification.py",
+      "prep": {
+        "sha": "f8859db30e273a28c17beb530b2a50885ad5272d",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/preflight-g53-cloud.sh",
+      "prep": {
+        "sha": "c85c1e1d2ddbb69a982bd382f290a4bae4155075",
+        "mode": "100755"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/preflight-g53.sh",
+      "prep": {
+        "sha": "8b56e5f93bf5f048bde26ffade95c0786575276e",
+        "mode": "100755"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/readiness.json",
+      "prep": {
+        "sha": "449904706dd3729ac3c0c33215bcbdba7c7fd92b",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/rehearse_checkpoint.py",
+      "prep": {
+        "sha": "7dbd80bd2b99476f21f2919d8b2c4d9547f70ff8",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_backlog.py",
+      "prep": {
+        "sha": "a094d23b860a60c0e881a6924fb03b78dd3c8901",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_checkpoint.py",
+      "prep": {
+        "sha": "b9b1a5238e998ccedf87f15e8ef1dce3bc083ed0",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_compiler_restore.py",
+      "prep": {
+        "sha": "c9d37d180712b1ac6d7e497265af9b9cd629024b",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_host_entrypoints.py",
+      "prep": {
+        "sha": "d86514d93a6c3f846a10b0de9793d1433ca5011a",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_qualification_plan.py",
+      "prep": {
+        "sha": "799cc6a5415f3b95c358228b3bdb0b782cdacb55",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_readiness.py",
+      "prep": {
+        "sha": "d0271fd4418ca6c25c46f94beabc3340e4ba5d7c",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/test_readiness_integration.py",
+      "prep": {
+        "sha": "b51c24d0b4c5327403898e2e04e4b4d87fa8448e",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/validate_backlog.py",
+      "prep": {
+        "sha": "e975c13b58d1bcb18123207984da46be62dc7a6f",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/validate_readiness.py",
+      "prep": {
+        "sha": "0d39f61b6b2a5a47d2f47f93c6c102a74cfb645e",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "agy/verify-rehearsal-package.py",
+      "prep": {
+        "sha": "09c51e5cb68c3c324b2ff06148b3196ddadf7bdf",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/adr/0001-native-architecture-feasibility.md",
+      "prep": {
+        "sha": "b8e90983de1108e3e3f7a6bc31d285d694fc7933",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b8e90983de1108e3e3f7a6bc31d285d694fc7933",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "b8e90983de1108e3e3f7a6bc31d285d694fc7933",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "b8e90983de1108e3e3f7a6bc31d285d694fc7933",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/adr/0002-pragmatic-test-driven-development.md",
+      "prep": {
+        "sha": "c620b15e295b44538e8fe038001463c30e7465b5",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c620b15e295b44538e8fe038001463c30e7465b5",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "1f9f93a4f85f48f7719eb1fb4fa1941d2ddccfab",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "1f9f93a4f85f48f7719eb1fb4fa1941d2ddccfab",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/adr/0003-reuse-first-application-ui.md",
+      "prep": {
+        "sha": "622b9d261d7e4db38257d55682f2a467f0d01065",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "622b9d261d7e4db38257d55682f2a467f0d01065",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "622b9d261d7e4db38257d55682f2a467f0d01065",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "622b9d261d7e4db38257d55682f2a467f0d01065",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/adr/0004-authenticated-archive-lifecycle.md",
+      "prep": {
+        "sha": "b27ee7d33d38651b4397a84144d09aa98c984f7f",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b27ee7d33d38651b4397a84144d09aa98c984f7f",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/adr/0005-archive-durability-and-recovery.md",
+      "prep": {
+        "sha": "35e901361030498dd473bbe1e16c2ef1cce3bba7",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "35e901361030498dd473bbe1e16c2ef1cce3bba7",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/adr/0006-ssh-only-live-qualification.md",
+      "prep": null,
+      "integration": {
+        "sha": "00541eaf365fd6148fda9e3485fbdafdd3262dfd",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g0-audit.md",
+      "prep": {
+        "sha": "1157a4ec5ba11f6421dd28dbad84d03eae2681ee",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g04-guard.md",
+      "prep": {
+        "sha": "26038db80647a4c869b2279b43838dfe398a4b24",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g11-acceptance.md",
+      "prep": {
+        "sha": "883d8ab0d7464099e31e3b500f80db29f47e679e",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g12-upstream-parity.md",
+      "prep": {
+        "sha": "ea81ac702cb442b4caf484716b4b92d614b94dbf",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g13-scope-contract.md",
+      "prep": {
+        "sha": "95143512f72b44667912e197c5d0275d63ebdf00",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g13-scope-decision.md",
+      "prep": {
+        "sha": "d37532deede2a5908e014518f1f64f28fd512878",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g21-architecture-audit.md",
+      "prep": {
+        "sha": "151333a495018670f337e4d3b62e3d0bc801449c",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g22-architecture-decision.md",
+      "prep": {
+        "sha": "a007f9c91aa4a9da9a8f30fade5a5fcdd4fcd0b9",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g31-ci-coverage.md",
+      "prep": {
+        "sha": "99f9558570931bac46bd161077f697889a7528dc",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g32-execution.md",
+      "prep": {
+        "sha": "260532f0c2384c4287f04d5ee57abb21115845d4",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g32-host-entrypoints.md",
+      "prep": {
+        "sha": "4479cca4e2058232b6aca7481f51660f43cf0b23",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g33-scheduling.md",
+      "prep": {
+        "sha": "237adabe843a82258e794c5288822f85e709da55",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g41-backlog.md",
+      "prep": {
+        "sha": "283acded2e5dde662c75c8ff397009a6d28c0e9a",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g42-checkpoint.md",
+      "prep": {
+        "sha": "79b1ac7dd49ed70710037919d681c35220e4b829",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g51-rehearsal.md",
+      "prep": {
+        "sha": "066ca4a39ac8aac431c9092bb13a97dffc28bca2",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g52-target-rehearsal.md",
+      "prep": {
+        "sha": "c3bb9caa4556f22aa232107b9561806d74a65589",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-g53-environment.md",
+      "prep": {
+        "sha": "8aedf17b85a4d87a1f4a6029acc912a1c80b3976",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/agy-readiness-plan.md",
+      "prep": {
+        "sha": "62e360a75059aad0c30c1a4fd1f47e5917204002",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/architecture-qualification.md",
+      "prep": {
+        "sha": "7a1ca25d6d0ccfbee906f12fcdb955df313b4691",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "7a1ca25d6d0ccfbee906f12fcdb955df313b4691",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "7a1ca25d6d0ccfbee906f12fcdb955df313b4691",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "7a1ca25d6d0ccfbee906f12fcdb955df313b4691",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/development-roadmap.md",
+      "prep": {
+        "sha": "fbbc984b576e3e34b2f546695b9a8bb09620bed7",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "eeb06c494a8af4262cb7eeb8fd8d69495f4b1c74",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "4b8aa3f9c21d26b6939397b1e17613a692b7d419",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "58e3e4f590fb34f8ba5a85a8a427af648d9a9631",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/media-parity-and-regression.md",
+      "prep": {
+        "sha": "c92e5cdf44343c91690cac54db806587109488e9",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c92e5cdf44343c91690cac54db806587109488e9",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "docs/p68-qualification.md",
+      "prep": {
+        "sha": "91060b5e32b46383bb8f96291d8ce329cbbedf79",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "91060b5e32b46383bb8f96291d8ce329cbbedf79",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "91060b5e32b46383bb8f96291d8ce329cbbedf79",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "91060b5e32b46383bb8f96291d8ce329cbbedf79",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "docs/p7-physical-qualification.md",
+      "prep": null,
+      "integration": {
+        "sha": "8f0fd87caa3ec6ca46479b4df0214559f64c73c3",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/abi/zfl_abi.h",
+      "prep": {
+        "sha": "b51de7e2a58f02c96889cab9c049b3232a4fe2e2",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b51de7e2a58f02c96889cab9c049b3232a4fe2e2",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "b51de7e2a58f02c96889cab9c049b3232a4fe2e2",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "b51de7e2a58f02c96889cab9c049b3232a4fe2e2",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/abi/zfl_abi.rs",
+      "prep": {
+        "sha": "2ffb5fe5aac098571f7ab1293a57327af1d59eac",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2ffb5fe5aac098571f7ab1293a57327af1d59eac",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "2ffb5fe5aac098571f7ab1293a57327af1d59eac",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "2ffb5fe5aac098571f7ab1293a57327af1d59eac",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/abi/zfl_abi_probe.m",
+      "prep": {
+        "sha": "262b1b469ad291f5016f9f712fcf587db8b571fd",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "262b1b469ad291f5016f9f712fcf587db8b571fd",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "262b1b469ad291f5016f9f712fcf587db8b571fd",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "262b1b469ad291f5016f9f712fcf587db8b571fd",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/abi/zfl_live.rs",
+      "prep": {
+        "sha": "3dd41993568aae99d022572a18a648738bd51e44",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "3dd41993568aae99d022572a18a648738bd51e44",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "f262a3dfb169e53c4b429fd0b11b767c001361b4",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "f262a3dfb169e53c4b429fd0b11b767c001361b4",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/archive/identity-v2.sql",
+      "prep": {
+        "sha": "ed84d5af5faf8bbd30cc74493445f274409f0ba2",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "ed84d5af5faf8bbd30cc74493445f274409f0ba2",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/archive/nonce-ledger-v1.sql",
+      "prep": {
+        "sha": "dfafdf13657270dfd57fbd8cc67d895e0835c3c9",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "dfafdf13657270dfd57fbd8cc67d895e0835c3c9",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "dfafdf13657270dfd57fbd8cc67d895e0835c3c9",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "dfafdf13657270dfd57fbd8cc67d895e0835c3c9",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/archive/page-v1.sql",
+      "prep": {
+        "sha": "dfafdd6aabd42d20c151296e6289890bda58490a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "dfafdd6aabd42d20c151296e6289890bda58490a",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "dfafdd6aabd42d20c151296e6289890bda58490a",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "dfafdd6aabd42d20c151296e6289890bda58490a",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/archive/schema-v1.sql",
+      "prep": {
+        "sha": "374269b240d39ec9ced67500eaa5b89023b2a05b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "374269b240d39ec9ced67500eaa5b89023b2a05b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "374269b240d39ec9ced67500eaa5b89023b2a05b",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "374269b240d39ec9ced67500eaa5b89023b2a05b",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/archive/zfl_archive_db.rs",
+      "prep": {
+        "sha": "9c67837633ec55483f0024dab2786d6c0c3f6b62",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "9c67837633ec55483f0024dab2786d6c0c3f6b62",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "1c3983e7e897ae463ee8f1ebb1eb819dab97edaf",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "1c3983e7e897ae463ee8f1ebb1eb819dab97edaf",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/archive/zfl_archive_identity.rs",
+      "prep": {
+        "sha": "b8ef2ab84c9a898147b7ef9572e85ff8f66afa4a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b8ef2ab84c9a898147b7ef9572e85ff8f66afa4a",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/media/build-codecs.sh",
+      "prep": {
+        "sha": "d5afe0c2cc476785f05307ad680aea7170495b1a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "d5afe0c2cc476785f05307ad680aea7170495b1a",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/media/sticker_adapter.rs",
+      "prep": {
+        "sha": "c77e3904a6a94eb88f3760550798d505bbaa051f",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c77e3904a6a94eb88f3760550798d505bbaa051f",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "c77e3904a6a94eb88f3760550798d505bbaa051f",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "c77e3904a6a94eb88f3760550798d505bbaa051f",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/media/test-codecs.c",
+      "prep": {
+        "sha": "5f67df5c37c4608ebd46c21d242f13fda09c194a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "5f67df5c37c4608ebd46c21d242f13fda09c194a",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/media/zfl_codecs.c",
+      "prep": {
+        "sha": "38f18f9cd19de75649f1bd35aee15ffa55996d1f",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "38f18f9cd19de75649f1bd35aee15ffa55996d1f",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/ui/ZFLLifecycle.h",
+      "prep": {
+        "sha": "bb7badccb6687891173412deb4c2ff7e35fb8f97",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "bb7badccb6687891173412deb4c2ff7e35fb8f97",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/ui/ZFLLiveBackend.m",
+      "prep": {
+        "sha": "d3ddf3e2f34c231a115c02a4a6ee291f50c9b19e",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2f74307220e902bf964e3b90e3a32f64cb67b089",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "ecc563a1b585992cf91d630626d9a34b46e4eb3c",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "ecc563a1b585992cf91d630626d9a34b46e4eb3c",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/ui/ZFLQualification.m",
+      "prep": {
+        "sha": "a0c2215f67e28f7d0fedf8c81022d4a4b2964262",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "a0c2215f67e28f7d0fedf8c81022d4a4b2964262",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "a0c2215f67e28f7d0fedf8c81022d4a4b2964262",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "a0c2215f67e28f7d0fedf8c81022d4a4b2964262",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/ui/ZFLSSHQualification.h",
+      "prep": null,
+      "integration": {
+        "sha": "ad78b6504767a78e325235f38bdc84f35f1a66f1",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "native/ui/patch-live-donor.py",
+      "prep": {
+        "sha": "944564c522145e71b8b33f62b46aa649bc6a43fd",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "944564c522145e71b8b33f62b46aa649bc6a43fd",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "80511499d885ff6cd9dd4440ac7d1f4fd4b691ae",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "80511499d885ff6cd9dd4440ac7d1f4fd4b691ae",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/ui/zfl-launch-error.m",
+      "prep": {
+        "sha": "43d4c3570f4608ad462b0bc4d16084e3330772a7",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "43d4c3570f4608ad462b0bc4d16084e3330772a7",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "43d4c3570f4608ad462b0bc4d16084e3330772a7",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "43d4c3570f4608ad462b0bc4d16084e3330772a7",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "native/ui/zfl-launch.m",
+      "prep": {
+        "sha": "854d2ab6c92d062aee8339422cd46164c04dc1a7",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "854d2ab6c92d062aee8339422cd46164c04dc1a7",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "854d2ab6c92d062aee8339422cd46164c04dc1a7",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "854d2ab6c92d062aee8339422cd46164c04dc1a7",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "qualification/p010-persistence.rs",
+      "prep": {
+        "sha": "697eeb3746a5434c3a766fee6de4be67aa38b7f2",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "697eeb3746a5434c3a766fee6de4be67aa38b7f2",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "697eeb3746a5434c3a766fee6de4be67aa38b7f2",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "697eeb3746a5434c3a766fee6de4be67aa38b7f2",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/batch-canary.py",
+      "prep": {
+        "sha": "0854a75e55e3d3b5cc7abd554b79270fbfe6316b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0854a75e55e3d3b5cc7abd554b79270fbfe6316b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0854a75e55e3d3b5cc7abd554b79270fbfe6316b",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0854a75e55e3d3b5cc7abd554b79270fbfe6316b",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/checkpoint-batch.sh",
+      "prep": {
+        "sha": "e153beb3adccf3138add71ba0e4ccd9ae6328a75",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e153beb3adccf3138add71ba0e4ccd9ae6328a75",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e153beb3adccf3138add71ba0e4ccd9ae6328a75",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e153beb3adccf3138add71ba0e4ccd9ae6328a75",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/device-canary.py",
+      "prep": {
+        "sha": "54334cc82688853092ceec0b5f830ff40444af0b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "54334cc82688853092ceec0b5f830ff40444af0b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "93467ffe9b98668c413597d283ef7831bd7e30fd",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "93467ffe9b98668c413597d283ef7831bd7e30fd",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/display-sleep.py",
+      "prep": {
+        "sha": "65bb02232ea66fbcaa62439eed7df17781e341f6",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "65bb02232ea66fbcaa62439eed7df17781e341f6",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "65bb02232ea66fbcaa62439eed7df17781e341f6",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "65bb02232ea66fbcaa62439eed7df17781e341f6",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/host-checks/codecs.sh",
+      "prep": {
+        "sha": "96d9463fdf32491eacb06d261b50f8988bbc56d8",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/host-checks/identity.sh",
+      "prep": {
+        "sha": "db7dec86c4ba2b57b3a1f7c070b93cd34fee5b38",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/host-checks/upstream-media.sh",
+      "prep": {
+        "sha": "a7f42a29882f4f1f0a47dde1c9a8ada14151df66",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/host-regression.py",
+      "prep": {
+        "sha": "3b737d755cbb7cb2bfc2c0a7258939643127bc47",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/install-p69-identity.py",
+      "prep": {
+        "sha": "a821669522d8f2e5728f7f47c3855573229115d3",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "a821669522d8f2e5728f7f47c3855573229115d3",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/install-p69-media.py",
+      "prep": {
+        "sha": "2184b8bffa9c77c1591fddad83225fc78f6e0530",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2184b8bffa9c77c1591fddad83225fc78f6e0530",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/install-p7.py",
+      "prep": null,
+      "integration": {
+        "sha": "18b475705b74d585429717ec23cb7b2602f182df",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/lab-canary.py",
+      "prep": {
+        "sha": "cb397fb849af8ad4a6df2b7f3ccfad547abc04c1",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "cb397fb849af8ad4a6df2b7f3ccfad547abc04c1",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "cb397fb849af8ad4a6df2b7f3ccfad547abc04c1",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "cb397fb849af8ad4a6df2b7f3ccfad547abc04c1",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/p7-ssh-status.py",
+      "prep": null,
+      "integration": {
+        "sha": "7f815df2388ccf583529899f3cfed157cfea5063",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/patch-rust-legacy.py",
+      "prep": {
+        "sha": "54e10aca4d81c3fe15fba66cfe45f8d91f1f33a1",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "54e10aca4d81c3fe15fba66cfe45f8d91f1f33a1",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "54e10aca4d81c3fe15fba66cfe45f8d91f1f33a1",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "54e10aca4d81c3fe15fba66cfe45f8d91f1f33a1",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-diagnostic-p66.py",
+      "prep": {
+        "sha": "7372fc12d8b35749177ce1fed9534cb785f3b256",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "7372fc12d8b35749177ce1fed9534cb785f3b256",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "7372fc12d8b35749177ce1fed9534cb785f3b256",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "7372fc12d8b35749177ce1fed9534cb785f3b256",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-diagnostic-p67.py",
+      "prep": {
+        "sha": "3f4d038484b10ef2ec28c218f23497315164d2d7",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "3f4d038484b10ef2ec28c218f23497315164d2d7",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "3f4d038484b10ef2ec28c218f23497315164d2d7",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "3f4d038484b10ef2ec28c218f23497315164d2d7",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-diagnostic-p68.py",
+      "prep": {
+        "sha": "2746706640bdca2248605f07855127f9c75fa2d6",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2746706640bdca2248605f07855127f9c75fa2d6",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "2746706640bdca2248605f07855127f9c75fa2d6",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "2746706640bdca2248605f07855127f9c75fa2d6",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-install-p64.py",
+      "prep": {
+        "sha": "f446f85b640928c658b9e5bdf90607b9f1002153",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "f446f85b640928c658b9e5bdf90607b9f1002153",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "f446f85b640928c658b9e5bdf90607b9f1002153",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "f446f85b640928c658b9e5bdf90607b9f1002153",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-install-p66.py",
+      "prep": {
+        "sha": "0eb5c2cc3ddf4d48acc681261a7b3b4fd08d848a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0eb5c2cc3ddf4d48acc681261a7b3b4fd08d848a",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0eb5c2cc3ddf4d48acc681261a7b3b4fd08d848a",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0eb5c2cc3ddf4d48acc681261a7b3b4fd08d848a",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-install-p67.py",
+      "prep": {
+        "sha": "989fc1b2cd6560784c403535974355b59e1e778d",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "989fc1b2cd6560784c403535974355b59e1e778d",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "989fc1b2cd6560784c403535974355b59e1e778d",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "989fc1b2cd6560784c403535974355b59e1e778d",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-install-p68.py",
+      "prep": {
+        "sha": "e364823878c60e256e6e23a291575e39528ca7e2",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e364823878c60e256e6e23a291575e39528ca7e2",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e364823878c60e256e6e23a291575e39528ca7e2",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e364823878c60e256e6e23a291575e39528ca7e2",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-launch-p64.py",
+      "prep": {
+        "sha": "5837681466deed45d3616d180e3239143d7ee3a0",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "5837681466deed45d3616d180e3239143d7ee3a0",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "5837681466deed45d3616d180e3239143d7ee3a0",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "5837681466deed45d3616d180e3239143d7ee3a0",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-launch-p69-media.py",
+      "prep": {
+        "sha": "3db016e0947c99a5248191f6ccc9b82a77308edc",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "3db016e0947c99a5248191f6ccc9b82a77308edc",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/preview-launch-p7.py",
+      "prep": null,
+      "integration": {
+        "sha": "9d969864d5fb2cf891d816faf792a0cf36fd3cdd",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/preview-reconcile-p68-reopen.py",
+      "prep": {
+        "sha": "0f61eb01dd91d82019c0485e1e70dfd9212a5d9f",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0f61eb01dd91d82019c0485e1e70dfd9212a5d9f",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0f61eb01dd91d82019c0485e1e70dfd9212a5d9f",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0f61eb01dd91d82019c0485e1e70dfd9212a5d9f",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-recovery-diagnostic.py",
+      "prep": {
+        "sha": "35230a6edc6da3ecf1ffbf859167b7a33a6482ec",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "35230a6edc6da3ecf1ffbf859167b7a33a6482ec",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "35230a6edc6da3ecf1ffbf859167b7a33a6482ec",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "35230a6edc6da3ecf1ffbf859167b7a33a6482ec",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-recovery-package.py",
+      "prep": {
+        "sha": "bbfae26ca9935afd2d8e2c37ef5238dd298b6932",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c81cf6bfcafe7aee3f4a78ed3b7a45e809a09c06",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "17e367b12f18f5c610d1a03f4287f3ff36012982",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "17e367b12f18f5c610d1a03f4287f3ff36012982",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-recovery-update.py",
+      "prep": {
+        "sha": "be156be1408091bf45b94a0d259efc1e0c5a9923",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "be156be1408091bf45b94a0d259efc1e0c5a9923",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "be156be1408091bf45b94a0d259efc1e0c5a9923",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "be156be1408091bf45b94a0d259efc1e0c5a9923",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-report-p64.py",
+      "prep": {
+        "sha": "2c772affedeb8574e6defb6dbb95e73427288a76",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "2c772affedeb8574e6defb6dbb95e73427288a76",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "2c772affedeb8574e6defb6dbb95e73427288a76",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "2c772affedeb8574e6defb6dbb95e73427288a76",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-stop-p66.py",
+      "prep": {
+        "sha": "e2d31ae27f263ae7050c795b85af286d30b2c955",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e2d31ae27f263ae7050c795b85af286d30b2c955",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e2d31ae27f263ae7050c795b85af286d30b2c955",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e2d31ae27f263ae7050c795b85af286d30b2c955",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-stop-p67-success.py",
+      "prep": {
+        "sha": "b56f3904425cc9c9d606060005bddc126cc56ade",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b56f3904425cc9c9d606060005bddc126cc56ade",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "b56f3904425cc9c9d606060005bddc126cc56ade",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "b56f3904425cc9c9d606060005bddc126cc56ade",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-stop-p67.py",
+      "prep": {
+        "sha": "69b5332ee05472e34692af011e72945177344912",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "69b5332ee05472e34692af011e72945177344912",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "69b5332ee05472e34692af011e72945177344912",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "69b5332ee05472e34692af011e72945177344912",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-stop-p68-reopen.py",
+      "prep": {
+        "sha": "754d360130f04ec6f359908826027fdcfe673aa9",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "754d360130f04ec6f359908826027fdcfe673aa9",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "754d360130f04ec6f359908826027fdcfe673aa9",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "754d360130f04ec6f359908826027fdcfe673aa9",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-update-preflight-p66.py",
+      "prep": {
+        "sha": "4df88df41b9a4fd26bc1aca5d803949e7642757b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "4df88df41b9a4fd26bc1aca5d803949e7642757b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "4df88df41b9a4fd26bc1aca5d803949e7642757b",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "4df88df41b9a4fd26bc1aca5d803949e7642757b",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-update-preflight-p67.py",
+      "prep": {
+        "sha": "b7f009b90e89ba16480a67714d07a19eb2754790",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b7f009b90e89ba16480a67714d07a19eb2754790",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "b7f009b90e89ba16480a67714d07a19eb2754790",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "b7f009b90e89ba16480a67714d07a19eb2754790",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-update-preflight-p68.py",
+      "prep": {
+        "sha": "c07b60988748923cd6c3c6450746786f9e470277",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "c07b60988748923cd6c3c6450746786f9e470277",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "c07b60988748923cd6c3c6450746786f9e470277",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "c07b60988748923cd6c3c6450746786f9e470277",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/preview-update-preflight.py",
+      "prep": {
+        "sha": "ff706228701178877326b6d37595d222cfaa2508",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "ff706228701178877326b6d37595d222cfaa2508",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "ff706228701178877326b6d37595d222cfaa2508",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "ff706228701178877326b6d37595d222cfaa2508",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/report-p7-live.py",
+      "prep": null,
+      "integration": {
+        "sha": "be7ff713bb60c2beffdbdac07f3a7ece40615ba6",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/restore-qualified-compiler.py",
+      "prep": {
+        "sha": "ceff97b3ada27f66f404baf9ae202425857e5c00",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/restore-qualified-compiler.sh",
+      "prep": {
+        "sha": "a6440329a5d09d96f242783f9bf5c46d8c35b143",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/run-p68-recovery-remaining.py",
+      "prep": {
+        "sha": "19ee378cf5c849f71deedddd438004e849a3000f",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "19ee378cf5c849f71deedddd438004e849a3000f",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "19ee378cf5c849f71deedddd438004e849a3000f",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "19ee378cf5c849f71deedddd438004e849a3000f",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/run-p69-identity.py",
+      "prep": {
+        "sha": "d14d2cbc534b630d1b7c87004e01d7b7c90375c1",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "d14d2cbc534b630d1b7c87004e01d7b7c90375c1",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/stage-p69-identity.py",
+      "prep": {
+        "sha": "a99d691d1b143dbfc441e37e4167d25ebf5b59f3",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "a99d691d1b143dbfc441e37e4167d25ebf5b59f3",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/stage-p69-media.py",
+      "prep": {
+        "sha": "d7af6b828b814702f20ca9518ffcc060d9201776",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "d7af6b828b814702f20ca9518ffcc060d9201776",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/stage-p7.py",
+      "prep": null,
+      "integration": {
+        "sha": "80dda2c9446d91faeb063e974fdf11a91037acf9",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-archive-sql.py",
+      "prep": {
+        "sha": "3f38de73f2e000d68350277f1797ce876b101c4b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "3f38de73f2e000d68350277f1797ce876b101c4b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "3f38de73f2e000d68350277f1797ce876b101c4b",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "3f38de73f2e000d68350277f1797ce876b101c4b",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/test-batch-teardown.py",
+      "prep": {
+        "sha": "4b8543136ae0fe50d7d755195441ea5e26e94aea",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "4b8543136ae0fe50d7d755195441ea5e26e94aea",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "4b8543136ae0fe50d7d755195441ea5e26e94aea",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "4b8543136ae0fe50d7d755195441ea5e26e94aea",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/test-p68-host-contract.py",
+      "prep": {
+        "sha": "549b4938ecef7c8c1dca70224af157871e00f5a9",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "549b4938ecef7c8c1dca70224af157871e00f5a9",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "549b4938ecef7c8c1dca70224af157871e00f5a9",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "549b4938ecef7c8c1dca70224af157871e00f5a9",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/test-p68-recovery-host.py",
+      "prep": {
+        "sha": "736132e71599952898f3f0fa4851f90369417356",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "736132e71599952898f3f0fa4851f90369417356",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "736132e71599952898f3f0fa4851f90369417356",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "736132e71599952898f3f0fa4851f90369417356",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/test-p68-recovery-policy.py",
+      "prep": {
+        "sha": "0b43871a5b62892fa9696b5be4e0568d83d44745",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "0b43871a5b62892fa9696b5be4e0568d83d44745",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "0b43871a5b62892fa9696b5be4e0568d83d44745",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "0b43871a5b62892fa9696b5be4e0568d83d44745",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/test-p69-media-canary.py",
+      "prep": {
+        "sha": "90f0acbe60a481718ce19d433475b0adac260908",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "90f0acbe60a481718ce19d433475b0adac260908",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p69-media-package.py",
+      "prep": {
+        "sha": "b49193e0f5ebe8b736bfdec6ad55686b90b289c1",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b49193e0f5ebe8b736bfdec6ad55686b90b289c1",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p69-stage.py",
+      "prep": {
+        "sha": "4c3fa95e669c3b5579426e65ecd84efff505ea87",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "4c3fa95e669c3b5579426e65ecd84efff505ea87",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p7-lifecycle.py",
+      "prep": {
+        "sha": "9a3695af73f0c0522656f03df4f3bdee6a096631",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "9a3695af73f0c0522656f03df4f3bdee6a096631",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p7-notifications.py",
+      "prep": {
+        "sha": "b34af38a09032ea6290f4a98ff3d8c4877ced24e",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "b34af38a09032ea6290f4a98ff3d8c4877ced24e",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p7-ssh-qualification.py",
+      "prep": null,
+      "integration": {
+        "sha": "7bde905cc4dfee90fff97ec4662017952e96d202",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/test-p7-ssh-status.py",
+      "prep": null,
+      "integration": {
+        "sha": "09255480fc9295fc8d70725efb2b87a50df8f2b6",
+        "mode": "100644"
+      },
+      "main": null,
+      "merge_base": null
+    },
+    {
+      "path": "scripts/ui-canary.py",
+      "prep": {
+        "sha": "466bb835d1b1a8a978744bd5831e800e0e83ce81",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "466bb835d1b1a8a978744bd5831e800e0e83ce81",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "466bb835d1b1a8a978744bd5831e800e0e83ce81",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "466bb835d1b1a8a978744bd5831e800e0e83ce81",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/ui-launch-diagnose.py",
+      "prep": {
+        "sha": "708cb596f5aae0fb3cac40548f62c73f89227c8b",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "708cb596f5aae0fb3cac40548f62c73f89227c8b",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "708cb596f5aae0fb3cac40548f62c73f89227c8b",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "708cb596f5aae0fb3cac40548f62c73f89227c8b",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/ui-launch-error.py",
+      "prep": {
+        "sha": "853cfbfa86c96abdd13c90432578967f6ee7238a",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "853cfbfa86c96abdd13c90432578967f6ee7238a",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "853cfbfa86c96abdd13c90432578967f6ee7238a",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "853cfbfa86c96abdd13c90432578967f6ee7238a",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/ui-launch-retry.py",
+      "prep": {
+        "sha": "e3dab346590ce75115c46a28808be2bd10a062fd",
+        "mode": "100644"
+      },
+      "integration": {
+        "sha": "e3dab346590ce75115c46a28808be2bd10a062fd",
+        "mode": "100644"
+      },
+      "main": {
+        "sha": "e3dab346590ce75115c46a28808be2bd10a062fd",
+        "mode": "100644"
+      },
+      "merge_base": {
+        "sha": "e3dab346590ce75115c46a28808be2bd10a062fd",
+        "mode": "100644"
+      }
+    },
+    {
+      "path": "scripts/verify-qualified-compiler.py",
+      "prep": {
+        "sha": "7499eaeb0805534b4cb30fc3d8008480a2618b8d",
+        "mode": "100644"
+      },
+      "integration": null,
+      "main": null,
+      "merge_base": null
+    }
+  ],
+  "host_tests": [
+    "scripts/test-archive-sql.py",
+    "scripts/test-batch-teardown.py",
+    "scripts/test-p68-host-contract.py",
+    "scripts/test-p68-recovery-host.py",
+    "scripts/test-p68-recovery-policy.py",
+    "scripts/test-p69-media-canary.py",
+    "scripts/test-p69-media-package.py",
+    "scripts/test-p69-stage.py",
+    "scripts/test-p7-lifecycle.py",
+    "scripts/test-p7-notifications.py",
+    "scripts/test-p7-ssh-qualification.py",
+    "scripts/test-p7-ssh-status.py"
+  ],
+  "qualification": {
+    "normal": {
+      "run": 47312908828,
+      "head": "9cacbb6b0624d1ad94bdbad5352383e9e58e5615",
+      "jobs": [
+        144972519208,
+        144972622022
+      ]
+    },
+    "identity": {
+      "run": 47312908704,
+      "head": "9cacbb6b0624d1ad94bdbad5352383e9e58e5615",
+      "jobs": [
+        144972518423,
+        144972518805,
+        144972518936
+      ]
+    },
+    "ssh_status_only": {
+      "run": 47312669105,
+      "head": "0bd93324c215b7109f4a92ef2e4917814ffa70c7",
+      "event": "workflow_dispatch",
+      "artifact": 15830883436,
+      "name": "zapfast-p43-ssh-qualification-evidence",
+      "digest": "sha256:4a1260823abff3f1eb4e7cbb9b600e63f82c33cdfd2a38205e7f6f7749fdc542",
+      "expires_at": "2027-01-03T10:26:27Z",
+      "expired": false
+    },
+    "prep_guard": {
+      "run": 47316096049,
+      "job": 144983416895,
+      "head": "9a7382e7fd5ef62482b0700773b5c615009636ae",
+      "tests": 74
+    }
+  },
+  "physical_scope": "CI81 offline only; Q3 physical, Q4-Q7 live/exit pending; ADR0006 PROPOSED"
+}
