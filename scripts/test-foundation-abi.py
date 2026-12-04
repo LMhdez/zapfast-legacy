@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Offline T01 foundation, release-profile, TLS/alloc contract and C ABI checks."""
+import sys
+sys.dont_write_bytecode = True
 import hashlib
 import importlib.util
 import json
