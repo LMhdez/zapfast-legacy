@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G4.1",
+  "next_step": "G4.2",
   "steps": [
     {
       "id": "G0.1",
@@ -108,8 +108,12 @@
     },
     {
       "id": "G4.1",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/fe6877b68bcb768eff4278de30c6acf7a8853aee/agy/backlog.json",
+        "https://github.com/LMhdez/zapfast-legacy/blob/fe6877b68bcb768eff4278de30c6acf7a8853aee/AGENTS.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47299727555"
+      ]
     },
     {
       "id": "G4.2",
@@ -148,6 +152,7 @@
     "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
     "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1.",
     "Compiler preservation and restore qualified: artifact 15818163691 expires 2027-03-04T07:13:09Z; original provenance and hashes retained. G5.2 exact target build and eligible push provenance remain required.",
-    "Integration lifecycle drift at 8881df3f947751a3b4259af359c41598524e4078: new header, backend changes, ninth host test and p43 header copy; reconcile affected G1/G2/G3 evidence at G6.1 and retain all tests in G4 backlog. Current integration head observed e0719e5dd603dc53bc70743120bbfd88a266836e."
+    "Integration lifecycle drift at 8881df3f947751a3b4259af359c41598524e4078: new header, backend changes, ninth host test and p43 header copy; reconcile affected G1/G2/G3 evidence at G6.1 and retain all tests in G4 backlog. Current integration head observed e0719e5dd603dc53bc70743120bbfd88a266836e.",
+    "Integration observed 80f480d2463f8279e8971aee425d23c732d24eb2 at G4.1: native lifecycle/runtime and ninth host test changed; retain latest qualified behavior and reconcile affected source and evidence at G6.1. Backlog launch_sha intentionally null before final reconciliation."
   ]
 }
