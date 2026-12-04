@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 Q1/Q2 ARMv7 qualification and Q3 staging — 2026-12-04
+
+Observed CI88 (47312446467) normal and CI89 (47312669105) opt-in on exact 0bd9332 both gate and rust-armv7 PASS, including marker checks, signing and packaging. CI90 (47312908828) gate and rust-armv7 PASS on 9cacbb6, including host codec regression. CI232 identity/codecs/upstream-media jobs PASS. CI88 artifact 15830876137 sha256:653be4c6ae134187239f607c4503977a452134e60b5df8dc49f3d9e60a4b0546; CI89 artifact 15830883436 sha256:4a1260823abff3f1eb4e7cbb9b600e63f82c33cdfd2a38205e7f6f7749fdc542. Published stage-p7-ssh.py to verify both exact archives, normal/qualification metadata and markers, actual ARMv7 signatures and CI81 codec licenses; local-only staging with CI81 rollback and retained CI72. No artifact bytes independently observed yet; script execution pending. No device access or change, no install until observed manifest. Q3 physical and Q4 live remain pending.
+
 ## P7 SSH qualification Q3 host codec — 2026-12-04
 
 Exact Q2 commit 0bd93324c215b7109f4a92ef2e4917814ffa70c7: normal CI88 run 47312446467 gate PASS, ARMv7 pending; explicitly dispatched qualification CI89 run 47312669105 pending; CI187/54/166 PASS. Added local-only scripts/p7-ssh-status.py and host regression for status plist creation and verification, exact schema, nonce/PID/time/build correlation, private exclusive files and no account fields. No SSH write, launch, installation or test-account action in this codec. Full Q3 runner must wait for exact CI89 package and CI88 exclusion evidence, then pin executable/IPA and stage from CI81 with preserved pre/post checkpoint and rollback. New host-only commit does not change compiled UI or engine; CI89 remains the pinned candidate. Host codec regression pending on this commit. No device action.
