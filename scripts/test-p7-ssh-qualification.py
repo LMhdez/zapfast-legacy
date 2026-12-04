@@ -8,7 +8,30 @@ src=r'''
 #include "ZFLSSHQualification.h"
 #if ZFL_SSH_QUALIFICATION
 #include <assert.h>
-int main(void){
+#include <stdio.h>
+int main(int argc,char **argv){
+    assert(argc==2);
+    char out[1024],tmp[1024],claim[1024],buf[16]={0};
+    assert(snprintf(out,sizeof(out),"%s/response",argv[1])>0);
+    assert(snprintf(tmp,sizeof(tmp),"%s/temp-XXXXXX",argv[1])>0);
+    assert(snprintf(claim,sizeof(claim),"%s/claim",argv[1])>0);
+    assert(!zfl_ssh_claim(claim,64));
+    assert(zfl_ssh_claim(claim,0));
+    assert(!zfl_ssh_claim(claim,1));
+    struct stat st;
+    assert(lstat(claim,&st)==0&&(st.st_mode&0777)==0600&&st.st_size==0);
+    assert(zfl_ssh_publish(out,tmp,"first",5));
+    assert(lstat(tmp,&st)!=0&&errno==ENOENT);
+    assert(lstat(out,&st)==0&&(st.st_mode&0777)==0600&&st.st_size==5&&st.st_nlink==1);
+    assert(snprintf(tmp,sizeof(tmp),"%s/temp-XXXXXX",argv[1])>0);
+    assert(!zfl_ssh_publish(out,tmp,"other",5));
+    int fd=open(out,O_RDONLY);
+    assert(fd>=0&&read(fd,buf,sizeof(buf))==5&&close(fd)==0&&!memcmp(buf,"first",5));
+    assert(unlink(out)==0&&symlink(claim,out)==0);
+    assert(snprintf(tmp,sizeof(tmp),"%s/temp-XXXXXX",argv[1])>0);
+    assert(!zfl_ssh_publish(out,tmp,"other",5));
+    assert(lstat(out,&st)==0&&S_ISLNK(st.st_mode));
+    assert(unlink(out)==0&&unlink(claim)==0);
     const char *n="0123456789abcdef0123456789abcdef";
     assert(zfl_ssh_request_valid("status",n,0));
     assert(zfl_ssh_request_valid("status",n,60));
@@ -35,11 +58,11 @@ with tempfile.TemporaryDirectory() as d:
     p=Path(d)/"test.c";p.write_text(src)
     for mode in (None,0,1,2):
         flags=[] if mode is None else ["-DZFL_SSH_QUALIFICATION="+str(mode)]
-        cmd=["cc","-std=c99","-Wall","-Wextra","-Werror","-I",str(HEADER),*flags,str(p),"-o",str(p.with_suffix(""))]
+        cmd=["cc","-std=c99","-D_POSIX_C_SOURCE=200809L","-Wall","-Wextra","-Werror","-I",str(HEADER),*flags,str(p),"-o",str(p.with_suffix(""))]
         r=subprocess.run(cmd,capture_output=True)
         if mode==2:
             assert r.returncode!=0,"invalid flag accepted"
         else:
             assert r.returncode==0,r.stderr.decode()
-            subprocess.run([str(p.with_suffix(""))],check=True)
-print("PASS: flag default/off/on/invalid and bounded status request policy")
+            subprocess.run([str(p.with_suffix("")),d],check=True)
+print("PASS: flag separation, status request policy, replay claim and atomic no-overwrite publication")

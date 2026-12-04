@@ -10,6 +10,12 @@
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <errno.h>
+#define ZFL_SSH_LEDGER_LIMIT 64
 #define ZFL_SSH_REQUEST_LIMIT 4096
 #define ZFL_SSH_MAX_AGE 60.0
 static inline int zfl_ssh_request_valid(const char *mode,const char *nonce,double age){
@@ -21,6 +27,38 @@ static inline int zfl_ssh_request_valid(const char *mode,const char *nonce,doubl
 }
 static inline int zfl_ssh_can_observe(int foreground,int engine,int session,int consumed){
     return foreground&&!engine&&!session&&!consumed;
+}
+// Publish complete bytes with a same-directory hard link, never replace an
+// existing response (including a symlink). Caller provides a mutable mkstemp
+// template in its private directory. No reader can see a partially written response.
+static inline int zfl_ssh_publish(const char *out,char *temp,const void *bytes,size_t size){
+    if(!out||!temp||!bytes||!size||size>ZFL_SSH_REQUEST_LIMIT)return 0;
+    int fd=mkstemp(temp);
+    if(fd<0)return 0;
+    int ok=fchmod(fd,0600)==0;
+    size_t done=0;
+    while(ok&&done<size){
+        ssize_t n=write(fd,(const char*)bytes+done,size-done);
+        if(n<0&&errno==EINTR)continue;
+        if(n<=0){ok=0;break;}
+        done+=(size_t)n;
+    }
+    if(ok)ok=fsync(fd)==0;
+    if(close(fd)!=0)ok=0;
+    if(ok)ok=link(temp,out)==0;
+    if(unlink(temp)!=0)ok=0;
+    return ok;
+}
+// Exclusive marker is the replay claim. Never overwrite, even after response
+// collection. Bounded ledger management is performed by the application.
+static inline int zfl_ssh_claim(const char *path,size_t count){
+    if(!path||count>=ZFL_SSH_LEDGER_LIMIT)return 0;
+    int fd=open(path,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+    if(fd<0)return 0;
+    int ok=fchmod(fd,0600)==0&&fsync(fd)==0;
+    if(close(fd)!=0)ok=0;
+    // Leave even failed claims in place: fail closed on retry.
+    return ok;
 }
 #endif
 #endif

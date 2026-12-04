@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 SSH qualification Q2 hardening — 2026-12-04
+
+Observed ed48e2e gate CI87 PASS, host CI186/53/165 PASS; ARMv7 and CI230/231 still running at review. Hardened status-only protocol: monotonic five-second foreground window, cancellation on entering background, private bounded 64-nonce ledger with exclusive claims retained across launches, atomic no-overwrite response publication via same-directory hard link, temporary file cleanup and fail-closed claim on write errors. Host tests now exercise exclusive claim, cap, duplicate, private mode, atomic publication and refusal to overwrite regular/symlink output. No automatic ledger eviction; operator removal only at explicit end of qualification, not between tests. Crash durability of directory entries is not proven. No live operations, no CLI yet, no physical result. Same identity, distinct artifact/display label; normal and explicit opt-in ARMv7 qualification pending on exact new commit. No device change.
+
 ## P7 SSH qualification Q1/Q2 status-only candidate — 2026-12-04
 
 Implemented initial opt-in build flag (default OFF, dispatch-only), distinct artifact name and display label, binary marker check on both build modes. Separate status-only cold-start request path: owner/mode/link/size checks, consume before action, fixed schema, 60s expiry, nonce, foreground/empty-session guard, exclusive bounded response. Bounded foreground wait up to five seconds, no continuous polling, account action, secret output, or change to offline request semantics. Host C policy regression added; CI and ARMv7 not yet observed. Q2 partial: no multi-operation channel, cross-launch nonce ledger, CLI, background cancellation or atomic response publication yet. Q3 must qualify before any live extension. Same bundle identity is deliberately retained for offline replacement; no install until separate qualification artifact and rollback verified. No P8 transition.
