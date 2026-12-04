@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G3.3",
+  "next_step": "G4.1",
   "steps": [
     {
       "id": "G0.1",
@@ -99,8 +99,12 @@
     },
     {
       "id": "G3.3",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/bfe8f3f691b6d194bf8b9fa24d864e8627199f24/docs/agy-g33-scheduling.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47287429691",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47292933845"
+      ]
     },
     {
       "id": "G4.1",
@@ -143,6 +147,7 @@
     "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
     "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
     "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1.",
-    "Qualified compiler artifact 15535556116 expires 2026-12-08T20:11:45Z; ensure durable verified availability before GO (G3.3/G5). Current integration has eight host tests, protected baseline seven; preserve all at reconciliation. Exact candidate canary expects push runs; G3.3 must retain or qualify equivalent provenance."
+    "Compiler preservation and restore qualified: artifact 15818163691 expires 2027-03-04T07:13:09Z; original provenance and hashes retained. G5.2 exact target build and eligible push provenance remain required.",
+    "Integration lifecycle drift at 8881df3f947751a3b4259af359c41598524e4078: new header, backend changes, ninth host test and p43 header copy; reconcile affected G1/G2/G3 evidence at G6.1 and retain all tests in G4 backlog. Current integration head observed e0719e5dd603dc53bc70743120bbfd88a266836e."
   ]
 }
