@@ -15,7 +15,8 @@
     "No final acceptance or launch GO; immutable historical source observations not proof of final behavior.",
     "Source refs are exact paths/blob IDs and historical baseline locations, not claims all referenced files prove each feature.",
     "R4 exact normal and SSH candidate qualification mandatory. T02 must occur before T23; scope cannot be reduced on feasibility failure.",
-    "Current evidence links are scoped context, not per-row proof of success. All rows retain original acceptance text."
+    "Current evidence links are scoped context, not per-row proof of success. All rows retain original acceptance text.",
+    "Context evidence is not a row-level proof; only evidence entries with explicit observed scope are row-linked historical checks. Empty row evidence means no new scoped check independently observed in R2; original pinned historical row remains authoritative."
   ],
   "evidence": {
     "host": {
@@ -55,6 +56,24 @@
       "scope": "proposal",
       "ref": "https://github.com/LMhdez/zapfast-legacy/blob/d6d5cd13356d981f300d006b0f8e0b89ead9fb4e/docs/adr/0006-ssh-only-live-qualification.md",
       "limits": "proposed Q1–Q7, not production remote administration or user authorization"
+    },
+    "identity13": {
+      "scope": "host",
+      "ref": "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370949/job/145015043744",
+      "sha": "9a2904997840a9ff4523eb5c6e051d2c441d0987",
+      "limits": "actual 17 identity and 21 adapter tests; offline fixtures only"
+    },
+    "stream13": {
+      "scope": "host",
+      "ref": "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370949/job/145015043208",
+      "sha": "9a2904997840a9ff4523eb5c6e051d2c441d0987",
+      "limits": "actual selected 20 upload +44 download +7 upstream upload tests; no live service acceptance"
+    },
+    "codec13": {
+      "scope": "host",
+      "ref": "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370949/job/145015043753",
+      "sha": "9a2904997840a9ff4523eb5c6e051d2c441d0987",
+      "limits": "real synthetic WebP animation/RGBA and Ogg/Opus PCM, malformed/exclusive output; no physical UI/playback"
     }
   },
   "rows": {
@@ -68,7 +87,7 @@
         "acceptance": "Final exact executable signed, valid ARMv7 load commands/imports, no metadata forgery or unresolved symbol suppression; launch on A5"
       },
       "baseline_observation": "I qualified foundation; A older build/import audit, #72 final candidate link; D P0.7–12 reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I qualified foundation; A older build/import audit, #72 final candidate link; D P0.7–12 reported — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -104,11 +123,18 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "target",
+          "observed": "ARMv7 normal Preview build, exact signed package audit",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse compiler/SDK; exact final link/import/signature audit and authorized A5 launch."
+      "next": "Reuse compiler/SDK; exact final link/import/signature audit and authorized A5 launch.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P0-02": {
       "task": "T01",
@@ -120,7 +146,7 @@
         "acceptance": "Known-answer crypto, tamper rejection, timer/atomic/waker/thread and bounded allocation contracts, TLS correct host/trust and negative cases; exact integrated canary exit 0"
       },
       "baseline_observation": "I scoped implemented; A upstream and integrated canaries; D P0 and #68 native PASS reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I scoped implemented; A upstream and integrated canaries; D P0 and #68 native PASS reported — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -156,11 +182,18 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "identity13",
+          "observed": "archive_crypto; known_vector_and_domain",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Re-run existing crypto/runtime/ABI contracts; add targeted TLS trust-negative and allocation checks only where absent."
+      "next": "Re-run existing crypto/runtime/ABI contracts; add targeted TLS trust-negative and allocation checks only where absent.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P0-03": {
       "task": "T03",
@@ -172,7 +205,7 @@
         "acceptance": "Explicit authorized pairing; separate-process resume without re-pairing, no secrets/logs, no original client session copied; retain accepted historical diagnostic evidence"
       },
       "baseline_observation": "I scoped implemented; A protocol/session fixtures; D P0.12 reported run 46837075869",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I scoped implemented; A protocol/session fixtures; D P0.12 reported run 46837075869 — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -219,11 +252,12 @@
           "baseline_blob": "b8ef2ab84c9a898147b7ef9572e85ff8f66afa4a"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "R",
-      "next": "Verify existing resume with separate process, then separately authorized linked-device pairing; preserve session isolation."
+      "next": "Verify existing resume with separate process, then separately authorized linked-device pairing; preserve session isolation.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P1-01": {
       "task": "T03",
@@ -235,7 +269,7 @@
         "acceptance": "Preserve bidirectional fresh sessions, tamper leaves state unchanged, out-of-order and duplicate detection"
       },
       "baseline_observation": "I scoped accepted; A/D run 46840391304 reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I scoped accepted; A/D run 46840391304 reported — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -282,11 +316,12 @@
           "baseline_blob": "b8ef2ab84c9a898147b7ef9572e85ff8f66afa4a"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "R",
-      "next": "Retain existing Signal fixtures; exercise tamper/out-of-order/duplicate behavior on candidate."
+      "next": "Retain existing Signal fixtures; exercise tamper/out-of-order/duplicate behavior on candidate.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P1-02": {
       "task": "T04",
@@ -298,7 +333,7 @@
         "acceptance": "Reopen correct identities/ratchet, continued decrypt; actual application messages transactionally durable and deduplicated"
       },
       "baseline_observation": "I partial; A SQLite/session fixtures; D separate process 46842135274 reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A SQLite/session fixtures; D separate process 46842135274 reported — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -352,11 +387,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "archive_persistence; archive_writer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Exercise existing SQLite session and archive with committed inbound/outbound dedup across restart."
+      "next": "Exercise existing SQLite session and archive with committed inbound/outbound dedup across restart.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P1-03": {
       "task": "T07",
@@ -368,7 +410,7 @@
         "acceptance": "Authorized unique synthetic challenges both ways, actual route/content and separate ACK/read/delivery correlation; no unsupported status inference or automatic resend"
       },
       "baseline_observation": "I candidate; A routing/outbound/receipt/direct_send contracts; D self-chat 46844758232/46847693326 reported only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A routing/outbound/receipt/direct_send contracts; D self-chat 46844758232/46847693326 reported only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -386,11 +428,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "direct_send; routing; outbound; receipt",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse direct/self routes; complete ordinary-peer bidirectional ACK/delivery/read correlation and uncertain-send handling."
+      "next": "Reuse direct/self routes; complete ordinary-peer bidirectional ACK/delivery/read correlation and uncertain-send handling.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P1-04": {
       "task": "T20",
@@ -438,14 +487,26 @@
         }
       ],
       "evidence": [
+        {
+          "key": "identity13",
+          "observed": "routing (includes transport policy)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "fast",
+          "observed": "foreground lifecycle policy",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R",
+      "next": "Retain new transport classification and store-release gate; test real controlled close/outage and one recovery.",
+      "context_evidence": [
         "host",
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Retain new transport classification and store-release gate; test real controlled close/outage and one recovery."
+      ]
     },
     "P1-05": {
       "task": "T04",
@@ -457,7 +518,7 @@
         "acceptance": "Separate-process isolated app/store interruption and restart; accepted inbound/outbound state/counters not lost or repeated; distinguish ordinary process interruption from power-loss FINAL-05"
       },
       "baseline_observation": "I isolated recovery accepted; A recovery contracts; D 46855164365 SIGKILL reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I isolated recovery accepted; A recovery contracts; D 46855164365 SIGKILL reported — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -511,11 +572,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "interrupted_writer_child (isolated structural fixture)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse isolated SIGKILL evidence; repeat app/store interruption with accepted message state and dedup."
+      "next": "Reuse isolated SIGKILL evidence; repeat app/store interruption with accepted message state and dedup.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P1-06": {
       "task": "T24",
@@ -610,14 +678,15 @@
           "baseline_blob": "854d2ab6c92d062aee8339422cd46164c04dc1a7"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Measure representative A5 process RSS/CPU/disk/latency/teardown, not just offline startup.",
+      "context_evidence": [
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Measure representative A5 process RSS/CPU/disk/latency/teardown, not just offline startup."
+      ]
     },
     "P1-07": {
       "task": "T08",
@@ -629,7 +698,7 @@
         "acceptance": "Authorized group exchange with correct own membership, announcement/ephemeral guards, participant-specific keys and no group delivery inferred from individual receipt; privacy policy governs persistence"
       },
       "baseline_observation": "I candidate; A group routing/history/send/name tests; D #68 native fixture only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A group routing/history/send/name tests; D #68 native fixture only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -647,10 +716,17 @@
         }
       ],
       "evidence": [
-        "host"
+        {
+          "key": "identity13",
+          "observed": "routing; timer; personal_history",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Qualify group participant-scoped routing, actual membership and retention; extend missing live group persistence/receipts."
+      "next": "Qualify group participant-scoped routing, actual membership and retention; extend missing live group persistence/receipts.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "P2-01": {
       "task": "T01",
@@ -662,7 +738,7 @@
         "acceptance": "Reproducible profile vs qualified diagnostic baseline, import audit, no unsupported Mio/ring/clock regressions; no speculative compiler tuning"
       },
       "baseline_observation": "I Thin LTO preferred; A/D 46874448580 reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I Thin LTO preferred; A/D 46874448580 reported — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -698,11 +774,18 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "target",
+          "observed": "qualified compiler restore and exact target build",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Preserve qualified Thin LTO/target patches; compare exact release imports and profile."
+      "next": "Preserve qualified Thin LTO/target patches; compare exact release imports and profile.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P2-02": {
       "task": "T24",
@@ -714,7 +797,7 @@
         "acceptance": "Matched cold/warm idle, messaging, scroll, history, media and resume workloads; record RSS/CPU/I/O/latency/disk/pressure, establish numerical budgets from measurements, no jetsam/regressions on agreed workload"
       },
       "baseline_observation": "I partial; A bounded adapter tests; D no representative accepted measurements",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A bounded adapter tests; D no representative accepted measurements — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -791,14 +874,15 @@
           "baseline_blob": "854d2ab6c92d062aee8339422cd46164c04dc1a7"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Measure matching cold/warm messaging/history/media/resume workload; derive budgets from evidence.",
+      "context_evidence": [
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Measure matching cold/warm messaging/history/media/resume workload; derive budgets from evidence."
+      ]
     },
     "P3-01": {
       "task": "T01",
@@ -810,7 +894,7 @@
         "acceptance": "Fixed-width ARMv7 layout, invalid/null inputs, opaque handles, bounded buffers, no unwind/UAF; retain previously accepted offline ABI"
       },
       "baseline_observation": "I scoped accepted; A ABI probes; D 46900856480 reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I scoped accepted; A ABI probes; D 46900856480 reported — preserve existing scoped implementation; verify at exact launch candidate, no final acceptance.",
       "state": "IMPLEMENTED_SCOPED",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -846,11 +930,23 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "identity13",
+          "observed": "file_abi",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "target",
+          "observed": "target ABI/import audit",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain fixed-width ABI; rerun ownership/null/layout/unwind and final ARMv7 linkage."
+      "next": "Retain fixed-width ABI; rerun ownership/null/layout/unwind and final ARMv7 linkage.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P3-02": {
       "task": "T05",
@@ -892,11 +988,23 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "identity13",
+          "observed": "file_abi",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "fast",
+          "observed": "foreground lifecycle policy",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Exercise real lifecycle/queue/descriptor ownership, cancellation and generation isolation; fix only observed gaps."
+      "next": "Exercise real lifecycle/queue/descriptor ownership, cancellation and generation isolation; fix only observed gaps.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P4-01": {
       "task": "T05",
@@ -938,11 +1046,23 @@
         }
       ],
       "evidence": [
-        "target",
-        "host"
+        {
+          "key": "offline",
+          "observed": "CI81 offline launch",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "status",
+          "observed": "CI89 first offline status",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain pinned donor shell; qualify split view, rotation, keyboard and independent install."
+      "next": "Retain pinned donor shell; qualify split view, rotation, keyboard and independent install.",
+      "context_evidence": [
+        "target",
+        "host"
+      ]
     },
     "P4-02": {
       "task": "T07",
@@ -954,7 +1074,7 @@
         "acceptance": "Real list/conversation/composer, pending/error/retry states tied to actual events, stable identifiers; contacts/unreads not fabricated"
       },
       "baseline_observation": "I candidate; A presentation and routing contracts; D earlier offline Preview; latest UI not accepted",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A presentation and routing contracts; D earlier offline Preview; latest UI not accepted — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -971,12 +1091,13 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Extend existing dialogs/composer with real contacts, durable unread and correlated event states.",
+      "context_evidence": [
         "host",
         "history"
-      ],
-      "scope": "R",
-      "next": "Extend existing dialogs/composer with real contacts, durable unread and correlated event states."
+      ]
     },
     "P4-03": {
       "task": "T19",
@@ -988,7 +1109,7 @@
         "acceptance": "Physical scroll/rotation/keyboard and thumbnails, playback, permissions and targeted non-regression; no fake waveform/status or permanent display wake; record teardown"
       },
       "baseline_observation": "I partial; A offline UI fixtures and #72 compile; D latest physical UI pending",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A offline UI fixtures and #72 compile; D latest physical UI pending — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1059,12 +1180,13 @@
           "baseline_blob": "854d2ab6c92d062aee8339422cd46164c04dc1a7"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Retain preview/cell reuse; verify physical anchoring/rotation/memory warning and integrated media controls.",
+      "context_evidence": [
         "host",
         "history"
-      ],
-      "scope": "R",
-      "next": "Retain preview/cell reuse; verify physical anchoring/rotation/memory warning and integrated media controls."
+      ]
     },
     "P4-04": {
       "task": "T07",
@@ -1100,11 +1222,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "fast",
+          "observed": "bounded notification policy",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse bounded in-memory unread and observed names; implement verified contact directory and account-persistent unread."
+      "next": "Reuse bounded in-memory unread and observed names; implement verified contact directory and account-persistent unread.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P5-01": {
       "task": "T06",
@@ -1116,7 +1245,7 @@
         "acceptance": "Bounded incremental chunks and paging, idempotent imports, duplicate/rejected/conflicting/out-of-order inputs; no access to original Wazzup DB; explicit history permission and correct older request behavior"
       },
       "baseline_observation": "I candidate; A history_metadata/stage/transfer/import/older_request contracts; D #68 native fixture reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A history_metadata/stage/transfer/import/older_request contracts; D #68 native fixture reported — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1170,11 +1299,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "history_import; history_stage; history_transfer; older_request; history_metadata",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain existing bounded history/paging; qualify request correlation, conflicting chunks and authorized real import."
+      "next": "Retain existing bounded history/paging; qualify request correlation, conflicting chunks and authorized real import.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P5-02": {
       "task": "T04",
@@ -1186,7 +1322,7 @@
         "acceptance": "Explicit provision vs resume, authenticated account/key/ID, single writer, durable reserve-before-encrypt, correct keychain/error handling, migrations and non-destructive failure; no automatic deletion/recreation, read-only uncertain restore"
       },
       "baseline_observation": "I candidate; A identity/schema/crypto/writer and nonce tests; D CI34/35 synthetic persistence and 8/8 recovery; CI37 synthetic provision/resume reported",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A identity/schema/crypto/writer and nonce tests; D CI34/35 synthetic persistence and 8/8 recovery; CI37 synthetic provision/resume reported — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1240,11 +1376,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "abi_provision_resume_are_distinct; one_shot_writer_burns_nonces_even_on_failure_or_reopen; archive_crypto; archive_writer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Preserve authenticated single writer and nonce reserve; qualify explicit key/account lifecycle and ambiguous restore."
+      "next": "Preserve authenticated single writer and nonce reserve; qualify explicit key/account lifecycle and ambiguous restore.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P5-03": {
       "task": "T04",
@@ -1256,7 +1399,7 @@
         "acceptance": "Ordinary transaction recovery on isolated database; byte-preserving ambiguous failures; verified backup and authorized restore/rollback; uncertain nonce state read-only and new key/archive for further writes"
       },
       "baseline_observation": "I partial; A synthetic logical recovery; D P6.8 recovery 8/8 reported, not actual power loss",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A synthetic logical recovery; D P6.8 recovery 8/8 reported, not actual power loss — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1310,11 +1453,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "interrupted_writer_child; sequence_gap_and_sidecar_preserved",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Extend isolated ordinary transaction/backup/restore checks; preserve original and read-only uncertain nonce state."
+      "next": "Extend isolated ordinary transaction/backup/restore checks; preserve original and read-only uncertain nonce state.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P5-04": {
       "task": "T06",
@@ -1326,7 +1476,7 @@
         "acceptance": "Actual authenticated account opt-in, real data continuity across reopen, correct sender-scoped group IDs, protected/timer/locked exclusion, explicit edit/revoke/retention semantics; group live persistence only with verified policy, no alias inference"
       },
       "baseline_observation": "I candidate; A personal_history/archive_page/media_reference; D #68 native synthetic markers",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A personal_history/archive_page/media_reference; D #68 native synthetic markers — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1380,11 +1530,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "personal_history; archive_page; archive_persistence; timer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Verify archive-backed dialogs, actual account continuity, group retention and edit/revoke semantics."
+      "next": "Verify archive-backed dialogs, actual account continuity, group retention and edit/revoke semantics.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P6-01": {
       "task": "T11",
@@ -1396,7 +1553,7 @@
         "acceptance": "Actual file-backed send/receive beyond 4 MiB where supported; hash/length, offset/resume, retry/cancellation, disk admission/cleanup, no full file allocation; audit receive-reference 32 MiB guard separately from service limits"
       },
       "baseline_observation": "I candidate; A #188 and #72 green, disk/file ABI/format tests; D #68 native synthetic PASS",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A #188 and #72 green, disk/file ABI/format tests; D #68 native synthetic PASS — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1414,11 +1571,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "disk_upload; outbound_large; file_abi; media_reference",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "stream13",
+          "observed": "selected upload/download streaming suites",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Preserve descriptor file lane; replace 32MiB/60s receive guard with bounded dynamic policy and real transfers."
+      "next": "Preserve descriptor file lane; replace 32MiB/60s receive guard with bounded dynamic policy and real transfers.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P6-02": {
       "task": "T12",
@@ -1430,7 +1599,7 @@
         "acceptance": "Real JPEG + PNG/WebP/BMP/TIFF compatible cases, original-as-document fallback for unsupported formats (including HEIC/RAW); actual dimensions/thumbnail, bounded decode, preserve bytes when promised, no arbitrary product limit"
       },
       "baseline_observation": "I candidate; A format/codec/#72; D final UIKit pending",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A format/codec/#72; D final UIKit pending — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1472,11 +1641,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats; media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "WebP RGBA/animation",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Keep genuine previews; qualify JPEG originals and explicit compatible conversion/document fallback."
+      "next": "Keep genuine previews; qualify JPEG originals and explicit compatible conversion/document fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P6-03": {
       "task": "T13",
@@ -1488,7 +1669,7 @@
         "acceptance": "MP4 poster/duration/dimensions, audio MIME/metadata and playback, PTT record/send/play and real waveform where available, compatible MP4 GIF mode and safe document fallback; arbitrary conversion scope G1.2/G1.3"
       },
       "baseline_observation": "I partial; A typed protobuf, Opus codec and format contracts; D no actual playback/send acceptance",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A typed protobuf, Opus codec and format contracts; D no actual playback/send acceptance — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1530,11 +1711,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats; media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "Ogg/Opus PCM",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Fill received video/GIF/audio metadata and real native playback/PTT recording/waveform gaps."
+      "next": "Fill received video/GIF/audio metadata and real native playback/PTT recording/waveform gaps.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P6-04": {
       "task": "T15",
@@ -1546,7 +1739,7 @@
         "acceptance": "Actual static/animated WebP receive/display/send, metadata and bounded decode, creator/packs requirements reconciled with pinned desktop in G1.2; no unsupported/fake previews"
       },
       "baseline_observation": "I partial; A pinned codecs and typed message tests; D native fixture only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A pinned codecs and typed message tests; D native fixture only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1588,11 +1781,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "WebP animation/RGBA",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse WebP decoder; complete sticker creation/packs/favorites/recent and evidence-based Lottie fallback."
+      "next": "Reuse WebP decoder; complete sticker creation/packs/favorites/recent and evidence-based Lottie fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "P6-05": {
       "task": "T16",
@@ -1604,7 +1809,7 @@
         "acceptance": "Actual original bytes/name/MIME preserved, safe preview/open or document fallback; large transfer, disk exhaustion and cancellation on device"
       },
       "baseline_observation": "I candidate; A structured >6 MiB PDF spool, original file format and ABI tests; D native fixture only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I candidate; A structured >6 MiB PDF spool, original file format and ABI tests; D native fixture only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1622,10 +1827,17 @@
         }
       ],
       "evidence": [
-        "host"
+        {
+          "key": "identity13",
+          "observed": "disk_upload; file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Keep document spool; preserve original filename/MIME/hash, actual pages and safe export/view."
+      "next": "Keep document spool; preserve original filename/MIME/hash, actual pages and safe export/view.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "P6-06": {
       "task": "T18",
@@ -1637,7 +1849,7 @@
         "acceptance": "Reconcile every desktop behavior at G1.2; actual correct routing, ordering and content; protected/view-once media not persisted or exposed beyond policy"
       },
       "baseline_observation": "I partial/pending; A current protections, no complete feature evidence; D pending",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial/pending; A current protections, no complete feature evidence; D pending — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1662,7 +1874,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add typed context/captions/forwarding/multi-attachment and protected view-once semantics."
+      "next": "Add typed context/captions/forwarding/multi-attachment and protected view-once semantics.",
+      "context_evidence": []
     },
     "P6-07": {
       "task": "T24",
@@ -1674,7 +1887,7 @@
         "acceptance": "Stage exact IPA and rollback baseline, authorized replacement, UIKit contract, picker/permissions/preview, resource/cancel/exhaustion/cleanup; then authorized live interoperability. Preserve scoped P6.9G closure: non-critical enhancements remain backlog, do not invent new letter phases or block P7 solely on feature expansion"
       },
       "baseline_observation": "I partial; A codec/bounded fixture and #72 green; D #68 common native PASS only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I partial; A codec/bounded fixture and #72 green; D #68 common native PASS only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -1751,14 +1964,15 @@
           "baseline_blob": "854d2ab6c92d062aee8339422cd46164c04dc1a7"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Qualify real picker/permissions, bounded cache cleanup, live transfer and matched resource workload.",
+      "context_evidence": [
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Qualify real picker/permissions, bounded cache cleanup, live transfer and matched resource workload."
+      ]
     },
     "P7-01": {
       "task": "T20",
@@ -1806,14 +2020,31 @@
         }
       ],
       "evidence": [
+        {
+          "key": "fast",
+          "observed": "foreground lifecycle policy",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "offline",
+          "observed": "offline lifecycle 1/1",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "status",
+          "observed": "first offline status; no real reconnect",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R",
+      "next": "Keep new opt-in lifecycle/reconnect; qualify authorized real network/foreground transitions and repeated cancellation.",
+      "context_evidence": [
         "host",
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Keep new opt-in lifecycle/reconnect; qualify authorized real network/foreground transitions and repeated cancellation."
+      ]
     },
     "P7-02": {
       "task": "T21",
@@ -1885,14 +2116,21 @@
         }
       ],
       "evidence": [
+        {
+          "key": "fast",
+          "observed": "bounded notification policy",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R",
+      "next": "Keep privacy-safe local notices and unread counters; implement missing preferences/presence and test visible UI; no APNs claim.",
+      "context_evidence": [
         "host",
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Keep privacy-safe local notices and unread counters; implement missing preferences/presence and test visible UI; no APNs claim."
+      ]
     },
     "P8-01": {
       "task": "T25",
@@ -1988,14 +2226,21 @@
         }
       ],
       "evidence": [
+        {
+          "key": "target",
+          "observed": "normal Preview artifact audit; no production release",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R",
+      "next": "Separate normal release from qualification entrypoints; exact full IPA/import/entitlement/license/SBOM audit.",
+      "context_evidence": [
         "target",
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Separate normal release from qualification entrypoints; exact full IPA/import/entitlement/license/SBOM audit."
+      ]
     },
     "P8-02": {
       "task": "T26",
@@ -2036,14 +2281,15 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Complete ordinary basic security and authorized final physical/live acceptance; no diagnostics or account secrets in release.",
+      "context_evidence": [
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Complete ordinary basic security and authorized final physical/live acceptance; no diagnostics or account secrets in release."
+      ]
     },
     "P8-FINAL-01": {
       "task": "H01",
@@ -2055,7 +2301,7 @@
         "acceptance": "Final-stage design and verified trust boundary; not required for immediate personal-use milestone; no permanent external service assumed"
       },
       "baseline_observation": "I deferred not rejected; A lab demonstrates joint rollback limitation; D unqualified",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I deferred not rejected; A lab demonstrates joint rollback limitation; D unqualified — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "DEFERRED_MANDATORY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2103,10 +2349,17 @@
         }
       ],
       "evidence": [
-        "history"
+        {
+          "key": "identity13",
+          "observed": "stale_snapshot_with_valid_identity_is_rejected; current_anchor_and_burned_reservation",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "D mandatory after T26",
-      "next": "After T26 design minimum independent authenticated generation/anchor trust boundary; test rollback limits."
+      "next": "After T26 design minimum independent authenticated generation/anchor trust boundary; test rollback limits.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P8-FINAL-02": {
       "task": "H02",
@@ -2118,7 +2371,7 @@
         "acceptance": "Verify crash-consistent single-use reservations and safe recovery across epochs; immediate basic nonce safety stays mandatory"
       },
       "baseline_observation": "I deferred; A reservation tests only; D unqualified",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I deferred; A reservation tests only; D unqualified — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "DEFERRED_MANDATORY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2166,10 +2419,17 @@
         }
       ],
       "evidence": [
-        "history"
+        {
+          "key": "identity13",
+          "observed": "one_shot_writer_burns_nonces_even_on_failure_or_reopen",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "D mandatory after T26",
-      "next": "After H01 qualify crash-consistent nonce/anchor ordering, epochs and explicit restore."
+      "next": "After H01 qualify crash-consistent nonce/anchor ordering, epochs and explicit restore.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P8-FINAL-03": {
       "task": "H03",
@@ -2181,7 +2441,7 @@
         "acceptance": "Validated private copy, corruption/journal analysis, authenticated restore, explicit promotion/rollback; no destructive auto-repair"
       },
       "baseline_observation": "I deferred; A copy-only lab evidence; D synthetic logical cases only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I deferred; A copy-only lab evidence; D synthetic logical cases only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "DEFERRED_MANDATORY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2229,10 +2489,17 @@
         }
       ],
       "evidence": [
-        "history"
+        {
+          "key": "identity13",
+          "observed": "interrupted_writer_child; corrupt_bytes_not_parsed_without_matching_anchor",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "D mandatory after T26",
-      "next": "After T26 qualify private copy journal analysis and authenticated explicit promotion/rollback."
+      "next": "After T26 qualify private copy journal analysis and authenticated explicit promotion/rollback.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P8-FINAL-04": {
       "task": "H04",
@@ -2244,7 +2511,7 @@
         "acceptance": "Decide owner utility explicitly at G1.3/final phase; if selected verify coordination and exclusion; never silently convert to requirement for personal milestone"
       },
       "baseline_observation": "I deferred/conditional; A/D no acceptance",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I deferred/conditional; A/D no acceptance — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "CONDITIONAL_OWNER",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2255,11 +2522,12 @@
           "baseline_blob": "35e901361030498dd473bbe1e16c2ef1cce3bba7"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "D/C",
-      "next": "After T26 obtain explicit owner disposition on additional coordination; preserve single writer now."
+      "next": "After T26 obtain explicit owner disposition on additional coordination; preserve single writer now.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "P8-FINAL-05": {
       "task": "H05",
@@ -2271,7 +2539,7 @@
         "acceptance": "Test actual power-loss, storage/I/O failures, locked Keychain, concurrent access, rollback and performance in safe isolated environment; distinguish observed results from claims"
       },
       "baseline_observation": "I deferred; A/D scoped SIGKILL/logical fixtures only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I deferred; A/D scoped SIGKILL/logical fixtures only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "DEFERRED_MANDATORY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2318,11 +2586,12 @@
           "baseline_blob": "b8ef2ab84c9a898147b7ef9572e85ff8f66afa4a"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "D mandatory after T26",
-      "next": "After H02/H03/H04 qualify isolated storage/I/O/keychain/rollback/power-loss and resource faults."
+      "next": "After H02/H03/H04 qualify isolated storage/I/O/keychain/rollback/power-loss and resource faults.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "MSG-01": {
       "task": "T07",
@@ -2334,7 +2603,7 @@
         "acceptance": "existing offline_routing/direct_send/outbound; require authorized ordinary-peer two-way unique payload, actual UTF-8/length/error boundary; explicit refusal, no truncation/auto retry"
       },
       "baseline_observation": "P: R 1984–2049,2220–2340,2409; U 2177 direct/self text via one command, 4096-byte bound",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1984–2049,2220–2340,2409; U 2177 direct/self text via one command, 4096-byte bound — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2352,11 +2621,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "direct_send; outbound",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Reuse typed direct/self submit; qualify ordinary peers and bounded input/explicit retry."
+      "next": "Reuse typed direct/self submit; qualify ordinary peers and bounded input/explicit retry.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MSG-02": {
       "task": "T07",
@@ -2368,7 +2644,7 @@
         "acceptance": "existing offline_receipt/outbound and U offlineRoutingStoreContract; require actual ACK, rejection, delivery/read/play and unrelated sender, uncertain timeout never \"delivered\""
       },
       "baseline_observation": "P: R 216–254,2069–2105 only correlated own/direct server ACK and receipt; U 1342–1469 monotonic status",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 216–254,2069–2105 only correlated own/direct server ACK and receipt; U 1342–1469 monotonic status — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2386,11 +2662,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "receipt",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Extend correlated receipts without inventing read/delivery; verify distinct real events."
+      "next": "Extend correlated receipts without inventing read/delivery; verify distinct real events.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MSG-03": {
       "task": "T08",
@@ -2402,7 +2685,7 @@
         "acceptance": "existing offline_routing/direct_send/personal_history; require group send/receive with PN/LID participants, stale membership rejection; temporary group live, no download reference/persistence without verified policy; group receipts ignored, not aggregated"
       },
       "baseline_observation": "P: R 156–203,1416–1435,2220–2340 fresh membership/announcement/parent/timer checks, group sender keys; U 1410–1469",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 156–203,1416–1435,2220–2340 fresh membership/announcement/parent/timer checks, group sender keys; U 1410–1469 — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2420,10 +2703,17 @@
         }
       ],
       "evidence": [
-        "host"
+        {
+          "key": "identity13",
+          "observed": "routing; timer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Keep group membership/participant/announcement checks; qualify live exchange and persistence policy."
+      "next": "Keep group membership/participant/announcement checks; qualify live exchange and persistence policy.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "MSG-04": {
       "task": "T07",
@@ -2435,7 +2725,7 @@
         "acceptance": "existing routing/group name/presentation; require verified contact directory/avatar and conflict fixtures, PN/LID mapping only authenticated; never infer profile name from number"
       },
       "baseline_observation": "P: R 145–155,1379–1415,2126 group overview and bounded push-name; U 1391,1739–1813 uses observed names/fallback, generic avatar letters",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 145–155,1379–1415,2126 group overview and bounded push-name; U 1391,1739–1813 uses observed names/fallback, generic avatar letters — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2452,12 +2742,13 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
+      "evidence": [],
+      "scope": "R",
+      "next": "Extend observed names with verified contact directory/avatar/save behavior; no unverified PN/LID merge.",
+      "context_evidence": [
         "host",
         "history"
-      ],
-      "scope": "R",
-      "next": "Extend observed names with verified contact directory/avatar/save behavior; no unverified PN/LID merge."
+      ]
     },
     "MSG-05": {
       "task": "T07",
@@ -2493,11 +2784,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "fast",
+          "observed": "bounded notification policy (not durable read sync)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain current per-dialog in-memory unread/clear; add durable state and actual MarkRead/MarkUnread receipts."
+      "next": "Retain current per-dialog in-memory unread/clear; add durable state and actual MarkRead/MarkUnread receipts.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MSG-06": {
       "task": "T06",
@@ -2509,7 +2807,7 @@
         "acceptance": "existing offline_history_metadata/stage/transfer/import/older_request/personal_history; require actual linked history, idempotent and partial/gap UI, no unrestricted prefetch; local paging fallback"
       },
       "baseline_observation": "P: R 403–762,1118–1318,2050–2064; U 1829–1907; bounded archive/history chunks, request correlation, no group phone-history",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 403–762,1118–1318,2050–2064; U 1829–1907; bounded archive/history chunks, request correlation, no group phone-history — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2563,11 +2861,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "history_stage; history_transfer; older_request; archive_page",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Keep bounded archive/older-request correlation; implement remaining authorized history semantics and negative cases."
+      "next": "Keep bounded archive/older-request correlation; implement remaining authorized history semantics and negative cases.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MSG-07": {
       "task": "T04",
@@ -2579,7 +2884,7 @@
         "acceptance": "existing archive_crypto/writer/page/persistence/personal_history + P6.8/6.9B records; require real opt-in account identity, transaction recovery, duplicate and restart; ambiguous restored nonce read-only, no destructive recovery"
       },
       "baseline_observation": "P: R history_import_event 1118, personal archive ABI and native/archive/zfl_archive_db.rs; U archiveMessage 1205–1259 serial queue; scoped synthetic archive qualified",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R history_import_event 1118, personal archive ABI and native/archive/zfl_archive_db.rs; U archiveMessage 1205–1259 serial queue; scoped synthetic archive qualified — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2633,11 +2938,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "archive_persistence; archive_writer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Keep native archive writer/dedup; qualify account persistence across restart and protected exclusion."
+      "next": "Keep native archive writer/dedup; qualify account persistence across restart and protected exclusion.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MSG-08": {
       "task": "T09",
@@ -2649,7 +2961,7 @@
         "acceptance": "require quote target chat/message/participant validation, deleted/foreign target refusal; plain text is not quote parity"
       },
       "baseline_observation": "N: R SendCommand 1887–1899 only dialog/text/one attachment; U 2177 plain composer",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R SendCommand 1887–1899 only dialog/text/one attachment; U 2177 plain composer — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2704,7 +3016,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add typed quoted-message context and correct first-attachment quote semantics."
+      "next": "Add typed quoted-message context and correct first-attachment quote semantics.",
+      "context_evidence": []
     },
     "MSG-09": {
       "task": "T09",
@@ -2716,7 +3029,7 @@
         "acceptance": "require valid member mention IDs, display and notification distinction, no cross-group leak; plain text remains plain"
       },
       "baseline_observation": "N: R 2330 text constructor no mention context path; U plain composer",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R 2330 text constructor no mention context path; U plain composer — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2771,7 +3084,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add validated mention IDs and upstream text/context mapping."
+      "next": "Add validated mention IDs and upstream text/context mapping.",
+      "context_evidence": []
     },
     "MSG-10": {
       "task": "T09",
@@ -2783,7 +3097,7 @@
         "acceptance": "require allowed forward limit, ordered targets, CDN reuse only valid protected-safe references, reupload/error fallback, no recipient leakage or protected forwarding; no pretending manual resend is native forward"
       },
       "baseline_observation": "N: R one attachment/text, no forwarding/raw proto lane",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R one attachment/text, no forwarding/raw proto lane — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2838,7 +3152,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add forwarding with destination-safe context/CDN reuse and independent permission checks."
+      "next": "Add forwarding with destination-safe context/CDN reuse and independent permission checks.",
+      "context_evidence": []
     },
     "MSG-11": {
       "task": "T09",
@@ -2850,7 +3165,7 @@
         "acceptance": "require authenticated own edit/revoke and accepted/rejected/stale state updates, local delete distinct from remote revoke, cache purge and fresh archive nonce; no destructive automatic recovery"
       },
       "baseline_observation": "N: R 1118–1154 rejects edited/protocol/revoked history; U 1410–1469 existing record not edit projection",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R 1118–1154 rejects edited/protocol/revoked history; U 1410–1469 existing record not edit projection — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2905,7 +3220,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add distinct edit/revoke/local-delete typed actions, ACK/rollback and archive updates."
+      "next": "Add distinct edit/revoke/local-delete typed actions, ACK/rollback and archive updates.",
+      "context_evidence": []
     },
     "MSG-12": {
       "task": "T09",
@@ -2917,7 +3233,7 @@
         "acceptance": "require participant-specific add/remove and dedup, reject foreign target; no fabricated reaction"
       },
       "baseline_observation": "N: no reaction lane in R on_message/SendCommand; U record supports text/basic media",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: no reaction lane in R on_message/SendCommand; U record supports text/basic media — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -2972,7 +3288,8 @@
       ],
       "evidence": [],
       "scope": "R+",
-      "next": "Add reaction events/actions with sender-scoped identity and real ACK."
+      "next": "Add reaction events/actions with sender-scoped identity and real ACK.",
+      "context_evidence": []
     },
     "MSG-13": {
       "task": "T09",
@@ -2984,7 +3301,7 @@
         "acceptance": "existing offline_timer/history_import; require explicit authenticated setting changes/expiration and no storage/leak; refuse ordinary send when known enabled/ambiguous, do not claim absent observation proves group policy"
       },
       "baseline_observation": "P: R 296–401,1984–2049/2220–2340 protects expiration and known/ambiguous timer; U archive eligibility",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 296–401,1984–2049/2220–2340 protects expiration and known/ambiguous timer; U archive eligibility — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3037,9 +3354,16 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "key": "identity13",
+          "observed": "timer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
       "scope": "R",
-      "next": "Keep timer-based protection; implement verified timer settings and correct expiry/retention."
+      "next": "Keep timer-based protection; implement verified timer settings and correct expiry/retention.",
+      "context_evidence": []
     },
     "MSG-14": {
       "task": "T09",
@@ -3051,7 +3375,7 @@
         "acceptance": "existing offline_media/timer/media_reference; require safe placeholder and allowed send only if scope/semantics validated; never download/persist/open protected media, do not fake content"
       },
       "baseline_observation": "P: protective exclusion only R 75–104,318–323,1118–1154; no send/placeholder UI",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: protective exclusion only R 75–104,318–323,1118–1154; no send/placeholder UI — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3104,9 +3428,16 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "key": "identity13",
+          "observed": "media_reference; history_import",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
       "scope": "R",
-      "next": "Preserve protected reception exclusion; add honest placeholder and only supported view-once send."
+      "next": "Preserve protected reception exclusion; add honest placeholder and only supported view-once send.",
+      "context_evidence": []
     },
     "MSG-15": {
       "task": "T10",
@@ -3118,7 +3449,7 @@
         "acceptance": "require persistence per account, bounded search/page and locked/protected exclusions if selected; local paging only"
       },
       "baseline_observation": "P: U/P 237–247 restore draft after failed submit, no durable drafts/search exposed",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: U/P 237–247 restore draft after failed submit, no durable drafts/search exposed — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3179,7 +3510,8 @@
       ],
       "evidence": [],
       "scope": "R+",
-      "next": "Add durable per-account drafts and bounded search/paging excluding locked/protected content."
+      "next": "Add durable per-account drafts and bounded search/paging excluding locked/protected content.",
+      "context_evidence": []
     },
     "MSG-16": {
       "task": "T10",
@@ -3191,7 +3523,7 @@
         "acceptance": "require separate app-state ACK/rollback, confirmed privacy policy and no destructive action by default; inventory, not approved feature scope"
       },
       "baseline_observation": "N: no corresponding mutating action in R SendCommand/U live interface",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: no corresponding mutating action in R SendCommand/U live interface — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3246,7 +3578,8 @@
       ],
       "evidence": [],
       "scope": "R+",
-      "next": "Add typed supported app-state operations with verified acknowledgements and rollback."
+      "next": "Add typed supported app-state operations with verified acknowledgements and rollback.",
+      "context_evidence": []
     },
     "MSG-17": {
       "task": "T08",
@@ -3258,7 +3591,7 @@
         "acceptance": "require actual group authority and explicit operator action, reject nonmember/nonadmin; no automatic mutations"
       },
       "baseline_observation": "P read-only labels/group send checks, N admin management; R 1379–1435,2126",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P read-only labels/group send checks, N admin management; R 1379–1435,2126 — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3275,11 +3608,12 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
-        "host"
-      ],
+      "evidence": [],
       "scope": "R+",
-      "next": "Add group admin/profile actions with actual authority and explicit authorization."
+      "next": "Add group admin/profile actions with actual authority and explicit authorization.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "MSG-18": {
       "task": "T21",
@@ -3351,14 +3685,21 @@
         }
       ],
       "evidence": [
+        {
+          "key": "fast",
+          "observed": "bounded notification policy (not presence/typing)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R+",
+      "next": "Add privacy-aware presence/typing and preferences; reuse current local notification policy.",
+      "context_evidence": [
         "host",
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R+",
-      "next": "Add privacy-aware presence/typing and preferences; reuse current local notification policy."
+      ]
     },
     "MED-01": {
       "task": "T11",
@@ -3370,7 +3711,7 @@
         "acceptance": "existing offline_disk_upload real structured PDF >6 MiB, offset, decrypt/hash; offline_outbound_large metadata 16 MiB+1/48 MiB+3; ABI ownership tests. Require real large transfers, cancel/network/retry/exhaustion, RSS; no whole-file allocation, no automatic resend"
       },
       "baseline_observation": "I file-backed path, P actual service: R 1552–1681,1868–1899,2255–2289,2457–2533; U 653–680,2094–2176; descriptor-owned unlinked spool, 8 KiB IO, exact length",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I file-backed path, P actual service: R 1552–1681,1868–1899,2255–2289,2457–2533; U 653–680,2094–2176; descriptor-owned unlinked spool, 8 KiB IO, exact length — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3388,11 +3729,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "disk_upload; outbound_large; file_abi",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "stream13",
+          "observed": "selected streaming upload/offset tests",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Verify existing descriptor spool with actual large file transfer, cancellation, retry and disk pressure."
+      "next": "Verify existing descriptor spool with actual large file transfer, cancellation, retry and disk pressure.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-02": {
       "task": "T11",
@@ -3404,7 +3757,7 @@
         "acceptance": "existing offline_media_reference intentionally rejects 32MiB+1, upstream decrypt/hash tests. Require replacement safety policy BEFORE changing guard: dynamic disk/length/time bounds, verified stream, short/overlong/tampered/expired source, >32MiB real file; current reject, not claimed service limit"
       },
       "baseline_observation": "P: R 29–72,1320–1378, U 1002–1029, C Opus input all still reject >32 MiB (codec bound distinct); R fetch_media 60s timeout",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 29–72,1320–1378, U 1002–1029, C Opus input all still reject >32 MiB (codec bound distinct); R fetch_media 60s timeout — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3428,11 +3781,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "media_reference (existing size guard, not replacement)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "stream13",
+          "observed": "selected authenticated download tests",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Replace fixed receive cap/deadline only after checked independent length/disk/time contract; real >32MiB transfer."
+      "next": "Replace fixed receive cap/deadline only after checked independent length/disk/time contract; real >32MiB transfer.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-03": {
       "task": "T12",
@@ -3444,7 +3809,7 @@
         "acceptance": "offline_file_formats/ABI; require actual JPEG >4MiB/12MP, hash equality, actual dimensions/thumbnail and EXIF warning; missing preview stays missing, original document option"
       },
       "baseline_observation": "P: R 1706–1780, U 696–723,1997–2054,2137–2176 JPEG original, real file PhotoKit/ImageIO",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1706–1780, U 696–723,1997–2054,2137–2176 JPEG original, real file PhotoKit/ImageIO — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3486,11 +3851,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats; media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Qualify original JPEG bytes, true dimensions/thumbnail, >4MiB and 12MP without forced downscale."
+      "next": "Qualify original JPEG bytes, true dimensions/thumbnail, >4MiB and 12MP without forced downscale.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-04": {
       "task": "T12",
@@ -3502,7 +3874,7 @@
         "acceptance": "existing format/real codec and U conversion fixture; require separate real PNG/WebP/BMP/TIFF, orientation/dimensions/error, original-as-document preserved; no parity claim of default route, no silent forced quality reduction"
       },
       "baseline_observation": "P: U 749–797,2113–2136 explicit compatible JPEG ≤2048px, default document, decoder limits; R 1706 routes non-JPEG as document",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: U 749–797,2113–2136 explicit compatible JPEG ≤2048px, default document, decoder limits; R 1706 routes non-JPEG as document — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3544,11 +3916,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "WebP decode",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Qualify PNG/WebP/BMP/TIFF conversion and original document route without silent quality reduction."
+      "next": "Qualify PNG/WebP/BMP/TIFF conversion and original document route without silent quality reduction.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-05": {
       "task": "T12",
@@ -3560,7 +3944,7 @@
         "acceptance": "existing HEIC/HEIF format cases, unknown extension; require original bytes/name/MIME and honest unsupported inline viewer, RAW extension MIME may be octet-stream; no new decoder assumed"
       },
       "baseline_observation": "U for inline HEIC/HEIF/RAW, I document fallback R 1706–1750, U 2137–2176",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "U for inline HEIC/HEIF/RAW, I document fallback R 1706–1750, U 2137–2176 — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "FALLBACK_TO_VERIFY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3602,11 +3986,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Verify HEIC/HEIF/RAW original document fallback; honest unsupported inline viewer."
+      "next": "Verify HEIC/HEIF/RAW original document fallback; honest unsupported inline viewer.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-06": {
       "task": "T13",
@@ -3618,7 +4009,7 @@
         "acceptance": "offline_file_formats checks MP4/GIF sidecars and duration; require real playable MP4, thumbnail/duration/dimensions, rotation, no false metadata, native viewer success/fallback; physical/live pending"
       },
       "baseline_observation": "P: R 1706–1780 builder sidecar, U 2070–2093 AVAsset metadata/poster, U 1093 document viewer; receive R 75–104 no dimensions/gif/note projection",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1706–1780 builder sidecar, U 2070–2093 AVAsset metadata/poster, U 1093 document viewer; receive R 75–104 no dimensions/gif/note projection — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3660,11 +4051,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats; media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Complete received MP4 metadata/poster and real playback/rotation/fallback."
+      "next": "Complete received MP4 metadata/poster and real playback/rotation/fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-07": {
       "task": "T13",
@@ -3676,7 +4074,7 @@
         "acceptance": "existing format cases, require real hashes/recipient original, no silent unsupported video submission; preview may be unsupported, not claim playback"
       },
       "baseline_observation": "I classifier fallback R 1706–1750 incl 3GP; no transcode claim",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I classifier fallback R 1706–1750 incl 3GP; no transcode claim — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "FALLBACK_TO_VERIFY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3718,11 +4116,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Verify MOV/WebM/MKV/AVI original document fallback and recipient bytes."
+      "next": "Verify MOV/WebM/MKV/AVI original document fallback and recipient bytes.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-08": {
       "task": "T13",
@@ -3734,7 +4139,7 @@
         "acceptance": "existing classification cases; require real files each codec + MIME alias and malformed header, duration/playback or original document fallback, no assumption all Ogg codecs are Opus"
       },
       "baseline_observation": "P: R 1706–1794 extension/signature classification, U 2070 AVAsset, 2137 metadata excludes Ogg/Opus; U 1002–1108 ext map lacks AAC/AMR and generic viewer",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1706–1794 extension/signature classification, U 2070 AVAsset, 2137 metadata excludes Ogg/Opus; U 1002–1108 ext map lacks AAC/AMR and generic viewer — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3776,11 +4181,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "Ogg/Opus PCM only",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Complete ordinary audio MIME aliases/metadata and actual supported playback or original fallback."
+      "next": "Complete ordinary audio MIME aliases/metadata and actual supported playback or original fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-09": {
       "task": "T13",
@@ -3792,7 +4209,7 @@
         "acceptance": "require actual preservation of all four; MIME unknown explicit, no inline audio promise"
       },
       "baseline_observation": "I document route; R 1706 explicit WAV/FLAC MIME, generic octet-stream others",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "I document route; R 1706 explicit WAV/FLAC MIME, generic octet-stream others — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "FALLBACK_TO_VERIFY",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3834,11 +4251,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Verify WAV/FLAC/AIFF/WMA original document bytes and honest MIME/fallback."
+      "next": "Verify WAV/FLAC/AIFF/WMA original document bytes and honest MIME/fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-10": {
       "task": "T14",
@@ -3850,7 +4274,7 @@
         "acceptance": "existing file_formats/media tests, codec Opus fixtures; require microphone permission/record/cancel/play/send, real measured duration and waveform, no synthetic amplitudes. EK 162–205 Audio/PTT and Video/GIF share key derivation/routes; live interoperability still required"
       },
       "baseline_observation": "P: R 1706 explicit Opus signature mode3, 1756–1794 duration but no outgoing waveform; U file picker accepts existing clip, no recorder, no Ogg duration; R inline_media genuine received waveform, U 461–546 draws it",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1706 explicit Opus signature mode3, 1756–1794 duration but no outgoing waveform; U file picker accepts existing clip, no recorder, no Ogg duration; R inline_media genuine received waveform, U 461–546 draws it — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3892,10 +4316,22 @@
         }
       ],
       "evidence": [
-        "host"
+        {
+          "key": "identity13",
+          "observed": "file_formats; media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "Ogg/Opus PCM, not recording",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Add actual microphone recorder, cancel/play/send and measured PTT duration/waveform; retain genuine received waveform."
+      "next": "Add actual microphone recorder, cancel/play/send and measured PTT duration/waveform; retain genuine received waveform.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "MED-11": {
       "task": "T13",
@@ -3907,7 +4343,7 @@
         "acceptance": "existing format test GIF flag; require actual looping received/sent compatible MP4 and original GIF fallback, provider search/arbitrary conversion scope not assumed"
       },
       "baseline_observation": "P: R explicit mode4 for MP4, U 2171 action; receive R 75–104 loses gif flag, no GIF picker/search/transcode",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R explicit mode4 for MP4, U 2171 action; receive R 75–104 loses gif flag, no GIF picker/search/transcode — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -3949,11 +4385,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Project received GIF flag and actual compatible MP4 looping; raw GIF original fallback."
+      "next": "Project received GIF flag and actual compatible MP4 looping; raw GIF original fallback.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-12": {
       "task": "T15",
@@ -3965,7 +4408,7 @@
         "acceptance": "existing offline_file_formats + actual static/animated codec fixtures; require real send/receive, duration/frame timing and alpha, malformed rejection/cleanup; decoder failure visible, original document option"
       },
       "baseline_observation": "P: R 1687–1705/1756–1804, U 1046–1091 static PNG conversion/animated player; C bounded WebP decoder",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1687–1705/1756–1804, U 1046–1091 static PNG conversion/animated player; C bounded WebP decoder — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4007,11 +4450,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "WebP animation/RGBA",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain WebP codec; qualify real static/animated send/receive, alpha/timing and malformed cleanup."
+      "next": "Retain WebP codec; qualify real static/animated send/receive, alpha/timing and malformed cleanup.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-13": {
       "task": "T15",
@@ -4023,7 +4478,7 @@
         "acceptance": "require real static maker dimensions/metadata, pack manifest bounded download, favorites/recent/dedup if selected; no fabricated pack or UI"
       },
       "baseline_observation": "N: no creator/pack/favorite lane, R only individual WebP, U picker only",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: no creator/pack/favorite lane, R only individual WebP, U picker only — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4064,11 +4519,12 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "R",
-      "next": "Add actual sticker maker, packs/manifests, favorites/recent/dedup."
+      "next": "Add actual sticker maker, packs/manifests, favorites/recent/dedup.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "MED-14": {
       "task": "T15",
@@ -4080,7 +4536,7 @@
         "acceptance": "require explicit unsupported placeholder/actual safe fallback, don't treat Lottie as WebP; implementation applicability G1.3"
       },
       "baseline_observation": "U: only WebP codec/typed sticker supported; no Lottie renderer",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "U: only WebP codec/typed sticker supported; no Lottie renderer — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4121,11 +4577,12 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "R+ with proven F if unsupported",
-      "next": "Investigate pinned Lottie handling and compatible bounded renderer or demonstrate approved truthful fallback."
+      "next": "Investigate pinned Lottie handling and compatible bounded renderer or demonstrate approved truthful fallback.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "MED-15": {
       "task": "T16",
@@ -4137,7 +4594,7 @@
         "acceptance": "existing structured PDF spool/file_format; require real PDF/ZIP/Office/text/unknown and filename/MIME, hash, page count when real, safe preview/export fallback for unsupported viewer; no lost verified bytes on unsupported open"
       },
       "baseline_observation": "P: R 1706–1804 generic original upload, U 1002–1108 receives renamed media.ext; no page count or export preserving original filename route",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 1706–1804 generic original upload, U 1002–1108 receives renamed media.ext; no page count or export preserving original filename route — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4155,10 +4612,17 @@
         }
       ],
       "evidence": [
-        "host"
+        {
+          "key": "identity13",
+          "observed": "disk_upload; file_formats",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Preserve original document filename/MIME/hash, real pages and user-selected safe export."
+      "next": "Preserve original document filename/MIME/hash, real pages and user-selected safe export.",
+      "context_evidence": [
+        "host"
+      ]
     },
     "MED-16": {
       "task": "T18",
@@ -4170,7 +4634,7 @@
         "acceptance": "require end-to-end caption UI, text bounds and first-file semantics, no silent truncation/drop; existing builder test not caption acceptance"
       },
       "baseline_observation": "P: R disk_message 1756 accepts caption <=512 bytes, inline_media extracts; U record 1410–1469 shows existing; U 2137–2176 has no caption input",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R disk_message 1756 accepts caption <=512 bytes, inline_media extracts; U record 1410–1469 shows existing; U 2137–2176 has no caption input — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4193,9 +4657,16 @@
           "baseline_blob": "e9dba7672eb8f29d8881ab029edfd1a11323ea2e"
         }
       ],
-      "evidence": [],
+      "evidence": [
+        {
+          "key": "identity13",
+          "observed": "file_formats (builder only)",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
       "scope": "R",
-      "next": "Expose caption composer with bounds and first-file semantics; preserve incoming caption."
+      "next": "Expose caption composer with bounds and first-file semantics; preserve incoming caption.",
+      "context_evidence": []
     },
     "MED-17": {
       "task": "T18",
@@ -4207,7 +4678,7 @@
         "acceptance": "require ordered multi-file, cancel per item, partial result and no duplicate retry, first-file context; current one at a time"
       },
       "baseline_observation": "N: R SendCommand one file, U picker one attachment/pending",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R SendCommand one file, U picker one attachment/pending — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4232,7 +4703,8 @@
       ],
       "evidence": [],
       "scope": "R",
-      "next": "Add ordered multi-file state machine, per-item cancel/partial failure without duplicate retry."
+      "next": "Add ordered multi-file state machine, per-item cancel/partial failure without duplicate retry.",
+      "context_evidence": []
     },
     "MED-18": {
       "task": "T19",
@@ -4244,7 +4716,7 @@
         "acceptance": "existing offline_media and presentation fixtures; require real image/audio/sticker previews, reuse/scroll/memory warning, missing data no invented preview, bounds not service limits"
       },
       "baseline_observation": "P: R 9–125 received preview <=12KiB JPEG/PNG, genuine waveform <=256; U 461–546 NSCache count32/cost4MiB clears on warning, ImageIO ≤192px, P 248–279 actual cell",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R 9–125 received preview <=12KiB JPEG/PNG, genuine waveform <=256; U 461–546 NSCache count32/cost4MiB clears on warning, ImageIO ≤192px, P 248–279 actual cell — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4322,11 +4794,23 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "media",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        },
+        {
+          "key": "codec13",
+          "observed": "actual synthetic decoding",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain bounded real thumbnail/waveform cache; qualify physical cell reuse and missing-data behavior."
+      "next": "Retain bounded real thumbnail/waveform cache; qualify physical cell reuse and missing-data behavior.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-19": {
       "task": "T19",
@@ -4338,7 +4822,7 @@
         "acceptance": "existing codec tests; require actual cache eviction, interrupted decode/cleanup and safe disk reservation for expanded output, repeat open/close; no permanent cache redesign before measured need"
       },
       "baseline_observation": "P: U 993–1108 one temporary attachment, verifies stat/length, cleanup on close/background; C limits 4MiB WebP input/1MP/300 frames, Opus 10 minutes, PCM chunking",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: U 993–1108 one temporary attachment, verifies stat/length, cleanup on close/background; C limits 4MiB WebP input/1MP/300 frames, Opus 10 minutes, PCM chunking — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4410,11 +4894,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "codec13",
+          "observed": "malformed input; exclusive WAV output",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain bounded temporary viewer/codec; verify expanded disk reservation, eviction and interrupted cleanup."
+      "next": "Retain bounded temporary viewer/codec; verify expanded disk reservation, eviction and interrupted cleanup.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "MED-20": {
       "task": "T24",
@@ -4426,7 +4917,7 @@
         "acceptance": "require real device picker/permissions, upload/download/preview, resource baseline and exact candidate installation, explicit authorized service test. Existing 21 synthetic native markers and #72 compile not substitute for UI/network"
       },
       "baseline_observation": "P: R protected checks/refs and download_to_writer; U temporary preview and no group live reference",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R protected checks/refs and download_to_writer; U temporary preview and no group live reference — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4510,13 +5001,20 @@
         }
       ],
       "evidence": [
+        {
+          "key": "stream13",
+          "observed": "authenticated crypto/stream tests, not actual transfer",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
+      ],
+      "scope": "R",
+      "next": "Qualify exact candidate real authorized upload/download/preview and representative resource workload.",
+      "context_evidence": [
         "fast",
         "offline",
         "status",
         "adr6"
-      ],
-      "scope": "R",
-      "next": "Qualify exact candidate real authorized upload/download/preview and representative resource workload."
+      ]
     },
     "EXTRA-01": {
       "task": "T17",
@@ -4528,7 +5026,7 @@
         "acceptance": "require trusted HTTP(S), SSRF/private/local-address/redirect rejection and bounded real thumbnail if selected; plain link, no implicit network prefetch"
       },
       "baseline_observation": "N: R on_message text_content only, no preview context or fetching",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R on_message text_content only, no preview context or fetching — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4583,7 +5081,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement bounded link preview with redirect/private-IP/SSRF rejection and real thumbnail."
+      "next": "Implement bounded link preview with redirect/private-IP/SSRF rejection and real thumbnail.",
+      "context_evidence": []
     },
     "EXTRA-02": {
       "task": "T17",
@@ -4595,7 +5094,7 @@
         "acceptance": "require pair by authentic parent/child, no extra bubble; still image fallback where safe"
       },
       "baseline_observation": "U motion-photo paired clip absent, R inline_media only direct image",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "U motion-photo paired clip absent, R inline_media only direct image — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4650,7 +5149,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement authenticated motion parent/child pair or verified still-image fallback."
+      "next": "Implement authenticated motion parent/child pair or verified still-image fallback.",
+      "context_evidence": []
     },
     "EXTRA-03": {
       "task": "T13",
@@ -4662,7 +5162,7 @@
         "acceptance": "require actual PTV classification/play and no fake round presentation; honest unsupported"
       },
       "baseline_observation": "U: R inline_media direct video only, no PTV/round UI",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "U: R inline_media direct video only, no PTV/round UI — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4703,11 +5203,12 @@
           "baseline_blob": "ec07faad9acb13ea6d51968e1dafecabdb9165c4"
         }
       ],
-      "evidence": [
-        "history"
-      ],
+      "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement actual PTV classification/play and round presentation only when supported."
+      "next": "Implement actual PTV classification/play and round presentation only when supported.",
+      "context_evidence": [
+        "history"
+      ]
     },
     "EXTRA-04": {
       "task": "T17",
@@ -4719,7 +5220,7 @@
         "acceptance": "require correct coordinates/range, consent, live update ordering and phone-only placeholder; no fabricated tracking/map"
       },
       "baseline_observation": "N: R on_message text/media only; no location lane",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R on_message text/media only; no location lane — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4774,7 +5275,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement bounded location/live updates, consent, phone-only fallback; no fake tracking."
+      "next": "Implement bounded location/live updates, consent, phone-only fallback; no fake tracking.",
+      "context_evidence": []
     },
     "EXTRA-05": {
       "task": "T17",
@@ -4786,7 +5288,7 @@
         "acceptance": "require parse bounded vCard/safe display, explicit import, no silent address book access; unsupported placeholder"
       },
       "baseline_observation": "N: R same classification gap; no contact send/import UI",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R same classification gap; no contact send/import UI — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4841,7 +5343,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement bounded vCard display/send/explicit import; no silent contacts access."
+      "next": "Implement bounded vCard display/send/explicit import; no silent contacts access.",
+      "context_evidence": []
     },
     "EXTRA-06": {
       "task": "T17",
@@ -4853,7 +5356,7 @@
         "acceptance": "require real definition/vote/decryption/counts and membership, no fake vote count; placeholder"
       },
       "baseline_observation": "N: no poll event or command R/U",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: no poll event or command R/U — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4908,7 +5411,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement real poll definition/vote/decryption/count state and membership."
+      "next": "Implement real poll definition/vote/decryption/count state and membership.",
+      "context_evidence": []
     },
     "EXTRA-07": {
       "task": "T17",
@@ -4920,7 +5424,7 @@
         "acceptance": "require safe readable card and verified reply if selected; no auto clicking/action, honest fallback"
       },
       "baseline_observation": "N: no interactive card lane R/U",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: no interactive card lane R/U — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -4975,7 +5479,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement supported interactive cards/replies with verified action and safe fallback."
+      "next": "Implement supported interactive cards/replies with verified action and safe fallback.",
+      "context_evidence": []
     },
     "EXTRA-08": {
       "task": "T17",
@@ -4987,8 +5492,8 @@
         "acceptance": "require typed unsupported labels without rendering hidden content or executing payment/event; do not promise catalog/payment implementation as parity"
       },
       "baseline_observation": "U upstream itself unsupported for these types, port no explicit placeholder",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
-      "state": "FALLBACK_TO_VERIFY",
+      "current_observation": "Pinned desktop classifies these types unsupported; port lacks explicit readable marker. Implement and verify the approved fallback, not commerce functionality.",
+      "state": "FALLBACK_PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
         {
@@ -5042,7 +5547,8 @@
       ],
       "evidence": [],
       "scope": "F",
-      "next": "Implement and test explicit unsupported markers; no commerce/payment/catalog execution."
+      "next": "Implement and test explicit unsupported markers; no commerce/payment/catalog execution.",
+      "context_evidence": []
     },
     "EXTRA-09": {
       "task": "T06",
@@ -5054,7 +5560,7 @@
         "acceptance": "require fixtures differentiating invisible control/duplicate from unsupported visible message; no generic control payload displayed, no missing content misreported"
       },
       "baseline_observation": "P: R history_import_event excludes protocol/stubs/broadcast/protected; live only explicit media/text projection, may omit unknown rows",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "P: R history_import_event excludes protocol/stubs/broadcast/protected; live only explicit media/text projection, may omit unknown rows — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -5108,11 +5614,18 @@
         }
       ],
       "evidence": [
-        "host",
-        "history"
+        {
+          "key": "identity13",
+          "observed": "history_import; media_reference",
+          "role": "SCOPED_HISTORICAL_ONLY"
+        }
       ],
       "scope": "R",
-      "next": "Retain control/protected suppression; distinguish visible unsupported and deduplicate motion/album/HD."
+      "next": "Retain control/protected suppression; distinguish visible unsupported and deduplicate motion/album/HD.",
+      "context_evidence": [
+        "host",
+        "history"
+      ]
     },
     "EXTRA-10": {
       "task": "T23",
@@ -5124,7 +5637,7 @@
         "acceptance": "require call history distinct from network messages, accurate duration/status, local ID never sent; not evidence of live VoIP"
       },
       "baseline_observation": "N: R on_message no call-log lane",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N: R on_message no call-log lane — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -5179,7 +5692,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Add accurate call log with actual call state/duration, distinct local IDs."
+      "next": "Add accurate call log with actual call state/duration, distinct local IDs.",
+      "context_evidence": []
     },
     "EXTRA-11": {
       "task": "T23",
@@ -5191,7 +5705,7 @@
         "acceptance": "G1.3 explicitly decide voice/video/group call scope. If required: actual pinned feature graph, ARMv7/iOS9 media/signalling/permissions/relay feasibility and authorized bidirectional test. No \"impossible\" or \"supported\" inference, no claim PTT substitutes"
       },
       "baseline_observation": "N: no call ABI, event, audio/camera route in R/U; existing build/mobile-core and voice clip are not VoIP qualification",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "No port call ABI or native AV route established; G1.3 explicitly mandates calls. T02 feasibility is unresolved, not waived.",
       "state": "PENDING",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -5246,7 +5760,22 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "T02 first: pinned feature graph, real ARMv7 relay/AV/codec feasibility; T23 actual authorized direct/group voice/video/call-link."
+      "next": "T02 first: pinned feature graph, real ARMv7 relay/AV/codec feasibility; T23 actual authorized direct/group voice/video/call-link.",
+      "context_evidence": [],
+      "upstream_refs": [
+        {
+          "repo": "oxidezap/whatsapp-rust",
+          "sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
+          "path": "Cargo.toml",
+          "lines": "243–279"
+        },
+        {
+          "repo": "crmne/zapfast",
+          "sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+          "path": "src/backend/worker/calls.rs",
+          "lines": "227/322/396/464/747"
+        }
+      ]
     },
     "EXTRA-12": {
       "task": "T22",
@@ -5258,7 +5787,7 @@
         "acceptance": "require explicit user-selected destinations, isolated data, protected-content exclusions and rollback; destructive actions separately authorized; desktop settings/tray/auto-update/a11y/localization not blanket product scope"
       },
       "baseline_observation": "N/P: U verified temporary viewer, no export/desktop shell/account management parity demonstrated",
-      "current_observation": "Carry forward the pinned baseline observation only to its stated scope; reviewed native delta is lifecycle/notification/qualification, not implementation of this missing feature. Verify actual behavior before skipping coding.",
+      "current_observation": "N/P: U verified temporary viewer, no export/desktop shell/account management parity demonstrated — pinned baseline observation; reviewed delta did not introduce this feature. Recheck behavior before reuse.",
       "state": "PARTIAL",
       "acceptance_status": "UNQUALIFIED_FINAL",
       "source_refs": [
@@ -5349,7 +5878,8 @@
       ],
       "evidence": [],
       "scope": "R+ (approved boundaries in G1.3)",
-      "next": "Implement safe user-selected export/account/profile controls and protected exclusions; desktop-only X excluded."
+      "next": "Implement safe user-selected export/account/profile controls and protected exclusions; desktop-only X excluded.",
+      "context_evidence": []
     }
   },
   "tasks": [
