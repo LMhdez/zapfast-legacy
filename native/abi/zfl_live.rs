@@ -100,7 +100,8 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
         return Some(json!({"type":if m.ptt.unwrap_or(false) {"voice"} else {"audio"},"duration":m.seconds.filter(|v|*v<=86400),"waveform":wave}));
     }
     if let Some(m)=msg.sticker_message.as_option() {
-        return Some(json!({"type":"sticker","thumb":thumbnail(m.png_thumbnail.as_deref()),"animated":m.is_animated.unwrap_or(false)}));
+        let lottie = m.is_lottie.unwrap_or(false) || m.mimetype.as_deref() == Some("application/was");
+        return Some(json!({"type":"sticker","thumb":thumbnail(m.png_thumbnail.as_deref()),"animated":m.is_animated.unwrap_or(false),"lottie":lottie,"width":m.width,"height":m.height}));
     }
     if let Some(m)=msg.document_message.as_option() {
         return Some(json!({"type":"document","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"filename":bounded_caption(m.file_name.as_deref())}));
@@ -5780,6 +5781,179 @@ pub(crate) fn offline_voice_ptt_contract() -> bool {
     a.ptt == Some(true)
         && a.seconds == Some(5)
         && a.waveform.as_deref().is_some_and(|w| w.len() == 48 && w[0] == 50 && w[47] == 100 && w[10] == 0)
+}
+
+// T15: Static/animated WebP stickers, maker validation, bounded pack manifest,
+// favorite/recent dedup collection, and honest Lottie separation (never WebP).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StickerPackItem {
+    pub(crate) filehash: String,
+    pub(crate) mime: String,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) animated: bool,
+    pub(crate) byte_len: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StickerPackManifest {
+    pub(crate) pack_id: String,
+    pub(crate) name: String,
+    pub(crate) publisher: String,
+    pub(crate) items: Vec<StickerPackItem>,
+}
+
+impl StickerPackManifest {
+    pub(crate) fn valid(&self) -> bool {
+        if self.pack_id.trim().is_empty()
+            || self.pack_id.len() > 128
+            || safe_push_name(&self.name).is_none()
+            || safe_push_name(&self.publisher).is_none()
+            || self.items.is_empty()
+            || self.items.len() > 64
+        {
+            return false;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for item in &self.items {
+            if item.filehash.len() < 16
+                || item.filehash.len() > 128
+                || !seen.insert(item.filehash.as_str())
+                || item.mime != "image/webp"
+                || !(1..=1024).contains(&item.width)
+                || !(1..=1024).contains(&item.height)
+                || item.byte_len == 0
+                || item.byte_len > 1024 * 1024
+            {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct StickerCollectionState {
+    pub(crate) favorites: std::collections::BTreeSet<String>,
+    pub(crate) recents: std::collections::VecDeque<String>,
+}
+
+impl StickerCollectionState {
+    pub(crate) fn record_recent(&mut self, filehash: &str) -> bool {
+        if filehash.is_empty() || filehash.len() > 128 {
+            return false;
+        }
+        self.recents.retain(|h| h != filehash);
+        if self.recents.len() >= 128 {
+            self.recents.pop_back();
+        }
+        self.recents.push_front(filehash.to_owned());
+        true
+    }
+
+    pub(crate) fn set_favorite(&mut self, filehash: &str, fav: bool) -> bool {
+        if filehash.is_empty() || filehash.len() > 128 {
+            return false;
+        }
+        if fav {
+            if self.favorites.len() >= 128 && !self.favorites.contains(filehash) {
+                return false;
+            }
+            self.favorites.insert(filehash.to_owned());
+        } else {
+            self.favorites.remove(filehash);
+        }
+        true
+    }
+
+    pub(crate) fn remove_recent(&mut self, filehash: &str) -> bool {
+        let before = self.recents.len();
+        self.recents.retain(|h| h != filehash);
+        self.recents.len() < before
+    }
+}
+
+pub(crate) fn prepare_maker_sticker(
+    webp_head: &[u8],
+    byte_len: usize,
+) -> Option<(u32, u32, bool)> {
+    let (w, h, animated) = disk_webp_meta(webp_head)?;
+    if w > 512 || h > 512 || byte_len == 0 || byte_len > 1024 * 1024 {
+        return None;
+    }
+    Some((w, h, animated))
+}
+
+pub(crate) fn sticker_render_route(is_lottie: bool, mime: Option<&str>, animated: bool) -> &'static str {
+    if is_lottie || mime.is_some_and(|m| m.eq_ignore_ascii_case("application/was")) {
+        return "unsupported_lottie_placeholder";
+    }
+    if animated { "webp_animated_player" } else { "webp_static_image" }
+}
+
+pub(crate) fn offline_stickers_contract() -> bool {
+    // 1. Maker validation with real VP8L WebP header + bounded pack manifest.
+    let mut vp8l = vec![0u8; 25];
+    vp8l[..4].copy_from_slice(b"RIFF");
+    vp8l[8..12].copy_from_slice(b"WEBP");
+    vp8l[12..16].copy_from_slice(b"VP8L");
+    vp8l[20] = 0x2f;
+    // Encode width=512 (511), height=512 (511): bits = 511 | (511 << 14) = 0x0007_FFFF? 511 + (511<<14) = 8372735
+    let packed = 511u32 | (511u32 << 14);
+    vp8l[21..25].copy_from_slice(&packed.to_le_bytes());
+    let Some((mw, mh, manim)) = prepare_maker_sticker(&vp8l, 8192) else {
+        return false;
+    };
+    if mw != 512 || mh != 512 || manim || prepare_maker_sticker(&vp8l, 1024 * 1024 + 1).is_some() {
+        return false;
+    }
+    let manifest = StickerPackManifest {
+        pack_id: "pack-1".into(),
+        name: "Fixture Pack".into(),
+        publisher: "ZapFast Test".into(),
+        items: vec![StickerPackItem {
+            filehash: "0123456789abcdef0123456789abcdef".into(),
+            mime: "image/webp".into(),
+            width: mw,
+            height: mh,
+            animated: manim,
+            byte_len: 8192,
+        }],
+    };
+    let mut lottie_manifest = manifest.clone();
+    lottie_manifest.items[0].mime = "application/was".into();
+    if !manifest.valid() || lottie_manifest.valid() {
+        return false;
+    }
+    // 2. Favorites & recent sticker dedup without synthetic UI state.
+    let mut col = StickerCollectionState::default();
+    if !col.record_recent("hash-a")
+        || !col.record_recent("hash-b")
+        || !col.record_recent("hash-a")
+        || col.recents.len() != 2
+        || col.recents[0] != "hash-a"
+        || !col.set_favorite("hash-a", true)
+        || !col.favorites.contains("hash-a")
+        || !col.remove_recent("hash-a")
+        || col.recents.len() != 1
+    {
+        return false;
+    }
+    // 3. Honest Lottie separation (never conflated with WebP) + inline projection.
+    let mut lottie_msg = waproto::whatsapp::Message::default();
+    lottie_msg.sticker_message.modify(|s| {
+        s.is_lottie = Some(true);
+        s.width = Some(512);
+        s.height = Some(512);
+        s.mimetype = Some("application/was".into());
+    });
+    let Some(projected) = inline_media(&lottie_msg) else { return false; };
+    projected["lottie"] == true
+        && projected["width"] == 512
+        && sticker_render_route(true, Some("image/webp"), true) == "unsupported_lottie_placeholder"
+        && sticker_render_route(false, Some("application/was"), false) == "unsupported_lottie_placeholder"
+        && sticker_render_route(false, Some("image/webp"), true) == "webp_animated_player"
+        && sticker_render_route(false, Some("image/webp"), false) == "webp_static_image"
 }
 
 
