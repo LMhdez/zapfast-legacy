@@ -4,6 +4,18 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 Q3 first status runner correction — 2026-12-04
+
+Operator first attempt at 7abb192 stopped at local backup selection before wake, request creation, launch or device writes. Root cause confirmed in source: stale CI81 glob paired with CI89 prefix. Corrected to one CI89 prefix for selection and key normalization; added host regression exercising actual selector with 15 CI89 backups, CI81 decoys and missing backup. No IPA change, no reinstall, no removal of device files. Repeat only with corrected runner and all original stopped/empty-session/no-request/hash gates. Host regression and physical outcome pending.
+
+## P7 Q3 CI89 installation reconciliation — 2026-12-04
+
+Operator observed appinst success, strict UUID gate failed after persisted pre/post checkpoints. Read-only reconciliation PASS: bundle CB5A274B-76A5-4177-83C4-43883C629010 -> 058D0B9B-9F1D-40CA-AFC4-672D988434C9, data FFAF1923-958D-4399-875C-F2E3C3180D64 -> EE093BBB-A1C8-4F48-B326-AEAC46115E72; old data path absent. Exact CI89 executable and entitlement, qualification flag, stopped, empty session, no request, 15/15 byte-identical reports, exact CI81 rollback. GO offline only; full container preservation unproven. Added preview-launch-p7-ssh.py for first status-only cold launch, exclusive request publication as mobile, fresh response correlation, nonce marker, foreground/background and prior reports; retains response and ledger for negative tests. Runner not executed; no Q3 full acceptance or account activity. No reinstall.
+
+## P7 Q3 CI89 staging observed — 2026-12-04
+
+Operator transcript PASS: CI88 and CI89 ZIP, IPA, ARMv7, actual XML/DER entitlement equality, codec licenses, normal/qualification marker separation, CI81 and CI72 rollback. CI88 IPA 6afb0040e5c6eef3e1ad40ee775a6ed320aaf73ccb4a6ca7fac01e4dccfe9972, binary e78cff0984d58e2f402d2165b459037d251ac624b07397e6dc5960747b8bc7ed (34710160 bytes); CI89 IPA c5b51292b6fb395718ee5df7abfc4f76b5fa50000f233e9c14d66c2f1d3f912f, binary 0089633cfcf723e856d584ea459437ce41edce1ec99a7ad8abcb80a3e8157de5 (34711936 bytes). Staged locally in ci89-stage-45on2vbs. Published install-p7-ssh.py with separate read-only preflight, explicit guarded stop of known offline CI81 PID 13616, explicit update only if stopped, persisted pre/post checkpoints and exact rollback. Full data preservation not inferred from aggregate reports. Stop and installation not executed yet. No account actions or system changes; Q3 physical pending.
+
 ## P7 Q1/Q2 ARMv7 qualification and Q3 staging — 2026-12-04
 
 Observed CI88 (47312446467) normal and CI89 (47312669105) opt-in on exact 0bd9332 both gate and rust-armv7 PASS, including marker checks, signing and packaging. CI90 (47312908828) gate and rust-armv7 PASS on 9cacbb6, including host codec regression. CI232 identity/codecs/upstream-media jobs PASS. CI88 artifact 15830876137 sha256:653be4c6ae134187239f607c4503977a452134e60b5df8dc49f3d9e60a4b0546; CI89 artifact 15830883436 sha256:4a1260823abff3f1eb4e7cbb9b600e63f82c33cdfd2a38205e7f6f7749fdc542. Published stage-p7-ssh.py to verify both exact archives, normal/qualification metadata and markers, actual ARMv7 signatures and CI81 codec licenses; local-only staging with CI81 rollback and retained CI72. No artifact bytes independently observed yet; script execution pending. No device access or change, no install until observed manifest. Q3 physical and Q4 live remain pending.

@@ -22,6 +22,7 @@ CURRENT_REQUIRED = REQUIRED + (
     "test-p7-notifications.py",
     "test-p7-ssh-qualification.py",
     "test-p7-ssh-status.py",
+    "test-p7-ssh-launch-backups.py",
 )
 WORKFLOW = ".github/workflows/zapfast-p69-identity.yml"
 NAMES = (
