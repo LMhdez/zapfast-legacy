@@ -3000,3 +3000,253 @@ pub(crate) fn offline_runtime_alloc_contract() -> bool {
     })
 }
 
+pub(crate) fn offline_session_isolation_contract(root: &Path) -> bool {
+    use std::os::unix::fs::{OpenOptionsExt, symlink};
+
+    let mut slot: *mut Live = std::ptr::null_mut();
+    let check = |p: &[u8], phone: &[u8], allow_direct: u32, out: *mut *mut Live| unsafe {
+        zfl_live_open(
+            p.as_ptr(),
+            p.len() as u32,
+            if phone.is_empty() { std::ptr::null() } else { phone.as_ptr() },
+            phone.len() as u32,
+            allow_direct,
+            out,
+        )
+    };
+    if check(b"zfl-session.sqlite", b"", 0, &mut slot) != -1 || !slot.is_null() {
+        return false;
+    }
+    let wrong_name = root.join("Wazzup.sqlite");
+    let Some(wrong_str) = wrong_name.to_str() else { return false; };
+    if check(wrong_str.as_bytes(), b"15550000001", 0, &mut slot) != -1 || !slot.is_null() {
+        return false;
+    }
+    let session_path = root.join("zfl-session.sqlite");
+    let Some(session_str) = session_path.to_str() else { return false; };
+    let session_bytes = session_str.as_bytes();
+    if check(session_bytes, b"", 2, &mut slot) != -1
+        || check(session_bytes, b"01234567", 0, &mut slot) != -1
+        || check(session_bytes, b"1234567", 0, &mut slot) != -1
+        || check(session_bytes, b"1234567890123456", 0, &mut slot) != -1
+        || check(session_bytes, b"1555000abcd", 0, &mut slot) != -1
+    {
+        return false;
+    }
+    // Resume fails closed when session store is absent.
+    if check(session_bytes, b"", 0, &mut slot) != -2 || session_path.exists() {
+        return false;
+    }
+    // Resume also rejects symlinks.
+    let target = root.join("target.sqlite");
+    if std::fs::write(&target, b"preserve").is_err() || symlink(&target, &session_path).is_err() {
+        return false;
+    }
+    if check(session_bytes, b"", 0, &mut slot) != -2 || std::fs::remove_file(&session_path).is_err() {
+        return false;
+    }
+    // Pairing must never overwrite an existing session database.
+    let sentinel = b"existing-session-do-not-overwrite";
+    let Ok(mut f) = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&session_path)
+    else {
+        return false;
+    };
+    if std::io::Write::write_all(&mut f, sentinel).is_err() {
+        return false;
+    }
+    drop(f);
+    if check(session_bytes, b"15550000001", 0, &mut slot) != -2 || !slot.is_null() {
+        return false;
+    }
+    std::fs::read(&session_path).ok().as_deref() == Some(sentinel)
+}
+
+pub(crate) fn offline_signal_session_contract() -> bool {
+    use async_trait::async_trait;
+    use std::collections::HashMap;
+    use wacore::libsignal::protocol::{
+        CiphertextMessage, Direction, IdentityChange, IdentityKey, IdentityKeyPair,
+        IdentityKeyStore, KeyPair, PreKeyBundle, PreKeyId, PreKeyRecord, PreKeyStore,
+        ProtocolAddress, SessionRecord, SessionStore, SignalMessage, SignalProtocolError,
+        SignedPreKeyId, SignedPreKeyRecord, SignedPreKeyStore, Timestamp, UsePQRatchet,
+        message_decrypt, message_encrypt, process_prekey_bundle,
+    };
+
+    fn ready<F: std::future::Future>(f: F) -> F::Output {
+        let mut f = std::pin::pin!(f);
+        let mut cx = std::task::Context::from_waker(std::task::Waker::noop());
+        match f.as_mut().poll(&mut cx) {
+            std::task::Poll::Ready(value) => value,
+            std::task::Poll::Pending => panic!("in-memory Signal store unexpectedly suspended"),
+        }
+    }
+
+    #[derive(Clone)]
+    struct IdStore {
+        pair: IdentityKeyPair,
+        reg: u32,
+        known: HashMap<ProtocolAddress, IdentityKey>,
+    }
+    #[async_trait]
+    impl IdentityKeyStore for IdStore {
+        async fn get_identity_key_pair(&self) -> wacore::libsignal::protocol::error::Result<IdentityKeyPair> {
+            Ok(self.pair.clone())
+        }
+        async fn get_local_registration_id(&self) -> wacore::libsignal::protocol::error::Result<u32> {
+            Ok(self.reg)
+        }
+        async fn save_identity(&mut self, addr: &ProtocolAddress, id: &IdentityKey) -> wacore::libsignal::protocol::error::Result<IdentityChange> {
+            let changed = self.known.get(addr).is_some_and(|prev| prev != id);
+            self.known.insert(addr.clone(), *id);
+            Ok(IdentityChange::from_changed(changed))
+        }
+        async fn is_trusted_identity(&self, _: &ProtocolAddress, _: &IdentityKey, _: Direction) -> wacore::libsignal::protocol::error::Result<bool> {
+            Ok(true)
+        }
+        async fn get_identity(&self, addr: &ProtocolAddress) -> wacore::libsignal::protocol::error::Result<Option<IdentityKey>> {
+            Ok(self.known.get(addr).cloned())
+        }
+    }
+    #[derive(Default, Clone)]
+    struct PkStore(HashMap<PreKeyId, PreKeyRecord>);
+    #[async_trait]
+    impl PreKeyStore for PkStore {
+        async fn get_pre_key(&self, id: PreKeyId) -> wacore::libsignal::protocol::error::Result<PreKeyRecord> {
+            self.0.get(&id).cloned().ok_or(SignalProtocolError::InvalidPreKeyId)
+        }
+        async fn save_pre_key(&mut self, id: PreKeyId, rec: &PreKeyRecord) -> wacore::libsignal::protocol::error::Result<()> {
+            self.0.insert(id, rec.clone());
+            Ok(())
+        }
+        async fn remove_pre_key(&mut self, id: PreKeyId) -> wacore::libsignal::protocol::error::Result<()> {
+            self.0.remove(&id);
+            Ok(())
+        }
+    }
+    #[derive(Default, Clone)]
+    struct SpkStore(HashMap<SignedPreKeyId, SignedPreKeyRecord>);
+    #[async_trait]
+    impl SignedPreKeyStore for SpkStore {
+        async fn get_signed_pre_key(&self, id: SignedPreKeyId) -> wacore::libsignal::protocol::error::Result<SignedPreKeyRecord> {
+            self.0.get(&id).cloned().ok_or(SignalProtocolError::InvalidSignedPreKeyId)
+        }
+        async fn save_signed_pre_key(&mut self, id: SignedPreKeyId, rec: &SignedPreKeyRecord) -> wacore::libsignal::protocol::error::Result<()> {
+            self.0.insert(id, rec.clone());
+            Ok(())
+        }
+    }
+    #[derive(Default, Clone)]
+    struct SessStore(HashMap<ProtocolAddress, SessionRecord>);
+    #[async_trait]
+    impl SessionStore for SessStore {
+        async fn load_session(&self, addr: &ProtocolAddress) -> wacore::libsignal::protocol::error::Result<Option<SessionRecord>> {
+            Ok(self.0.get(addr).cloned())
+        }
+        async fn has_session(&self, addr: &ProtocolAddress) -> wacore::libsignal::protocol::error::Result<bool> {
+            Ok(self.0.contains_key(addr))
+        }
+        async fn store_session(&mut self, addr: &ProtocolAddress, rec: SessionRecord) -> wacore::libsignal::protocol::error::Result<()> {
+            self.0.insert(addr.clone(), rec);
+            Ok(())
+        }
+    }
+
+    struct Peer {
+        addr: ProtocolAddress,
+        id: IdStore,
+        pk: PkStore,
+        spk: SpkStore,
+        sess: SessStore,
+        pk_pair: KeyPair,
+        spk_pair: KeyPair,
+        spk_sig: Vec<u8>,
+    }
+    impl Peer {
+        fn new(name: &str) -> Option<Self> {
+            let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+            let pair = IdentityKeyPair::generate(&mut rng);
+            let reg = rand::random::<u32>() & 0x3FFF;
+            let pk_pair = KeyPair::generate(&mut rng);
+            let spk_pair = KeyPair::generate(&mut rng);
+            let spk_sig = pair.private_key().calculate_signature(&spk_pair.public_key.serialize(), &mut rng).ok()?.to_vec();
+            let spk_rec = SignedPreKeyRecord::new(1u32.into(), Timestamp::from_epoch_millis(0), &spk_pair, &spk_sig).ok()?;
+            let mut pk = PkStore::default();
+            let mut spk = SpkStore::default();
+            ready(pk.save_pre_key(1u32.into(), &PreKeyRecord::new(1u32.into(), &pk_pair))).ok()?;
+            ready(spk.save_signed_pre_key(1u32.into(), &spk_rec)).ok()?;
+            Some(Self {
+                addr: ProtocolAddress::new(name, 1u32.into()),
+                id: IdStore { pair, reg, known: HashMap::new() },
+                pk,
+                spk,
+                sess: SessStore::default(),
+                pk_pair,
+                spk_pair,
+                spk_sig,
+            })
+        }
+        fn bundle(&self) -> Option<PreKeyBundle> {
+            PreKeyBundle::new(
+                self.id.reg,
+                1u32.into(),
+                Some((1u32.into(), self.pk_pair.public_key)),
+                1u32.into(),
+                self.spk_pair.public_key,
+                self.spk_sig.clone(),
+                *self.id.pair.identity_key(),
+            ).ok()
+        }
+    }
+    let send = |from: &mut Peer, to: &ProtocolAddress, pt: &[u8]| -> Option<CiphertextMessage> {
+        ready(message_encrypt(pt, to, &mut from.sess, &mut from.id)).ok()
+    };
+    let recv = |to: &mut Peer, from: &ProtocolAddress, ct: &CiphertextMessage| -> Result<Vec<u8>, SignalProtocolError> {
+        let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+        ready(message_decrypt(ct, from, &mut to.sess, &mut to.id, &mut to.pk, &to.spk, &mut rng, UsePQRatchet::No)).map(|d| d.plaintext)
+    };
+
+    let (Some(mut a), Some(mut b)) = (Peer::new("synthetic-a"), Peer::new("synthetic-b")) else { return false; };
+    if a.id.pair.identity_key().serialize() == b.id.pair.identity_key().serialize() {
+        return false;
+    }
+    let Some(bundle) = b.bundle() else { return false; };
+    let mut rng = rand::make_rng::<rand::rngs::StdRng>();
+    if ready(process_prekey_bundle(&b.addr, &mut a.sess, &mut a.id, &bundle, &mut rng, UsePQRatchet::No)).is_err() {
+        return false;
+    }
+    let Some(init_ct) = send(&mut a, &b.addr, b"hello") else { return false; };
+    if recv(&mut b, &a.addr, &init_ct).ok().as_deref() != Some(b"hello") {
+        return false;
+    }
+    for i in 0..4 {
+        let m1 = format!("a2b-{i}");
+        let m2 = format!("b2a-{i}");
+        let (Some(c1), ) = (send(&mut a, &b.addr, m1.as_bytes()), ) else { return false; };
+        if recv(&mut b, &a.addr, &c1).ok().as_deref() != Some(m1.as_bytes()) { return false; }
+        let Some(c2) = send(&mut b, &a.addr, m2.as_bytes()) else { return false; };
+        if recv(&mut a, &b.addr, &c2).ok().as_deref() != Some(m2.as_bytes()) { return false; }
+    }
+    // Tamper invariance: BadMac must leave receiver session byte-identical.
+    let Some(snap_before) = a.sess.0.get(&b.addr).and_then(|r| r.serialize().ok()) else { return false; };
+    let Some(good_for_tamper) = send(&mut b, &a.addr, b"tamper-base") else { return false; };
+    let mut raw = good_for_tamper.serialize().to_vec();
+    let Some(last) = raw.last_mut() else { return false; };
+    *last ^= 0x80;
+    let Ok(parsed) = SignalMessage::try_from(raw.as_slice()) else { return false; };
+    if !matches!(recv(&mut a, &b.addr, &CiphertextMessage::SignalMessage(parsed)), Err(SignalProtocolError::BadMac(_))) {
+        return false;
+    }
+    if a.sess.0.get(&b.addr).and_then(|r| r.serialize().ok()).as_ref() != Some(&snap_before) {
+        return false;
+    }
+    // Out-of-order and duplicate detection.
+    let (Some(ooo1), Some(ooo2)) = (send(&mut b, &a.addr, b"ooo-1"), send(&mut b, &a.addr, b"ooo-2")) else { return false; };
+    if recv(&mut a, &b.addr, &ooo2).ok().as_deref() != Some(b"ooo-2") { return false; }
+    if recv(&mut a, &b.addr, &ooo1).ok().as_deref() != Some(b"ooo-1") { return false; }
+    matches!(recv(&mut a, &b.addr, &ooo1), Err(SignalProtocolError::DuplicatedMessage(_, _)))
+}
+
