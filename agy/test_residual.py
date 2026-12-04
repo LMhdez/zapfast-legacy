@@ -11,6 +11,14 @@ class Residual(unittest.TestCase):
     def reject(self):
         with self.assertRaises(ValueError): validate(self.d,self.backlog)
     def test_exact(self): self.assertEqual(validate(self.d,self.backlog),(88,31))
+    def test_go_backlog_tampered(self):
+        if self.backlog["launch_sha"] is None: self.skipTest("candidate has no GO pin")
+        changed=copy.deepcopy(self.backlog); changed["tasks"][0]["action"]+=" unauthorized"
+        with self.assertRaises(ValueError): validate(self.d,changed)
+    def test_go_backlog_wrong_pin(self):
+        if self.backlog["launch_sha"] is None: self.skipTest("candidate has no GO pin")
+        changed=copy.deepcopy(self.backlog); changed["launch_sha"]="0"*40
+        with self.assertRaises(ValueError): validate(self.d,changed)
     def test_missing_row(self): del self.d["rows"]["MED-02"]; self.reject()
     def test_criterion(self): self.d["rows"]["MED-02"]["criterion"]["acceptance"]="skip"; self.reject()
     def test_line(self): self.d["rows"]["MED-02"]["criterion"]["line"]+=1; self.reject()

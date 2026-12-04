@@ -48,7 +48,24 @@ def validate(d,b):
     req(set(s)=={"prep","integration","baseline"} and all(sha(v) for v in s.values()) and s["baseline"]==b["source_baseline"],"snapshot")
     for v in s.values(): req(git("cat-file","-t",v)=="commit","not a commit")
     for key,path in (("backlog_blob","agy/backlog.json"),("scope_blob","docs/agy-g13-scope-decision.md")):
-        req(d["criteria_authority"][key]==blob(s["prep"],path)==git("hash-object",str(ROOT/path)),"authority drift: "+path)
+        authority=d["criteria_authority"][key]
+        req(authority==blob(s["prep"],path),"authority drift: "+path)
+        actual=git("hash-object",str(ROOT/path))
+        if key=="backlog_blob" and actual!=authority:
+            # The separate terminal GO control adds only the launch SHA.
+            # The actual immutable candidate still has the original raw Git blob.
+            from validate_readiness import validate as validate_readiness
+            state=json.loads((ROOT/"agy/readiness.json").read_text())
+            req(validate_readiness(state) is None and state["decision"]=="GO","backlog drift outside terminal GO")
+            ctl=json.loads((ROOT/"agy/cloud-go.json").read_text())
+            launch=b["launch_sha"]
+            req(sha(launch) and ctl["launch"]==launch and blob(launch,path)==authority,"GO launch backlog authority")
+            git("merge-base","--is-ancestor",launch,"HEAD")
+            original=json.loads(git("show",launch+":"+path))
+            req(original["launch_sha"] is None and dict(b,launch_sha=None)==original
+                and json.loads((ROOT/path).read_text())==b,"GO backlog changed beyond launch pin")
+        else:
+            req(actual==authority,"authority drift: "+path)
     req(set(d["rows"])==set(b["rows"]) and len(d["rows"])==88,"row coverage")
     req(len(d["tasks"])==31 and [t["id"] for t in d["tasks"]]==[t["id"] for t in b["tasks"]],"task coverage/order")
     trace={}
