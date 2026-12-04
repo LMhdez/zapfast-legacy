@@ -71,6 +71,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "composer_batch"=>zfl_live::offline_composer_batch_contract(),
         "presentation_cache"=>zfl_live::offline_presentation_cache_contract(root),
         "reconnect_lifecycle"=>zfl_live::offline_reconnect_lifecycle_contract(),
+        "presence_notifications"=>zfl_live::offline_presence_notifications_contract(),
         _=>false,
     }
 }
@@ -134,6 +135,7 @@ fn run(name:&str){
 #[test] fn composer_batch(){run("composer_batch");}
 #[test] fn presentation_cache(){run("presentation_cache");}
 #[test] fn reconnect_lifecycle(){run("reconnect_lifecycle");}
+#[test] fn presence_notifications(){run("presence_notifications");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history

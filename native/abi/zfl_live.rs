@@ -6828,6 +6828,214 @@ pub(crate) fn offline_reconnect_lifecycle_contract() -> bool {
     guard.stale_workers_rejected >= 2
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum TypingState {
+    Paused,
+    Composing,
+    RecordingVoice,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct NotificationPreferences {
+    pub(crate) local_alerts_enabled: bool,
+    pub(crate) privacy_redacted_preview: bool,
+    pub(crate) send_typing_indicators: bool,
+    pub(crate) advertise_online_presence: bool,
+    pub(crate) push_apns_supported: bool,
+}
+
+impl NotificationPreferences {
+    pub(crate) fn default_privacy_safe() -> Self {
+        Self {
+            local_alerts_enabled: true,
+            privacy_redacted_preview: true,
+            send_typing_indicators: false,
+            advertise_online_presence: false,
+            push_apns_supported: false,
+        }
+    }
+}
+
+pub(crate) struct PresencePolicyGate;
+
+impl PresencePolicyGate {
+    pub(crate) fn effective_presence(
+        prefs: &NotificationPreferences,
+        foreground_active: bool,
+    ) -> &'static str {
+        if foreground_active && prefs.advertise_online_presence {
+            "available"
+        } else {
+            "unavailable"
+        }
+    }
+
+    pub(crate) fn prepare_chatstate(
+        prefs: &NotificationPreferences,
+        foreground_active: bool,
+        target_chat: &str,
+        state: TypingState,
+    ) -> Option<(&'static str, String)> {
+        if !foreground_active || !prefs.send_typing_indicators || target_chat.is_empty() {
+            return None;
+        }
+        let jid = target_chat.parse::<crate::Jid>().ok()?;
+        if jid.user.is_empty() {
+            return None;
+        }
+        let tag = match state {
+            TypingState::Paused => "paused",
+            TypingState::Composing => "composing",
+            TypingState::RecordingVoice => "recording",
+        };
+        Some((tag, jid.to_string()))
+    }
+}
+
+pub(crate) struct LocalNoticePayload {
+    pub(crate) chat_id: String,
+    pub(crate) badge_increment: u32,
+    pub(crate) alert_body: String,
+    pub(crate) show_alert: bool,
+    pub(crate) uses_apns: bool,
+}
+
+pub(crate) fn format_local_notice(
+    prefs: &NotificationPreferences,
+    foreground_active: bool,
+    authenticated: bool,
+    is_outgoing: bool,
+    visible_dialog_match: bool,
+    chat_id: &str,
+    sender_label: &str,
+    preview_text: &str,
+) -> Option<LocalNoticePayload> {
+    if !authenticated || is_outgoing || chat_id.is_empty() {
+        return None;
+    }
+    if foreground_active && visible_dialog_match {
+        return Some(LocalNoticePayload {
+            chat_id: chat_id.to_string(),
+            badge_increment: 0,
+            alert_body: String::new(),
+            show_alert: false,
+            uses_apns: false,
+        });
+    }
+    let alert_body = if prefs.privacy_redacted_preview || sender_label.trim().is_empty() {
+        "New message".to_string()
+    } else {
+        let preview: String = preview_text.trim().chars().take(64).collect();
+        if preview.is_empty() {
+            format!("{}: New message", sender_label.trim())
+        } else {
+            format!("{}: {}", sender_label.trim(), preview)
+        }
+    };
+    Some(LocalNoticePayload {
+        chat_id: chat_id.to_string(),
+        badge_increment: 1,
+        alert_body,
+        show_alert: !foreground_active && prefs.local_alerts_enabled,
+        uses_apns: false,
+    })
+}
+
+pub(crate) fn offline_presence_notifications_contract() -> bool {
+    let mut prefs = NotificationPreferences::default_privacy_safe();
+    if prefs.push_apns_supported
+        || prefs.advertise_online_presence
+        || prefs.send_typing_indicators
+        || !prefs.privacy_redacted_preview
+    {
+        return false;
+    }
+    if PresencePolicyGate::effective_presence(&prefs, true) != "unavailable"
+        || PresencePolicyGate::effective_presence(&prefs, false) != "unavailable"
+        || PresencePolicyGate::prepare_chatstate(
+            &prefs,
+            true,
+            "15550000001@s.whatsapp.net",
+            TypingState::Composing,
+        )
+        .is_some()
+    {
+        return false;
+    }
+    prefs.advertise_online_presence = true;
+    prefs.send_typing_indicators = true;
+    if PresencePolicyGate::effective_presence(&prefs, false) != "unavailable"
+        || PresencePolicyGate::effective_presence(&prefs, true) != "available"
+    {
+        return false;
+    }
+    if PresencePolicyGate::prepare_chatstate(
+        &prefs,
+        true,
+        "15550000001@s.whatsapp.net",
+        TypingState::Composing,
+    ) != Some(("composing", "15550000001@s.whatsapp.net".to_string()))
+        || PresencePolicyGate::prepare_chatstate(
+            &prefs,
+            false,
+            "15550000001@s.whatsapp.net",
+            TypingState::RecordingVoice,
+        )
+        .is_some()
+    {
+        return false;
+    }
+    if format_local_notice(
+        &prefs,
+        false,
+        false,
+        false,
+        false,
+        "c1",
+        "Alice",
+        "Secret text",
+    )
+    .is_some()
+        || format_local_notice(&prefs, false, true, true, false, "c1", "Alice", "Secret text")
+            .is_some()
+    {
+        return false;
+    }
+    let Some(redacted) = format_local_notice(
+        &prefs,
+        false,
+        true,
+        false,
+        false,
+        "c1",
+        "Alice",
+        "Secret text",
+    ) else {
+        return false;
+    };
+    if redacted.alert_body != "New message"
+        || redacted.badge_increment != 1
+        || !redacted.show_alert
+        || redacted.uses_apns
+    {
+        return false;
+    }
+    let Some(visible) = format_local_notice(
+        &prefs,
+        true,
+        true,
+        false,
+        true,
+        "c1",
+        "Alice",
+        "Secret text",
+    ) else {
+        return false;
+    };
+    visible.badge_increment == 0 && !visible.show_alert && !visible.uses_apns
+}
+
+
 
 
 
