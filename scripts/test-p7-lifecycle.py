@@ -65,6 +65,29 @@ int main(void){
     assert(zfl_lifecycle_start(&s,true,false));assert(zfl_lifecycle_background(&s,true,false));
     zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
     zfl_lifecycle_foreground(&s);assert(!zfl_lifecycle_take_resume(&s,true));
+    // A transient transport failure is eligible only after authentication,
+    // with an explicit opt-in and no unresolved operations.
+    s=session(true,true);
+    if(!zfl_lifecycle_network_lost(&s,true,true,false)){
+        fputs("NETWORK RED: authorized transient transport recovery missing\\n",stderr);return 1;
+    }
+    assert(!zfl_lifecycle_take_resume(&s,true));
+    zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+    assert(zfl_lifecycle_take_resume(&s,true));assert(s.direct);
+    assert(!zfl_lifecycle_take_resume(&s,true));
+    for(int reason=0;reason<7;reason++){
+        s=session(reason!=0,true);
+        if(reason==1)s.authenticated=false;
+        if(reason==2)s.active=false;
+        assert(!zfl_lifecycle_network_lost(&s,reason!=3,reason!=4,reason==5||reason==6));
+        zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+        zfl_lifecycle_foreground(&s);assert(!zfl_lifecycle_take_resume(&s,true));
+    }
+    // A duplicate disconnect must not create another attempt.
+    s=session(true,false);assert(zfl_lifecycle_network_lost(&s,true,true,false));
+    assert(!zfl_lifecycle_network_lost(&s,true,true,false));
+    zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+    assert(zfl_lifecycle_take_resume(&s,true));assert(!zfl_lifecycle_take_resume(&s,true));
     assert(zfl_lifecycle_contract());
     puts("PASS: foreground lifecycle policy, one-shot opt-in and fail-closed teardown");
     return 0;

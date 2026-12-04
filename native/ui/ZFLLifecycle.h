@@ -28,6 +28,12 @@ static inline bool zfl_lifecycle_take_resume(ZFLLifecycle *s,bool session){
     if(!session){zfl_lifecycle_disarm(s);return false;}
     s->pending=false;return true;
 }
+// RED seam: recovery is distinct from a normal foreground transition.
+// Explicitly authorized recovery must never reuse the old engine's commands.
+static inline bool zfl_lifecycle_network_lost(ZFLLifecycle *s,bool retryable,bool session,bool uncertain){
+    (void)retryable;(void)session;(void)uncertain;
+    zfl_lifecycle_stop(s);return false;
+}
 // Same offline policy exercised by the physical presentation contract.
 static inline bool zfl_lifecycle_contract(void){
     ZFLLifecycle s={0};
