@@ -7035,6 +7035,269 @@ pub(crate) fn offline_presence_notifications_contract() -> bool {
     visible.badge_increment == 0 && !visible.show_alert && !visible.uses_apns
 }
 
+pub(crate) struct SafeExportItem {
+    pub(crate) chat_id: String,
+    pub(crate) message_id: String,
+    pub(crate) body: String,
+    pub(crate) view_once: bool,
+    pub(crate) protected_content: bool,
+}
+
+pub(crate) struct ChatExportJob {
+    pub(crate) target_chat_id: String,
+    pub(crate) dest_filename: String,
+    pub(crate) cancelled: bool,
+}
+
+impl ChatExportJob {
+    pub(crate) fn new(target_chat_id: &str, user_selected_name: &str) -> Option<Self> {
+        if target_chat_id.trim().is_empty() {
+            return None;
+        }
+        let clean_name = sanitize_export_filename(user_selected_name)?;
+        Some(Self {
+            target_chat_id: target_chat_id.trim().to_string(),
+            dest_filename: clean_name,
+            cancelled: false,
+        })
+    }
+
+    pub(crate) fn cancel(&mut self) {
+        self.cancelled = true;
+    }
+}
+
+pub(crate) fn rollback_failed_export(stage_path: &std::path::Path) -> bool {
+    cleanup_interrupted_temp(stage_path)
+}
+
+pub(crate) fn export_chat_bundle(
+    job: &ChatExportJob,
+    dest_dir: &std::path::Path,
+    rows: &[SafeExportItem],
+) -> Result<std::path::PathBuf, &'static str> {
+    if job.cancelled {
+        return Err("export_cancelled");
+    }
+    if dest_dir
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("invalid_destination");
+    }
+    let stage_path = dest_dir.join(format!("{}.part", job.dest_filename));
+    let final_path = dest_dir.join(&job.dest_filename);
+    let mut exported = Vec::new();
+    for item in rows {
+        if item.chat_id != job.target_chat_id {
+            continue;
+        }
+        if item.view_once || item.protected_content {
+            continue;
+        }
+        exported.push(json!({
+            "message_id": item.message_id,
+            "body": item.body,
+        }));
+    }
+    let payload = serde_json::to_vec(&json!({
+        "chat_id": job.target_chat_id,
+        "count": exported.len(),
+        "messages": exported,
+    }))
+    .map_err(|_| "serialize_failed")?;
+    if std::fs::write(&stage_path, payload).is_err() {
+        let _ = rollback_failed_export(&stage_path);
+        return Err("write_failed");
+    }
+    if job.cancelled {
+        let _ = rollback_failed_export(&stage_path);
+        return Err("export_cancelled");
+    }
+    if std::fs::rename(&stage_path, &final_path).is_err() {
+        let _ = rollback_failed_export(&stage_path);
+        return Err("commit_failed");
+    }
+    Ok(final_path)
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) enum AccountControlAction {
+    UpdateDisplayName(String),
+    InspectLinkedDevices,
+    SetProxySafe(Option<String>),
+    UnlinkDevice { device_id: u32, confirmed: bool },
+    DeleteAccountData { chat_id: String, confirmed: bool },
+}
+
+pub(crate) struct AccountControlPlan {
+    pub(crate) desktop_shell_supported: bool,
+    pub(crate) system_tray_supported: bool,
+    pub(crate) auto_updater_supported: bool,
+    pub(crate) display_name: String,
+    pub(crate) proxy_url: Option<String>,
+}
+
+impl AccountControlPlan {
+    pub(crate) fn new(display_name: &str) -> Self {
+        Self {
+            desktop_shell_supported: false,
+            system_tray_supported: false,
+            auto_updater_supported: false,
+            display_name: display_name.to_string(),
+            proxy_url: None,
+        }
+    }
+
+    pub(crate) fn apply(&mut self, action: AccountControlAction) -> Result<&'static str, &'static str> {
+        match action {
+            AccountControlAction::UpdateDisplayName(name) => {
+                let trimmed = name.trim();
+                if trimmed.is_empty()
+                    || trimmed.chars().count() > 64
+                    || trimmed.chars().any(|c| c.is_control())
+                {
+                    return Err("invalid_display_name");
+                }
+                self.display_name = trimmed.to_string();
+                Ok("display_name_updated")
+            }
+            AccountControlAction::InspectLinkedDevices => Ok("linked_devices_listed"),
+            AccountControlAction::SetProxySafe(None) => {
+                self.proxy_url = None;
+                Ok("proxy_cleared")
+            }
+            AccountControlAction::SetProxySafe(Some(url)) => {
+                let u = url.trim();
+                let valid = (u.starts_with("https://") || u.starts_with("socks5://"))
+                    && !u.contains('@')
+                    && !u.chars().any(char::is_whitespace);
+                if !valid {
+                    return Err("invalid_proxy_url");
+                }
+                self.proxy_url = Some(u.to_string());
+                Ok("proxy_updated")
+            }
+            AccountControlAction::UnlinkDevice {
+                device_id,
+                confirmed,
+            } => {
+                if !confirmed || device_id == 0 {
+                    return Err("explicit_confirmation_required");
+                }
+                Ok("device_unlinked")
+            }
+            AccountControlAction::DeleteAccountData { chat_id, confirmed } => {
+                if !confirmed || chat_id.trim().is_empty() {
+                    return Err("explicit_confirmation_required");
+                }
+                Ok("account_data_deleted")
+            }
+        }
+    }
+}
+
+pub(crate) fn offline_export_account_controls_contract(root: &std::path::Path) -> bool {
+    if ChatExportJob::new("chat-a", "../escape.json").is_some() {
+        return false;
+    }
+    let Some(mut job) = ChatExportJob::new("chat-a", "t22_safe_export.json") else {
+        return false;
+    };
+    let rows = vec![
+        SafeExportItem {
+            chat_id: "chat-a".into(),
+            message_id: "m1".into(),
+            body: "Safe hello".into(),
+            view_once: false,
+            protected_content: false,
+        },
+        SafeExportItem {
+            chat_id: "chat-a".into(),
+            message_id: "m2".into(),
+            body: "View once secret".into(),
+            view_once: true,
+            protected_content: false,
+        },
+        SafeExportItem {
+            chat_id: "chat-a".into(),
+            message_id: "m3".into(),
+            body: "Protected item".into(),
+            view_once: false,
+            protected_content: true,
+        },
+        SafeExportItem {
+            chat_id: "chat-b".into(),
+            message_id: "m4".into(),
+            body: "Other chat leak".into(),
+            view_once: false,
+            protected_content: false,
+        },
+    ];
+    let Ok(out_path) = export_chat_bundle(&job, root, &rows) else {
+        return false;
+    };
+    let Ok(written) = std::fs::read_to_string(&out_path) else {
+        return false;
+    };
+    let _ = std::fs::remove_file(&out_path);
+    if !written.contains("Safe hello")
+        || written.contains("View once secret")
+        || written.contains("Protected item")
+        || written.contains("Other chat leak")
+    {
+        return false;
+    }
+    job.cancel();
+    if export_chat_bundle(&job, root, &rows).is_ok() {
+        return false;
+    }
+    let mut plan = AccountControlPlan::new("Legacy User");
+    if plan.desktop_shell_supported || plan.system_tray_supported || plan.auto_updater_supported {
+        return false;
+    }
+    if plan
+        .apply(AccountControlAction::UnlinkDevice {
+            device_id: 2,
+            confirmed: false,
+        })
+        .is_ok()
+        || plan
+            .apply(AccountControlAction::DeleteAccountData {
+                chat_id: "chat-a".into(),
+                confirmed: false,
+            })
+            .is_ok()
+        || plan
+            .apply(AccountControlAction::SetProxySafe(Some(
+                "http://user:pass@bad".into(),
+            )))
+            .is_ok()
+    {
+        return false;
+    }
+    plan.apply(AccountControlAction::UpdateDisplayName("ZapFast".into())).is_ok()
+        && plan.apply(AccountControlAction::InspectLinkedDevices).is_ok()
+        && plan
+            .apply(AccountControlAction::SetProxySafe(Some(
+                "socks5://127.0.0.1:9050".into(),
+            )))
+            .is_ok()
+        && plan
+            .apply(AccountControlAction::UnlinkDevice {
+                device_id: 2,
+                confirmed: true,
+            })
+            .is_ok()
+        && plan
+            .apply(AccountControlAction::DeleteAccountData {
+                chat_id: "chat-a".into(),
+                confirmed: true,
+            })
+            .is_ok()
+}
+
+
 
 
 
