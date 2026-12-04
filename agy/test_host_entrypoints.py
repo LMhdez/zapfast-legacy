@@ -34,6 +34,14 @@ class HostEntry(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "missing required tests"):
                     h.inventory(self.root)
                 path.write_text("pass\n")
+    def test_historical_syntax_inventory_does_not_require_future_p7(self):
+        for name in set(h.CURRENT_REQUIRED) - set(h.REQUIRED):
+            (self.root / "scripts" / name).unlink()
+        for name in ("batch-canary.py", "display-sleep.py", "ui-launch-retry.py", "preview-recovery-example.py"):
+            (self.root / "scripts" / name).write_text("pass\n")
+        self.assertTrue(h.syntax_paths(self.root, baseline=True))
+        with self.assertRaisesRegex(RuntimeError, "missing syntax inventory"):
+            h.syntax_paths(self.root)
     def test_baseline_requires_exact_sha(self):
         with patch.object(h, "revision", return_value="b"*40):
             with self.assertRaisesRegex(RuntimeError, "exact baseline"):

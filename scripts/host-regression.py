@@ -58,10 +58,13 @@ def inventory(source, baseline=False):
     require(not missing, "missing required tests: " + ", ".join(sorted(missing)))
     return paths
 
-def syntax_paths(source):
+def syntax_paths(source, baseline=False):
     directory = source / "scripts"
     names = {directory / x for x in ("batch-canary.py", "display-sleep.py", "ui-launch-retry.py")}
-    for pattern in ("*p68*.py", "preview-recovery-*.py", "*p69*.py", "*p7*.py"):
+    patterns = ("*p68*.py", "preview-recovery-*.py", "*p69*.py")
+    if not baseline:
+        patterns += ("*p7*.py",)
+    for pattern in patterns:
         matches = list(directory.glob(pattern))
         require(matches, "missing syntax inventory: " + pattern)
         names.update(matches)
@@ -76,7 +79,7 @@ def fast(source, baseline=False):
     print("HOST INVENTORY: " + ", ".join(p.name for p in tests), flush=True)
     with tempfile.TemporaryDirectory(prefix="zfl-host-fast-") as temp:
         env = dict(os.environ, PYTHONPYCACHEPREFIX=str(Path(temp) / "pycache"))
-        run([sys.executable, "-m", "py_compile", *syntax_paths(source)], source, env)
+        run([sys.executable, "-m", "py_compile", *syntax_paths(source, baseline)], source, env)
         run(["bash", "-n", "scripts/checkpoint-batch.sh"], source, env)
         for test in tests:
             run([sys.executable, test], source, env)

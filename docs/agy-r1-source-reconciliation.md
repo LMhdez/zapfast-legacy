@@ -24,3 +24,6 @@ P43 base is exact latest integration workflow; only prep push branch added, orig
 
 ## Acceptance still required
 Verify remote tree all 107 integration blobs exact except two workflow resolutions, prior prep files retained, 12 named host scripts required, guard actual logs incl new inventory test, exact candidate P43 and identity push jobs/normal artifact verification. No CI assumption or install/device/account action. R1 transition only after required checks. R4 will separately requalify final changed launch candidate, including explicit SSH variant. No changes to canonical ledger or main/integration branches. ADR0006 remains PROPOSED.
+
+## R1 candidate correction (pre-acceptance)
+First candidate f3dacb01e7879fff62489b4c8e26910dcafcee81 published and tree read-back verified: 162 blobs, all 107 integration blobs identical except two explicit workflow conflicts, no old prep path removed, 12 test scripts. While reviewing before acceptance, detected that unconditional P7 syntax inventory would reject the exact historical baseline. Make it conditional on baseline=False, add a negative/current and positive/historical unit test. Preserve historical mode and all current tests; no inferred CI result. Previous candidate superseded, its CI is not evidence for the corrected SHA.
