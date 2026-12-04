@@ -17,8 +17,13 @@ extern void *zfl_voip_opus_decoder_create(int,int);
 extern int32_t zfl_voip_opus_decode(void*,const uint8_t*,int32_t,int16_t*,int);
 extern void zfl_voip_opus_destroy(void*,void*);
 extern int zfl_pcm16_to_ogg_opus(const int16_t*,size_t,int,const char*);
+extern int zfl_h264_annexb_to_avcc(const uint8_t*,size_t,uint8_t*,size_t,size_t*,uint8_t*,size_t,size_t*,uint8_t*,size_t,size_t*,uint32_t*);
+extern int zfl_avcc_to_annexb(const uint8_t*,size_t,const uint8_t*,size_t,const uint8_t*,size_t,uint8_t*,size_t,size_t*);
 static uint32_t le32(const uint8_t *p){
     return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
+}
+static uint32_t be32(const uint8_t *p){
+    return ((uint32_t)p[0]<<24)|((uint32_t)p[1]<<16)|((uint32_t)p[2]<<8)|(uint32_t)p[3];
 }
 int main(int argc,char **argv){
     assert(argc==5);
@@ -63,6 +68,7 @@ int main(int argc,char **argv){
     assert(pkt_len>0&&pkt_len<=512);
     int32_t dec_n=zfl_voip_opus_decode(dec,pkt,pkt_len,pcm_out,960);
     assert(dec_n==960);
+    assert(zfl_voip_opus_decode(dec,NULL,0,pcm_out,960)==960);
     assert(zfl_voip_opus_encode(enc,pcm_in,960,pkt,0)<0);
     zfl_voip_opus_destroy(enc,dec);
     unlink("zfl_ptt_roundtrip.opus");unlink("zfl_ptt_roundtrip.wav");
@@ -71,6 +77,52 @@ int main(int argc,char **argv){
     assert(zfl_opus_to_wav("zfl_ptt_roundtrip.opus","zfl_ptt_roundtrip.wav"));
     assert(!stat("zfl_ptt_roundtrip.wav",&s)&&s.st_size>44);
     unlink("zfl_ptt_roundtrip.opus");unlink("zfl_ptt_roundtrip.wav");
-    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, PTT Ogg/Opus mux, VoIP Opus encode/decode, malformed input, exclusive WAV output");
+
+    /* H.264 Annex-B <-> AVCC tests: 3-byte & 4-byte start codes, SPS+PPS+AUD+IDR, P-slice, resolution change, malformed rejections */
+    static const uint8_t keyframe_annexb[]={
+        0,0,0,1, 0x09,0xF0,                  /* AUD (skip) */
+        0,0,1,   0x67,0x42,0xC0,0x1F,0xDA,   /* SPS (5 bytes) */
+        0,0,0,1, 0x68,0xCE,0x3C,0x80,        /* PPS (4 bytes) */
+        0,0,0,1, 0x65,0x88,0x84,0x21,0xAA    /* IDR slice (5 bytes) */
+    };
+    uint8_t avcc[256],sps[128],pps[128],rt_annexb[256];
+    size_t avcc_len=0,sps_len=0,pps_len=0,rt_len=0;
+    uint32_t hflags=0;
+    assert(zfl_h264_annexb_to_avcc(keyframe_annexb,sizeof(keyframe_annexb),
+        avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(hflags==(1u|2u|4u|8u));
+    assert(sps_len==5&&sps[0]==0x67&&pps_len==4&&pps[0]==0x68);
+    assert(avcc_len==9&&be32(avcc)==5&&avcc[4]==0x65&&avcc[8]==0xAA);
+    /* P-slice only with 3-byte start code + SEI */
+    static const uint8_t pslice_annexb[]={
+        0,0,1, 0x06,0x05,0x01,               /* SEI */
+        0,0,1, 0x41,0x9A,0x22,0x33           /* Non-IDR slice */
+    };
+    size_t sps_len2=99,pps_len2=99;
+    assert(zfl_h264_annexb_to_avcc(pslice_annexb,sizeof(pslice_annexb),
+        avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len2,pps,sizeof(pps),&pps_len2,&hflags));
+    assert(hflags==2u&&sps_len2==0&&pps_len2==0&&avcc_len==8&&be32(avcc)==4&&avcc[4]==0x41);
+    /* Roundtrip AVCC -> Annex-B */
+    static const uint8_t idr_avcc[]={0,0,0,5, 0x65,0x88,0x84,0x21,0xAA};
+    assert(zfl_avcc_to_annexb(sps,sps_len,pps,pps_len,idr_avcc,sizeof(idr_avcc),rt_annexb,sizeof(rt_annexb),&rt_len));
+    assert(rt_len==(4+5)+(4+4)+(4+5));
+    /* Parse back the roundtripped Annex-B */
+    size_t rt_avcc_len=0,rt_sps_len=0,rt_pps_len=0;uint32_t rt_flags=0;
+    assert(zfl_h264_annexb_to_avcc(rt_annexb,rt_len,avcc,sizeof(avcc),&rt_avcc_len,sps,sizeof(sps),&rt_sps_len,pps,sizeof(pps),&rt_pps_len,&rt_flags));
+    assert(rt_flags==(1u|2u|4u|8u)&&rt_avcc_len==sizeof(idr_avcc)&&memcmp(avcc,idr_avcc,sizeof(idr_avcc))==0);
+    /* Malformed H.264 inputs must fail */
+    static const uint8_t bad_no_sc[]={0x65,0x88,0x84,0x21};
+    static const uint8_t bad_forbidden[]={0,0,0,1, 0xE5,0x88,0x84,0x21};
+    static const uint8_t bad_empty_nal[]={0,0,0,1, 0,0,0,1, 0x65,0x88};
+    static const uint8_t bad_short_sps[]={0,0,0,1, 0x67,0x42};
+    static const uint8_t bad_avcc_trunc[]={0,0,0,8, 0x65,0x88};
+    assert(!zfl_h264_annexb_to_avcc(bad_no_sc,sizeof(bad_no_sc),avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(!zfl_h264_annexb_to_avcc(bad_forbidden,sizeof(bad_forbidden),avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(!zfl_h264_annexb_to_avcc(bad_empty_nal,sizeof(bad_empty_nal),avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(!zfl_h264_annexb_to_avcc(bad_short_sps,sizeof(bad_short_sps),avcc,sizeof(avcc),&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(!zfl_h264_annexb_to_avcc(keyframe_annexb,sizeof(keyframe_annexb),avcc,4,&avcc_len,sps,sizeof(sps),&sps_len,pps,sizeof(pps),&pps_len,&hflags));
+    assert(!zfl_avcc_to_annexb(NULL,0,NULL,0,bad_avcc_trunc,sizeof(bad_avcc_trunc),rt_annexb,sizeof(rt_annexb),&rt_len));
+
+    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, PTT Ogg/Opus mux, VoIP Opus encode/decode/PLC, H.264 Annex-B/AVCC, malformed input, exclusive WAV output");
     return 0;
 }

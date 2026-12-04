@@ -2198,14 +2198,42 @@ enum VoipCommand {
         call_id: String,
         flag: bool,
     },
+    CallLink {
+        op_code: u32,
+        link: String,
+        is_video: bool,
+        use_opus: bool,
+    },
+}
+
+#[cfg(feature = "voip-control")]
+struct ZflVideoSource {
+    frames: async_channel::Receiver<Vec<u8>>,
+    timed: async_channel::Receiver<wacore::voip_control::TimedVideoFrame>,
+}
+
+#[cfg(feature = "voip-control")]
+impl wacore::voip_control::VideoSource for ZflVideoSource {
+    fn frames(&self) -> async_channel::Receiver<Vec<u8>> {
+        self.frames.clone()
+    }
+
+    fn timed_frames(&self) -> Option<async_channel::Receiver<wacore::voip_control::TimedVideoFrame>> {
+        Some(self.timed.clone())
+    }
 }
 
 struct VoipMediaQueues {
     state_code: std::sync::atomic::AtomicU32,
     muted: AtomicBool,
     video_enabled: AtomicBool,
+    call_generation: std::sync::atomic::AtomicU64,
+    video_tx_seq: std::sync::atomic::AtomicU32,
+    call_connected_at: std::sync::Mutex<Option<std::time::Instant>>,
     active_call_id: std::sync::Mutex<Option<String>>,
     active_peer: std::sync::Mutex<Option<String>>,
+    #[cfg(feature = "voip-control")]
+    pending_upgrade_token: std::sync::Mutex<Option<wacore::voip_control::MediaVideoUpgradeToken>>,
     mic_pcm_tx: async_channel::Sender<Vec<i16>>,
     mic_pcm_rx: async_channel::Receiver<Vec<i16>>,
     spk_pcm_tx: async_channel::Sender<Vec<i16>>,
@@ -2216,8 +2244,13 @@ struct VoipMediaQueues {
     spk_opus_tx: async_channel::Sender<wacore::voip_control::MediaEncodedFrame>,
     #[cfg(feature = "voip-control")]
     spk_opus_rx: async_channel::Receiver<wacore::voip_control::MediaEncodedFrame>,
+    #[allow(dead_code)]
     vid_out_tx: async_channel::Sender<Vec<u8>>,
     vid_out_rx: async_channel::Receiver<Vec<u8>>,
+    #[cfg(feature = "voip-control")]
+    vid_timed_out_tx: async_channel::Sender<wacore::voip_control::TimedVideoFrame>,
+    #[cfg(feature = "voip-control")]
+    vid_timed_out_rx: async_channel::Receiver<wacore::voip_control::TimedVideoFrame>,
     #[cfg(feature = "voip-control")]
     vid_in_tx: async_channel::Sender<wacore::voip_control::VideoFrame>,
     #[cfg(feature = "voip-control")]
@@ -2232,15 +2265,22 @@ impl VoipMediaQueues {
         let (mic_opus_tx, mic_opus_rx) = async_channel::bounded(16);
         #[cfg(feature = "voip-control")]
         let (spk_opus_tx, spk_opus_rx) = async_channel::bounded(16);
-        let (vid_out_tx, vid_out_rx) = async_channel::bounded(8);
+        let (vid_out_tx, vid_out_rx) = async_channel::bounded(6);
         #[cfg(feature = "voip-control")]
-        let (vid_in_tx, vid_in_rx) = async_channel::bounded(8);
+        let (vid_timed_out_tx, vid_timed_out_rx) = async_channel::bounded(6);
+        #[cfg(feature = "voip-control")]
+        let (vid_in_tx, vid_in_rx) = async_channel::bounded(6);
         Self {
             state_code: std::sync::atomic::AtomicU32::new(VOIP_STATE_IDLE),
             muted: AtomicBool::new(false),
             video_enabled: AtomicBool::new(false),
+            call_generation: std::sync::atomic::AtomicU64::new(1),
+            video_tx_seq: std::sync::atomic::AtomicU32::new(0),
+            call_connected_at: std::sync::Mutex::new(None),
             active_call_id: std::sync::Mutex::new(None),
             active_peer: std::sync::Mutex::new(None),
+            #[cfg(feature = "voip-control")]
+            pending_upgrade_token: std::sync::Mutex::new(None),
             mic_pcm_tx,
             mic_pcm_rx,
             spk_pcm_tx,
@@ -2254,10 +2294,22 @@ impl VoipMediaQueues {
             vid_out_tx,
             vid_out_rx,
             #[cfg(feature = "voip-control")]
+            vid_timed_out_tx,
+            #[cfg(feature = "voip-control")]
+            vid_timed_out_rx,
+            #[cfg(feature = "voip-control")]
             vid_in_tx,
             #[cfg(feature = "voip-control")]
             vid_in_rx,
             history: std::sync::Mutex::new(std::collections::VecDeque::with_capacity(128)),
+        }
+    }
+
+    #[cfg(feature = "voip-control")]
+    fn video_source(&self) -> ZflVideoSource {
+        ZflVideoSource {
+            frames: self.vid_out_rx.clone(),
+            timed: self.vid_timed_out_rx.clone(),
         }
     }
 
@@ -2270,15 +2322,36 @@ impl VoipMediaQueues {
         }
     }
 
+    fn finish_history_duration(&self, call_id: Option<&str>, end_status: &str) -> u64 {
+        let dur = self.call_connected_at.lock().ok()
+            .and_then(|mut g| g.take())
+            .map(|t| t.elapsed().as_secs())
+            .unwrap_or(0);
+        if let Some(cid) = call_id {
+            if let Ok(mut h) = self.history.lock() {
+                if let Some(last) = h.iter_mut().rev().find(|v| v.get("call_id").and_then(Value::as_str) == Some(cid)) {
+                    if let Some(obj) = last.as_object_mut() {
+                        obj.insert("duration".into(), json!(dur));
+                        obj.insert("status".into(), json!(end_status));
+                    }
+                }
+            }
+        }
+        dur
+    }
+
     fn drain_media(&self) {
         while self.mic_pcm_rx.try_recv().is_ok() {}
         while self.spk_pcm_rx.try_recv().is_ok() {}
         while self.mic_opus_rx.try_recv().is_ok() {}
         while self.vid_out_rx.try_recv().is_ok() {}
+        self.video_tx_seq.store(0, Ordering::Release);
         #[cfg(feature = "voip-control")]
         {
             while self.spk_opus_rx.try_recv().is_ok() {}
+            while self.vid_timed_out_rx.try_recv().is_ok() {}
             while self.vid_in_rx.try_recv().is_ok() {}
+            if let Ok(mut u) = self.pending_upgrade_token.lock() { *u = None; }
         }
     }
 
@@ -2286,6 +2359,8 @@ impl VoipMediaQueues {
         self.state_code.store(VOIP_STATE_IDLE, Ordering::Release);
         self.muted.store(false, Ordering::Release);
         self.video_enabled.store(false, Ordering::Release);
+        self.call_generation.fetch_add(1, Ordering::AcqRel);
+        if let Ok(mut t) = self.call_connected_at.lock() { *t = None; }
         if let Ok(mut c) = self.active_call_id.lock() { *c = None; }
         if let Ok(mut p) = self.active_peer.lock() { *p = None; }
         self.drain_media();
@@ -3321,7 +3396,19 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 if enable { client.chat_actions().lock_chat(&jid).await } else { client.chat_actions().unlock_chat(&jid).await }
                             }).await.is_ok_and(|r| r.is_ok()),
                             AppStateAction::StarMessage => {
-                                if let Some(Ok(mref)) = msg_id.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, None, true)) {
+                                let (sid, star_from_me) = match msg_id.as_deref() {
+                                    Some(s) if s.starts_with('{') => {
+                                        if let Ok(v) = serde_json::from_str::<Value>(s) {
+                                            (
+                                                v.get("id").and_then(Value::as_str).map(str::to_owned),
+                                                v.get("from_me").and_then(Value::as_bool).unwrap_or(true),
+                                            )
+                                        } else { (None, true) }
+                                    }
+                                    Some(s) => (Some(s.to_owned()), true),
+                                    None => (None, true),
+                                };
+                                if let Some(Ok(mref)) = sid.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, None, star_from_me)) {
                                     tokio::time::timeout(Duration::from_secs(15), async {
                                         if enable { client.chat_actions().star_message(&mref).await } else { client.chat_actions().unstar_message(&mref).await }
                                     }).await.is_ok_and(|r| r.is_ok())
@@ -3596,24 +3683,30 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     if let Some(t) = call_setup_task.take() {
                         match t.await {
                             Ok(Ok((peer, cid, handle))) => {
+                                let gen_id = voip_queues.call_generation.load(Ordering::Acquire);
                                 if let Ok(mut cid_lock) = voip_queues.active_call_id.lock() { *cid_lock = Some(cid.clone()); }
                                 if let Ok(mut peer_lock) = voip_queues.active_peer.lock() { *peer_lock = Some(peer.clone()); }
                                 if voip_queues.state_code.load(Ordering::Acquire) != VOIP_STATE_ACTIVE {
                                     voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
                                 }
-                                emit(&tx, &stop, json!({"kind":"call_setup_ready","call_id":cid,"peer":peer}));
+                                emit(&tx, &stop, json!({"kind":"call_setup_ready","call_id":cid,"peer":peer,"generation":gen_id}));
                                 if let Some(mut cevents) = handle.take_events() {
                                     let q_ev = voip_queues.clone();
                                     let t_ev = tx.clone();
                                     let s_ev = stop.clone();
+                                    let cid_ev = cid.clone();
                                     call_events_task = Some(tokio::spawn(async move {
                                         use wacore::voip_control::{CallEvent, MediaAudioCodec};
                                         while let Ok(ev) = cevents.recv().await {
                                             if s_ev.load(Ordering::Acquire) { break; }
                                             match ev {
                                                 CallEvent::MediaConnected => {
+                                                    if let Ok(mut ca) = q_ev.call_connected_at.lock() {
+                                                        if ca.is_none() { *ca = Some(std::time::Instant::now()); }
+                                                    }
                                                     q_ev.state_code.store(VOIP_STATE_ACTIVE, Ordering::Release);
-                                                    emit(&t_ev, &s_ev, json!({"kind":"call_connected"}));
+                                                    let cur_gen = q_ev.call_generation.load(Ordering::Acquire);
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_connected","call_id":cid_ev,"generation":cur_gen}));
                                                 }
                                                 CallEvent::ForeignAudio(bytes) => {
                                                     let frame = wacore::voip_control::MediaEncodedFrame::builder()
@@ -3627,20 +3720,55 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                                         .build();
                                                     let _ = q_ev.spk_opus_tx.try_send(frame);
                                                 }
+                                                CallEvent::ForeignGroupAudio(frame) => {
+                                                    let _ = q_ev.spk_opus_tx.try_send(frame);
+                                                }
                                                 CallEvent::PeerVideoStateChanged { state, orientation, upgrade_token, .. } => {
+                                                    let has_tok = upgrade_token.is_some();
+                                                    if let Some(tok) = upgrade_token {
+                                                        if let Ok(mut slot) = q_ev.pending_upgrade_token.lock() { *slot = Some(tok); }
+                                                    }
+                                                    let is_req = matches!(
+                                                        state,
+                                                        wacore::types::call::VideoState::UpgradeRequest
+                                                            | wacore::types::call::VideoState::UpgradeRequestV2
+                                                    );
                                                     emit(&t_ev, &s_ev, json!({
                                                         "kind":"call_video_state",
                                                         "state":format!("{state:?}"),
                                                         "orientation":orientation,
-                                                        "has_upgrade_token":upgrade_token.is_some(),
+                                                        "has_upgrade_token":has_tok,
+                                                        "is_upgrade_request":is_req,
                                                     }));
                                                 }
                                                 CallEvent::VideoKeyframeNeeded => {
                                                     emit(&t_ev, &s_ev, json!({"kind":"call_keyframe_needed"}));
                                                 }
+                                                CallEvent::AudioCodecSwitched { from, to, .. } => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_audio_codec_switched","from":format!("{from:?}"),"to":format!("{to:?}")}));
+                                                }
+                                                CallEvent::AudioCodecSourceIsFixed { sending, peer_expects, .. } => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_audio_codec_fixed","sending":format!("{sending:?}"),"peer_expects":format!("{peer_expects:?}")}));
+                                                }
+                                                CallEvent::AudioSilent { silent_for_ms, dominant_reason, .. } => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_audio_silent","ms":silent_for_ms,"reason":format!("{dominant_reason:?}")}));
+                                                }
+                                                CallEvent::AudioReceptionStalled { silent_for_ms } => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_audio_stalled","ms":silent_for_ms}));
+                                                }
+                                                CallEvent::GroupUpdated(update) => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_group_updated","participant_count":update.participants.len()}));
+                                                }
+                                                CallEvent::WaitingRoomUpdated(room) => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_waiting_room","enabled":room.enabled,"count":room.users.len()}));
+                                                }
+                                                CallEvent::HandRaised { participant, raised } => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_hand_raised","participant":participant.to_non_ad_string(),"raised":raised}));
+                                                }
                                                 CallEvent::Closed(reason) => {
+                                                    let dur = q_ev.finish_history_duration(Some(&cid_ev), &format!("{reason:?}"));
                                                     q_ev.reset_idle();
-                                                    emit(&t_ev, &s_ev, json!({"kind":"call_ended","reason":format!("{reason:?}")}));
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_ended","call_id":cid_ev,"duration":dur,"reason":format!("{reason:?}")}));
                                                     break;
                                                 }
                                                 _ => {}
@@ -3672,6 +3800,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
                             } else if let Ok(jid) = dialog.parse::<crate::Jid>() {
                                 voip_queues.drain_media();
+                                let gen_id = voip_queues.call_generation.fetch_add(1, Ordering::AcqRel) + 1;
                                 voip_queues.state_code.store(VOIP_STATE_DIALING, Ordering::Release);
                                 voip_queues.video_enabled.store(is_video, Ordering::Release);
                                 if let Ok(mut p) = voip_queues.active_peer.lock() { *p = Some(dialog.clone()); }
@@ -3688,7 +3817,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else {
                                             b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
                                         };
-                                        let b = if is_video { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                        let b = if is_video { b.video(q.video_source(), q.vid_in_tx.clone()) } else { b };
                                         tokio::time::timeout(Duration::from_secs(25), b.start()).await
                                     } else {
                                         let b = voip.call(&jid);
@@ -3697,7 +3826,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else {
                                             b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
                                         };
-                                        let b = if is_video { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                        let b = if is_video { b.video(q.video_source(), q.vid_in_tx.clone()) } else { b };
                                         tokio::time::timeout(Duration::from_secs(25), b.start()).await
                                     };
                                     match res {
@@ -3709,6 +3838,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                                 "direction": "outgoing",
                                                 "status": "placed",
                                                 "is_video": is_video,
+                                                "duration": 0,
                                                 "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
                                             }));
                                             Ok((dial_peer, cid, handle))
@@ -3717,9 +3847,82 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         Err(_) => Err("dial_timeout".into()),
                                     }
                                 }));
-                                emit(&tx, &stop, json!({"kind":"call_dialing","peer":dialog,"is_video":is_video}));
+                                emit(&tx, &stop, json!({"kind":"call_dialing","peer":dialog,"is_video":is_video,"generation":gen_id}));
                             } else {
                                 emit(&tx, &stop, json!({"kind":"call_failed","reason":"route"}));
+                            }
+                        }
+                        VoipCommand::CallLink { op_code, link, is_video, use_opus } => {
+                            let media = if is_video { crate::voip::CallLinkMedia::Video } else { crate::voip::CallLinkMedia::Audio };
+                            match op_code {
+                                1 => {
+                                    match tokio::time::timeout(Duration::from_secs(15), client.voip().create_call_link(media)).await {
+                                        Ok(Ok(created)) => emit(&tx, &stop, json!({
+                                            "kind": "call_link_created",
+                                            "url": created.url(),
+                                            "token": created.token,
+                                            "is_video": is_video,
+                                        })),
+                                        Ok(Err(e)) => emit(&tx, &stop, json!({"kind":"call_failed","reason":e.to_string()})),
+                                        Err(_) => emit(&tx, &stop, json!({"kind":"call_failed","reason":"call_link_timeout"})),
+                                    }
+                                }
+                                2 => {
+                                    match tokio::time::timeout(Duration::from_secs(15), client.voip().preview_call_link(&link, media)).await {
+                                        Ok(Ok(prev)) => emit(&tx, &stop, json!({
+                                            "kind": "call_link_preview",
+                                            "token": prev.token,
+                                            "is_video": is_video,
+                                            "waiting_room": prev.waiting_room_enabled,
+                                            "is_admin": prev.is_admin,
+                                        })),
+                                        Ok(Err(e)) => emit(&tx, &stop, json!({"kind":"call_failed","reason":e.to_string()})),
+                                        Err(_) => emit(&tx, &stop, json!({"kind":"call_failed","reason":"call_link_timeout"})),
+                                    }
+                                }
+                                3 => {
+                                    if active_call.is_some() || call_setup_task.is_some() || voip_queues.state_code.load(Ordering::Acquire) != VOIP_STATE_IDLE {
+                                        emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
+                                    } else {
+                                        voip_queues.drain_media();
+                                        let gen_id = voip_queues.call_generation.fetch_add(1, Ordering::AcqRel) + 1;
+                                        voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                        voip_queues.video_enabled.store(is_video, Ordering::Release);
+                                        if let Ok(mut p) = voip_queues.active_peer.lock() { *p = Some(link.clone()); }
+                                        let c = client.clone();
+                                        let q = voip_queues.clone();
+                                        let link_cp = link.clone();
+                                        call_setup_task = Some(tokio::spawn(async move {
+                                            let voip = c.voip();
+                                            let b = voip.call_link(&link_cp, media);
+                                            let b = if use_opus {
+                                                b.encoded_audio(crate::voip::AudioFormat::OPUS_16KHZ_60MS, q.mic_opus_rx.clone(), q.spk_opus_tx.clone())
+                                            } else {
+                                                b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
+                                            };
+                                            let b = if is_video { b.video(q.video_source(), q.vid_in_tx.clone()) } else { b };
+                                            match tokio::time::timeout(Duration::from_secs(30), b.start()).await {
+                                                Ok(Ok(handle)) => {
+                                                    let cid = handle.call_id().to_owned();
+                                                    q.record_history(json!({
+                                                        "call_id": cid,
+                                                        "peer": link_cp,
+                                                        "direction": "call_link",
+                                                        "status": "joined",
+                                                        "is_video": is_video,
+                                                        "duration": 0,
+                                                        "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
+                                                    }));
+                                                    Ok((link_cp, cid, handle))
+                                                }
+                                                Ok(Err(e)) => Err(e.to_string()),
+                                                Err(_) => Err("call_link_join_timeout".into()),
+                                            }
+                                        }));
+                                        emit(&tx, &stop, json!({"kind":"call_dialing","peer":link,"is_video":is_video,"generation":gen_id}));
+                                    }
+                                }
+                                _ => {}
                             }
                         }
                         VoipCommand::Action { op_code, call_id, flag } => {
@@ -3735,6 +3938,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else if active_call.is_some() || call_setup_task.is_some() {
                                             emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
                                         } else {
+                                            voip_queues.call_generation.fetch_add(1, Ordering::AcqRel);
                                             voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
                                             voip_queues.video_enabled.store(is_vid, Ordering::Release);
                                             let c = client.clone();
@@ -3748,10 +3952,19 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                                 } else {
                                                     b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
                                                 };
-                                                let b = if is_vid { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                                let b = if is_vid { b.video(q.video_source(), q.vid_in_tx.clone()) } else { b };
                                                 match tokio::time::timeout(Duration::from_secs(20), b.start()).await {
                                                     Ok(Ok(handle)) => {
                                                         let cid = handle.call_id().to_owned();
+                                                        q.record_history(json!({
+                                                            "call_id": cid,
+                                                            "peer": peer,
+                                                            "direction": "incoming",
+                                                            "status": "answered",
+                                                            "is_video": is_vid,
+                                                            "duration": 0,
+                                                            "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
+                                                        }));
                                                         Ok((peer, cid, handle))
                                                     }
                                                     Ok(Err(e)) => Err(e.to_string()),
@@ -3778,7 +3991,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                             "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
                                         }));
                                         voip_queues.reset_idle();
-                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":"declined"}));
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"duration":0,"reason":"declined"}));
                                     }
                                 }
                                 4 => { // Hangup active or dialing call
@@ -3786,17 +3999,18 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     if let Some(t) = call_events_task.take() { t.abort(); let _ = t.await; }
                                     if let Some(handle) = active_call.take() {
                                         let cid = handle.call_id().to_owned();
+                                        let dur = voip_queues.finish_history_duration(Some(&cid), "hangup");
                                         let term = tokio::time::timeout(Duration::from_secs(10), handle.terminate()).await;
                                         voip_queues.reset_idle();
-                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":if term.is_ok() {"hangup"} else {"hangup_timeout"}}));
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"duration":dur,"reason":if term.is_ok() {"hangup"} else {"hangup_timeout"}}));
                                     } else if let Some(inc) = pending_incoming.lock().ok().and_then(|mut s| s.take()) {
                                         let cid = inc.action.call_id().to_owned();
                                         let _ = tokio::time::timeout(Duration::from_secs(8), client.voip().reject(&inc)).await;
                                         voip_queues.reset_idle();
-                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":"declined"}));
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"duration":0,"reason":"declined"}));
                                     } else {
                                         voip_queues.reset_idle();
-                                        emit(&tx, &stop, json!({"kind":"call_ended","reason":"cancelled"}));
+                                        emit(&tx, &stop, json!({"kind":"call_ended","duration":0,"reason":"cancelled"}));
                                     }
                                 }
                                 5 => { // Set muted
@@ -3809,12 +4023,42 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 6 => { // Toggle video
                                     if let Some(handle) = active_call.as_ref() {
                                         let ok = if flag {
-                                            handle.start_video(voip_queues.vid_out_rx.clone(), voip_queues.vid_in_tx.clone()).await.is_ok()
+                                            handle.start_video(voip_queues.video_source(), voip_queues.vid_in_tx.clone()).await.is_ok()
                                         } else {
                                             handle.stop_video().await.is_ok()
                                         };
                                         if ok { voip_queues.video_enabled.store(flag, Ordering::Release); }
                                         emit(&tx, &stop, json!({"kind":"call_video_updated","enabled":voip_queues.video_enabled.load(Ordering::Acquire),"ok":ok}));
+                                    }
+                                }
+                                7 => { // Accept peer video upgrade request (with cached upgrade token)
+                                    let tok = voip_queues.pending_upgrade_token.lock().ok().and_then(|mut s| s.take());
+                                    if let (Some(handle), Some(tok)) = (active_call.as_ref(), tok) {
+                                        if flag {
+                                            let ok = handle.accept_video(tok, voip_queues.video_source(), voip_queues.vid_in_tx.clone()).await.is_ok();
+                                            if ok { voip_queues.video_enabled.store(true, Ordering::Release); }
+                                            emit(&tx, &stop, json!({"kind":"call_video_updated","enabled":voip_queues.video_enabled.load(Ordering::Acquire),"ok":ok,"upgraded":true}));
+                                        } else {
+                                            emit(&tx, &stop, json!({"kind":"call_video_updated","enabled":false,"ok":true,"upgraded":false}));
+                                        }
+                                    } else {
+                                        emit(&tx, &stop, json!({"kind":"call_video_updated","enabled":voip_queues.video_enabled.load(Ordering::Acquire),"ok":false}));
+                                    }
+                                }
+                                8 => { // Request peer keyframe (PLI)
+                                    if let Some(handle) = active_call.as_ref() {
+                                        let urgency = if flag {
+                                            wacore::voip_control::MediaKeyframeUrgency::Immediate
+                                        } else {
+                                            wacore::voip_control::MediaKeyframeUrgency::Coalesced
+                                        };
+                                        handle.request_peer_keyframe(urgency);
+                                    }
+                                }
+                                9 => { // Set local camera video orientation (0..=3 in call_id string)
+                                    if let Some(handle) = active_call.as_ref() {
+                                        let ori = call_id.trim().parse::<u8>().unwrap_or(0) & 3;
+                                        let _ = handle.set_video_orientation(ori).await;
                                     }
                                 }
                                 _ => {}
@@ -6091,21 +6335,62 @@ pub unsafe extern "C" fn zfl_live_send_with_context(
     } else {
         None
     };
-    let mentions = if mc_len > 0 {
+    let mentions_raw = if mc_len > 0 {
         let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(mentions_csv, mc_len as usize) }) else {
             return -1;
         };
-        let raw: Vec<String> = csv.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-        validate_mentions(&raw)
+        Some(csv)
     } else {
-        Vec::new()
+        None
     };
-    let context = MessageContextSpec { reply_to_id, reply_participant: None, quoted_text: None, mentions };
+    let context = parse_ffi_message_context(reply_to_id, mentions_raw);
     let cmd = ChatActionCommand::SendContext { dialog: dialog.into(), text: text.into(), context, ephemeral };
     if !cmd.valid(h.allow_direct) {
         return -1;
     }
     if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+fn parse_ffi_message_context(reply_id: Option<String>, mentions_or_json: Option<&str>) -> MessageContextSpec {
+    let mut spec = MessageContextSpec {
+        reply_to_id: reply_id.filter(|s| !s.trim().is_empty() && s.len() <= 256),
+        reply_participant: None,
+        quoted_text: None,
+        mentions: Vec::new(),
+    };
+    let Some(raw) = mentions_or_json.map(str::trim).filter(|s| !s.is_empty()) else {
+        return spec;
+    };
+    if raw.starts_with('{') {
+        if let Ok(Value::Object(map)) = serde_json::from_str::<Value>(raw) {
+            if spec.reply_to_id.is_none() {
+                if let Some(rid) = map.get("reply_to_id").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty() && s.len() <= 256) {
+                    spec.reply_to_id = Some(rid.to_owned());
+                }
+            }
+            if let Some(rp) = map.get("reply_participant").and_then(Value::as_str).map(str::trim).filter(|s| canonical_account(s) || valid_verified_lid(s)) {
+                spec.reply_participant = Some(rp.to_owned());
+            }
+            if let Some(qt) = map.get("quoted_text").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                let bounded: String = qt.chars().take(512).collect();
+                spec.quoted_text = Some(bounded);
+            }
+            if let Some(arr) = map.get("mentions").and_then(Value::as_array) {
+                let items: Vec<String> = arr.iter().filter_map(Value::as_str).map(str::to_owned).collect();
+                spec.mentions = validate_mentions(&items);
+            }
+            return spec;
+        }
+    }
+    let items: Vec<String> = raw
+        .split(',')
+        .map(str::trim)
+        .map(|s| s.strip_prefix('@').unwrap_or(s))
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    spec.mentions = validate_mentions(&items);
+    spec
 }
 
 pub(crate) fn offline_context_operations_contract() -> bool {
@@ -6381,13 +6666,24 @@ pub unsafe extern "C" fn zfl_live_app_state_action(
         let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(aux, aux_len as usize) }) else {
             return -1;
         };
-        Some(s.to_owned())
+        let t = s.trim();
+        if t.is_empty() || t == "{}" { None } else { Some(t.to_owned()) }
     } else {
         None
     };
     let (msg_id, label_id) = match action {
         AppStateAction::StarMessage => (aux_str, None),
-        AppStateAction::LabelChat => (None, aux_str),
+        AppStateAction::LabelChat => {
+            let extracted = aux_str.and_then(|s| {
+                if s.starts_with('{') {
+                    serde_json::from_str::<Value>(&s).ok()
+                        .and_then(|v| v.get("label").and_then(Value::as_str).map(str::to_owned))
+                } else {
+                    Some(s)
+                }
+            });
+            (None, extracted)
+        }
         _ => {
             if aux_str.is_some() { return -1; }
             (None, None)
@@ -8557,7 +8853,7 @@ pub unsafe extern "C" fn zfl_live_vote_poll(
     let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
     let Ok(poll_msg_id) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(poll_msg_id, id_len as usize) }) else { return -1; };
     let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(options_csv, opt_len as usize) }) else { return -1; };
-    let options: Vec<String> = csv.split('\n').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+    let options: Vec<String> = csv.split(['\n', ',']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
     let cmd = ChatActionCommand::VotePoll {
         dialog: dialog.into(),
         poll_msg_id: poll_msg_id.into(),
@@ -8656,17 +8952,16 @@ pub unsafe extern "C" fn zfl_live_send_file_with_context(
     } else {
         None
     };
-    let mentions = if mc_len > 0 {
+    let mentions_raw = if mc_len > 0 {
         let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(mentions_csv, mc_len as usize) }) else { return -1; };
-        let raw: Vec<String> = csv.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
-        validate_mentions(&raw)
+        Some(csv)
     } else {
-        Vec::new()
+        None
     };
     let Some(input) = duplicate(input_fd) else { return -1; };
     let Some(spool) = duplicate(spool_fd) else { return -1; };
     let Some(disk) = disk_attachment(filename, mode, input, spool, meta) else { return -1; };
-    let context = MessageContextSpec { reply_to_id, reply_participant: None, quoted_text: None, mentions };
+    let context = parse_ffi_message_context(reply_to_id, mentions_raw);
     let cmd = ChatActionCommand::SendDiskContext { dialog: dialog.into(), disk, context, ephemeral };
     if !cmd.valid(h.allow_direct) {
         return -1;
@@ -9461,7 +9756,7 @@ pub unsafe extern "C" fn zfl_live_call_action(
     flag: u32,
 ) -> i32 {
     let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
-    if !(1..=6).contains(&op_code) || id_len > 128 || flag > 1 {
+    if !(1..=9).contains(&op_code) || id_len > 128 || flag > 1 {
         return -1;
     }
     if id_len > 0 && call_id.is_null() {
@@ -9480,6 +9775,45 @@ pub unsafe extern "C" fn zfl_live_call_action(
         op_code,
         call_id: cid,
         flag: flag == 1,
+    };
+    if h.voip_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_call_link_op(
+    h: *mut Live,
+    op_code: u32,
+    link: *const u8,
+    link_len: u32,
+    is_video: u32,
+    use_opus: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if !(1..=3).contains(&op_code) || link_len > 512 || is_video > 1 || use_opus > 1 {
+        return -1;
+    }
+    if op_code != 1 && (link.is_null() || link_len == 0) {
+        return -1;
+    }
+    if !h.allow_direct {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let link_s = if link_len > 0 && !link.is_null() {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(link, link_len as usize) }) else { return -1; };
+        let t = s.trim();
+        if t.is_empty() && op_code != 1 { return -1; }
+        t.to_owned()
+    } else {
+        String::new()
+    };
+    let cmd = VoipCommand::CallLink {
+        op_code,
+        link: link_s,
+        is_video: is_video == 1,
+        use_opus: use_opus == 1,
     };
     if h.voip_tx.try_send(cmd).is_ok() { 0 } else { 2 }
 }
@@ -9626,6 +9960,22 @@ pub unsafe extern "C" fn zfl_live_voip_push_video(
     annexb: *const u8,
     len: u32,
 ) -> i32 {
+    let seq = if let Some(hr) = unsafe { h.as_ref() } {
+        hr.voip_queues.video_tx_seq.fetch_add(1, Ordering::Relaxed).wrapping_mul(6000)
+    } else {
+        0
+    };
+    unsafe { zfl_live_voip_push_video_ex(h, annexb, len, seq, 0) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_push_video_ex(
+    h: *mut Live,
+    annexb: *const u8,
+    len: u32,
+    ts90k: u32,
+    generation: u64,
+) -> i32 {
     let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
     if annexb.is_null() || len < 4 || len > 512 * 1024 {
         return -1;
@@ -9633,8 +9983,24 @@ pub unsafe extern "C" fn zfl_live_voip_push_video(
     if h.stop.load(Ordering::Acquire) {
         return -2;
     }
+    if generation != 0 && generation != h.voip_queues.call_generation.load(Ordering::Acquire) {
+        return 1;
+    }
     let slice = unsafe { std::slice::from_raw_parts(annexb, len as usize) };
-    if h.voip_queues.vid_out_tx.try_send(slice.to_vec()).is_ok() { 0 } else { 2 }
+    #[cfg(feature = "voip-control")]
+    {
+        let frame = wacore::voip_control::TimedVideoFrame::builder()
+            .data(slice.to_vec())
+            .timestamp(ts90k)
+            .captured_at(wacore::time::Instant::now())
+            .build();
+        if h.voip_queues.vid_timed_out_tx.try_send(frame).is_ok() { 0 } else { 2 }
+    }
+    #[cfg(not(feature = "voip-control"))]
+    {
+        let _ = ts90k;
+        if h.voip_queues.vid_out_tx.try_send(slice.to_vec()).is_ok() { 0 } else { 2 }
+    }
 }
 
 #[unsafe(no_mangle)]
@@ -9644,6 +10010,31 @@ pub unsafe extern "C" fn zfl_live_voip_pull_video(
     cap: u32,
     out_len: *mut u32,
     out_flags: *mut u32,
+) -> i32 {
+    unsafe {
+        zfl_live_voip_pull_video_ex(
+            h,
+            out,
+            cap,
+            out_len,
+            out_flags,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_pull_video_ex(
+    h: *mut Live,
+    out: *mut u8,
+    cap: u32,
+    out_len: *mut u32,
+    out_flags: *mut u32,
+    out_ts90k: *mut u32,
+    out_generation: *mut u64,
+    out_pid: *mut u32,
 ) -> i32 {
     let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
     if out.is_null() || out_len.is_null() {
@@ -9655,8 +10046,20 @@ pub unsafe extern "C" fn zfl_live_voip_pull_video(
             Ok(frame) => {
                 unsafe { *out_len = frame.data.len() as u32; }
                 if !out_flags.is_null() {
-                    let flags = u32::from(frame.keyframe) | ((u32::from(frame.orientation) & 0x3) << 1);
+                    let is_grp = u32::from(frame.sender.is_some() || frame.pid.is_some());
+                    let flags = u32::from(frame.keyframe)
+                        | ((u32::from(frame.orientation) & 0x3) << 1)
+                        | (is_grp << 3);
                     unsafe { *out_flags = flags; }
+                }
+                if !out_ts90k.is_null() {
+                    unsafe { *out_ts90k = frame.timestamp; }
+                }
+                if !out_generation.is_null() {
+                    unsafe { *out_generation = frame.generation; }
+                }
+                if !out_pid.is_null() {
+                    unsafe { *out_pid = frame.pid.unwrap_or(0); }
                 }
                 if (cap as usize) < frame.data.len() {
                     return 2;
@@ -9673,7 +10076,7 @@ pub unsafe extern "C" fn zfl_live_voip_pull_video(
     }
     #[cfg(not(feature = "voip-control"))]
     {
-        let _ = (cap, out_flags);
+        let _ = (cap, out_flags, out_ts90k, out_generation, out_pid);
         unsafe { *out_len = 0; }
         -3
     }
@@ -9985,15 +10388,48 @@ pub(crate) fn offline_ffi_integration_contract(root: &std::path::Path) -> bool {
     if unsafe { zfl_live_reconnect_gate(3, g1, 1, 1, std::ptr::null_mut()) } != 0 { return false; }
     if unsafe { zfl_live_reconnect_gate(3, g1.wrapping_add(99), 1, 1, std::ptr::null_mut()) } == 0 { return false; }
 
-    // 8. VoIP FFI null-safety and bounds validation (without requiring hardware/live socket)
+    // 8. VoIP FFI null-safety, bounds validation, timed video/call_link checks, and bounded queue backpressure
     let mut vst = 0u32;
+    let mut ts90 = 0u32;
+    let mut gen_out = 0u64;
+    let mut pid_out = 0u32;
     if unsafe { zfl_live_call_start(std::ptr::null_mut(), dlg.as_ptr(), dlg.len() as u32, 0, 1) } != -1 { return false; }
     if unsafe { zfl_live_call_action(std::ptr::null_mut(), 4, std::ptr::null(), 0, 0) } != -1 { return false; }
+    if unsafe { zfl_live_call_link_op(std::ptr::null_mut(), 1, std::ptr::null(), 0, 1, 0) } != -1 { return false; }
     if unsafe { zfl_live_call_state(std::ptr::null_mut(), &mut vst, std::ptr::null_mut(), std::ptr::null_mut()) } != -1 { return false; }
     if unsafe { zfl_live_call_history(std::ptr::null_mut(), out.as_mut_ptr(), out.len() as u32, &mut n) } != -1 { return false; }
     if unsafe { zfl_live_voip_push_pcm(std::ptr::null_mut(), pcm.as_ptr(), 960) } != -1 { return false; }
     if unsafe { zfl_live_voip_push_opus(std::ptr::null_mut(), b"\x01\x02".as_ptr(), 2) } != -1 { return false; }
     if unsafe { zfl_live_voip_push_video(std::ptr::null_mut(), b"\x00\x00\x00\x01\x65".as_ptr(), 5) } != -1 { return false; }
+    if unsafe { zfl_live_voip_push_video_ex(std::ptr::null_mut(), b"\x00\x00\x00\x01\x65".as_ptr(), 5, 90000, 1) } != -1 { return false; }
+    if unsafe { zfl_live_voip_pull_video_ex(std::ptr::null_mut(), out.as_mut_ptr(), out.len() as u32, &mut n, &mut vst, &mut ts90, &mut gen_out, &mut pid_out) } != -1 { return false; }
+
+    // 9. FFI context parsing (JSON + CSV) & VoipMediaQueues bounded queue + history duration update
+    let ctx_csv = parse_ffi_message_context(Some("stanza-9".into()), Some("@15550000001@s.whatsapp.net, bad@g.us, 10004@lid"));
+    if ctx_csv.reply_to_id.as_deref() != Some("stanza-9")
+        || ctx_csv.mentions != vec!["15550000001@s.whatsapp.net", "10004@lid"]
+    {
+        return false;
+    }
+    let ctx_json = parse_ffi_message_context(None, Some(r#"{"reply_to_id":"r-77","reply_participant":"15550000002@s.whatsapp.net","quoted_text":"Hi","mentions":["15550000003@s.whatsapp.net","bad"]}"#));
+    if ctx_json.reply_to_id.as_deref() != Some("r-77")
+        || ctx_json.reply_participant.as_deref() != Some("15550000002@s.whatsapp.net")
+        || ctx_json.quoted_text.as_deref() != Some("Hi")
+        || ctx_json.mentions != vec!["15550000003@s.whatsapp.net"]
+    {
+        return false;
+    }
+    let vq = VoipMediaQueues::new();
+    vq.record_history(json!({"call_id":"c-42","status":"placed","duration":0}));
+    if let Ok(mut ca) = vq.call_connected_at.lock() { *ca = Some(std::time::Instant::now()); }
+    let _dur = vq.finish_history_duration(Some("c-42"), "Normal");
+    let updated_ok = vq.history.lock().ok().is_some_and(|h| {
+        h.back().and_then(|v| v.get("status")).and_then(Value::as_str) == Some("Normal")
+    });
+    if !updated_ok { return false; }
+    let gen0 = vq.call_generation.load(Ordering::Acquire);
+    vq.reset_idle();
+    if vq.call_generation.load(Ordering::Acquire) <= gen0 { return false; }
 
     true
 }

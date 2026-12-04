@@ -264,4 +264,125 @@ int zfl_pcm16_to_ogg_opus(const int16_t *pcm,size_t sample_count,int sample_rate
     return ok;
 }
 
+static size_t zfl_h264_find_start_code(const uint8_t *buf,size_t len,size_t pos,size_t *sc_len){
+    while(pos+3<=len){
+        if(buf[pos]==0&&buf[pos+1]==0){
+            if(buf[pos+2]==1){*sc_len=3;return pos;}
+            if(pos+4<=len&&buf[pos+2]==0&&buf[pos+3]==1){*sc_len=4;return pos;}
+        }
+        pos++;
+    }
+    return len;
+}
+
+int zfl_h264_annexb_to_avcc(
+    const uint8_t *annexb,size_t annexb_len,
+    uint8_t *avcc_out,size_t avcc_cap,size_t *avcc_len_out,
+    uint8_t *sps_out,size_t sps_cap,size_t *sps_len_out,
+    uint8_t *pps_out,size_t pps_cap,size_t *pps_len_out,
+    uint32_t *out_flags
+){
+    if(!annexb||annexb_len<4||annexb_len>1024u*1024u||
+       !avcc_out||!avcc_len_out||!sps_out||!sps_len_out||!pps_out||!pps_len_out||!out_flags){
+        return 0;
+    }
+    *avcc_len_out=0;
+    *sps_len_out=0;
+    *pps_len_out=0;
+    *out_flags=0;
+
+    size_t sc_len=0;
+    size_t first_sc=zfl_h264_find_start_code(annexb,annexb_len,0,&sc_len);
+    if(first_sc>=annexb_len)return 0;
+    for(size_t i=0;i<first_sc;i++){
+        if(annexb[i]!=0)return 0;
+    }
+
+    size_t pos=first_sc+sc_len;
+    size_t avcc_pos=0;
+    int saw_nal=0;
+    while(pos<=annexb_len){
+        if(pos==annexb_len)return 0;
+        size_t next_sc_len=0;
+        size_t next_sc=zfl_h264_find_start_code(annexb,annexb_len,pos,&next_sc_len);
+        size_t nal_end=next_sc;
+        if(next_sc<annexb_len){
+            while(nal_end>pos&&annexb[nal_end-1]==0)nal_end--;
+        }
+        if(nal_end<=pos)return 0;
+        size_t nal_len=nal_end-pos;
+        uint8_t hdr=annexb[pos];
+        if((hdr&0x80u)!=0)return 0;
+        uint8_t nal_type=(uint8_t)(hdr&0x1Fu);
+        saw_nal=1;
+        if(nal_type==7){
+            if(nal_len<4||nal_len>sps_cap)return 0;
+            memcpy(sps_out,annexb+pos,nal_len);
+            *sps_len_out=nal_len;
+            *out_flags|=4u;
+        }else if(nal_type==8){
+            if(nal_len<2||nal_len>pps_cap)return 0;
+            memcpy(pps_out,annexb+pos,nal_len);
+            *pps_len_out=nal_len;
+            *out_flags|=8u;
+        }else if(nal_type>=1&&nal_type<=5){
+            if(nal_len>0xFFFFFFFFu||nal_len>avcc_cap||4u>avcc_cap-nal_len||avcc_pos>avcc_cap-4u-nal_len){
+                return 0;
+            }
+            avcc_out[avcc_pos]=(uint8_t)((nal_len>>24)&0xFFu);
+            avcc_out[avcc_pos+1]=(uint8_t)((nal_len>>16)&0xFFu);
+            avcc_out[avcc_pos+2]=(uint8_t)((nal_len>>8)&0xFFu);
+            avcc_out[avcc_pos+3]=(uint8_t)(nal_len&0xFFu);
+            memcpy(avcc_out+avcc_pos+4,annexb+pos,nal_len);
+            avcc_pos+=4u+nal_len;
+            *out_flags|=2u;
+            if(nal_type==5)*out_flags|=1u;
+        }
+        if(next_sc>=annexb_len)break;
+        pos=next_sc+next_sc_len;
+    }
+    if(!saw_nal)return 0;
+    *avcc_len_out=avcc_pos;
+    return 1;
+}
+
+int zfl_avcc_to_annexb(
+    const uint8_t *sps,size_t sps_len,
+    const uint8_t *pps,size_t pps_len,
+    const uint8_t *avcc,size_t avcc_len,
+    uint8_t *annexb_out,size_t annexb_cap,size_t *annexb_len_out
+){
+    if(!avcc||avcc_len<4||!annexb_out||!annexb_len_out)return 0;
+    *annexb_len_out=0;
+    size_t out_pos=0;
+    static const uint8_t sc[4]={0,0,0,1};
+    if((sps&&sps_len==0)||(!sps&&sps_len>0)||(pps&&pps_len==0)||(!pps&&pps_len>0))return 0;
+    if(sps&&sps_len>0){
+        if(sps_len>annexb_cap||4u>annexb_cap-sps_len||out_pos>annexb_cap-4u-sps_len)return 0;
+        memcpy(annexb_out+out_pos,sc,4);out_pos+=4;
+        memcpy(annexb_out+out_pos,sps,sps_len);out_pos+=sps_len;
+    }
+    if(pps&&pps_len>0){
+        if(pps_len>annexb_cap||4u>annexb_cap-pps_len||out_pos>annexb_cap-4u-pps_len)return 0;
+        memcpy(annexb_out+out_pos,sc,4);out_pos+=4;
+        memcpy(annexb_out+out_pos,pps,pps_len);out_pos+=pps_len;
+    }
+    size_t pos=0;
+    int count=0;
+    while(pos<avcc_len){
+        if(avcc_len-pos<4u)return 0;
+        uint32_t nal_len=((uint32_t)avcc[pos]<<24)|((uint32_t)avcc[pos+1]<<16)|((uint32_t)avcc[pos+2]<<8)|(uint32_t)avcc[pos+3];
+        pos+=4;
+        if(nal_len==0||(size_t)nal_len>avcc_len-pos)return 0;
+        if((size_t)nal_len>annexb_cap||4u>annexb_cap-(size_t)nal_len||out_pos>annexb_cap-4u-(size_t)nal_len)return 0;
+        memcpy(annexb_out+out_pos,sc,4);out_pos+=4;
+        memcpy(annexb_out+out_pos,avcc+pos,(size_t)nal_len);out_pos+=(size_t)nal_len;
+        pos+=(size_t)nal_len;
+        count++;
+    }
+    if(count==0)return 0;
+    *annexb_len_out=out_pos;
+    return 1;
+}
+
 

@@ -43,6 +43,7 @@ class IntegrationWiringTests(unittest.TestCase):
             "zfl_live_voice_recorder_op",
             "zfl_live_call_start",
             "zfl_live_call_action",
+            "zfl_live_call_link_op",
             "zfl_live_call_state",
             "zfl_live_call_history",
             "zfl_live_voip_push_pcm",
@@ -50,7 +51,8 @@ class IntegrationWiringTests(unittest.TestCase):
             "zfl_live_voip_push_opus",
             "zfl_live_voip_pull_opus",
             "zfl_live_voip_push_video",
-            "zfl_live_voip_pull_video",
+            "zfl_live_voip_push_video_ex",
+            "zfl_live_voip_pull_video_ex",
         ]
         for sym in expected_ffi:
             self.assertIn(f"fn {sym}(", rust, sym)
@@ -64,6 +66,8 @@ class IntegrationWiringTests(unittest.TestCase):
             "zfl_voip_opus_decode",
             "zfl_voip_opus_destroy",
             "zfl_pcm16_to_ogg_opus",
+            "zfl_h264_annexb_to_avcc",
+            "zfl_avcc_to_annexb",
         ):
             self.assertIn(csym, codecs)
             self.assertGreaterEqual(objc.count(csym), 2, f"{csym} not called in ZFLLiveBackend.m")
@@ -98,6 +102,17 @@ class IntegrationWiringTests(unittest.TestCase):
         self.assertIn("ZFLBatchComposerController", objc)
         self.assertIn("ZFLControlsViewController", objc)
         self.assertIn("ZFLSearchArchiveController", objc)
+        self.assertNotIn("while(zfl_live_voip_pull_video", objc)
+        for voip_sym in (
+            "VTDecompressionSessionCreate",
+            "CMVideoFormatDescriptionCreateFromH264ParameterSets",
+            "CMSampleBufferCreateReady",
+            "AVAudioSessionModeVoiceChat",
+            "AVAudioSessionInterruptionNotification",
+            "switchCamera",
+            "toggleSpeaker",
+        ):
+            self.assertIn(voip_sym, objc)
 
 
 if __name__ == "__main__":
