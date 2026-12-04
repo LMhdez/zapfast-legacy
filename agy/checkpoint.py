@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Local append-only execution journal; structural evidence, not proof of test semantics."""
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -86,6 +87,30 @@ def write_state(directory,state):
         os.replace(name,directory/"journal.json")
     finally:
         if os.path.exists(name): os.unlink(name)
+def check_target(directory,raw,commit):
+    """Reuse the original exact-push canary predicate without importing its device CLI."""
+    data=load(raw.decode("utf-8"))
+    require(set(data)=={"run","jobs","regression","regression_jobs","artifact","archive_sha256",
+                        "ipa_sha256","executable_sha256","package_verification"},"invalid target evidence schema")
+    run,reg,art=data["run"],data["regression"],data["artifact"]
+    require(all(type(x.get("id")) is int and x["id"]>0 for x in (run,reg,art)),
+            "invalid run/artifact ID")
+    for rows,names in ((data["jobs"],{"gate","rust-armv7"}),
+                       (data["regression_jobs"],{"identity","codecs","upstream-media"})):
+        require(isinstance(rows,list) and len(rows)==len(names) and
+                {j["name"] for j in rows}==names,"missing, extra or duplicate required jobs")
+    source=git("show","54aff28e0df428d7c4518a3c36244f10dd5db307:scripts/device-canary.py")
+    defs=[n for n in ast.parse(source).body if isinstance(n,ast.FunctionDef) and n.name=="media_candidate"]
+    require(len(defs)==1,"pinned canary predicate missing")
+    scope={"re":re}
+    exec(compile(ast.Module(body=defs,type_ignores=[]),"<pinned media_candidate>","exec"),scope)
+    require(scope["media_candidate"](run,data["jobs"],reg,data["regression_jobs"],art,
+            run["id"],commit,art["id"],art.get("digest","")),"target provenance or required job failed/skipped")
+    require(all(isinstance(data[k],str) and DIGEST.fullmatch(data[k]) for k in
+                ("archive_sha256","ipa_sha256","executable_sha256")),"missing package digests")
+    require("sha256:"+data["archive_sha256"]==art["digest"],"artifact ZIP digest mismatch")
+    check_log(directory,data["package_verification"],commit,"package")
+
 def check_log(directory,info,commit,kind=None,success=True):
     require(isinstance(info,dict) and set(info)=={"file","sha256","commit","kind","exit_code","command"},"invalid evidence record")
     require(info["commit"]==commit and isinstance(info["sha256"],str) and DIGEST.fullmatch(info["sha256"]),"stale/malformed evidence")
@@ -98,6 +123,8 @@ def check_log(directory,info,commit,kind=None,success=True):
         require(info["command"]=="python3 scripts/host-regression.py "+kind,"wrong host command")
         require(HOST_MARKERS[kind] in raw.decode("utf-8","replace"),"host success marker absent")
         require(b"FAIL: host regression" not in raw,"failed host run")
+    if kind=="target":
+        check_target(directory,raw,commit)
     return raw
 def choose(backlog,status,hardening=False):
     for task in backlog["tasks"]:
@@ -149,11 +176,13 @@ def check_record(backlog,status,record,previous,directory,is_ancestor=ancestor):
     elif tid=="T02":
         expected.add("target")
     elif tid=="H05":
-        expected.update(row for row in backlog["rows"] if not row.startswith("P8-FINAL-"))
+        expected.update(backlog["rows"])
         expected.update(("global","target","physical","authorization"))
     require(set(record["evidence"])==expected,"missing or unexpected acceptance evidence")
     for key,info in record["evidence"].items():
         kind=key if key in {"global","target","physical","authorization"} else ("accepted-row" if result=="ACCEPTED" else "implemented-row")
+        if tid=="H05" and key=="P8-FINAL-04" and status.get("H04")=="DISPOSITIONED":
+            kind="owner"
         check_log(directory,info,commit,kind)
     # Physical/service acceptance is intentionally not inferred from host logs.
 def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor):

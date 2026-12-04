@@ -1,7 +1,7 @@
 # AGENTS.md — ZapFast Legacy execution contract
 
 ## Mission and authority
-One native personal-use WhatsApp port for iPad2,4, A5 ARMv7, iOS 9.3.5, 512 MB; English UI. Raspberry Pi is SSH administration only. Read agy/readiness.json first: no autonomous implementation launch before G6.2 GO and exact reconciled launch SHA. Scope is docs/agy-g13-scope-decision.md (approved, supersedes historical proposal's pending language). Follow agy/backlog.json in listed dependency order, read only selected task's source rows and pinned upstream paths; no full-roadmap reread per iteration. G4.2 will define launch/checkpoint mechanism; do not improvise it here.
+One native personal-use WhatsApp port for iPad2,4, A5 ARMv7, iOS 9.3.5, 512 MB; English UI. Raspberry Pi is SSH administration only. Read agy/readiness.json first: no autonomous implementation launch before G6.2 GO and exact reconciled launch SHA. Scope is docs/agy-g13-scope-decision.md (approved, supersedes historical proposal's pending language). Follow agy/backlog.json in listed dependency order, read only selected task's source rows and pinned upstream paths; no full-roadmap reread per iteration. Use agy/launch-prompt.md and agy/checkpoint.py for launch, task selection and resume; no pre-GO launch.
 
 ## Rules
 - Preserve actual qualified behavior, native UIKit/Ninegram donor, narrow Rust C ABI, pinned Oxidezap client/runtime, separate session and authenticated encrypted archive/Keychain. No new permanent infrastructure/bridge, desktop UI, speculative rewrite, unlicensed Wazzup source or silent pin upgrade. Review changed source/ADR/dependencies, license/import/ABI and tests before justified change.

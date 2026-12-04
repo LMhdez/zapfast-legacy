@@ -76,5 +76,40 @@ class Journal(unittest.TestCase):
     def test_no_go(self):
         with patch.object(c,"git",return_value='{"decision":"NO-GO"}'),patch.object(c,"validate_go",return_value="G4.2"):
             with self.assertRaisesRegex(ValueError,"not GO"):c.approved(self.go)
+    def target(self):
+        common=dict(head_sha=self.commit,head_branch="qualification/p69-archive-identity",
+                    event="push",status="completed",conclusion="success")
+        def jobs(names):
+            return [dict(name=n,status="completed",conclusion="success") for n in names]
+        return dict(run=dict(common,id=11,path=".github/workflows/zapfast-p43.yml"),
+                    jobs=jobs(("gate","rust-armv7")),
+                    regression=dict(common,id=12,path=".github/workflows/zapfast-p69-identity.yml"),
+                    regression_jobs=jobs(("identity","codecs","upstream-media")),
+                    artifact=dict(id=13,name="zapfast-p43-evidence",digest="sha256:"+"d"*64,
+                                  expired=False,workflow_run=dict(id=11,head_sha=self.commit)),
+                    archive_sha256="d"*64,ipa_sha256="e"*64,executable_sha256="f"*64,
+                    package_verification=self.log("package"))
+    def test_target_exact(self):
+        c.check_target(self.dir,c.canonical(self.target()),self.commit)
+    def test_target_skipped(self):
+        data=self.target();data["jobs"][1]["conclusion"]="skipped"
+        with self.assertRaisesRegex(ValueError,"failed/skipped"):
+            c.check_target(self.dir,c.canonical(data),self.commit)
+    def test_target_stale(self):
+        data=self.target();data["regression"]["head_sha"]="a"*40
+        with self.assertRaisesRegex(ValueError,"provenance"):
+            c.check_target(self.dir,c.canonical(data),self.commit)
+    def test_target_bad_digest(self):
+        data=self.target();data["archive_sha256"]="0"*64
+        with self.assertRaisesRegex(ValueError,"digest mismatch"):
+            c.check_target(self.dir,c.canonical(data),self.commit)
+    def test_target_missing_duplicate(self):
+        for rows in ("jobs","regression_jobs"):
+            data=self.target();data[rows].pop()
+            with self.assertRaisesRegex(ValueError,"required jobs"):
+                c.check_target(self.dir,c.canonical(data),self.commit)
+            data=self.target();data[rows].append(data[rows][0])
+            with self.assertRaisesRegex(ValueError,"required jobs"):
+                c.check_target(self.dir,c.canonical(data),self.commit)
     def test_unsafe_evidence_path(self):
         with self.assertRaises(ValueError):c.safe_file(self.dir,"../secret")
