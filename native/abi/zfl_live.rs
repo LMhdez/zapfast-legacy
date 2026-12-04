@@ -3378,3 +3378,166 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
     append_rc == 0 && close_rc == 0 && handle.is_null()
 }
 
+pub(crate) fn offline_live_lifecycle_contract() -> bool {
+    use std::os::unix::fs::DirBuilderExt;
+
+    let base = std::env::temp_dir().join(format!("zfl-lifecycle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    let token = "0123456789abcdef0123456789abcdef";
+    let media_dir = base.join(format!("zfl-media-{token}"));
+    if std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&media_dir).is_err() {
+        return false;
+    }
+    let _ = std::fs::set_permissions(&media_dir, std::os::unix::fs::PermissionsExt::from_mode(0o700));
+    let media_file = media_dir.join("media.jpg");
+    let Some(media_path_str) = media_file.to_str() else {
+        let _ = std::fs::remove_dir_all(&base);
+        return false;
+    };
+
+    let (tx, _cmds) = async_channel::bounded(1);
+    let (media_tx, _media_rx) = async_channel::bounded(1);
+    let (older_tx, _older_rx) = async_channel::bounded(1);
+    let (ev_tx, rx) = async_channel::bounded(4);
+    let (hist_tx, history_rx) = async_channel::bounded(4);
+    let history_partial = Arc::new(AtomicBool::new(true));
+    let stop = Arc::new(AtomicBool::new(false));
+    let ready = Arc::new(AtomicBool::new(true));
+    let worker_stop = stop.clone();
+    let Ok(worker) = thread::Builder::new().name("zfl-lc-test".into()).spawn(move || {
+        while !worker_stop.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(2));
+        }
+    }) else {
+        let _ = std::fs::remove_dir_all(&base);
+        return false;
+    };
+
+    let mut slot: *mut Live = Box::into_raw(Box::new(Live {
+        tx,
+        media_tx,
+        older_tx,
+        allow_direct: false,
+        rx,
+        history_rx,
+        history_partial,
+        history_pending: None,
+        stop: stop.clone(),
+        ready,
+        worker: Some(worker),
+        pending: None,
+    }));
+
+    let mut buf = [0u8; 128];
+    let mut n: u32 = 0;
+    let mut ok = true;
+
+    // Poll empty, partial overflow retry, then exact drain.
+    if unsafe { zfl_live_poll(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 1 {
+        ok = false;
+    }
+    if ev_tx.try_send(br#"{"kind":"ok"}"#.to_vec()).is_err() {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll(slot, buf.as_mut_ptr(), 4, &mut n) } != 2 || n != 13 {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 0 || n != 13 {
+        ok = false;
+    }
+
+    // History partial notice and buffer-too-small preservation.
+    if unsafe { zfl_live_poll_history(slot, buf.as_mut_ptr(), 4, &mut n) } != 2 || n == 0 {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll_history(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 0 {
+        ok = false;
+    }
+    if hist_tx.try_send(br#"{"kind":"message"}"#.to_vec()).is_err() {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll_history(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 0 {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll_history(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 1 {
+        ok = false;
+    }
+
+    // Media request queue backpressure (0 then 2).
+    let req = json!({
+        "token": token,
+        "type": "photo",
+        "reference": {
+            "path": "/v/t62.7118-24/fixture",
+            "key": STANDARD.encode([1u8; 32]),
+            "sha": STANDARD.encode([2u8; 32]),
+            "enc": STANDARD.encode([3u8; 32]),
+            "length": 64,
+            "mime": "image/jpeg"
+        }
+    })
+    .to_string();
+    if unsafe {
+        zfl_live_request_media(
+            slot,
+            req.as_ptr(),
+            req.len() as u32,
+            media_path_str.as_ptr(),
+            media_path_str.len() as u32,
+        )
+    } != 0
+    {
+        ok = false;
+    }
+    if unsafe {
+        zfl_live_request_media(
+            slot,
+            req.as_ptr(),
+            req.len() as u32,
+            media_path_str.as_ptr(),
+            media_path_str.len() as u32,
+        )
+    } != 2
+    {
+        ok = false;
+    }
+
+    // Destroy refuses while worker is alive or events remain unconsumed.
+    if unsafe { zfl_live_destroy(&mut slot) } != 2 || slot.is_null() {
+        ok = false;
+    }
+    if ev_tx.try_send(br#"{"kind":"stopped","clean":true}"#.to_vec()).is_err() {
+        ok = false;
+    }
+    if unsafe { zfl_live_stop(slot) } != 0 {
+        ok = false;
+    }
+    for _ in 0..200 {
+        if unsafe { zfl_live_destroy(&mut slot) } == 0 {
+            ok = false;
+            break;
+        }
+        if unsafe { (*slot).worker.as_ref().is_some_and(|w| w.is_finished()) } {
+            break;
+        }
+        thread::sleep(Duration::from_millis(5));
+    }
+    // Worker finished, but rx still holds {"kind":"stopped"}, so destroy must return 2.
+    if unsafe { zfl_live_destroy(&mut slot) } != 2 || slot.is_null() {
+        ok = false;
+    }
+    if unsafe { zfl_live_poll(slot, buf.as_mut_ptr(), buf.len() as u32, &mut n) } != 0 {
+        ok = false;
+    }
+    if unsafe { zfl_live_destroy(&mut slot) } != 0 || !slot.is_null() {
+        ok = false;
+    }
+    if unsafe { zfl_live_destroy(&mut slot) } != 0 {
+        ok = false;
+    }
+
+    let _ = std::fs::remove_dir_all(&base);
+    ok
+}
+
+
