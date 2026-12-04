@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 SSH qualification Q3 host codec — 2026-12-04
+
+Exact Q2 commit 0bd93324c215b7109f4a92ef2e4917814ffa70c7: normal CI88 run 47312446467 gate PASS, ARMv7 pending; explicitly dispatched qualification CI89 run 47312669105 pending; CI187/54/166 PASS. Added local-only scripts/p7-ssh-status.py and host regression for status plist creation and verification, exact schema, nonce/PID/time/build correlation, private exclusive files and no account fields. No SSH write, launch, installation or test-account action in this codec. Full Q3 runner must wait for exact CI89 package and CI88 exclusion evidence, then pin executable/IPA and stage from CI81 with preserved pre/post checkpoint and rollback. New host-only commit does not change compiled UI or engine; CI89 remains the pinned candidate. Host codec regression pending on this commit. No device action.
+
 ## P7 SSH qualification Q2 hardening — 2026-12-04
 
 Observed ed48e2e gate CI87 PASS, host CI186/53/165 PASS; ARMv7 and CI230/231 still running at review. Hardened status-only protocol: monotonic five-second foreground window, cancellation on entering background, private bounded 64-nonce ledger with exclusive claims retained across launches, atomic no-overwrite response publication via same-directory hard link, temporary file cleanup and fail-closed claim on write errors. Host tests now exercise exclusive claim, cap, duplicate, private mode, atomic publication and refusal to overwrite regular/symlink output. No automatic ledger eviction; operator removal only at explicit end of qualification, not between tests. Crash durability of directory entries is not proven. No live operations, no CLI yet, no physical result. Same identity, distinct artifact/display label; normal and explicit opt-in ARMv7 qualification pending on exact new commit. No device change.
