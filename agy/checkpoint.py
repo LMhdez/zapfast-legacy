@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Local append-only execution journal; structural evidence, not proof of test semantics."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from datetime import datetime, timezone
+from validate_readiness import load, validate as validate_go
+from validate_backlog import validate as validate_backlog
+
+ROOT = Path(__file__).resolve().parents[1]
+SHA = re.compile(r"[0-9a-f]{40}")
+DIGEST = re.compile(r"[0-9a-f]{64}")
+DONE = {"IMPLEMENTED", "ACCEPTED", "DISPOSITIONED"}
+# A completed implementation is eligible for downstream coding, not final acceptance.
+HOST_MARKERS = {
+    "fast": "PASS: current fast host (",
+    "global": "PASS: global host (fast + identity + all native contracts + upstream crypto/stream + codecs)",
+}
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+def git(*args):
+    return subprocess.check_output(["git", *args], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+def head():
+    return git("rev-parse", "HEAD")
+def ancestor(a,b):
+    require(isinstance(a,str) and SHA.fullmatch(a) and isinstance(b,str) and SHA.fullmatch(b),"invalid commit pin")
+    try:
+        git("merge-base","--is-ancestor",a,b)
+        return True
+    except subprocess.CalledProcessError:
+        return False
+def clean():
+    require(not git("status","--porcelain","--untracked-files=all"),"dirty worktree: commit or preserve changes first")
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(",",":"), ensure_ascii=True).encode()
+def now():
+    return datetime.now(timezone.utc).isoformat()
+def read_json(path):
+    return load(path.read_text())
+def approved(go_ref):
+    require(SHA.fullmatch(go_ref),"GO reference must be exact commit SHA")
+    go=load(git("show",go_ref+":agy/readiness.json"))
+    require(validate_go(go) is None and go["decision"]=="GO","preparation is not GO")
+    control=load(git("show",go_ref+":agy/backlog.json"))
+    launch=control["launch_sha"]
+    require(isinstance(launch,str) and SHA.fullmatch(launch) and ancestor(launch,go_ref),"missing/reversed launch pin")
+    original=load(git("show",launch+":agy/backlog.json"))
+    # Control commit can add the launch pin without a self-referential commit hash.
+    require(dict(control,launch_sha=original["launch_sha"])==original,"GO backlog differs from candidate")
+    validate_backlog(original)
+    # Runtime instructions, backlog and guard must remain the approved launch versions.
+    require(read_json(ROOT/"agy/backlog.json")==original,"local backlog differs from launch")
+    for path in ("AGENTS.md","agy/checkpoint.py","agy/launch-prompt.md","agy/validate_backlog.py",
+                 "agy/validate_readiness.py","docs/agy-g13-scope-decision.md",
+                 "docs/agy-g11-acceptance.md","docs/agy-g12-upstream-parity.md"):
+        require(git("show",launch+":"+path)==(ROOT/path).read_text().strip(),"launch contract changed: "+path)
+    return launch,original
+def outside(path):
+    path=path.resolve()
+    require(path!=ROOT and ROOT not in path.parents,"state/evidence must be outside worktree")
+    return path
+def safe_file(directory,name):
+    require(isinstance(name,str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,180}",name),"unsafe evidence filename")
+    path=directory/name
+    require(path.is_file() and not path.is_symlink(),"missing/unsafe evidence "+name)
+    return path
+def write_new(path,data):
+    # Exclusive create, private file; no overwriting evidence.
+    fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+    with os.fdopen(fd,"wb") as f:
+        f.write(data); f.flush(); os.fsync(f.fileno())
+def write_state(directory,state):
+    fd,name=tempfile.mkstemp(prefix=".journal-",dir=directory)
+    try:
+        with os.fdopen(fd,"wb") as f:
+            f.write(canonical(state)+b"\n"); f.flush(); os.fsync(f.fileno())
+        os.replace(name,directory/"journal.json")
+    finally:
+        if os.path.exists(name): os.unlink(name)
+def check_log(directory,info,commit,kind=None,success=True):
+    require(isinstance(info,dict) and set(info)=={"file","sha256","commit","kind","exit_code","command"},"invalid evidence record")
+    require(info["commit"]==commit and isinstance(info["sha256"],str) and DIGEST.fullmatch(info["sha256"]),"stale/malformed evidence")
+    require(isinstance(info["command"],str) and info["command"].strip(),"missing command")
+    require(type(info["exit_code"]) is int and (info["exit_code"]==0 if success else info["exit_code"]!=0),"failed or skipped evidence")
+    if kind: require(info["kind"]==kind,"wrong evidence kind")
+    raw=safe_file(directory,info["file"]).read_bytes()
+    require(raw and digest(raw)==info["sha256"],"evidence bytes changed")
+    if kind in HOST_MARKERS:
+        require(info["command"]=="python3 scripts/host-regression.py "+kind,"wrong host command")
+        require(HOST_MARKERS[kind] in raw.decode("utf-8","replace"),"host success marker absent")
+        require(b"FAIL: host regression" not in raw,"failed host run")
+    return raw
+def choose(backlog,status,hardening=False):
+    for task in backlog["tasks"]:
+        tid=task["id"]
+        if status.get(tid) in DONE or status.get(tid)=="BLOCKED":
+            continue
+        if task["phase"]=="FINAL-HARDENING":
+            if not hardening or status.get("T26")!="ACCEPTED": continue
+        if all(status.get(d) in DONE for d in task["depends"]):
+            if tid.startswith("H") and not all(status.get(d) in {"ACCEPTED","DISPOSITIONED"} for d in task["depends"]):
+                continue
+            return tid
+    return None
+def check_record(backlog,status,record,previous,directory,is_ancestor=ancestor):
+    require(set(record)=={"task","status","commit","previous","at","red","fast","evidence","reason","attempts","hardening"},"invalid record fields")
+    tid=record["task"]; commit=record["commit"]; result=record["status"]
+    require(type(record["hardening"]) is bool,"invalid phase authorization flag")
+    require(tid==choose(backlog,status,record["hardening"]),"not first ready unmet task")
+    require(record["previous"]==previous and is_ancestor(previous,commit),"stale/divergent checkpoint")
+    require(isinstance(record["at"],str) and record["at"],"missing time")
+    require(type(record["attempts"]) is int and 0<=record["attempts"]<=2,"attempt limit")
+    require(isinstance(record["reason"],str),"invalid reason")
+    require(isinstance(record["evidence"],dict),"missing evidence map")
+    task=next(t for t in backlog["tasks"] if t["id"]==tid)
+    if result=="BLOCKED":
+        require(record["reason"].strip() and record["evidence"].keys()=={"blocker"},"missing actual blocker evidence")
+        check_log(directory,record["evidence"]["blocker"],commit,"blocker",False)
+        require(record["red"] is None and record["fast"] is None,"blocked record may not claim completion")
+        return
+    require(not record["reason"],"success with unresolved reason")
+    if result=="DISPOSITIONED":
+        require(tid=="H04" and record["evidence"].keys()=={"owner"},"only H04 explicit disposition allowed")
+        check_log(directory,record["evidence"]["owner"],commit,"owner")
+        require(record["red"] is None and record["fast"] is None,"disposition is not implementation")
+        return
+    require(result==("ACCEPTED" if tid=="T26" or tid.startswith("H") else "IMPLEMENTED"),"invalid completion level")
+    check_log(directory,record["fast"],commit,"fast")
+    red=record["red"]
+    require(isinstance(red,dict) and red.get("kind") in ("red","existing"),"RED or existing behavior evidence required")
+    # RED may be from an ancestor commit, but never a future or unrelated revision.
+    require(is_ancestor(previous,red["commit"]) and is_ancestor(red["commit"],commit),"RED evidence outside task interval")
+    check_log(directory,red,red["commit"],red["kind"],red["kind"]=="existing")
+    expected=set(task["trace"]) or {"T02"}
+    if tid=="T26":
+        expected={row for row in backlog["rows"] if not row.startswith("P8-FINAL-")}
+        expected.update(("global","target","physical","authorization"))
+    elif tid=="T25":
+        expected.update(("global","target"))
+    elif tid=="T02":
+        expected.add("target")
+    elif tid=="H05":
+        expected.update(row for row in backlog["rows"] if not row.startswith("P8-FINAL-"))
+        expected.update(("global","target","physical","authorization"))
+    require(set(record["evidence"])==expected,"missing or unexpected acceptance evidence")
+    for key,info in record["evidence"].items():
+        kind=key if key in {"global","target","physical","authorization"} else ("accepted-row" if result=="ACCEPTED" else "implemented-row")
+        check_log(directory,info,commit,kind)
+    # Physical/service acceptance is intentionally not inferred from host logs.
+def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor):
+    require(set(state)=={"schema","launch","go_ref","backlog_sha256","records","tip"} and state["schema"]==1,"invalid journal")
+    require(state["launch"]==launch and state["go_ref"]==go_ref and state["backlog_sha256"]==digest(canonical(backlog)),"stale launch/backlog")
+    status={}; previous=launch
+    for rec in state["records"]:
+        check_record(backlog,status,rec,previous,directory,is_ancestor)
+        status[rec["task"]]=rec["status"]; previous=rec["commit"]
+    require(state["tip"]==previous,"journal tip mismatch")
+    return status
+def capture(directory,mode):
+    clean(); commit=head()
+    command=["python3","scripts/host-regression.py",mode]
+    # Capture actual subprocess exit status and output, not an asserted success.
+    with tempfile.NamedTemporaryFile(prefix="host-",suffix=".log",dir=directory,delete=False) as out:
+        print("Executing "+" ".join(command),flush=True)
+        result=subprocess.run(command,cwd=ROOT,stdout=out,stderr=subprocess.STDOUT)
+        path=Path(out.name)
+    clean(); require(head()==commit,"HEAD changed during test")
+    info={"file":path.name,"sha256":digest(path.read_bytes()),"commit":commit,
+          "kind":mode,"exit_code":result.returncode,"command":" ".join(command)}
+    write_new(path.with_suffix(".json"),canonical(info)+b"\n")
+    print(json.dumps(info,indent=2))
+    return result.returncode
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state-dir",required=True,type=Path)
+    parser.add_argument("--go-ref",required=True)
+    parser.add_argument("action",choices=("init","next","capture-fast","capture-global","record"))
+    parser.add_argument("--record",type=Path)
+    parser.add_argument("--hardening-authorized",action="store_true",help="only with explicit owner authorization and sufficient measured quota")
+    args=parser.parse_args()
+    try:
+        directory=outside(args.state_dir); launch,backlog=approved(args.go_ref)
+        clean()
+        if args.action=="init":
+            require(head()==launch,"initial HEAD must equal exact launch candidate")
+            directory.mkdir(mode=0o700,parents=True,exist_ok=False)
+            write_state(directory,{"schema":1,"launch":launch,"go_ref":args.go_ref,
+                        "backlog_sha256":digest(canonical(backlog)),"records":[],"tip":launch})
+            print("Initialized; no task accepted.")
+            return 0
+        state=read_json(safe_file(directory,"journal.json"))
+        status=validate_journal(state,backlog,launch,args.go_ref,directory)
+        require(ancestor(state["tip"],head()),"stale/divergent worktree")
+        if args.action.startswith("capture-"):
+            return capture(directory,args.action.removeprefix("capture-"))
+        if args.action=="record":
+            require(args.record is not None,"record JSON required")
+            rec=read_json(safe_file(directory,args.record.name))
+            require(rec["commit"]==head(),"record not at exact current HEAD")
+            require(rec["hardening"]==args.hardening_authorized,"hardening flag mismatch")
+            check_record(backlog,status,rec,state["tip"],directory)
+            state["records"].append(rec); state["tip"]=head()
+            write_state(directory,state)
+            print("Recorded "+rec["task"]+" "+rec["status"])
+            return 0
+        require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
+        tid=choose(backlog,status,args.hardening_authorized)
+        if tid:
+            task=next(t for t in backlog["tasks"] if t["id"]==tid)
+            print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"tip":state["tip"]},indent=2))
+        else:
+            print(json.dumps({"next":None,"final_implementation_accepted":status.get("T26")=="ACCEPTED",
+                   "remaining":[t["id"] for t in backlog["tasks"] if status.get(t["id"]) not in DONE],
+                   "blocked":[k for k,v in status.items() if v=="BLOCKED"]},indent=2))
+        return 0
+    except (ValueError,KeyError,TypeError,OSError,subprocess.CalledProcessError) as exc:
+        print("FAIL: checkpoint: "+str(exc),file=sys.stderr)
+        return 1
+if __name__=="__main__":
+    raise SystemExit(main())
