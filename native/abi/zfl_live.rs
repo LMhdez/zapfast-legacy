@@ -1998,6 +1998,7 @@ pub(crate) fn offline_direct_send_contract()->bool{
 }
 struct Live {
     tx: async_channel::Sender<SendCommand>,
+    action_tx: async_channel::Sender<ChatActionCommand>,
     media_tx:async_channel::Sender<MediaJob>,
     older_tx: async_channel::Sender<OlderRequest>,
     allow_direct:bool,
@@ -2020,6 +2021,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
 }
 
 async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<SendCommand>,
+                 action_cmds: async_channel::Receiver<ChatActionCommand>,
                  older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
@@ -2434,6 +2436,58 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             } else {emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));}
         }
+        if let Ok(action) = action_cmds.try_recv() {
+            if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
+                fail("not connected"); break;
+            }
+            if !action.valid(allow_direct) {
+                emit(&tx, &stop, json!({"kind":"action_refused","reason":"policy"}));
+            } else {
+                let snapshot = client.persistence_manager().get_device_snapshot();
+                match action {
+                    ChatActionCommand::MarkRead { dialog, message_ids, policy } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        if let Some(jid) = dest.and_then(|route| route.parse::<crate::Jid>().ok()) {
+                            let app_state_ok = tokio::time::timeout(
+                                Duration::from_secs(15),
+                                client.chat_actions().mark_chat_as_read(&jid, true, None),
+                            ).await.is_ok_and(|r| r.is_ok());
+                            let mut receipt_sent = false;
+                            if policy.should_send_receipt(dialog == "self", canonical_group(&dialog)) && !message_ids.is_empty() {
+                                let refs: Vec<&str> = message_ids.iter().map(String::as_str).collect();
+                                receipt_sent = tokio::time::timeout(
+                                    Duration::from_secs(15),
+                                    client.mark_as_read(&jid, None, &refs),
+                                ).await.is_ok_and(|r| r.is_ok());
+                            }
+                            if app_state_ok {
+                                emit(&tx, &stop, json!({"kind":"marked_read","dialog":dialog,"receipt_sent":receipt_sent}));
+                            } else {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":"mark_read"}));
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                        }
+                    }
+                    ChatActionCommand::SaveContact { dialog, name } => {
+                        if let Ok(jid) = dialog.parse::<crate::Jid>() {
+                            let clean = safe_push_name(&name).unwrap_or("").to_owned();
+                            let ok = !clean.is_empty() && tokio::time::timeout(
+                                Duration::from_secs(15),
+                                client.chat_actions().save_contact(&jid, Some(clean.clone()), None, true),
+                            ).await.is_ok_and(|r| r.is_ok());
+                            if ok {
+                                emit(&tx, &stop, json!({"kind":"contact_saved","dialog":dialog,"name":clean}));
+                            } else {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":"save_contact"}));
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                        }
+                    }
+                }
+            }
+        }
         // Metadata is lower priority than live sends and receipts; retain
         // a bounded pending batch rather than terminating on backpressure.
         if tx.len()<32{
@@ -2486,6 +2540,7 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     } else if !std::fs::symlink_metadata(p).is_ok_and(|x|x.file_type().is_file()){return -2;}
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
+    let (at,ar)=async_channel::bounded(8);
     let (ot,orx)=async_channel::bounded(1);
     let (media_tx,media_rx)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
@@ -2496,10 +2551,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,orx,media_rx,et,ht,hp,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,ar,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,action_tx:at,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
@@ -3687,6 +3742,330 @@ pub(crate) fn offline_classification_contract() -> bool {
     let mut bad_unsup = valid_unsup.clone();
     bad_unsup["unsupported"] = json!("yes");
     archive_message(&valid_unsup).is_some() && archive_message(&bad_unsup).is_none()
+}
+
+// T07: Messaging, verified contacts directory, unread unknown-vs-zero semantics,
+// and privacy-aware read receipt actions.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum UnreadState {
+    Unknown,
+    Count(u32),
+}
+
+impl UnreadState {
+    pub(crate) fn on_incoming(&mut self) {
+        if let Self::Count(n) = self {
+            *n = n.saturating_add(1);
+        }
+    }
+
+    pub(crate) fn mark_read(&mut self) {
+        *self = Self::Count(0);
+    }
+
+    pub(crate) fn reported_count(self) -> Option<u32> {
+        match self {
+            Self::Unknown => None,
+            Self::Count(n) => Some(n),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ReadReceiptPolicy {
+    Enabled,
+    Disabled,
+}
+
+impl ReadReceiptPolicy {
+    pub(crate) fn should_send_receipt(self, is_self: bool, is_group: bool) -> bool {
+        matches!(self, Self::Enabled) && !is_self && !is_group
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ContactEntry {
+    pub(crate) pn_dialog: String,
+    pub(crate) verified_lid: Option<String>,
+    pub(crate) display_name: Option<String>,
+    pub(crate) avatar_url: Option<String>,
+}
+
+#[derive(Default, Debug)]
+pub(crate) struct ContactDirectory {
+    entries: std::collections::BTreeMap<String, ContactEntry>,
+    lid_index: std::collections::BTreeMap<String, String>,
+}
+
+fn valid_verified_lid(lid: &str) -> bool {
+    let Some(user) = lid.strip_suffix("@lid") else { return false; };
+    !user.is_empty() && user.len() <= 32 && user.bytes().all(|b| b.is_ascii_digit())
+}
+
+fn valid_avatar_url(url: &str) -> bool {
+    url.starts_with("https://")
+        && url.len() > 8
+        && url.len() <= 512
+        && !url.chars().any(|c| c.is_whitespace() || c.is_control())
+}
+
+impl ContactDirectory {
+    pub(crate) fn upsert(
+        &mut self,
+        pn_dialog: &str,
+        verified_lid: Option<&str>,
+        verified_name: Option<&str>,
+        avatar_url: Option<&str>,
+    ) -> bool {
+        if !canonical_account(pn_dialog) {
+            return false;
+        }
+        if let Some(lid) = verified_lid {
+            if !valid_verified_lid(lid) {
+                return false;
+            }
+            if let Some(existing_pn) = self.lid_index.get(lid) {
+                if existing_pn != pn_dialog {
+                    return false;
+                }
+            }
+            if let Some(existing_entry) = self.entries.get(pn_dialog) {
+                if existing_entry.verified_lid.as_deref().is_some_and(|prev| prev != lid) {
+                    return false;
+                }
+            }
+        }
+        let clean_name = match verified_name {
+            None => None,
+            Some(raw) => {
+                let Some(clean) = safe_push_name(raw) else { return false; };
+                let pn_user = pn_dialog.split('@').next().unwrap_or("");
+                if clean == pn_dialog || clean == pn_user {
+                    return false;
+                }
+                Some(clean.to_owned())
+            }
+        };
+        let clean_avatar = match avatar_url {
+            None => None,
+            Some(u) => {
+                if !valid_avatar_url(u) {
+                    return false;
+                }
+                Some(u.to_owned())
+            }
+        };
+        let entry = self.entries.entry(pn_dialog.to_owned()).or_insert_with(|| ContactEntry {
+            pn_dialog: pn_dialog.to_owned(),
+            verified_lid: None,
+            display_name: None,
+            avatar_url: None,
+        });
+        if let Some(lid) = verified_lid {
+            entry.verified_lid = Some(lid.to_owned());
+            self.lid_index.insert(lid.to_owned(), pn_dialog.to_owned());
+        }
+        if clean_name.is_some() {
+            entry.display_name = clean_name;
+        }
+        if clean_avatar.is_some() {
+            entry.avatar_url = clean_avatar;
+        }
+        true
+    }
+
+    pub(crate) fn resolve(&self, dialog_or_lid: &str) -> Option<&ContactEntry> {
+        if canonical_account(dialog_or_lid) {
+            return self.entries.get(dialog_or_lid);
+        }
+        if valid_verified_lid(dialog_or_lid) {
+            return self.lid_index.get(dialog_or_lid).and_then(|pn| self.entries.get(pn));
+        }
+        None
+    }
+
+    pub(crate) fn display_name(&self, dialog_or_lid: &str) -> Option<&str> {
+        self.resolve(dialog_or_lid).and_then(|e| e.display_name.as_deref())
+    }
+}
+
+enum ChatActionCommand {
+    MarkRead {
+        dialog: String,
+        message_ids: Vec<String>,
+        policy: ReadReceiptPolicy,
+    },
+    SaveContact {
+        dialog: String,
+        name: String,
+    },
+}
+
+impl ChatActionCommand {
+    fn valid(&self, direct: bool) -> bool {
+        match self {
+            Self::MarkRead { dialog, message_ids, .. } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && message_ids.len() <= 32
+                    && message_ids.iter().all(|id| !id.is_empty() && id.len() <= 256 && !id.chars().any(char::is_control))
+            }
+            Self::SaveContact { dialog, name } => {
+                direct && canonical_account(dialog) && safe_push_name(name).is_some()
+            }
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_mark_read(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    send_receipt: u32,
+    msg_id: *const u8,
+    id_len: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || send_receipt > 1 || id_len > 256 {
+        return -1;
+    }
+    if id_len > 0 && msg_id.is_null() {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let mut message_ids = Vec::new();
+    if id_len > 0 {
+        let Ok(id) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(msg_id, id_len as usize) }) else {
+            return -1;
+        };
+        message_ids.push(id.to_owned());
+    }
+    let policy = if send_receipt == 1 { ReadReceiptPolicy::Enabled } else { ReadReceiptPolicy::Disabled };
+    let cmd = ChatActionCommand::MarkRead { dialog: dialog.into(), message_ids, policy };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_save_contact(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    name: *const u8,
+    n: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || name.is_null() || n == 0 || n > 128 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let Ok(name) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(name, n as usize) }) else {
+        return -1;
+    };
+    let cmd = ChatActionCommand::SaveContact { dialog: dialog.into(), name: name.into() };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+pub(crate) fn offline_contacts_unread_contract() -> bool {
+    if !offline_routing_contract()
+        || !offline_receipt_contract()
+        || !offline_outbound_contract()
+        || !offline_direct_send_contract()
+    {
+        return false;
+    }
+    let mut dir = ContactDirectory::default();
+    if !dir.upsert(
+        "15550000001@s.whatsapp.net",
+        Some("10001@lid"),
+        Some("Ada Lovelace"),
+        Some("https://cdn.example.net/avatar.jpg"),
+    ) {
+        return false;
+    }
+    if dir.display_name("10001@lid") != Some("Ada Lovelace")
+        || dir.resolve("99999@lid").is_some()
+    {
+        return false;
+    }
+    // Conflicting PN<->LID merge or reassignment must fail closed.
+    if dir.upsert("15550000002@s.whatsapp.net", Some("10001@lid"), Some("Spoof"), None)
+        || dir.upsert("15550000001@s.whatsapp.net", Some("10002@lid"), Some("Ada"), None)
+    {
+        return false;
+    }
+    // Never infer display name from phone number digits or dialog; reject bad avatar URL.
+    if dir.upsert("15550000003@s.whatsapp.net", None, Some("15550000003"), None)
+        || dir.upsert("15550000003@s.whatsapp.net", None, Some("Bob"), Some("http://insecure/a.jpg"))
+        || !dir.upsert("15550000003@s.whatsapp.net", None, None, None)
+        || dir.display_name("15550000003@s.whatsapp.net").is_some()
+    {
+        return false;
+    }
+    // Unread state never conflates Unknown with Count(0).
+    let mut unread = UnreadState::Unknown;
+    if unread.reported_count().is_some() {
+        return false;
+    }
+    unread.on_incoming();
+    if unread.reported_count().is_some() {
+        return false;
+    }
+    unread.mark_read();
+    if unread.reported_count() != Some(0) {
+        return false;
+    }
+    unread.on_incoming();
+    if unread.reported_count() != Some(1) {
+        return false;
+    }
+    // Privacy-aware read receipt gating + command validation.
+    if !ReadReceiptPolicy::Enabled.should_send_receipt(false, false)
+        || ReadReceiptPolicy::Enabled.should_send_receipt(true, false)
+        || ReadReceiptPolicy::Enabled.should_send_receipt(false, true)
+        || ReadReceiptPolicy::Disabled.should_send_receipt(false, false)
+    {
+        return false;
+    }
+    let mark_self = ChatActionCommand::MarkRead {
+        dialog: "self".into(),
+        message_ids: vec!["m1".into()],
+        policy: ReadReceiptPolicy::Disabled,
+    };
+    let mark_peer = ChatActionCommand::MarkRead {
+        dialog: "15550000001@s.whatsapp.net".into(),
+        message_ids: vec!["m2".into()],
+        policy: ReadReceiptPolicy::Enabled,
+    };
+    let save_bad = ChatActionCommand::SaveContact {
+        dialog: "123-456@g.us".into(),
+        name: "Group".into(),
+    };
+    let save_good = ChatActionCommand::SaveContact {
+        dialog: "15550000001@s.whatsapp.net".into(),
+        name: "Ada".into(),
+    };
+    mark_self.valid(false)
+        && !mark_peer.valid(false)
+        && mark_peer.valid(true)
+        && !save_bad.valid(true)
+        && !save_good.valid(false)
+        && save_good.valid(true)
 }
 
 
