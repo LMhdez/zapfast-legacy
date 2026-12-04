@@ -2580,7 +2580,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         Duration::from_secs(20),
                                         client.edit_message_raw(jid, target_id.clone(), new_msg, crate::EditOptions::default()),
                                     ).await {
-                                        Ok(Ok(sent)) => emit(&tx, &stop, json!({"kind":"message_edited","dialog":dialog,"id":target_id,"new_id":sent.message_id})),
+                                        Ok(Ok(sent)) => emit(&tx, &stop, json!({"kind":"message_edited","dialog":dialog,"id":target_id,"new_id":sent.message_id.as_str()})),
                                         _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"edit_message"})),
                                     }
                                 }
@@ -2694,38 +2694,35 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             continue;
                         };
                         let ok = match action {
-                            AppStateAction::ArchiveChat => {
-                                let fut = if enable { client.chat_actions().archive_chat(&jid, None) } else { client.chat_actions().unarchive_chat(&jid, None) };
-                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
-                            }
-                            AppStateAction::PinChat => {
-                                let fut = if enable { client.chat_actions().pin_chat(&jid) } else { client.chat_actions().unpin_chat(&jid) };
-                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
-                            }
-                            AppStateAction::MuteChat => {
-                                let fut = if enable { client.chat_actions().mute_chat(&jid) } else { client.chat_actions().unmute_chat(&jid) };
-                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
-                            }
-                            AppStateAction::LockChat => {
-                                let fut = if enable { client.chat_actions().lock_chat(&jid) } else { client.chat_actions().unlock_chat(&jid) };
-                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
-                            }
+                            AppStateAction::ArchiveChat => tokio::time::timeout(Duration::from_secs(15), async {
+                                if enable { client.chat_actions().archive_chat(&jid, None).await } else { client.chat_actions().unarchive_chat(&jid, None).await }
+                            }).await.is_ok_and(|r| r.is_ok()),
+                            AppStateAction::PinChat => tokio::time::timeout(Duration::from_secs(15), async {
+                                if enable { client.chat_actions().pin_chat(&jid).await } else { client.chat_actions().unpin_chat(&jid).await }
+                            }).await.is_ok_and(|r| r.is_ok()),
+                            AppStateAction::MuteChat => tokio::time::timeout(Duration::from_secs(15), async {
+                                if enable { client.chat_actions().mute_chat(&jid).await } else { client.chat_actions().unmute_chat(&jid).await }
+                            }).await.is_ok_and(|r| r.is_ok()),
+                            AppStateAction::LockChat => tokio::time::timeout(Duration::from_secs(15), async {
+                                if enable { client.chat_actions().lock_chat(&jid).await } else { client.chat_actions().unlock_chat(&jid).await }
+                            }).await.is_ok_and(|r| r.is_ok()),
                             AppStateAction::StarMessage => {
                                 if let Some(Ok(mref)) = msg_id.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, None, true)) {
-                                    let fut = if enable { client.chat_actions().star_message(&mref) } else { client.chat_actions().unstar_message(&mref) };
-                                    tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                                    tokio::time::timeout(Duration::from_secs(15), async {
+                                        if enable { client.chat_actions().star_message(&mref).await } else { client.chat_actions().unstar_message(&mref).await }
+                                    }).await.is_ok_and(|r| r.is_ok())
                                 } else { false }
                             }
                             AppStateAction::LabelChat => {
                                 if let Some(lid) = label_id.as_deref() {
-                                    let fut = if enable { client.labels().add_chat_label(lid, &jid) } else { client.labels().remove_chat_label(lid, &jid) };
-                                    tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                                    tokio::time::timeout(Duration::from_secs(15), async {
+                                        if enable { client.labels().add_chat_label(lid, &jid).await } else { client.labels().remove_chat_label(lid, &jid).await }
+                                    }).await.is_ok_and(|r| r.is_ok())
                                 } else { false }
                             }
-                            AppStateAction::BlockContact => {
-                                let fut = if enable { client.blocking().block(&jid) } else { client.blocking().unblock(&jid) };
-                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
-                            }
+                            AppStateAction::BlockContact => tokio::time::timeout(Duration::from_secs(15), async {
+                                if enable { client.blocking().block(&jid).await } else { client.blocking().unblock(&jid).await }
+                            }).await.is_ok_and(|r| r.is_ok()),
                         };
                         if ok {
                             emit(&tx, &stop, json!({"kind":"app_state_ack","dialog":dialog,"op":action.as_str(),"enable":enable}));
@@ -4798,7 +4795,7 @@ pub(crate) fn prepare_forward_message(
     target_ephemeral: EphemeralPolicy,
 ) -> Option<waproto::whatsapp::Message> {
     use wacore::proto_helpers::MessageExt as _;
-    if !target_ephemeral.is_supported() || msg.is_view_once() || protected_payload(msg).is_some() {
+    if !target_ephemeral.is_supported() || msg.is_view_once() || protected_payload(msg, None) {
         return None;
     }
     let mut out = msg.prepare_for_forward();
@@ -4812,7 +4809,7 @@ pub(crate) fn prepare_forward_message(
 
 pub(crate) fn view_once_placeholder(msg: &waproto::whatsapp::Message) -> Option<Value> {
     use wacore::proto_helpers::MessageExt as _;
-    if msg.is_view_once() || protected_payload(msg) == Some("view_once") {
+    if msg.is_view_once() {
         Some(json!({
             "kind": "protected_view_once",
             "text": "[View-once message]",
@@ -5447,6 +5444,115 @@ pub(crate) fn offline_media_transport_contract(root: &Path) -> bool {
     let _ = std::fs::remove_file(&dl_path);
     let _ = std::fs::remove_dir_all(&base);
     matches!(run_res, Ok(true))
+}
+
+// T12: Image primitives, explicit compatible conversion vs original-as-document,
+// and honest inline unsupported viewer fallback for HEIC/HEIF/RAW.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ImageDispatchRoute {
+    OriginalPhoto { exif_warning: bool, has_thumbnail: bool },
+    CompatibleJpeg { quality: u8, max_edge: u32 },
+    OriginalDocument { mime: String },
+}
+
+pub(crate) fn classify_image_route(
+    filename: &str,
+    as_document: bool,
+    explicit_compatible_jpeg: bool,
+    head: &[u8],
+    tail: &[u8],
+    width: Option<u32>,
+    height: Option<u32>,
+    has_thumb: bool,
+    exif_rotated: bool,
+) -> Option<ImageDispatchRoute> {
+    if as_document {
+        let DiskFormat::Document(mime) = disk_format(filename, 1, head, tail)? else {
+            return None;
+        };
+        return Some(ImageDispatchRoute::OriginalDocument { mime: mime.to_owned() });
+    }
+    let ext = filename.rsplit_once('.').map(|(_, x)| x.to_ascii_lowercase()).unwrap_or_default();
+    match disk_format(filename, 0, head, tail)? {
+        DiskFormat::Photo => {
+            if let (Some(w), Some(h)) = (width, height) {
+                if w == 0 || h == 0 {
+                    return None;
+                }
+            }
+            Some(ImageDispatchRoute::OriginalPhoto {
+                exif_warning: exif_rotated,
+                has_thumbnail: has_thumb,
+            })
+        }
+        DiskFormat::Document(mime) => {
+            if explicit_compatible_jpeg && matches!(ext.as_str(), "png" | "webp" | "bmp" | "tif" | "tiff") {
+                Some(ImageDispatchRoute::CompatibleJpeg { quality: 88, max_edge: 2048 })
+            } else {
+                Some(ImageDispatchRoute::OriginalDocument { mime: mime.to_owned() })
+            }
+        }
+        _ => None,
+    }
+}
+
+pub(crate) fn inline_image_viewer_status(mime: &str) -> &'static str {
+    match mime.to_ascii_lowercase().as_str() {
+        "image/jpeg" | "image/png" | "image/webp" | "image/bmp" | "image/tiff" | "image/gif" => "supported",
+        "image/heic" | "image/heif" | "application/octet-stream" => "unsupported_inline_document_only",
+        _ => "unsupported_inline_document_only",
+    }
+}
+
+pub(crate) fn offline_image_conversion_contract() -> bool {
+    if !offline_file_formats_contract() {
+        return false;
+    }
+    let jpg_head = [0xff, 0xd8, 0xff, 0xe1];
+    let jpg_tail = [0xff, 0xd9];
+    // 1. Large >4 MiB / 12 MP (4000x3000) JPEG stays OriginalPhoto without forced downscale; missing thumb stays false.
+    let big_jpg = classify_image_route(
+        "camera-12mp.jpg",
+        false,
+        false,
+        &jpg_head,
+        &jpg_tail,
+        Some(4000),
+        Some(3000),
+        false,
+        true,
+    );
+    if big_jpg != Some(ImageDispatchRoute::OriginalPhoto { exif_warning: true, has_thumbnail: false }) {
+        return false;
+    }
+    // Original JPEG as document remains explicitly available.
+    if classify_image_route("camera-12mp.jpg", true, false, &jpg_head, &jpg_tail, None, None, false, false)
+        != Some(ImageDispatchRoute::OriginalDocument { mime: "image/jpeg".into() })
+    {
+        return false;
+    }
+    // 2. PNG/WebP/BMP/TIFF default to OriginalDocument unless user opts into CompatibleJpeg (q88, <=2048).
+    let png_head = [0x89, b'P', b'N', b'G'];
+    if classify_image_route("shot.png", false, false, &png_head, b"IEND", Some(1200), Some(800), true, false)
+        != Some(ImageDispatchRoute::OriginalDocument { mime: "image/png".into() })
+        || classify_image_route("shot.png", false, true, &png_head, b"IEND", Some(1200), Some(800), true, false)
+            != Some(ImageDispatchRoute::CompatibleJpeg { quality: 88, max_edge: 2048 })
+    {
+        return false;
+    }
+    // 3. HEIC/HEIF/RAW NEVER convert or send inline as Photo even if compatible conversion requested.
+    let heic_head = b"ftypheic";
+    let raw_head = b"II*\x00CR";
+    if classify_image_route("photo.heic", false, true, heic_head, b"end", None, None, false, false)
+        != Some(ImageDispatchRoute::OriginalDocument { mime: "image/heic".into() })
+        || classify_image_route("sensor.dng", false, true, raw_head, b"end", None, None, false, false)
+            != Some(ImageDispatchRoute::OriginalDocument { mime: "application/octet-stream".into() })
+    {
+        return false;
+    }
+    inline_image_viewer_status("image/jpeg") == "supported"
+        && inline_image_viewer_status("image/heic") == "unsupported_inline_document_only"
+        && inline_image_viewer_status("application/octet-stream") == "unsupported_inline_document_only"
 }
 
 

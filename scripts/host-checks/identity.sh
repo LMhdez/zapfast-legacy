@@ -62,6 +62,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "context_operations"=>zfl_live::offline_context_operations_contract(),
         "appstate_drafts_search"=>zfl_live::offline_appstate_drafts_search_contract(),
         "media_transport"=>zfl_live::offline_media_transport_contract(root),
+        "image_conversion"=>zfl_live::offline_image_conversion_contract(),
         _=>false,
     }
 }
@@ -116,6 +117,7 @@ fn run(name:&str){
 #[test] fn context_operations(){run("context_operations");}
 #[test] fn appstate_drafts_search(){run("appstate_drafts_search");}
 #[test] fn media_transport(){run("media_transport");}
+#[test] fn image_conversion(){run("image_conversion");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
