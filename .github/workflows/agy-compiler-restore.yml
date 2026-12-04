@@ -1,0 +1,40 @@
+name: AGY compiler restore rehearsal
+on:
+  push:
+    branches: [prep/agy-oneshot]
+    paths:
+      - 'scripts/restore-qualified-compiler.*'
+      - 'agy/test_compiler_restore.py'
+      - '.github/workflows/agy-compiler-restore.yml'
+      - '.github/workflows/zapfast-p43.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  restore:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Restore contract tests
+        run: python3 -m unittest discover -s agy -p 'test_compiler_restore.py' -v
+      - name: Restore exact preserved compiler and exercise original preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/compiler"
+          bash scripts/restore-qualified-compiler.sh "$RUNNER_TEMP/compiler"
+          cd "$RUNNER_TEMP/compiler"
+          tar -xzf stage1.tar.gz
+          tar -xzf library.tar.gz
+          mkdir -p stage1/lib/rustlib/src
+          ln -s "$PWD" stage1/lib/rustlib/src/rust
+          test -x stage1/bin/rustc
+          test -f stage1/lib/rustlib/src/rust/library/Cargo.lock
+          grep -q 'unsupported legacy clock id' library/std/src/sys/pal/unix/time.rs
+          stage1/bin/rustc -vV
+          echo "PASS: exact preserved compiler executable and original preflight"

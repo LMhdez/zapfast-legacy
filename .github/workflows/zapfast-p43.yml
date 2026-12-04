@@ -125,7 +125,7 @@ jobs:
           set -euxo pipefail
           mkdir -p "$RUNNER_TEMP/p0/out" "$RUNNER_TEMP/p0/compiler"
           cd "$RUNNER_TEMP/p0/compiler"
-          gh run download 46725666331 --repo "$GITHUB_REPOSITORY" --name zapfast-p04-compiler --dir .
+          bash "$GITHUB_WORKSPACE/ui-source/scripts/restore-qualified-compiler.sh" "$PWD"
           sha256sum -c out/compiler-artifacts.sha256
           tar -xzf stage1.tar.gz
           tar -xzf library.tar.gz
