@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G5.1",
+  "next_step": "G5.2",
   "steps": [
     {
       "id": "G0.1",
@@ -126,8 +126,13 @@
     },
     {
       "id": "G5.1",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/1edc6e9378e2f3cb8bf574851641303e8f03fb87/docs/agy-g51-rehearsal.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47303912385",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47303912235",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47303912310"
+      ]
     },
     {
       "id": "G5.2",
@@ -158,6 +163,7 @@
     "Compiler preservation and restore qualified: artifact 15818163691 expires 2027-03-04T07:13:09Z; original provenance and hashes retained. G5.2 exact target build and eligible push provenance remain required.",
     "Integration lifecycle drift at 8881df3f947751a3b4259af359c41598524e4078: new header, backend changes, ninth host test and p43 header copy; reconcile affected G1/G2/G3 evidence at G6.1 and retain all tests in G4 backlog. Current integration head observed e0719e5dd603dc53bc70743120bbfd88a266836e.",
     "Integration observed 80f480d2463f8279e8971aee425d23c732d24eb2 at G4.1: native lifecycle/runtime and ninth host test changed; retain latest qualified behavior and reconcile affected source and evidence at G6.1. Backlog launch_sha intentionally null before final reconciliation.",
-    "G4.2 target predicate preserves exact qualification/p69-archive-identity push provenance; G5.2/G6.1 must qualify an authorized launch candidate/branch without overwriting integration work or changing historical pins. Actual GO and launch SHA remain unset; checkpoint journal is structural, not independent proof of real physical authorization or semantic test success."
+    "G4.2 target predicate preserves exact qualification/p69-archive-identity push provenance; G5.2/G6.1 must qualify an authorized launch candidate/branch without overwriting integration work or changing historical pins. Actual GO and launch SHA remain unset; checkpoint journal is structural, not independent proof of real physical authorization or semantic test success.",
+    "G5.1 exact rehearsal 1edc6e9378e2f3cb8bf574851641303e8f03fb87 passed fast/global capture, 10 host scripts and 74 guard tests; integration head fd279f172d4660452506126bade3495cb208c08a adds P7 staging/package verification and docs, no native changes since rehearsal input 866fda075949e82c0aa4c8c39158316794956e30. Reconcile this delta and mandatory host inventory in G6.1; no final launch pin yet."
   ]
 }
