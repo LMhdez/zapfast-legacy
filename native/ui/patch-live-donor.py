@@ -43,6 +43,7 @@ extern BOOL ZFLPersonalCanAttach(id,NSString *);
 extern void ZFLPersonalPickAttachment(id,NSString *,UIViewController *);
 extern void ZFLPersonalOpenMedia(id,NGMessage *,UIViewController *);
 extern void ZFLPersonalHistoryOpen(id,NSString *);
+extern void ZFLPersonalNotificationVisible(id,NSString *,BOOL);
 extern void ZFLPersonalHistoryClose(id,NSString *);
 extern BOOL ZFLPersonalHistoryCanLoad(id,NSString *);
 extern NSString *ZFLPersonalHistoryStatus(id,NSString *);
@@ -54,6 +55,8 @@ static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
     self.inputBar.hidden=ZFLPersonalIsBackend(self.backend)?!ZFLPersonalCanSend(self.backend,self.dialog.identifier):![self.dialog.identifier isEqualToString:@"self"];
     if(self.inputBar.hidden) self.navigationItem.prompt=@"Connect to send";'''),
+    ('    [super viewDidAppear:animated];', '''    [super viewDidAppear:animated];
+    ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,YES);'''),
     ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
 
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
@@ -141,6 +144,7 @@ static NSString * const NGMessageCellIdentifier'''),
 }
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,NO);
     if(self.isMovingFromParentViewController){
         ZFLArchiveDemoClose(self.backend);
         ZFLPersonalHistoryClose(self.backend,self.dialog.identifier);

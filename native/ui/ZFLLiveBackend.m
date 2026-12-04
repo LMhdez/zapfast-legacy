@@ -19,6 +19,8 @@
 #include <math.h>
 #include <unistd.h>
 #include <string.h>
+#include "ZFLLifecycle.h"
+static NSNumber *ZFLDemoRSS(void);
 
 // Rust owns all internal state. UI owns one handle on the main queue.
 typedef struct zfl_live zfl_live;
@@ -850,8 +852,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
 @property(nonatomic,readonly) BOOL hasSession;
 + (instancetype)shared;
 - (void)start:(NSString *)phone direct:(BOOL)direct;
+- (void)start:(NSString *)phone direct:(BOOL)direct foregroundReconnect:(BOOL)reconnect;
 - (void)stop;
 - (void)openHistory:(NSString*)dialog;
+- (void)notificationVisible:(NSString*)dialog visible:(BOOL)visible;
+- (void)requestNotificationPermission;
 - (BOOL)canSendTo:(NSString*)dialog;
 - (BOOL)canAttachTo:(NSString*)dialog;
 - (void)pickAttachment:(NSString*)dialog presenter:(UIViewController*)presenter;
@@ -866,6 +871,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
 
 @implementation ZFLLiveBackend {
     zfl_live *_engine;
+    ZFLLifecycle _lifecycle;
+    NSTimeInterval _networkRetryAt;
+    NSMutableSet<NSArray*> *_notificationSeen;
+    NSMutableDictionary<NSString*,NSNumber*> *_unread;
+    NSString *_visibleDialog;
+    BOOL _notificationDrain;
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
     NSMutableDictionary<NSString *,NSString *> *_historyNames;
@@ -936,10 +947,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if((self=[super init])){
         _archiveQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.history",DISPATCH_QUEUE_SERIAL);
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
+        _notificationSeen=[NSMutableSet set];_unread=[NSMutableDictionary dictionary];
         _historyNames=[NSMutableDictionary dictionary];_groupNames=[NSMutableDictionary dictionary];_senderNames=[NSMutableDictionary dictionary];_dialogSummaries=[NSMutableDictionary dictionary];
         _status=@"Disconnected — connect manually";
         _backgroundTask=UIBackgroundTaskInvalid;
-        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]),@"launch_pid":@(getpid()),
+        _lifecycle.active=[UIApplication sharedApplication].applicationState==UIApplicationStateActive;
+        _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]&&zfl_lifecycle_contract()),@"lifecycle_contract":@(zfl_lifecycle_contract()),@"startup_rss_bytes":ZFLDemoRSS(),@"launch_pid":@(getpid()),
             @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
@@ -976,6 +989,42 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (BOOL)connected{return _connected;}
 - (BOOL)active{return _engine!=NULL;}
 - (BOOL)hasSession{return _session && [[NSFileManager defaultManager] fileExistsAtPath:_session];}
+- (void)requestNotificationPermission {
+    UIApplication *app=[UIApplication sharedApplication];
+    [app registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:(UIUserNotificationTypeAlert|UIUserNotificationTypeBadge) categories:nil]];
+}
+- (void)updateNotificationBadge {
+    UIApplication *app=[UIApplication sharedApplication];
+    if(!(app.currentUserNotificationSettings.types&UIUserNotificationTypeBadge))return;
+    NSUInteger total=0;for(NSNumber *n in _unread.allValues)total+=n.unsignedIntegerValue;
+    app.applicationIconBadgeNumber=(NSInteger)total;
+}
+- (void)notificationVisible:(NSString*)dialog visible:(BOOL)visible {
+    if(!ValidDialog(dialog))return;
+    if(!visible){if([_visibleDialog isEqual:dialog])_visibleDialog=nil;return;}
+    _visibleDialog=[dialog copy];
+    if([UIApplication sharedApplication].applicationState==UIApplicationStateActive&&_unread[dialog]){
+        [_unread removeObjectForKey:dialog];[self updateNotificationBadge];[self changed];
+    }
+}
+- (void)observeIncomingNotification:(NSDictionary*)event message:(ZFLLiveMessage*)message duplicate:(BOOL)duplicate {
+    NSArray *key=message.routeKey;
+    NSNumber *stamp=[event[@"timestamp"] isKindOfClass:[NSNumber class]]?event[@"timestamp"]:nil;
+    if(!key||!zfl_notification_accept(_lifecycle.authenticated&&(_connected||_notificationDrain),
+        !message.isOutgoing&&![key[0] isEqual:DialogID],stamp&&zfl_notification_fresh(stamp.doubleValue,[[NSDate date] timeIntervalSince1970]),
+        duplicate||[_notificationSeen containsObject:key],_notificationSeen.count))return;
+    [_notificationSeen addObject:key];
+    UIApplication *app=[UIApplication sharedApplication];
+    BOOL foreground=app.applicationState==UIApplicationStateActive;
+    if(!zfl_notification_unread(foreground,[_visibleDialog isEqual:key[0]]))return;
+    _unread[key[0]]=@([_unread[key[0]] unsignedIntegerValue]+1);
+    [self updateNotificationBadge];
+    if(zfl_notification_alert(foreground,(app.currentUserNotificationSettings.types&UIUserNotificationTypeAlert)!=0)){
+        UILocalNotification *notice=[[UILocalNotification alloc]init];
+        notice.alertBody=@"New message in ZapFast";
+        [app presentLocalNotificationNow:notice];
+    }
+}
 - (void)changed {
     [[NSNotificationCenter defaultCenter] postNotificationName:Changed object:self];
 }
@@ -1258,43 +1307,101 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (void)start:(NSString*)phone direct:(BOOL)direct {
+    [self start:phone direct:direct foregroundReconnect:NO];
+}
+- (void)start:(NSString*)phone direct:(BOOL)direct foregroundReconnect:(BOOL)reconnect {
     NSAssert([NSThread isMainThread],@"main thread");
-    if(_engine||!_session) return;
+    if(_engine||_lifecycle.running||!_session||!_lifecycle.active||
+        [UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
     if((phone.length>0)==self.hasSession) { [self setStatus:@"Session already exists or resume unavailable."]; return; }
     NSData *path=[_session dataUsingEncoding:NSUTF8StringEncoding];
     NSData *number=[phone dataUsingEncoding:NSUTF8StringEncoding];
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
-    if(rc!=0){[self setStatus:@"Could not open private session"];return;}
+    if(rc!=0){zfl_lifecycle_disarm(&_lifecycle);[self setStatus:@"Could not open private session"];return;}
+    // Pairing is never automatically resumed. Only an explicit resume of an existing session opts in.
+    BOOL started=zfl_lifecycle_start(&_lifecycle,reconnect&&phone.length==0,direct);
+    NSAssert(started,@"single main-thread engine owner");(void)started;
     _archiveGeneration++;[self finishAttachmentSelection];_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
     _historyGeneration++;_historyCursor=nil;_historyAnchor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;
-    _allowDirect=direct;
+    _allowDirect=direct;_notificationDrain=NO;
+    if(phone.length){[_notificationSeen removeAllObjects];[_unread removeAllObjects];[self updateNotificationBadge];}
     [_messages removeAllObjects];[_historyNames removeAllObjects];[_groupNames removeAllObjects];[_senderNames removeAllObjects];[_dialogSummaries removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
     _timer=[NSTimer timerWithTimeInterval:0.10 target:self selector:@selector(tick:) userInfo:nil repeats:YES];
     [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
 }
-- (void)stop {
+- (void)requestEngineStop {
     if(!_engine||_stopping)return;
-    [self finishAttachmentSelection];
     _stopping=YES;_connected=NO;_code=nil;_codeExpiry=nil;
+    [self finishAttachmentSelection];
     zfl_live_stop(_engine);
     [self setStatus:@"Disconnecting…"];
 }
-- (void)becameActive:(NSNotification*)n { _diagnostics[@"active"]=@YES; [self saveDiagnostics]; }
+- (void)stop {
+    _notificationDrain=NO;
+    zfl_lifecycle_stop(&_lifecycle);
+    [self requestEngineStop];
+}
+- (BOOL)uncertainLifecycleWork {
+    if(_pending||_phoneHistoryDialog||_attachmentPicking||_mediaToken||_mediaConverting||_mediaPreview||_mediaPlayer)return YES;
+    for(ZFLLiveMessage *m in _messages)
+        if(m.localSubmitted&&DeliveryRank(m.delivery)<2)return YES;
+    return NO;
+}
+- (void)tryForegroundResume {
+    if(_engine||[UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
+    BOOL network=_lifecycle.network_pending;
+    if(network&&_lifecycle.pending&&_lifecycle.clean){
+        NSTimeInterval delay=_networkRetryAt-[NSProcessInfo processInfo].systemUptime;
+        if(delay>0){
+            NSUInteger generation=_archiveGeneration;
+            __weak ZFLLiveBackend *weakBackend=self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+                ZFLLiveBackend *backend=weakBackend;
+                if(backend&&backend->_archiveGeneration==generation&&backend->_lifecycle.network_pending)
+                    [backend tryForegroundResume];
+            });
+            return;
+        }
+    }
+    if(!zfl_lifecycle_take_resume(&_lifecycle,self.hasSession))return;
+    if([self uncertainLifecycleWork]){zfl_lifecycle_disarm(&_lifecycle);return;}
+    BOOL direct=_lifecycle.direct,used=_lifecycle.network_used;
+    [self count:network?@"network_resume_attempts":@"foreground_resume_attempts"];
+    [self start:nil direct:direct foregroundReconnect:YES];
+    _lifecycle.network_used=used;
+}
+- (void)becameActive:(NSNotification*)n {
+    zfl_lifecycle_foreground(&_lifecycle);
+    _notificationDrain=NO;
+    if(_visibleDialog)[self notificationVisible:_visibleDialog visible:YES];
+    [self updateNotificationBadge];
+    _diagnostics[@"active"]=@YES;_diagnostics[@"foreground_rss_bytes"]=ZFLDemoRSS();
+    [self count:@"foreground_events"];
+    [self tryForegroundResume];
+}
 - (void)background:(NSNotification*)n {
-    _diagnostics[@"active"]=@NO; [self saveDiagnostics];
+    _diagnostics[@"active"]=@NO;_diagnostics[@"background_rss_bytes"]=ZFLDemoRSS();
+    [self count:@"background_events"];
+    [PreviewCache() removeAllObjects];
+    _notificationDrain=_connected&&!_stopping&&_lifecycle.authenticated;
+    BOOL stop=zfl_lifecycle_background(&_lifecycle,self.hasSession,[self uncertainLifecycleWork]);
     if(!_engine)return;
     UIApplication *app=[UIApplication sharedApplication];
     if(_backgroundTask==UIBackgroundTaskInvalid)
         _backgroundTask=[app beginBackgroundTaskWithExpirationHandler:^{
+            // Never reopen a session after the OS withdraws shutdown time.
+            self->_notificationDrain=NO;
+            zfl_lifecycle_disarm(&self->_lifecycle);
             if(self->_engine) zfl_live_stop(self->_engine);
+            [self count:@"background_expirations"];
             [self endBackground];
         }];
-    [self stop];
+    if(stop||!_stopping)[self requestEngineStop];
 }
 - (void)endBackground {
     if(_backgroundTask!=UIBackgroundTaskInvalid){
@@ -1572,11 +1679,13 @@ static BOOL ZFLValidSenderName(id name){
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
-        if(!_stopping){_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — chats and groups":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
+        if(!_stopping){zfl_lifecycle_connected(&_lifecycle);_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];[self setStatus:_allowDirect?@"Connected — chats and groups":@"Connected — self-chat only"];[self openPersonalArchive:event[@"archive_account"]];[self changed];}
     }else if([kind isEqual:@"group_names"]){
         if(_connected&&!_stopping&&[self mergeGroupNames:event[@"rows"]])[self changed];
     }else if([kind isEqual:@"message"]){
-        if([self record:event submitted:NO]){[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
+        BOOL duplicate=[self find:EventKey(event)]!=nil;
+        ZFLLiveMessage *message=[self record:event submitted:NO];
+        if(message){[self observeIncomingNotification:event message:message duplicate:duplicate];[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
     }else if([kind isEqual:@"submitted"]){
         ZFLLiveMessage *m=(_pending&&[_pendingDialog isEqual:event[@"dialog"]])?[self record:event submitted:YES]:nil;
         if(m){[self archiveMessage:event];[self count:@"submitted"];}
@@ -1607,6 +1716,7 @@ static BOOL ZFLValidSenderName(id name){
         if([event[@"reason"] isEqual:@"media_upload"]||[event[@"reason"] isEqual:@"media_busy"]){[self setStatus:@"Attachment upload unavailable — not submitted"];[self changed];return;}
         [self setStatus:[event[@"reason"] isEqual:@"group_policy"]?@"Send refused — group membership or settings unsupported":([event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":@"Send refused before transmission — correlation capacity")];
     }else if([kind isEqual:@"send_uncertain"]){
+        zfl_lifecycle_disarm(&_lifecycle);
         [self count:@"uncertain_send"];
         NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
         [self setStatus:@"Send outcome uncertain — no automatic retry"];
@@ -1627,19 +1737,40 @@ static BOOL ZFLValidSenderName(id name){
             [self changed];
         }
     }else if([kind isEqual:@"disconnected"]){
-        _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
+        _notificationDrain=NO;
+        // A transport-close callback during our own background shutdown is
+        // expected; a spontaneous disconnect still requires manual recovery.
+        if(!_stopping){
+            BOOL eligible=zfl_lifecycle_network_lost(&_lifecycle,[event[@"retryable"] isEqual:@YES],
+                self.hasSession,[self uncertainLifecycleWork]);
+            if(eligible){
+                _networkRetryAt=[NSProcessInfo processInfo].systemUptime+2.0;
+                [self count:@"network_recovery_candidates"];
+            }
+            [self requestEngineStop];
+        }
+        _connected=NO;_stopping=YES;_code=nil;
+        [self setStatus:_lifecycle.network_pending?@"Connection lost — checking safe recovery":@"Connection lost — resume manually"];
     }else if([kind isEqual:@"error"]){
+        _notificationDrain=NO;
+        zfl_lifecycle_stop(&_lifecycle);
         [self count:@"errors"];
         _connected=NO;_code=nil;_terminal=YES;
         [self setStatus:@"Connection failed or unlinked — inspect linked devices"];
     }else if([kind isEqual:@"stopped"]){
+        _notificationDrain=NO;
+        BOOL recovered=_lifecycle.network_pending&&[event[@"transport_recovery"] isEqual:@YES];
+        // A transport recovery requires its own final supervisor verdict,
+        // not an ordinary shutdown report that lacks the cause.
+        zfl_lifecycle_terminal(&_lifecycle,_lifecycle.network_pending?recovered:[event[@"clean"] isEqual:@YES]);
+        if(recovered)[self count:@"transport_cleanup_confirmed"];
         if([event[@"clean"] boolValue])[self count:@"clean_shutdown"];
         _connected=NO;_code=nil;_terminal=YES;
-        [self setStatus:[event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices"];
+        [self setStatus:recovered?@"Transport closed — recovering…":([event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices")];
     }
 }
 - (void)tick:(NSTimer*)timer {
-    if(!_engine)return;
+    if(timer!=_timer||!_engine)return;
     if(_codeExpiry && [_codeExpiry timeIntervalSinceNow]<=0){_code=nil;_codeExpiry=nil;[self setStatus:@"Pairing code expired"]; }
     uint8_t buffer[32768];
     for(unsigned i=0;i<8;i++){
@@ -1681,16 +1812,21 @@ static BOOL ZFLValidSenderName(id name){
     int32_t rc=zfl_live_destroy(&_engine);
     if(rc==2)return;
     if(_engine)return;
+    if([self uncertainLifecycleWork])zfl_lifecycle_disarm(&_lifecycle);
+    zfl_lifecycle_destroyed(&_lifecycle,rc==0);
     if(_attachmentPicking)[self finishAttachmentSelection];
     [self closePersonalArchive];
+    _archiveGeneration++;_archivePending=0;_historyGeneration++;_historyLoading=NO;
     if(!_mediaPreview&&!_mediaConverting&&!_mediaPlayer)[self clearMedia];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
+    _diagnostics[@"stopped_rss_bytes"]=ZFLDemoRSS();[self count:@"engine_teardowns"];
     [self endBackground];[self changed];
     // Ensure account UI observes the handle becoming available.
     [self setStatus:_status];
+    [self tryForegroundResume];
 }
 // Offline-only adapter for bounded history metadata. A name snapshot may
 // enrich an existing live dialog but must not create one, modify its messages,
@@ -1789,7 +1925,7 @@ static BOOL ZFLValidSenderName(id name){
     NSString *fallback=[(ValidGroup(identifier)?@"Group ":@"+" ) stringByAppendingString:routeName];
     NSString *name=own?@"Message yourself":(_groupNames[identifier]?:_historyNames[identifier]?:(push?[NSString stringWithFormat:@"%@ · %@",push,fallback]:fallback));
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
-        lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:0];
+        lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:[_unread[identifier] unsignedIntegerValue]];
 }
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {
     NSMutableArray *dialogs=[NSMutableArray array];
@@ -1906,7 +2042,7 @@ static BOOL ZFLValidSenderName(id name){
     });
 }
 - (BOOL)canSendTo:(NSString*)dialog {
-    return _connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
+    return _lifecycle.active&&_connected&&_engine&&!_stopping&&ValidDialog(dialog)&&
         ([dialog isEqual:DialogID]||(_allowDirect&&[self dialogFor:dialog]!=nil));
 }
 // Import only a provider-selected file. Never read arbitrary paths from
@@ -2779,6 +2915,7 @@ void ZFLPersonalPickAttachment(id backend,NSString *dialog,UIViewController *pre
 void ZFLPersonalOpenMedia(id backend,NGMessage *message,UIViewController *presenter){
     if(ZFLPersonalIsBackend(backend)&&[message isKindOfClass:[ZFLLiveMessage class]])[backend openMedia:(ZFLLiveMessage*)message presenter:presenter];
 }
+void ZFLPersonalNotificationVisible(id backend,NSString *dialog,BOOL visible){if(ZFLPersonalIsBackend(backend))[backend notificationVisible:dialog visible:visible];}
 void ZFLPersonalHistoryOpen(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend openHistory:dialog];}
 void ZFLPersonalHistoryClose(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend closeHistory:dialog];}
 BOOL ZFLPersonalHistoryCanLoad(id backend,NSString *dialog){return ZFLPersonalIsBackend(backend)&&[backend canLoadHistory:dialog];}
@@ -2897,7 +3034,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 @implementation ZFLAccount {
     UILabel *_label;
     UITextField *_phone;
-    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify,*_keytest;
+    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify,*_keytest,*_notifications;
     UISwitch *_direct;
     UILabel *_directLabel;
 }
@@ -2913,6 +3050,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     _demo=[self button:@"Offline history demo" selector:@selector(openArchiveDemo)];
     _qualify=[self button:@"Qualify offline history" selector:@selector(qualifyArchiveDemo)];
     _keytest=[self button:@"Test isolated Keychain item" selector:@selector(confirmKeychainFixture)];
+    _notifications=[self button:@"Enable local notifications" selector:@selector(enableNotifications)];
     _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
     _directLabel.text=@"Enable chats and groups";[self.view addSubview:_directLabel];
@@ -2931,6 +3069,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     _demo.frame=CGRectMake(16,405,w,44);
     _qualify.frame=CGRectMake(16,451,w,44);
     _keytest.frame=CGRectMake(16,497,w,44);
+    _notifications.frame=CGRectMake(16,543,w,44);
 }
 - (void)refreshNotification:(NSNotification*)note { [self refresh]; }
 - (void)refresh {
@@ -2938,6 +3077,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or chats and groups.\nEligible messages saved locally; history may be partial.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
     _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
 }
+- (void)enableNotifications {[[ZFLLiveBackend shared] requestNotificationPermission];}
 - (void)pair {
     NSString *number=[_phone.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
     NSCharacterSet *digits=[NSCharacterSet characterSetWithCharactersInString:@"0123456789"];
@@ -2954,13 +3094,17 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     [self presentViewController:a animated:YES completion:nil];
 }
 - (void)resume {
-    if(!_direct.isOn){[[ZFLLiveBackend shared] start:nil direct:NO];return;}
-    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Enable chats and groups?"
-        message:@"Text sending is enabled in existing individual chats and supported groups. New live group messages are temporary. Eligible phone history is saved locally and may be incomplete. Continue only if authorized."
+    BOOL direct=_direct.isOn;
+    NSString *scope=direct?@"Chats and groups enabled. Eligible history is saved locally; new live group messages are temporary.":@"Self-chat only.";
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Resume linked device?"
+        message:[scope stringByAppendingString:@"\nAutomatic reconnect is optional for this app run only, after verified shutdown. One network recovery attempt; foreground resume after clean stop. No automatic resend or new pairing. This unofficial client may affect your account."]
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Resume" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
-        [[ZFLLiveBackend shared] start:nil direct:YES];
+    [a addAction:[UIAlertAction actionWithTitle:@"Resume once" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+        [[ZFLLiveBackend shared] start:nil direct:direct foregroundReconnect:NO];
+    }]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Resume + automatic reconnect" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+        [[ZFLLiveBackend shared] start:nil direct:direct foregroundReconnect:YES];
     }]];
     [self presentViewController:a animated:YES completion:nil];
 }

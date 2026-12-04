@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 from datetime import datetime, timezone
+sys.dont_write_bytecode = True
 from validate_readiness import load, validate as validate_go
 from validate_backlog import validate as validate_backlog
 

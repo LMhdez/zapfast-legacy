@@ -201,10 +201,23 @@ fn offline_group_receive_contract()->bool{
         group_live_event(&route,media).is_some_and(|v|v["media"].get("download").is_none())&&
         group_live_event(&route,invalid).is_none()
 }
+fn retryable_transport(reason:&wacore::net::DisconnectReason)->bool{
+    use wacore::net::DisconnectReason::*;
+    matches!(reason,StreamEnded|ReadError(_)|ServerClose{code:Some(1000|1001),..})
+}
+fn transport_policy_contract()->bool{
+    use wacore::net::DisconnectReason::*;
+    retryable_transport(&StreamEnded)&&retryable_transport(&ReadError("fixture".into()))&&
+        retryable_transport(&ServerClose{code:Some(1000),reason:String::new()})&&
+        retryable_transport(&ServerClose{code:Some(1001),reason:String::new()})&&
+        !retryable_transport(&ServerClose{code:None,reason:String::new()})&&
+        !retryable_transport(&ServerClose{code:Some(1008),reason:String::new()})&&
+        !retryable_transport(&PrimaryAppStateInitializationFailed)&&!retryable_transport(&Unknown)
+}
 pub(crate) fn offline_routing_contract() -> bool {
     let parse=|s:&str|s.parse::<crate::Jid>().ok();
     let route=|s:&str|parse(s).as_ref().and_then(pn_dialog);
-    offline_group_receive_contract() && route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
+    transport_policy_contract() && offline_group_receive_contract() && route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000001:4@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000002@s.whatsapp.net").as_deref()!=route("15550000001@s.whatsapp.net").as_deref() &&
     route("15550000001@lid").is_none() && route("123-456@g.us").is_none() &&
@@ -1953,6 +1966,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let at=auth_tx.clone(); let lt=auth_tx.clone(); let qt=auth_tx.clone(); let et=auth_tx.clone();
     let ct=tx.clone(); let cs=stop.clone();
     let dt=tx.clone(); let ds=stop.clone(); let dr=ready.clone();
+    let transport_hint=Arc::new(AtomicBool::new(false));let dh=transport_hint.clone();
+    let protocol_fault=Arc::new(AtomicBool::new(false));let pf=protocol_fault.clone();
     let mt=tx.clone(); let ms=stop.clone();
     let kt=tx.clone(); let ks=stop.clone();
     let ledger=Arc::new(std::sync::Mutex::new(OutboundLedger::default()));
@@ -2062,9 +2077,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             }
         })
-        .on_event_for(&[EventKind::Disconnected],move |_,_| {
-            let t=dt.clone(); let s=ds.clone(); let r=dr.clone();
-            async move { r.store(false,Ordering::Release); emit(&t,&s,json!({"kind":"disconnected"})); s.store(true,Ordering::Release); }
+        .on_event_for(&[EventKind::LoggedOut,EventKind::TemporaryBan,EventKind::ClientOutdated,
+            EventKind::StreamReplaced,EventKind::ConnectFailure,EventKind::StreamError],move |_,_| {
+            let fault=pf.clone();
+            async move { fault.store(true,Ordering::Release); }
+        })
+        .on_event_for(&[EventKind::Disconnected],move |event,_| {
+            let t=dt.clone(); let s=ds.clone(); let r=dr.clone();let hint=dh.clone();
+            async move {
+                let was_ready=r.swap(false,Ordering::AcqRel);
+                let was_stopped=s.swap(true,Ordering::AcqRel);
+                let retryable=!pair&&was_ready&&!was_stopped&&matches!(event.as_ref(),
+                    Event::Disconnected(d) if retryable_transport(&d.reason));
+                if retryable{hint.store(true,Ordering::Release);}
+                emit(&t,&s,json!({"kind":"disconnected","retryable":retryable}));
+            }
         })
         .on_event_for(&[EventKind::ServerAck,EventKind::Receipt],move |event,client| {
             let t=kt.clone(); let s=ks.clone(); let ledger=ack_ledger.clone();
@@ -2359,9 +2386,20 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     ready.store(false,Ordering::Release);
     if let Some(task)=names_task.take(){task.abort();let _=task.await;}
     if let Some(task)=media_task.take(){task.abort();let _=task.await;}
+    let released=client.store_release();
     drop(client);
-    let clean=matches!(tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await,Ok(report) if report.is_clean());
-    emit(&tx,&stop,json!({"kind":"stopped","clean":clean}));
+    let report=tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await;
+    let storage_released=tokio::time::timeout(Duration::from_secs(10),released.wait()).await.is_ok();
+    let clean=storage_released&&report.as_ref().is_ok_and(|r|r.is_clean());
+    // Distinguish ordinary terminal shutdown from the supervisor having
+    // stopped after transport failure. A clean flush alone is insufficient.
+    let recovery_safe=storage_released&&transport_hint.load(Ordering::Acquire)&&
+        !protocol_fault.load(Ordering::Acquire)&&report.as_ref().is_ok_and(|r|
+            r.shutdown.is_clean()&&matches!(&r.run,
+                crate::BotRunOutcome::Completed(crate::RunCompletionReason::AutoReconnectDisabled{
+                    connection:Some(reason),connect_error:None,protocol_error:None
+                }) if retryable_transport(reason)));
+    emit(&tx,&stop,json!({"kind":"stopped","clean":clean,"transport_recovery":recovery_safe}));
 }
 
 // Serialized main-thread calls; opaque handle and copied buffers only.

@@ -87,16 +87,62 @@ def signed_entitlements(binary):
     require(len(der)==1 and der[0]==expected_der(),"DER entitlement payload differs from exact allowed group")
     return ent[0]
 
+MEDIA_PIN=(47187860392,"18d59f01450211037294004b7660565d3847fb36",15766469205,"sha256:fceb137cd5f64a778f4ca94810b482132b917ac0298ba75618fef1a3f42a801f")
+MEDIA_REGRESSION_RUN=47187860308
+CODEC_NAMES={"libwebp-1.6.0","libogg-1.3.6","opus-1.6.1","opusfile-0.12"}
+LICENSE_NAMES={"COPYING","LICENSE","PATENTS","AUTHORS"}
+
+def codec_license_evidence(z):
+    """Only the versioned text files copied by the exact build-codecs.sh."""
+    prefix="codec-licenses/"
+    entries={}
+    for entry in z.infolist():
+        if not entry.filename.startswith(prefix):continue
+        rel=entry.filename[len(prefix):]
+        if entry.is_dir():
+            require(rel=="" or rel.rstrip("/") in CODEC_NAMES,"unexpected codec evidence directory")
+            continue
+        parts=rel.split("/")
+        require(len(parts)==2 and parts[0] in CODEC_NAMES and parts[1] in LICENSE_NAMES,
+                "unexpected codec evidence file")
+        require(rel not in entries and 0<entry.file_size<=262144,"duplicate or invalid codec evidence")
+        require((entry.external_attr>>16)&0o170000 in (0,0o100000),"nonregular codec evidence")
+        content=z.read(entry)
+        require(b"\0" not in content,"binary codec evidence")
+        entries[rel]=content
+    require(all(any(c+"/"+name in entries for name in ("COPYING","LICENSE")) for c in CODEC_NAMES),
+            "missing required codec license")
+    return entries
+
+def verify_ipa_members(z,licenses):
+    base=f"Payload/{APP}.app/"
+    expected={base+"Info.plist",base+APP,base+"Ninegram-LICENSE.txt"}
+    expected.update(base+"Codec-Licenses/"+rel for rel in licenses)
+    require(sorted(z.namelist())==sorted(expected),"unexpected IPA contents")
+    for entry in z.infolist():
+        require(0<entry.file_size<=LIMIT,"invalid IPA entry size")
+        require((entry.external_attr>>16)&0o170000 in (0,0o100000),"nonregular IPA member")
+    for rel,content in licenses.items():
+        name=base+"Codec-Licenses/"+rel
+        require(z.getinfo(name).file_size==len(content) and z.read(name)==content,"codec license bytes differ")
+        require(z.getinfo(name).external_attr>>16&0o111==0,"executable license member")
+
 def candidate(pin):
     run,head,artifact_id,digest=pin
-    require(run in (OLD[0],NEW_RUN),"unexpected CI run")
+    media=pin==MEDIA_PIN
+    require(media or run in (OLD[0],NEW_RUN),"unexpected CI run")
     require(type(artifact_id) is int and artifact_id>0 and re.fullmatch(r"sha256:[0-9a-f]{64}",digest),"explicit artifact pin required")
-    require((run==OLD[0] and pin==OLD) or (run==NEW_RUN and head==NEW_HEAD),"wrong package pin")
-    branch="main" if run==OLD[0] else NEW_BRANCH
+    require(media or (run==OLD[0] and pin==OLD) or (run==NEW_RUN and head==NEW_HEAD),"wrong package pin")
+    branch="qualification/p69-archive-identity" if media else ("main" if run==OLD[0] else NEW_BRANCH)
     meta=get(f"actions/runs/{run}")
     require(meta["head_sha"]==head and meta["head_branch"]==branch and meta["path"]==".github/workflows/zapfast-p43.yml" and meta["status"]=="completed" and meta["conclusion"]=="success","CI not qualified")
     jobs=get(f"actions/runs/{run}/jobs")["jobs"]
     require(all(any(j["name"]==name and j["conclusion"]=="success" for j in jobs) for name in ("gate","rust-armv7")) ,"build not qualified")
+    if media:
+        regression=get(f"actions/runs/{MEDIA_REGRESSION_RUN}")
+        require(meta.get("event")=="push" and regression.get("event")=="push" and regression.get("head_sha")==head and regression.get("head_branch")==branch and regression.get("path")==".github/workflows/zapfast-p69-identity.yml" and regression.get("status")=="completed" and regression.get("conclusion")=="success","media regression not qualified")
+        rjobs=get(f"actions/runs/{MEDIA_REGRESSION_RUN}/jobs")["jobs"]
+        require(all(len([j for j in rjobs if j["name"]==name])==1 and any(j["name"]==name and j["status"]=="completed" and j["conclusion"]=="success" for j in rjobs) for name in ("identity","codecs","upstream-media")),"media regression job missing or failed")
     arts=[a for a in get(f"actions/runs/{run}/artifacts")["artifacts"] if a["name"]=="zapfast-p43-evidence" and not a["expired"]]
     require(len(arts)==1,"missing unique evidence")
     a=arts[0]
@@ -106,7 +152,10 @@ def candidate(pin):
     raw=gh(f"actions/artifacts/{a['id']}/zip")
     require(sha(raw)==a["digest"][7:],"artifact checksum mismatch")
     filename=APP+".ipa"
+    licenses={}
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        require(len(z.namelist())==len(set(z.namelist())),"duplicate artifact members")
+        if media:licenses=codec_license_evidence(z)
         require(z.read("donor-commit.txt").decode().strip()==DONOR,"donor mismatch")
         require(z.read("upstream-commit.txt").decode().strip()=="c0d5bac823da23e23d0b749de947241fb5e67000","engine revision mismatch")
         require(0<z.getinfo(filename).file_size<=LIMIT,"invalid IPA size")
@@ -116,8 +165,7 @@ def candidate(pin):
             require(plistlib.loads(z.read(name))==ENTITLEMENTS,"CI entitlement evidence mismatch")
     base=f"Payload/{APP}.app/"
     with zipfile.ZipFile(io.BytesIO(ipa)) as z:
-        require(sorted(z.namelist())==sorted([base+"Info.plist",base+APP,base+"Ninegram-LICENSE.txt"]),"unexpected IPA contents")
-        require(all(0<x.file_size<=LIMIT for x in z.infolist()),"invalid IPA entry size")
+        verify_ipa_members(z,licenses)
         info=plistlib.loads(z.read(base+"Info.plist"))
         require(info["CFBundleIdentifier"]==BID and info["CFBundleExecutable"]==APP and info["CFBundleVersion"]=="1" and info["MinimumOSVersion"]=="9.3" and info["CFBundlePackageType"]=="APPL" and 2 in info["UIDeviceFamily"] and info.get("CFBundleURLTypes")==SCHEMES,"bundle identity mismatch")
         require(b"MIT License" in z.read(base+"Ninegram-LICENSE.txt"),"donor license missing")
@@ -128,6 +176,7 @@ def candidate(pin):
     require(signed_entitlements(binary)==ENTITLEMENTS,"actual embedded entitlement mismatch")
     result["embedded_entitlements"]=ENTITLEMENTS
     result["embedded_der_matches_xml"]=True
+    if media:result["codec_license_sha256"]={name:sha(content) for name,content in sorted(licenses.items())}
     return ipa,result
 
 def self_test():

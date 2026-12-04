@@ -1,0 +1,57 @@
+name: AGY G5.1 exact host rehearsal
+on:
+  push:
+    branches: [prep/agy-oneshot]
+    paths:
+      - '.github/workflows/agy-g51-rehearsal.yml'
+      - 'agy/rehearse_checkpoint.py'
+permissions:
+  contents: read
+jobs:
+  fast:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact candidate and retained integration inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code 866fda075949e82c0aa4c8c39158316794956e30 HEAD -- native
+          git diff --exit-code 866fda075949e82c0aa4c8c39158316794956e30 HEAD -- $(git ls-tree -r --name-only 866fda075949e82c0aa4c8c39158316794956e30 scripts)
+          test "$(python3 scripts/host-regression.py inventory | wc -l)" -eq 10
+          test -f scripts/test-p7-lifecycle.py
+          test -f scripts/test-p7-notifications.py
+          python3 scripts/host-regression.py verify-equivalence
+          python3 agy/validate_backlog.py
+          python3 agy/validate_readiness.py
+      - name: Run actual checkpoint negative cases and offline capture
+        shell: bash
+        run: |
+          set -euo pipefail
+          isolated=(sudo unshare --net -- setpriv --reuid "$(id -u)" --regid "$(id -g)" --init-groups --)
+          "${isolated[@]}" python3 -B -m unittest discover -s agy -p 'test_*.py' -v
+          "${isolated[@]}" python3 -B agy/rehearse_checkpoint.py fast
+  global:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Prepare runner-only codec prerequisites
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends ffmpeg; fi
+      - name: Run actual global capture on exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -B agy/rehearse_checkpoint.py global

@@ -1951,11 +1951,12 @@ jobs:
           git restore -- App Backends Core UI
           sha256sum -c ../out/donor-source.sha256
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLiveBackend.m" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLifecycle.h" .
           cp "$GITHUB_WORKSPACE/ui-source/native/media/zfl_codecs.c" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
           python3 patch-live-donor.py
           git diff -- App Backends Core UI > ../out/live-donor.patch
-          cp ZFLLiveBackend.m patch-live-donor.py ../out/
+          cp ZFLLiveBackend.m ZFLLifecycle.h patch-live-donor.py ../out/
           make clean
           # Explicitly link the real native self-chat service.
           cat > Makefile <<'MAKE'
