@@ -89,6 +89,8 @@ def signed_entitlements(binary):
 
 MEDIA_PIN=(47187860392,"18d59f01450211037294004b7660565d3847fb36",15766469205,"sha256:fceb137cd5f64a778f4ca94810b482132b917ac0298ba75618fef1a3f42a801f")
 MEDIA_REGRESSION_RUN=47187860308
+P7_PIN=(47301026276,"866fda075949e82c0aa4c8c39158316794956e30",15824937935,"sha256:ab81d3176a4115d7ad68c21508e41c5b07caa37c9eb98f9f409c0d346d7cac1c")
+P7_REGRESSION_RUN=47301026291
 CODEC_NAMES={"libwebp-1.6.0","libogg-1.3.6","opus-1.6.1","opusfile-0.12"}
 LICENSE_NAMES={"COPYING","LICENSE","PATENTS","AUTHORS"}
 
@@ -129,7 +131,8 @@ def verify_ipa_members(z,licenses):
 
 def candidate(pin):
     run,head,artifact_id,digest=pin
-    media=pin==MEDIA_PIN
+    media=pin in (MEDIA_PIN,P7_PIN)
+    regression_run=P7_REGRESSION_RUN if pin==P7_PIN else MEDIA_REGRESSION_RUN
     require(media or run in (OLD[0],NEW_RUN),"unexpected CI run")
     require(type(artifact_id) is int and artifact_id>0 and re.fullmatch(r"sha256:[0-9a-f]{64}",digest),"explicit artifact pin required")
     require(media or (run==OLD[0] and pin==OLD) or (run==NEW_RUN and head==NEW_HEAD),"wrong package pin")
@@ -139,9 +142,9 @@ def candidate(pin):
     jobs=get(f"actions/runs/{run}/jobs")["jobs"]
     require(all(any(j["name"]==name and j["conclusion"]=="success" for j in jobs) for name in ("gate","rust-armv7")) ,"build not qualified")
     if media:
-        regression=get(f"actions/runs/{MEDIA_REGRESSION_RUN}")
+        regression=get(f"actions/runs/{regression_run}")
         require(meta.get("event")=="push" and regression.get("event")=="push" and regression.get("head_sha")==head and regression.get("head_branch")==branch and regression.get("path")==".github/workflows/zapfast-p69-identity.yml" and regression.get("status")=="completed" and regression.get("conclusion")=="success","media regression not qualified")
-        rjobs=get(f"actions/runs/{MEDIA_REGRESSION_RUN}/jobs")["jobs"]
+        rjobs=get(f"actions/runs/{regression_run}/jobs")["jobs"]
         require(all(len([j for j in rjobs if j["name"]==name])==1 and any(j["name"]==name and j["status"]=="completed" and j["conclusion"]=="success" for j in rjobs) for name in ("identity","codecs","upstream-media")),"media regression job missing or failed")
     arts=[a for a in get(f"actions/runs/{run}/artifacts")["artifacts"] if a["name"]=="zapfast-p43-evidence" and not a["expired"]]
     require(len(arts)==1,"missing unique evidence")
