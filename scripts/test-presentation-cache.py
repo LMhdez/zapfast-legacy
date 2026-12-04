@@ -30,7 +30,7 @@ class PresentationCacheTests(unittest.TestCase):
     def test_presentation_cache_wired_in_identity_suite(self):
         for path, label in ((IDENTITY_SH, "identity.sh"), (WORKFLOW_P69, "zapfast-p69-identity.yml")):
             text = path.read_text()
-            self.assertIn("offline_presentation_cache_contract(&root)", text, label)
+            self.assertIn("offline_presentation_cache_contract(root)", text, label)
             self.assertIn("presentation_cache", text, label)
         subprocess.run(
             ["python3", "-B", "scripts/host-regression.py", "verify-equivalence"],
@@ -42,8 +42,8 @@ class PresentationCacheTests(unittest.TestCase):
         m = BACKEND_M.read_text()
         for snippet in (
             "PreviewCache(",
-            "setCountLimit:32",
-            "4 * 1024 * 1024",
+            "countLimit=32",
+            "4*1024*1024",
             "UIApplicationDidReceiveMemoryWarningNotification",
             "ZFLInlineImage(",
             "clearMedia",

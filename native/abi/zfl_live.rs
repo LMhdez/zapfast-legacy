@@ -6552,5 +6552,159 @@ pub(crate) fn offline_composer_batch_contract() -> bool {
         && MultiFileSendBatch::new("self", &["../bad.jpg"], None, ctx, true).is_none()
 }
 
+pub(crate) struct MediaCacheBudget {
+    pub(crate) max_items: usize,
+    pub(crate) max_cost_bytes: usize,
+    pub(crate) max_expanded_output_bytes: u64,
+    pub(crate) reserved_expanded_bytes: u64,
+    entries: std::collections::VecDeque<(String, usize)>,
+    total_cost_bytes: usize,
+}
+
+impl MediaCacheBudget {
+    pub(crate) fn new_preview_default() -> Self {
+        Self {
+            max_items: 32,
+            max_cost_bytes: 4 * 1024 * 1024,
+            max_expanded_output_bytes: 64 * 1024 * 1024,
+            reserved_expanded_bytes: 0,
+            entries: std::collections::VecDeque::new(),
+            total_cost_bytes: 0,
+        }
+    }
+
+    pub(crate) fn insert(&mut self, key: &str, cost_bytes: usize) -> bool {
+        if key.is_empty() || cost_bytes == 0 || cost_bytes > self.max_cost_bytes {
+            return false;
+        }
+        if let Some(pos) = self.entries.iter().position(|(k, _)| k == key) {
+            if let Some((_, old_cost)) = self.entries.remove(pos) {
+                self.total_cost_bytes = self.total_cost_bytes.saturating_sub(old_cost);
+            }
+        }
+        while self.entries.len() >= self.max_items
+            || self.total_cost_bytes.saturating_add(cost_bytes) > self.max_cost_bytes
+        {
+            let Some((_, evicted_cost)) = self.entries.pop_front() else {
+                break;
+            };
+            self.total_cost_bytes = self.total_cost_bytes.saturating_sub(evicted_cost);
+        }
+        self.entries.push_back((key.to_string(), cost_bytes));
+        self.total_cost_bytes = self.total_cost_bytes.saturating_add(cost_bytes);
+        true
+    }
+
+    pub(crate) fn contains(&self, key: &str) -> bool {
+        self.entries.iter().any(|(k, _)| k == key)
+    }
+
+    pub(crate) fn item_count(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub(crate) fn total_cost(&self) -> usize {
+        self.total_cost_bytes
+    }
+
+    pub(crate) fn evict_all(&mut self) {
+        self.entries.clear();
+        self.total_cost_bytes = 0;
+    }
+
+    pub(crate) fn reserve_expanded_output(
+        &mut self,
+        requested_bytes: u64,
+        available_disk_bytes: u64,
+    ) -> Option<u64> {
+        if requested_bytes == 0 {
+            return None;
+        }
+        let next_reserved = self.reserved_expanded_bytes.checked_add(requested_bytes)?;
+        if next_reserved > self.max_expanded_output_bytes {
+            return None;
+        }
+        let required_disk = DISK_HEADROOM_MIN.checked_add(requested_bytes)?;
+        if available_disk_bytes < required_disk {
+            return None;
+        }
+        self.reserved_expanded_bytes = next_reserved;
+        Some(self.reserved_expanded_bytes)
+    }
+
+    pub(crate) fn release_expanded_output(&mut self, bytes: u64) {
+        self.reserved_expanded_bytes = self.reserved_expanded_bytes.saturating_sub(bytes);
+    }
+}
+
+pub(crate) fn cleanup_interrupted_temp(path: &std::path::Path) -> bool {
+    if path
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return false;
+    }
+    match std::fs::symlink_metadata(path) {
+        Ok(meta) => {
+            if meta.is_dir() {
+                false
+            } else {
+                std::fs::remove_file(path).is_ok()
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => true,
+        Err(_) => false,
+    }
+}
+
+pub(crate) fn offline_presentation_cache_contract(root: &std::path::Path) -> bool {
+    let mut cache = MediaCacheBudget::new_preview_default();
+    if cache.insert("oversize", 5 * 1024 * 1024) {
+        return false;
+    }
+    for i in 0..33 {
+        if !cache.insert(&format!("k-{i}"), 64 * 1024) {
+            return false;
+        }
+    }
+    if cache.item_count() != 32 || cache.contains("k-0") || !cache.contains("k-32") {
+        return false;
+    }
+    if !cache.insert("big-a", 3 * 1024 * 1024)
+        || !cache.insert("big-b", 3 * 1024 * 1024)
+        || cache.contains("big-a")
+        || cache.total_cost() > 4 * 1024 * 1024
+    {
+        return false;
+    }
+    cache.evict_all();
+    if cache.item_count() != 0 || cache.total_cost() != 0 {
+        return false;
+    }
+    if cache.reserve_expanded_output(0, 128 * 1024 * 1024).is_some()
+        || cache
+            .reserve_expanded_output(16 * 1024 * 1024, 40 * 1024 * 1024)
+            .is_some()
+        || cache
+            .reserve_expanded_output(8 * 1024 * 1024, 64 * 1024 * 1024)
+            != Some(8 * 1024 * 1024)
+        || cache
+            .reserve_expanded_output(60 * 1024 * 1024, 256 * 1024 * 1024)
+            .is_some()
+    {
+        return false;
+    }
+    cache.release_expanded_output(8 * 1024 * 1024);
+    if cache.reserved_expanded_bytes != 0 {
+        return false;
+    }
+    let tmp_part = root.join("t19_interrupted_decode.part");
+    if std::fs::write(&tmp_part, b"partial-opus-wav").is_err() {
+        return false;
+    }
+    cleanup_interrupted_temp(&tmp_part) && !tmp_part.exists()
+}
+
+
 
 
