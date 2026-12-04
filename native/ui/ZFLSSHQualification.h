@@ -15,9 +15,20 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <dirent.h>
 #define ZFL_SSH_LEDGER_LIMIT 64
 #define ZFL_SSH_REQUEST_LIMIT 4096
 #define ZFL_SSH_MAX_AGE 60.0
+static inline int zfl_ssh_private_mode(mode_t mode,mode_t expected){
+    return (mode&07777)==expected;
+}
+static inline int zfl_ssh_private_regular(const struct stat *st,uid_t owner){
+    return st&&S_ISREG(st->st_mode)&&st->st_uid==owner&&
+        zfl_ssh_private_mode(st->st_mode,0600)&&st->st_nlink==1;
+}
+static inline int zfl_ssh_request_file(const struct stat *st,uid_t owner){
+    return zfl_ssh_private_regular(st,owner)&&st->st_size>0&&st->st_size<=ZFL_SSH_REQUEST_LIMIT;
+}
 static inline int zfl_ssh_request_valid(const char *mode,const char *nonce,double age){
     if(!mode||strcmp(mode,"status")||!nonce||strlen(nonce)!=32||
        !isfinite(age)||age<0||age>ZFL_SSH_MAX_AGE)return 0;

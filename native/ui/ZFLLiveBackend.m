@@ -3031,6 +3031,7 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
 #if ZFL_SSH_QUALIFICATION
 // One bounded cold-start observation. No account operations or listener.
 static BOOL ZFLSSHFinished=NO;
+static BOOL ZFLSSHBegun=NO;
 static id ZFLSSHBackgroundObserver=nil;
 static NSTimeInterval ZFLSSHDeadline=0;
 static void ZFLSSHFinish(void){
@@ -3043,20 +3044,29 @@ static void ZFLSSHFinish(void){
 static BOOL ZFLSSHClaimNonce(NSString *docs,NSString *nonce){
     NSString *ledger=[docs stringByAppendingPathComponent:@"zfl-ssh-qualification-ledger"];
     if(mkdir(ledger.fileSystemRepresentation,0700)!=0&&errno!=EEXIST)return NO;
+    int fd=open(ledger.fileSystemRepresentation,O_RDONLY|O_DIRECTORY|O_NOFOLLOW);
+    if(fd<0)return NO;
     struct stat st;
-    if(lstat(ledger.fileSystemRepresentation,&st)!=0||!S_ISDIR(st.st_mode)||
-       st.st_uid!=getuid()||(st.st_mode&0777)!=0700)return NO;
-    NSError *error=nil;
-    NSArray *entries=[[NSFileManager defaultManager]contentsOfDirectoryAtPath:ledger error:&error];
-    if(!entries||error||entries.count>=ZFL_SSH_LEDGER_LIMIT)return NO;
-    NSCharacterSet *invalid=[[NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdef"] invertedSet];
-    for(NSString *name in entries){
-        if(name.length!=32||[name rangeOfCharacterFromSet:invalid].location!=NSNotFound)return NO;
-        NSString *entry=[ledger stringByAppendingPathComponent:name];
-        if(lstat(entry.fileSystemRepresentation,&st)!=0||!S_ISREG(st.st_mode)||st.st_uid!=getuid()||
-           (st.st_mode&0777)!=0600||st.st_nlink!=1||st.st_size!=0)return NO;
+    if(fstat(fd,&st)!=0||!S_ISDIR(st.st_mode)||st.st_uid!=getuid()||
+       !zfl_ssh_private_mode(st.st_mode,0700)){close(fd);return NO;}
+    DIR *dir=fdopendir(fd);
+    if(!dir){close(fd);return NO;}
+    BOOL valid=YES;
+    size_t count=0;
+    for(;;){
+        errno=0;
+        struct dirent *entry=readdir(dir);
+        if(!entry){if(errno)valid=NO;break;}
+        const char *name=entry->d_name;
+        if(!strcmp(name,".")||!strcmp(name,".."))continue;
+        if(++count>=ZFL_SSH_LEDGER_LIMIT||!zfl_ssh_request_valid("status",name,0)){valid=NO;break;}
+        NSString *part=[NSString stringWithUTF8String:name];
+        NSString *path=[ledger stringByAppendingPathComponent:part];
+        if(lstat(path.fileSystemRepresentation,&st)!=0||
+           !zfl_ssh_private_regular(&st,getuid())||st.st_size!=0){valid=NO;break;}
     }
-    return zfl_ssh_claim([ledger stringByAppendingPathComponent:nonce].fileSystemRepresentation,entries.count)!=0;
+    if(closedir(dir)!=0)valid=NO;
+    return valid&&zfl_ssh_claim([ledger stringByAppendingPathComponent:nonce].fileSystemRepresentation,count)!=0;
 }
 static void ZFLSSHQualificationStatus(NSUInteger attempt){
     if(ZFLSSHFinished)return;
@@ -3074,18 +3084,20 @@ static void ZFLSSHQualificationStatus(NSUInteger attempt){
     if(fd<0)return;
     struct stat st,atPath;
     uint8_t bytes[ZFL_SSH_REQUEST_LIMIT];ssize_t n=-1;
-    BOOL valid=fstat(fd,&st)==0&&S_ISREG(st.st_mode)&&st.st_uid==getuid()&&
-        (st.st_mode&0777)==0600&&st.st_nlink==1&&st.st_size>0&&st.st_size<=(off_t)sizeof(bytes);
+    BOOL valid=fstat(fd,&st)==0&&zfl_ssh_request_file(&st,getuid());
     if(valid)n=read(fd,bytes,sizeof(bytes));
     valid=valid&&n==st.st_size&&lstat(path.fileSystemRepresentation,&atPath)==0&&
+        zfl_ssh_request_file(&atPath,getuid())&&st.st_size==atPath.st_size&&
         st.st_dev==atPath.st_dev&&st.st_ino==atPath.st_ino;
     if(valid)valid=unlink(path.fileSystemRepresentation)==0;
     close(fd);
     if(!valid)return;
     id req=[NSPropertyListSerialization propertyListWithData:[NSData dataWithBytes:bytes length:(NSUInteger)n]
         options:NSPropertyListImmutable format:NULL error:NULL];
-    if(![req isKindOfClass:[NSDictionary class]]||[req count]!=4||![req[@"schema"] isEqual:@1]||
-       CFGetTypeID((__bridge CFTypeRef)req[@"schema"])==CFBooleanGetTypeID())return;
+    if(![req isKindOfClass:[NSDictionary class]]||[req count]!=4)return;
+    id schema=req[@"schema"];
+    if(!schema||CFGetTypeID((__bridge CFTypeRef)schema)!=CFNumberGetTypeID()||
+       CFNumberIsFloatType((__bridge CFNumberRef)schema)||![schema isEqual:@1])return;
     NSString *mode=req[@"mode"],*nonce=req[@"nonce"];NSNumber *issued=req[@"issued_at"];
     if(![mode isKindOfClass:[NSString class]]||![nonce isKindOfClass:[NSString class]]||
        ![issued isKindOfClass:[NSNumber class]]||CFGetTypeID((__bridge CFTypeRef)issued)==CFBooleanGetTypeID())return;
@@ -3113,6 +3125,8 @@ static void ZFLSSHQualificationStatus(NSUInteger attempt){
     free(temp);
 }
 static void ZFLSSHQualificationBegin(void){
+    if(ZFLSSHBegun||ZFLSSHFinished)return;
+    ZFLSSHBegun=YES;
     ZFLSSHDeadline=[NSProcessInfo processInfo].systemUptime+5.0;
     ZFLSSHBackgroundObserver=[[NSNotificationCenter defaultCenter]
         addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:[NSOperationQueue mainQueue]

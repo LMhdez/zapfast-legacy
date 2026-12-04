@@ -84,3 +84,23 @@ class CloudContract(unittest.TestCase):
         for info,data,mode in ((normal,binary,"0"),(lab,b"normal","1"),(lab,binary,"0"),(normal,b"normal","1"),(normal,b"normal","2")):
             with self.subTest(mode=mode,info=info),self.assertRaises(RuntimeError):
                 m["verify_mode"](info,data,mode)
+
+    def test_exact_native_drift(self):
+        import validate_residual as v
+        for path in v.REVIEWED_NATIVE:
+            self.assertTrue(v.reviewed_native(path))
+        self.assertFalse(v.reviewed_native("native/abi/zfl_live.rs"))
+    def test_unreviewed_native_drift_rejected(self):
+        from unittest.mock import patch
+        import validate_residual as v
+        path="native/ui/ZFLLiveBackend.m"
+        with patch.object(v,"git",return_value="0"*40),patch.object(v,"blob",return_value=v.REVIEWED_NATIVE[path]):
+            self.assertFalse(v.reviewed_native(path))
+    def test_reviewed_drift_still_stale_for_reuse(self):
+        row=self.seed["rows"]["P7-01"]
+        from validate_residual import REVIEWED_NATIVE
+        def lookup(*args):
+            path=args[-1].split(":",1)[1]
+            return REVIEWED_NATIVE.get(path,next(r["blob"] for r in row["source_refs"] if r["path"]==path))
+        changes=c.source_status(row,self.commit,lookup)
+        self.assertIn("native/ui/ZFLLiveBackend.m",{x["path"] for x in changes})

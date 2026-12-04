@@ -52,7 +52,10 @@ def task_context(seed,task,commit,git):
                  "observation":r["current_observation"],"historical_observations":r["evidence"],
                  "stale_sources":changed,"reuse":"RECHECK_REQUIRED" if changed else "VERIFY_BEHAVIOR_BEFORE_REUSE",
                  "acceptance_status":"UNQUALIFIED_FINAL"}
-    return {"disposition":entry["disposition"],"constraints":entry["constraints"],"rows":rows,
+    constraints=list(entry["constraints"])
+    if task["id"] in {"T20","T21","T24","T25","T26"}:
+        constraints.append("CI89 original binary: operator-reported 14 offline requests, ten negative/four positive; new SSH file-policy hardening unqualified physically. See docs/development-roadmap.md at 67038c5231f13dcd72789f2f2960c9b947d3f653. No account authorization; background cancellation and normal runtime exclusion remain pending. Historical scope only.")
+    return {"disposition":entry["disposition"],"constraints":constraints,"rows":rows,
             "seed_is_history":True,"skip_qualification":False}
 
 def target_provenance(data,commit,branch):

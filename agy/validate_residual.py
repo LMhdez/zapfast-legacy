@@ -21,7 +21,7 @@ def blob(ref,path):
     req(sha(x) and git("cat-file","-t",x)=="blob","not a blob")
     return x
 # R2 seed stays byte-for-byte immutable; only explicitly reviewed R3 workflow
-# edits may differ in the prep checkout. All other indexed source drift fails.
+# edits and exact reviewed integration blobs may differ in prep. Other drift fails.
 def reviewed_workflow(path,ref):
     if path not in {".github/workflows/zapfast-p43.yml",".github/workflows/zapfast-p69-identity.yml"}: return False
     old=git("show",ref+":"+path)+"\n"
@@ -31,6 +31,15 @@ def reviewed_workflow(path,ref):
         new=new.replace("        if: success() && github.ref == 'refs/heads/prep/agy-oneshot' && env.ZFL_SSH_QUALIFICATION == '0'","        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot')",1)
         new=new.replace('"$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID"','"$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" "$ZFL_SSH_QUALIFICATION"',1)
     return (ROOT/path).read_text()==new
+
+# Exact integration source reconciliation, not fresh functional evidence.
+REVIEWED_INTEGRATION="67038c5231f13dcd72789f2f2960c9b947d3f653"
+REVIEWED_NATIVE={
+    "native/ui/ZFLLiveBackend.m":"41ac0c115f94d5cbfb327807483bc94473cc11f5",
+    "native/ui/ZFLSSHQualification.h":"714651362e33d964b429f3a723766484fefdda1f",
+}
+def reviewed_native(path):
+    return path in REVIEWED_NATIVE and blob(REVIEWED_INTEGRATION,path)==REVIEWED_NATIVE[path]==git("hash-object",str(ROOT/path))
 
 def validate(d,b):
     req(validate_backlog(b)==(31,88),"backlog")
@@ -72,7 +81,7 @@ def validate(d,b):
         for ref in row["source_refs"]:
             path=ref["path"]
             req(ref["ref"] in {s["prep"],s["integration"]} and ref["blob"]==blob(ref["ref"],path),"source blob "+k)
-            req(ref["blob"]==git("hash-object",str(ROOT/path)) or reviewed_workflow(path,ref["ref"]),"stale indexed source "+path)
+            req(ref["blob"]==git("hash-object",str(ROOT/path)) or reviewed_workflow(path,ref["ref"]) or reviewed_native(path),"stale indexed source "+path)
             try: before=blob(s["baseline"],path)
             except ValueError: before=None
             req(ref["baseline_blob"]==before,"baseline blob "+k)
