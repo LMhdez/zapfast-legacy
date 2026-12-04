@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G5.3",
+  "next_step": "G6.1",
   "steps": [
     {
       "id": "G0.1",
@@ -147,9 +147,14 @@
     },
     {
       "id": "G5.3",
-      "status": "BLOCKED",
-      "evidence": [],
-      "reason": "Owner explicitly approves Turbo within the attached ZapFast-only project and staged code/CI-only delivery, no device/live acceptance or hardening in this session. Q2/Q3 and exact CI global artifact validated. Actual Hydrogen High, quota 95%/72%, credits Never, Turbo, physical unavailable reported 15:42:44 UTC. Turbo scope amendment requires CI and final readiness review; fresh initial quota observation required at launch. No standalone agent diagnostics."
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/2a624807735ba4682f1a768149a2ee179104cdad/docs/agy-r5-cloud-observation.md",
+        "https://github.com/LMhdez/zapfast-legacy/blob/2a624807735ba4682f1a768149a2ee179104cdad/docs/agy-reconciliation-plan.md",
+        "https://github.com/LMhdez/zapfast-legacy/commit/cd248797b0774bc42690ca76e9b92018457ba1e2",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47365654196",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47369250632"
+      ]
     },
     {
       "id": "G6.1",
@@ -163,25 +168,6 @@
     }
   ],
   "observed_blockers": [
-    "No exact-snapshot push ARMv7 run found; final build qualification required at G5.2.",
-    "G0 pending codec observation resolved: run 47188192032 all jobs completed success; final exact-SHA qualification remains required at G5.2.",
-    "Environment/quota and physical/live authorization remain to be resolved in prescribed steps; approved full portable scope requires VoIP feasibility and product qualification, not yet demonstrated.",
-    "Integration drift through a619615ec0334020e4ba80bba597f14be72e9936: native sources unchanged; newer verifier, package regression, staging/install/offline launch helpers. CI72 read-only staging now reported accepted by operator; device install/launch not yet evidenced. Reconcile package coverage in G3/G5 and exact baseline in G6.1.",
-    "Compiler preservation and restore qualified: artifact 15818163691 expires 2027-03-04T07:13:09Z; original provenance and hashes retained. G5.2 exact target build and eligible push provenance remain required.",
-    "Integration lifecycle drift at 8881df3f947751a3b4259af359c41598524e4078: new header, backend changes, ninth host test and p43 header copy; reconcile affected G1/G2/G3 evidence at G6.1 and retain all tests in G4 backlog. Current integration head observed e0719e5dd603dc53bc70743120bbfd88a266836e.",
-    "Integration observed 80f480d2463f8279e8971aee425d23c732d24eb2 at G4.1: native lifecycle/runtime and ninth host test changed; retain latest qualified behavior and reconcile affected source and evidence at G6.1. Backlog launch_sha intentionally null before final reconciliation.",
-    "G4.2 target predicate preserves exact qualification/p69-archive-identity push provenance; G5.2/G6.1 must qualify an authorized launch candidate/branch without overwriting integration work or changing historical pins. Actual GO and launch SHA remain unset; checkpoint journal is structural, not independent proof of real physical authorization or semantic test success.",
-    "G5.1 exact rehearsal 1edc6e9378e2f3cb8bf574851641303e8f03fb87 passed fast/global capture, 10 host scripts and 74 guard tests; integration head fd279f172d4660452506126bade3495cb208c08a adds P7 staging/package verification and docs, no native changes since rehearsal input 866fda075949e82c0aa4c8c39158316794956e30. Reconcile this delta and mandatory host inventory in G6.1; no final launch pin yet.",
-    "G5.2 exact prep candidate 76039058caa871853ccf80802f6ed33cf85240d1 passed all five product jobs and uploaded package verification; artifact 15827192737 expires 2027-01-03T09:41:38Z, digest sha256:67487d9d7fd04d4c382ab2dc1055c9b5d35a3cea0aa13c88cc860624ed90edd5. Rehearsal does not satisfy original physical branch predicate. Integration advanced to c2076162d38f9e139656069c8ee112a8214f9da9 (P7 install/launch helpers/docs); G6.1 reconcile exact current head and eligible final branch without overwriting integration. Actual G5.3 environment/quota/access required.",
-    "G5.3: Actual operator Antigravity installation, model entitlement, five-hour/weekly remaining quota, Linux execution environment, sandbox permissions and local GitHub credentials not observable through repository tools. Operator preflight evidence required; no AGY implementation launch.",
-    "2026-12-04 G5.3 cloud correction supersedes the earlier local-CLI prerequisite. Operator clarified Google-managed Antigravity Remote Agents (web/cloud), not local CLI. Actual remote model entitlement/quota, remote runtime toolchain, GitHub integration permissions, journal storage/resume, quota visibility and separately authorized physical test handoff remain unverified. Cloud-specific bounded diagnostic and UI evidence required; no implementation launch.",
-    "R5 partial cloud diagnostic 2026-12-04T14:44:33Z, operator-reported; exact R4 artifact hash agrees with independently inspected CI. Full guest preflight RC=1 due missing ffmpeg/ffprobe; checkpoint capture-global runs local subprocess, CI metadata alone cannot substitute. Actual model/quota/credits/preset, verified task-boundary observation path, scoped push, resumed private state and physical handoff remain BLOCKED. No G6.1/G6.2 advancement.",
-    "R5 provider-enforced budget alternative authorized for repository preparation: owner reports Hydrogen High and 98% five-hour remaining at 14:55 UTC, reset in 4h49m. No weekly or credits observation yet. Provider-enforced deadline is not current quota telemetry; requires immutable GO policy and actual evidence; no launch.",
-    "Q2 and resume evidence 2026-12-04: FFmpeg installed and persisted, private probe SHA256 matched, exact worktrees clean. Guest global interrupted near 591s and wrapper lost buffered log; no global PASS. Git push 403, ref absent confirmed independently. Owner reports 95% five-hour remaining at 15:28 UTC, reset in 4h15m; not fresh launch evidence. CI global capture alternative requires actual rehearsal and cloud import. No G6.1/G6.2 advancement.",
-    "Q3 2026-12-04T15:35Z: attached target project resource, clean main clone, exact diagnostic commit fetch and non-force new branch push RC0 reported. Independent GitHub ref diagnostic/agy-g53-cloud = cd248797b0774bc42690ca76e9b92018457ba1e2; prep and integration unchanged. 403 resolved in attached project; actual permission preset and subsequent implementation workflow scope not inferred from ADMIN metadata. Q2 resume and installed tools were in earlier conversation; validate new launch project guest before GO. Global CI and actual cloud import pending.",
-    "Owner requests single launch using current available quota, not waiting for 100%; no more separate Antigravity diagnostic turns. Integrated preflight remains fail-closed before first task; actual global CI evidence and owner UI/handoff pending. No changed product or previous acceptance criteria.",
-    "15:42:44 UTC owner UI report: Hydrogen High, five-hour 95%, reset 4h05m, weekly 72%, reset 3 days (relative/rounded), overages Never, Turbo, physical availability no. No need for 100% quota refresh; initial observation must be fresh at actual GO. Turbo conflicts with existing permission policy; physical handoff unavailable. Global CI run 47365654196 actual log/ZIP independently verified, artifact 15857967465, sha256 340f1a2f4092b507658fb61f14ffbb3c79de9b428b2205ed44cfe662ca7373a1, log sha256 464ce93d32edd9c3d6deb9e7a4a8e271c22c5f2e1b41e81843e4de84a8a19e01. No launch, no scope waiver.",
-    "2026-12-04 15:44 UTC owner approves staged code/CI-only launch followed by separately authorized physical acceptance/hardening. Do not waive T02/T24 hardware predicates or T26/H dependencies. Schema-3 code-only GO requires actual scoped Default permission attestation; Turbo still last observed. No launch or accepted feature claim.",
-    "2026-12-04 15:49 UTC owner explicitly authorizes retaining Turbo for the code/CI-only attached project. Supersedes earlier Default-only proposal; no authorization to broaden resources, inspect secrets, perform device/account operations, merge, force-push or spend credits. Turbo is not an enforced least-privilege boundary; accept documented auto-approval risk, maintain structural scope guard and all acceptance criteria. Fresh quota at final launch remains required."
+    "G6.1 exact launch snapshot and G6.2 independent GO review pending. G5.3 qualified for owner-approved staged code/CI-only, Turbo in attached target-only project. At actual launch fresh five-hour and weekly owner UI observation, immutable deadline/reserve and integrated volatile guest preflight/CI import mandatory. No device/live acceptance or final hardening in this scope."
   ]
 }
