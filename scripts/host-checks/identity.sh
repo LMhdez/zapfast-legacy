@@ -68,6 +68,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "stickers"=>zfl_live::offline_stickers_contract(),
         "documents_export"=>zfl_live::offline_documents_export_contract(),
         "rich_content"=>zfl_live::offline_rich_content_contract(),
+        "composer_batch"=>zfl_live::offline_composer_batch_contract(),
         _=>false,
     }
 }
@@ -128,6 +129,7 @@ fn run(name:&str){
 #[test] fn stickers(){run("stickers");}
 #[test] fn documents_export(){run("documents_export");}
 #[test] fn rich_content(){run("rich_content");}
+#[test] fn composer_batch(){run("composer_batch");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history

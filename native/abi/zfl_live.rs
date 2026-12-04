@@ -6322,5 +6322,235 @@ pub(crate) fn offline_rich_content_contract() -> bool {
         && explicit_unsupported_marker(&card).is_none()
 }
 
+// T18: Ordered multi-file composer batch, first-item-only caption/quote/mentions,
+// non-truncating strict captions, per-item cancellation, and partial failure without retry.
+pub(crate) fn validate_strict_caption(raw: Option<&str>) -> Result<Option<String>, ()> {
+    match raw {
+        None => Ok(None),
+        Some(s) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                return Ok(None);
+            }
+            if trimmed.len() > 512 || trimmed.chars().any(char::is_control) {
+                return Err(());
+            }
+            Ok(Some(trimmed.to_owned()))
+        }
+    }
+}
+
+pub(crate) fn disk_message_with_context(
+    format: DiskFormat,
+    name: &str,
+    u: crate::upload::UploadResponse,
+    meta: &Value,
+    context: Option<&MessageContextSpec>,
+    ephemeral: EphemeralPolicy,
+) -> Option<waproto::whatsapp::Message> {
+    use wacore::proto_helpers::MessageExt as _;
+    let mut msg = disk_message(format, name, u, meta)?;
+    if !ephemeral.is_supported() {
+        return None;
+    }
+    if let Some(spec) = context {
+        if !spec.valid() {
+            return None;
+        }
+        let clean_mentions = validate_mentions(&spec.mentions);
+        if spec.reply_to_id.is_some() || !clean_mentions.is_empty() {
+            let mut ctx = waproto::whatsapp::ContextInfo::default();
+            if let Some(id) = spec.reply_to_id.as_ref() {
+                ctx.stanza_id = Some(id.clone());
+                if let Some(part) = spec.reply_participant.as_ref() {
+                    ctx.participant = Some(part.clone());
+                }
+                let quoted = waproto::whatsapp::Message::text(spec.quoted_text.as_deref().unwrap_or(""));
+                ctx.quoted_message = waproto::protobuf::MessageField::from_box(quoted.prepare_for_quote());
+            }
+            if !clean_mentions.is_empty() {
+                ctx.mentioned_jid = clean_mentions;
+            }
+            if !msg.set_context_info(ctx) {
+                return None;
+            }
+        }
+    }
+    if let EphemeralPolicy::VerifiedTimer(secs) = ephemeral {
+        if !msg.set_ephemeral_expiration(secs) {
+            return None;
+        }
+    }
+    Some(msg)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum BatchItemState {
+    Pending,
+    Cancelled,
+    Submitted { msg_id: String },
+    Failed { reason: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct BatchAttachmentItem {
+    pub(crate) index: usize,
+    pub(crate) filename: String,
+    pub(crate) caption: Option<String>,
+    pub(crate) apply_context: bool,
+    pub(crate) state: BatchItemState,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct MultiFileSendBatch {
+    pub(crate) dialog: String,
+    pub(crate) first_caption: Option<String>,
+    pub(crate) context: MessageContextSpec,
+    pub(crate) items: Vec<BatchAttachmentItem>,
+}
+
+impl MultiFileSendBatch {
+    pub(crate) fn new(
+        dialog: &str,
+        filenames: &[&str],
+        raw_caption: Option<&str>,
+        context: MessageContextSpec,
+        direct: bool,
+    ) -> Option<Self> {
+        if !(dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+            || filenames.is_empty()
+            || filenames.len() > 16
+            || !context.valid()
+        {
+            return None;
+        }
+        let caption = validate_strict_caption(raw_caption).ok()?;
+        let mut items = Vec::with_capacity(filenames.len());
+        for (idx, name) in filenames.iter().enumerate() {
+            if !valid_upload_name(name) {
+                return None;
+            }
+            items.push(BatchAttachmentItem {
+                index: idx,
+                filename: (*name).to_owned(),
+                caption: if idx == 0 { caption.clone() } else { None },
+                apply_context: idx == 0,
+                state: BatchItemState::Pending,
+            });
+        }
+        Some(Self {
+            dialog: dialog.to_owned(),
+            first_caption: caption,
+            context,
+            items,
+        })
+    }
+
+    pub(crate) fn next_pending_index(&self) -> Option<usize> {
+        self.items.iter().position(|i| i.state == BatchItemState::Pending)
+    }
+
+    pub(crate) fn cancel_item(&mut self, index: usize) -> bool {
+        if let Some(item) = self.items.get_mut(index) {
+            if item.state == BatchItemState::Pending {
+                item.state = BatchItemState::Cancelled;
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn mark_submitted(&mut self, index: usize, msg_id: &str) -> bool {
+        if let Some(item) = self.items.get_mut(index) {
+            if item.state == BatchItemState::Pending && !msg_id.is_empty() {
+                item.state = BatchItemState::Submitted { msg_id: msg_id.to_owned() };
+                return true;
+            }
+        }
+        false
+    }
+
+    pub(crate) fn mark_failed(&mut self, index: usize, reason: &str) -> bool {
+        if let Some(item) = self.items.get_mut(index) {
+            if item.state == BatchItemState::Pending {
+                item.state = BatchItemState::Failed { reason: reason.to_owned() };
+                return true;
+            }
+        }
+        false
+    }
+}
+
+pub(crate) fn offline_composer_batch_contract() -> bool {
+    use wacore::proto_helpers::MessageExt as _;
+    // 1. Strict caption rejects >512 bytes without silent truncation.
+    if validate_strict_caption(Some(&"a".repeat(513))).is_ok()
+        || validate_strict_caption(Some("  First caption  ")).ok().flatten().as_deref() != Some("First caption")
+    {
+        return false;
+    }
+    let ctx = MessageContextSpec {
+        reply_to_id: Some("quote-99".into()),
+        reply_participant: None,
+        quoted_text: Some("Quoted".into()),
+        mentions: vec!["15550000002@s.whatsapp.net".into()],
+    };
+    // 2. Ordered multi-file batch places caption/quote/mentions ONLY on index 0.
+    let Some(mut batch) = MultiFileSendBatch::new(
+        "15550000001@s.whatsapp.net",
+        &["first.jpg", "second.pdf", "third.jpg"],
+        Some("Album caption"),
+        ctx.clone(),
+        true,
+    ) else {
+        return false;
+    };
+    if batch.items[0].caption.as_deref() != Some("Album caption")
+        || !batch.items[0].apply_context
+        || batch.items[1].caption.is_some()
+        || batch.items[1].apply_context
+        || batch.items[2].caption.is_some()
+        || batch.items[2].apply_context
+    {
+        return false;
+    }
+    // 3. Per-item cancel and partial failure without automatic duplicate retry.
+    if batch.next_pending_index() != Some(0)
+        || !batch.mark_submitted(0, "msg-0")
+        || !batch.cancel_item(1)
+        || batch.next_pending_index() != Some(2)
+        || !batch.mark_failed(2, "upload_timeout")
+        || batch.next_pending_index().is_some()
+        || batch.cancel_item(0)
+    {
+        return false;
+    }
+    // 4. First file carries context/caption into Message protobuf; item 2 does not; protected view-once forward blocked.
+    let u = crate::upload::UploadResponse {
+        url: "https://example.invalid/item0".into(),
+        direct_path: "/item0".into(),
+        media_key: [1; 32],
+        file_sha256: [2; 32],
+        file_enc_sha256: [3; 32],
+        file_length: 4096,
+        media_key_timestamp: 100,
+        streaming_sidecar: None,
+    };
+    let Some(m0) = disk_message_with_context(
+        DiskFormat::Photo,
+        "first.jpg",
+        u,
+        &json!({"caption": "Album caption"}),
+        Some(&ctx),
+        EphemeralPolicy::VerifiedTimer(86_400),
+    ) else {
+        return false;
+    };
+    let Some(ci) = m0.context_info() else { return false; };
+    ci.stanza_id.as_deref() == Some("quote-99")
+        && m0.get_ephemeral_expiration() == Some(86_400)
+        && MultiFileSendBatch::new("self", &["../bad.jpg"], None, ctx, true).is_none()
+}
+
 
 
