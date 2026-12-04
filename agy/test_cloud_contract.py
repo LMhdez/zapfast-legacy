@@ -1,0 +1,56 @@
+import json,unittest
+from pathlib import Path
+import cloud_contract as c
+ROOT=Path(__file__).resolve().parents[1]
+class CloudContract(unittest.TestCase):
+    def setUp(self):
+        self.seed=json.loads((ROOT/"agy/residual.json").read_text())
+        self.b=json.loads((ROOT/"agy/backlog.json").read_text())
+        self.commit="a"*40
+        common=dict(head_sha=self.commit,head_branch=c.BRANCH,event="push",status="completed",conclusion="success")
+        def jobs(names): return [dict(name=n,status="completed",conclusion="success") for n in names]
+        self.data=dict(run=dict(common,id=11,path=".github/workflows/zapfast-p43.yml"),jobs=jobs(("gate","rust-armv7")),
+            regression=dict(common,id=12,path=".github/workflows/zapfast-p69-identity.yml"),regression_jobs=jobs(("identity","codecs","upstream-media")),
+            artifact=dict(id=13,name="zapfast-p43-evidence",expired=False,digest="sha256:"+"d"*64,workflow_run=dict(id=11,head_sha=self.commit,head_branch=c.BRANCH)),
+            archive_sha256="d"*64,ipa_sha256="e"*64,executable_sha256="f"*64)
+    def target(self): return c.target_provenance(self.data,self.commit,c.BRANCH)
+    def test_exact(self): self.assertTrue(self.target())
+    def test_wrong_branch(self):
+        self.data["run"]["head_branch"]="qualification/p69-archive-identity"
+        with self.assertRaises(ValueError): self.target()
+    def test_dispatch(self):
+        self.data["run"]["event"]="workflow_dispatch"
+        with self.assertRaises(ValueError): self.target()
+    def test_skipped(self):
+        self.data["jobs"][1]["conclusion"]="skipped"
+        with self.assertRaises(ValueError): self.target()
+    def test_ssh_artifact(self):
+        self.data["artifact"]["name"]="zapfast-p43-ssh-qualification-evidence"
+        with self.assertRaises(ValueError): self.target()
+    def test_origin_branch(self):
+        self.data["artifact"]["workflow_run"]["head_branch"]="main"
+        with self.assertRaises(ValueError): self.target()
+    def test_stale(self):
+        self.data["regression"]["head_sha"]="b"*40
+        with self.assertRaises(ValueError): self.target()
+    def test_package(self):
+        report=dict(run=11,head=self.commit,artifact=13,artifact_digest="sha256:"+"d"*64,ipa_sha256="e"*64,executable_sha256="f"*64,
+                    embedded_der_matches_xml=True,device_changed=False,deployment="9.3",qualification_mode="normal",ssh_markers_absent=True)
+        self.assertTrue(c.package_report(json.dumps(report).encode(),self.data,self.commit))
+        report["ssh_markers_absent"]=False
+        with self.assertRaises(ValueError): c.package_report(json.dumps(report).encode(),self.data,self.commit)
+    def test_fake_package_log(self):
+        with self.assertRaises(ValueError): c.package_report(b"PASS: package",self.data,self.commit)
+    def test_stale_seed(self):
+        t=self.b["tasks"][0]
+        ctx=c.task_context(self.seed,t,self.commit,lambda *a:"0"*40)
+        self.assertTrue(all(x["stale_sources"] and x["reuse"]=="RECHECK_REQUIRED" for x in ctx["rows"].values()))
+        self.assertFalse(ctx["skip_qualification"])
+    def test_unchanged_seed_still_requires_check(self):
+        t=self.b["tasks"][0]
+        refs={r["path"]:r["blob"] for k in t["trace"] for r in self.seed["rows"][k]["source_refs"]}
+        ctx=c.task_context(self.seed,t,self.commit,lambda *a:refs[a[-1].split(":",1)[1]])
+        self.assertTrue(all(not x["stale_sources"] and x["reuse"]=="VERIFY_BEHAVIOR_BEFORE_REUSE" for x in ctx["rows"].values()))
+    def test_t02_no_trace_still_mandatory(self):
+        ctx=c.task_context(self.seed,self.b["tasks"][1],self.commit,lambda *a:"0"*40)
+        self.assertEqual(ctx["disposition"],"MANDATORY_EARLY_FEASIBILITY")
