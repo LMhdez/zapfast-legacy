@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 from validate_readiness import load, validate as validate_go
 from validate_backlog import validate as validate_backlog
 import cloud_contract as cloud
+import cloud_evidence as ce
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -87,6 +88,7 @@ def write_state(directory,state):
         with os.fdopen(fd,"wb") as f:
             f.write(canonical(state)+b"\n"); f.flush(); os.fsync(f.fileno())
         os.replace(name,directory/"journal.json")
+        ce.sync_directory(directory)
     finally:
         if os.path.exists(name): os.unlink(name)
 def check_target(directory,raw,commit,branch=None):
@@ -103,7 +105,7 @@ def check_target(directory,raw,commit,branch=None):
                 {j["name"] for j in rows}==names,"missing, extra or duplicate required jobs")
     if branch is not None:
         cloud.target_provenance(data,commit,branch)
-        report=check_log(directory,data["package_verification"],commit,"package")
+        report=check_log(directory,data["package_verification"],commit,"package",branch=branch)
         cloud.package_report(report,data,commit)
         return
     source=git("show","54aff28e0df428d7c4518a3c36244f10dd5db307:scripts/device-canary.py")
@@ -124,7 +126,9 @@ def check_log(directory,info,commit,kind=None,success=True,branch=None):
     require(isinstance(info["command"],str) and info["command"].strip(),"missing command")
     require(type(info["exit_code"]) is int and (info["exit_code"]==0 if success else info["exit_code"]!=0),"failed or skipped evidence")
     if kind: require(info["kind"]==kind,"wrong evidence kind")
-    raw=safe_file(directory,info["file"]).read_bytes()
+    path=safe_file(directory,info["file"])
+    if branch is not None: ce.private(path)
+    raw=path.read_bytes()
     require(raw and digest(raw)==info["sha256"],"evidence bytes changed")
     if kind in HOST_MARKERS:
         require(info["command"]=="python3 scripts/host-regression.py "+kind,"wrong host command")
@@ -158,22 +162,26 @@ def check_record(backlog,status,record,previous,directory,is_ancestor=ancestor,b
     task=next(t for t in backlog["tasks"] if t["id"]==tid)
     if result=="BLOCKED":
         require(record["reason"].strip() and record["evidence"].keys()=={"blocker"},"missing actual blocker evidence")
-        check_log(directory,record["evidence"]["blocker"],commit,"blocker",False)
+        check_log(directory,record["evidence"]["blocker"],commit,"blocker",False,branch=branch)
         require(record["red"] is None and record["fast"] is None,"blocked record may not claim completion")
         return
     require(not record["reason"],"success with unresolved reason")
     if result=="DISPOSITIONED":
         require(tid=="H04" and record["evidence"].keys()=={"owner"},"only H04 explicit disposition allowed")
-        check_log(directory,record["evidence"]["owner"],commit,"owner")
+        check_log(directory,record["evidence"]["owner"],commit,"owner",branch=branch)
         require(record["red"] is None and record["fast"] is None,"disposition is not implementation")
         return
     require(result==("ACCEPTED" if tid=="T26" or tid.startswith("H") else "IMPLEMENTED"),"invalid completion level")
-    check_log(directory,record["fast"],commit,"fast")
+    check_log(directory,record["fast"],commit,"fast",branch=branch)
+    if branch is not None: ce.actual_capture(directory,record["fast"])
     red=record["red"]
     require(isinstance(red,dict) and red.get("kind") in ("red","existing"),"RED or existing behavior evidence required")
     # RED may be from an ancestor commit, but never a future or unrelated revision.
     require(is_ancestor(previous,red["commit"]) and is_ancestor(red["commit"],commit),"RED evidence outside task interval")
-    check_log(directory,red,red["commit"],red["kind"],red["kind"]=="existing")
+    check_log(directory,red,red["commit"],red["kind"],red["kind"]=="existing",branch=branch)
+    if branch is not None:
+        ce.actual_capture(directory,red)
+        if red["kind"]=="existing": require(red["commit"]==commit,"existing behavior must be checked at current commit")
     expected=set(task["trace"]) or {"T02"}
     if tid=="T26":
         expected={row for row in backlog["rows"] if not row.startswith("P8-FINAL-")}
@@ -190,7 +198,15 @@ def check_record(backlog,status,record,previous,directory,is_ancestor=ancestor,b
         kind=key if key in {"global","target","physical","authorization"} else ("accepted-row" if result=="ACCEPTED" else "implemented-row")
         if tid=="H05" and key=="P8-FINAL-04" and status.get("H04")=="DISPOSITIONED":
             kind="owner"
-        check_log(directory,info,commit,kind,branch=branch)
+        raw=check_log(directory,info,commit,kind,branch=branch)
+        if branch is not None:
+            if key=="global": ce.actual_capture(directory,info)
+            elif kind in {"accepted-row","implemented-row"} and key!="T02":
+                ce.row_report(directory,raw,commit,key,result=="ACCEPTED",lambda d,i,c,k:check_log(d,i,c,k,branch=branch))
+    if branch is not None:
+        reader=lambda d,i,c,k:check_log(d,i,c,k,branch=branch)
+        if tid=="T02": ce.call_feasibility(directory,record,reader)
+        if tid in {"T26","H05"}: ce.final_reports(directory,record,reader,tid=="H05")
     # Physical/service acceptance is intentionally not inferred from host logs.
 def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor,branch=None):
     require(set(state)=={"schema","launch","go_ref","backlog_sha256","records","tip"} and state["schema"]==1,"invalid journal")
@@ -201,9 +217,14 @@ def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor,
         status[rec["task"]]=rec["status"]; previous=rec["commit"]
     require(state["tip"]==previous,"journal tip mismatch")
     return status
-def capture(directory,mode):
+def capture(directory,mode,test=None):
     clean(); commit=head()
-    command=["python3","scripts/host-regression.py",mode]
+    if mode in {"fast","global"}:
+        require(test is None,"unexpected test argument")
+        command=["python3","scripts/host-regression.py",mode]
+    else:
+        require(mode in {"red","existing","row-test"},"invalid capture mode")
+        command=ce.command_for_test(ROOT,git,test)
     # Capture actual subprocess exit status and output, not an asserted success.
     with tempfile.NamedTemporaryFile(prefix="host-",suffix=".log",dir=directory,delete=False) as out:
         print("Executing "+" ".join(command),flush=True)
@@ -215,12 +236,48 @@ def capture(directory,mode):
     write_new(path.with_suffix(".json"),canonical(info)+b"\n")
     print(json.dumps(info,indent=2))
     return result.returncode
+
+def run_action(args,directory,launch,backlog,control,seed):
+    # All actions after initialization hold one nonblocking writer lock.
+    with ce.locked(directory):
+        return locked_action(args,directory,launch,backlog,control,seed)
+
+def locked_action(args,directory,launch,backlog,control,seed):
+    state_path=safe_file(directory,"journal.json"); ce.private(state_path)
+    state=read_json(state_path)
+    status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"])
+    require(ancestor(state["tip"],head()),"stale/divergent worktree")
+    if args.action.startswith("capture-"):
+        return capture(directory,args.action.removeprefix("capture-"),args.test)
+    if args.action=="record":
+        require(args.record is not None,"record JSON required")
+        path=safe_file(directory,args.record.name); ce.private(path)
+        rec=read_json(path)
+        require(rec["commit"]==head(),"record not at exact current HEAD")
+        require(rec["hardening"]==args.hardening_authorized,"hardening flag mismatch")
+        check_record(backlog,status,rec,state["tip"],directory,branch=control["branch"])
+        state["records"].append(rec); state["tip"]=head()
+        write_state(directory,state)
+        print("Recorded "+rec["task"]+" "+rec["status"])
+        return 0
+    require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
+    tid=choose(backlog,status,args.hardening_authorized)
+    if tid:
+        task=next(t for t in backlog["tasks"] if t["id"]==tid)
+        print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"residual":cloud.task_context(seed,task,state["tip"],git),"tip":state["tip"]},indent=2))
+    else:
+        print(json.dumps({"next":None,"final_implementation_accepted":status.get("T26")=="ACCEPTED",
+               "remaining":[t["id"] for t in backlog["tasks"] if status.get(t["id"]) not in DONE],
+               "blocked":[k for k,v in status.items() if v=="BLOCKED"]},indent=2))
+    return 0
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-dir",required=True,type=Path)
     parser.add_argument("--go-ref",required=True)
-    parser.add_argument("action",choices=("init","next","capture-fast","capture-global","record"))
+    parser.add_argument("action",choices=("init","next","capture-fast","capture-global","capture-red","capture-existing","capture-row-test","record"))
     parser.add_argument("--record",type=Path)
+    parser.add_argument("--test",help="committed offline scripts/test-*.py basename")
     parser.add_argument("--hardening-authorized",action="store_true",help="only with explicit owner authorization and sufficient measured quota")
     args=parser.parse_args()
     try:
@@ -236,31 +293,7 @@ def main():
                         "backlog_sha256":digest(canonical(backlog)),"records":[],"tip":launch})
             print("Initialized; no task accepted.")
             return 0
-        state=read_json(safe_file(directory,"journal.json"))
-        status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"])
-        require(ancestor(state["tip"],head()),"stale/divergent worktree")
-        if args.action.startswith("capture-"):
-            return capture(directory,args.action.removeprefix("capture-"))
-        if args.action=="record":
-            require(args.record is not None,"record JSON required")
-            rec=read_json(safe_file(directory,args.record.name))
-            require(rec["commit"]==head(),"record not at exact current HEAD")
-            require(rec["hardening"]==args.hardening_authorized,"hardening flag mismatch")
-            check_record(backlog,status,rec,state["tip"],directory,branch=control["branch"])
-            state["records"].append(rec); state["tip"]=head()
-            write_state(directory,state)
-            print("Recorded "+rec["task"]+" "+rec["status"])
-            return 0
-        require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
-        tid=choose(backlog,status,args.hardening_authorized)
-        if tid:
-            task=next(t for t in backlog["tasks"] if t["id"]==tid)
-            print(json.dumps({"task":task,"rows":{k:backlog["rows"][k] for k in task["trace"]},"residual":cloud.task_context(seed,task,state["tip"],git),"tip":state["tip"]},indent=2))
-        else:
-            print(json.dumps({"next":None,"final_implementation_accepted":status.get("T26")=="ACCEPTED",
-                   "remaining":[t["id"] for t in backlog["tasks"] if status.get(t["id"]) not in DONE],
-                   "blocked":[k for k,v in status.items() if v=="BLOCKED"]},indent=2))
-        return 0
+        return run_action(args,directory,launch,backlog,control,seed)
     except (ValueError,KeyError,TypeError,OSError,subprocess.CalledProcessError) as exc:
         print("FAIL: checkpoint: "+str(exc),file=sys.stderr)
         return 1

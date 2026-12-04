@@ -28,7 +28,7 @@ def load_control(git,go_ref,launch,root):
         require(HEX.fullmatch(control[key]) and digest(raw)==control[key],"cloud input hash mismatch: "+path)
         require(git("rev-parse",launch+":"+path)==git("hash-object",str(root/path)),"launch input changed: "+path)
     require(git("rev-parse",SEED+":agy/residual.json")==git("rev-parse",launch+":agy/residual.json"),"R2 seed changed")
-    for path in ("agy/cloud_contract.py","agy/checkpoint.py","agy/launch-prompt.md","AGENTS.md"):
+    for path in ("agy/cloud_contract.py","agy/cloud_evidence.py","agy/checkpoint.py","agy/launch-prompt.md","AGENTS.md"):
         require(git("rev-parse",launch+":"+path)==git("hash-object",str(root/path)),"cloud contract changed: "+path)
     return control
 
