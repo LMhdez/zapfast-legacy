@@ -7,10 +7,11 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot]
     paths:
       - 'native/**'
       - 'scripts/**'
+      - 'agy/implementation-evidence.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
@@ -2096,7 +2097,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Verify uploaded rehearsal artifact bytes and exact Preview package
-        if: success() && github.ref == 'refs/heads/prep/agy-oneshot' && env.ZFL_SSH_QUALIFICATION == '0'
+        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -2111,4 +2112,4 @@ jobs:
           trap 'rm -rf -- "$work"' EXIT
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$work/metadata.json"
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$work/evidence.zip"
-          python3 -B ui-source/agy/verify-rehearsal-package.py "$work/evidence.zip" "$work/metadata.json" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID"
+          python3 -B ui-source/agy/verify-rehearsal-package.py "$work/evidence.zip" "$work/metadata.json" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" "$ZFL_SSH_QUALIFICATION"

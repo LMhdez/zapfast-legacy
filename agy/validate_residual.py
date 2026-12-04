@@ -20,6 +20,18 @@ def blob(ref,path):
     x=git("rev-parse","--verify",ref+":"+path)
     req(sha(x) and git("cat-file","-t",x)=="blob","not a blob")
     return x
+# R2 seed stays byte-for-byte immutable; only explicitly reviewed R3 workflow
+# edits may differ in the prep checkout. All other indexed source drift fails.
+def reviewed_workflow(path,ref):
+    if path not in {".github/workflows/zapfast-p43.yml",".github/workflows/zapfast-p69-identity.yml"}: return False
+    old=git("show",ref+":"+path)+"\n"
+    new=old.replace("prep/agy-oneshot]","prep/agy-oneshot, implementation/agy-oneshot]",1)
+    new=new.replace("      - 'scripts/**'\n","      - 'scripts/**'\n      - 'agy/implementation-evidence.json'\n",1)
+    if path.endswith("zapfast-p43.yml"):
+        new=new.replace("        if: success() && github.ref == 'refs/heads/prep/agy-oneshot' && env.ZFL_SSH_QUALIFICATION == '0'","        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot')",1)
+        new=new.replace('"$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID"','"$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" "$ZFL_SSH_QUALIFICATION"',1)
+    return (ROOT/path).read_text()==new
+
 def validate(d,b):
     req(validate_backlog(b)==(31,88),"backlog")
     req(d["schema"]==1 and d["plan"]=="AGY-REC-01/R2" and d["status"]=="CANDIDATE","index identity/status")
@@ -60,7 +72,7 @@ def validate(d,b):
         for ref in row["source_refs"]:
             path=ref["path"]
             req(ref["ref"] in {s["prep"],s["integration"]} and ref["blob"]==blob(ref["ref"],path),"source blob "+k)
-            req(ref["blob"]==git("hash-object",str(ROOT/path)),"stale indexed source "+path)
+            req(ref["blob"]==git("hash-object",str(ROOT/path)) or reviewed_workflow(path,ref["ref"]),"stale indexed source "+path)
             try: before=blob(s["baseline"],path)
             except ValueError: before=None
             req(ref["baseline_blob"]==before,"baseline blob "+k)

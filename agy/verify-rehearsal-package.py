@@ -14,22 +14,36 @@ spec=importlib.util.spec_from_file_location("preview_verifier",ROOT/"scripts/pre
 v=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
 
+MARKERS=(b"ZFL_SSH_QUALIFICATION_STATUS_V1",b"zfl-ssh-qualification-request.plist",
+         b"zfl-ssh-qualification-response.plist",b"zfl-ssh-qualification-ledger")
+ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot"}
+def verify_mode(info,binary,mode):
+    v.require(mode in ("0","1"),"invalid qualification mode")
+    lab=mode=="1"
+    v.require(info.get("CFBundleDisplayName")==("ZapFast SSH Lab" if lab else "ZapFast Preview"),"display identity mismatch")
+    v.require(info.get("ZFLSSHQualification") is True if lab else "ZFLSSHQualification" not in info,"qualification plist flag mismatch")
+    v.require(all(x in binary for x in MARKERS) if lab else all(x not in binary for x in MARKERS),"SSH binary separation failed")
+    return lab
+
 def main(argv):
-    archive,metadata,artifact_id,digest,head,run=argv
+    archive,metadata,artifact_id,digest,head,run,branch,mode=argv
+    v.require(branch in ALLOWED_BRANCHES and mode in ("0","1"),"unauthorized audit branch/mode")
+    expected_name="zapfast-p43-ssh-qualification-evidence" if mode=="1" else "zapfast-p43-evidence"
     a=json.loads(Path(metadata).read_text())
     artifact_id=int(artifact_id);run=int(run)
     origin=a["workflow_run"]
     digest=digest.removeprefix("sha256:")
     v.require(re.fullmatch(r"[a-f0-9]{64}",digest) is not None,"invalid upload digest")
-    v.require(a["id"]==artifact_id and a["name"]=="zapfast-p43-evidence" and a["expired"] is False
+    v.require(a["id"]==artifact_id and a["name"]==expected_name and a["expired"] is False
               and a["digest"]=="sha256:"+digest and origin["id"]==run and origin["head_sha"]==head
-              and origin["head_branch"]=="prep/agy-oneshot","artifact origin mismatch")
+              and origin["head_branch"]==branch,"artifact origin mismatch")
     path=Path(archive)
     v.require(0<path.stat().st_size==a["size_in_bytes"]<=v.LIMIT,"artifact size mismatch")
     raw=path.read_bytes()
     v.require(v.sha(raw)==digest,"uploaded ZIP digest mismatch")
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         v.require(len(z.namelist())==len(set(z.namelist())),"duplicate artifact members")
+        v.require(z.read("ssh-qualification-mode.txt").strip()==mode.encode(),"build mode mismatch")
         licenses=v.codec_license_evidence(z)
         v.require(z.read("donor-commit.txt").decode().strip()==v.DONOR,"donor revision mismatch")
         v.require(z.read("upstream-commit.txt").decode().strip()=="c0d5bac823da23e23d0b749de947241fb5e67000","engine revision mismatch")
@@ -55,13 +69,15 @@ def main(argv):
         v.require(b"MIT License" in z.read(base+"Ninegram-LICENSE.txt"),"donor license missing")
         v.require(z.getinfo(base+v.APP).external_attr>>16&0o111!=0,"executable mode missing")
         binary=z.read(base+v.APP)
+    lab=verify_mode(info,binary,mode)
     v.check_macho(binary)
     v.require(v.signed_entitlements(binary)==v.ENTITLEMENTS,"embedded entitlement mismatch")
     print(json.dumps(dict(run=run,head=head,artifact=artifact_id,artifact_digest="sha256:"+digest,
           ipa_sha256=v.sha(ipa),executable_sha256=v.sha(binary),executable_bytes=len(binary),
           deployment="9.3",rust_deployment="9.0",embedded_entitlements=v.ENTITLEMENTS,
           embedded_der_matches_xml=True,codec_license_sha256={k:v.sha(b) for k,b in sorted(licenses.items())},
-          device_changed=False),sort_keys=True),flush=True)
-    print("PASS: G5.2 uploaded artifact bytes, ARMv7 iOS 9.3 Preview, imports, XML/DER entitlements and licenses",flush=True)
+          device_changed=False,qualification_mode="ssh" if lab else "normal",
+          ssh_markers_absent=not lab,ssh_markers_present=lab,branch=branch),sort_keys=True),flush=True)
+    print("PASS: uploaded artifact bytes, ARMv7 iOS 9.3, imports, XML/DER entitlements, licenses and mode separation",flush=True)
 if __name__=="__main__":
     main(sys.argv[1:])

@@ -54,3 +54,33 @@ class CloudContract(unittest.TestCase):
     def test_t02_no_trace_still_mandatory(self):
         ctx=c.task_context(self.seed,self.b["tasks"][1],self.commit,lambda *a:"0"*40)
         self.assertEqual(ctx["disposition"],"MANDATORY_EARLY_FEASIBILITY")
+
+    def test_explicit_push_paths(self):
+        for path in (".github/workflows/zapfast-p43.yml",".github/workflows/zapfast-p69-identity.yml"):
+            text=(ROOT/path).read_text()
+            push=text.split("  push:\n",1)[1].split("  pull_request:",1)[0].split("permissions:",1)[0]
+            self.assertIn("implementation/agy-oneshot]",push)
+            self.assertIn("'agy/implementation-evidence.json'",push)
+    def test_reviewed_workflows(self):
+        from validate_residual import reviewed_workflow
+        self.assertTrue(reviewed_workflow(".github/workflows/zapfast-p43.yml","d6d5cd13356d981f300d006b0f8e0b89ead9fb4e"))
+        self.assertTrue(reviewed_workflow(".github/workflows/zapfast-p69-identity.yml","d6d5cd13356d981f300d006b0f8e0b89ead9fb4e"))
+        self.assertFalse(reviewed_workflow("native/abi/zfl_live.rs","d6d5cd13356d981f300d006b0f8e0b89ead9fb4e"))
+    def test_reviewed_workflow_rejects_weakened_check(self):
+        from unittest.mock import patch
+        import validate_residual as v
+        path=".github/workflows/zapfast-p43.yml"
+        text=(ROOT/path).read_text().replace("python3 -B ui-source/agy/verify-rehearsal-package.py","echo skipped")
+        with patch.object(Path,"read_text",return_value=text):
+            self.assertFalse(v.reviewed_workflow(path,"d6d5cd13356d981f300d006b0f8e0b89ead9fb4e"))
+    def test_actual_package_mode_contract(self):
+        import runpy
+        m=runpy.run_path(str(ROOT/"agy/verify-rehearsal-package.py"))
+        normal={"CFBundleDisplayName":"ZapFast Preview"}
+        lab={"CFBundleDisplayName":"ZapFast SSH Lab","ZFLSSHQualification":True}
+        binary=b" ".join(m["MARKERS"])
+        self.assertFalse(m["verify_mode"](normal,b"normal","0"))
+        self.assertTrue(m["verify_mode"](lab,binary,"1"))
+        for info,data,mode in ((normal,binary,"0"),(lab,b"normal","1"),(lab,binary,"0"),(normal,b"normal","1"),(normal,b"normal","2")):
+            with self.subTest(mode=mode,info=info),self.assertRaises(RuntimeError):
+                m["verify_mode"](info,data,mode)

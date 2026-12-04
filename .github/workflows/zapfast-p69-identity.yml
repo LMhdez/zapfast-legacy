@@ -1,13 +1,14 @@
 name: P6.9A archive identity laboratory
 on:
   push:
-    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot]
+    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot]
     paths:
       - 'native/archive/**'
       - 'native/media/**'
       - 'native/abi/zfl_live.rs'
       - 'native/ui/**'
       - 'scripts/**'
+      - 'agy/implementation-evidence.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
   pull_request:
