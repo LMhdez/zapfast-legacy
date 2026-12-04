@@ -1539,9 +1539,15 @@ jobs:
           shutil.copytree(nix_roots[0],nix_dest)
           nix_sockopt=nix_dest/"src/sys/socket/sockopt.rs"
           ns_old=nix_sockopt.read_text()
-          m_utun='#[cfg(apple_targets)]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,'
-          assert ns_old.count(m_utun)==1
-          ns_new=ns_old.replace(m_utun,'#[cfg(target_os = "macos")]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,',1)
+          ns_new=ns_old
+          for old_s,new_s in [
+              ('#[cfg(apple_targets)]\nuse std::ffi::CString;','#[cfg(target_os = "macos")]\nuse std::ffi::CString;'),
+              ('#[cfg(apple_targets)]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,','#[cfg(target_os = "macos")]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,'),
+              ('/// Getter for a `CString` value.\n#[cfg(apple_targets)]\n#[cfg(feature = "net")]\nstruct GetCString','/// Getter for a `CString` value.\n#[cfg(target_os = "macos")]\n#[cfg(feature = "net")]\nstruct GetCString'),
+              ('#[cfg(apple_targets)]\n#[cfg(feature = "net")]\nimpl<T: AsMut<[u8]>> Get<CString> for GetCString<T>','#[cfg(target_os = "macos")]\n#[cfg(feature = "net")]\nimpl<T: AsMut<[u8]>> Get<CString> for GetCString<T>'),
+          ]:
+              assert ns_new.count(old_s)==1,old_s
+              ns_new=ns_new.replace(old_s,new_s,1)
           nix_sockopt.write_text(ns_new)
           nix_smod=nix_dest/"src/sys/socket/mod.rs"
           nm_old=nix_smod.read_text()
