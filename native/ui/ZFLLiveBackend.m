@@ -3918,15 +3918,13 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     _rows=@[];
 }
 - (void)close{[self dismissViewControllerAnimated:YES completion:nil];}
+- (void)applyRows:(NSArray*)rows{_rows=rows?:@[];[self.tableView reloadData];}
 - (void)searchBarSearchButtonClicked:(UISearchBar*)searchBar {
     [searchBar resignFirstResponder];
     NSString *q=[searchBar.text copy];
-    __weak typeof(self) ws=self;
+    __weak ZFLSearchArchiveController *ws=self;
     [self.backend searchArchiveQuery:q dialog:self.dialogIdentifier completion:^(NSArray *rows){
-        __typeof__(ws) strong=ws;
-        if(!strong)return;
-        strong->_rows=rows?:@[];
-        [strong.tableView reloadData];
+        [ws applyRows:rows];
     }];
 }
 - (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)section { return _rows.count; }
