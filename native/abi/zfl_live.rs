@@ -8906,7 +8906,7 @@ pub unsafe extern "C" fn zfl_personal_archive_search(
         return -1;
     }
     let mut collected = Vec::new();
-    let mut before = (i64::MAX, i64::MAX);
+    let mut before = (4_102_444_801i64, i64::MAX);
     let mut pages = 0;
     let wm = match h.db.watermark() {
         Ok(w) => w,
@@ -9272,7 +9272,36 @@ pub unsafe extern "C" fn zfl_live_cleanup_temp(path: *const u8, n: u32) -> i32 {
     }
     let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(path, n as usize) }) else { return -1; };
     if s.contains('\0') { return -1; }
-    if cleanup_interrupted_temp(Path::new(s)) { 0 } else { -2 }
+    let p = Path::new(s);
+    if p.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return -2;
+    }
+    if let Ok(meta) = std::fs::symlink_metadata(p) {
+        if meta.is_dir() {
+            let Ok(entries) = std::fs::read_dir(p) else { return -2; };
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let ns = name.to_string_lossy();
+                let is_temp = ns.starts_with("zfl-media-")
+                    || ns.starts_with("zfl-tmp-")
+                    || ns.starts_with("zfl-ptt-")
+                    || ns.starts_with("zfl-export-");
+                if !is_temp {
+                    continue;
+                }
+                let ep = entry.path();
+                if let Ok(em) = std::fs::symlink_metadata(&ep) {
+                    if em.is_dir() {
+                        let _ = std::fs::remove_dir_all(&ep);
+                    } else {
+                        let _ = std::fs::remove_file(&ep);
+                    }
+                }
+            }
+            return 0;
+        }
+    }
+    if cleanup_interrupted_temp(p) { 0 } else { -2 }
 }
 
 #[unsafe(no_mangle)]
@@ -9309,7 +9338,7 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     }
     let Ok(wm) = h.db.watermark() else { return -2; };
     let mut rows = Vec::new();
-    let mut before = (i64::MAX, i64::MAX);
+    let mut before = (4_102_444_801i64, i64::MAX);
     let mut pages = 0;
     while pages < 16 {
         pages += 1;
@@ -9359,17 +9388,17 @@ pub unsafe extern "C" fn zfl_live_reconnect_gate(
     }
     let Ok(mut guard) = reconnect_guard_lock().lock() else { return -2; };
     match op {
-        1 => { // begin_generation
+        0 => { // begin_generation
             let Some(g) = guard.begin_generation(opt_in == 1, has_saved_session == 1) else {
                 return -2;
             };
             if !out_gen.is_null() { unsafe { *out_gen = g; } }
             0
         }
-        2 => { // on_clean_teardown
+        1 => { // on_clean_teardown
             if guard.on_clean_teardown(gen_arg) { 0 } else { -2 }
         }
-        3 => { // request_network_recovery
+        2 => { // request_network_recovery
             match guard.request_network_recovery(gen_arg) {
                 ReconnectOutcome::SingleRetryAllowed => 0,
                 ReconnectOutcome::BlockedNeedsCleanTeardown => 1,
@@ -9378,7 +9407,7 @@ pub unsafe extern "C" fn zfl_live_reconnect_gate(
                 ReconnectOutcome::BlockedNoSavedSession => 4,
             }
         }
-        4 => { // accept_worker_result
+        3 => { // accept_worker_result
             if !guard.auto_resend_on_reconnect && !guard.auto_repair_on_reconnect && guard.accept_worker_result(gen_arg) {
                 0
             } else {
@@ -9785,6 +9814,176 @@ pub unsafe extern "C" fn zfl_live_motion_photo_route(
     let route = pair.resolve_route();
     copy_json_out(route.as_bytes(), out, cap, n)
 }
+
+pub(crate) fn offline_ffi_integration_contract(root: &std::path::Path) -> bool {
+    let dir_s = root.to_string_lossy().into_owned();
+    let dir_b = dir_s.as_bytes();
+    let acct1 = b"15551112222@s.whatsapp.net";
+    let acct2 = b"15553334444@s.whatsapp.net";
+    let dlg = b"15559998888@s.whatsapp.net";
+    let draft = b"hello unsent draft";
+
+    // 1. Account-isolated persistent drafts
+    let rc1 = unsafe { zfl_live_draft_set(dir_b.as_ptr(), dir_b.len() as u32, acct1.as_ptr(), acct1.len() as u32, dlg.as_ptr(), dlg.len() as u32, draft.as_ptr(), draft.len() as u32) };
+    if rc1 != 0 { return false; }
+    let mut out = vec![0u8; 4096];
+    let mut n: u32 = 0;
+    let rc2 = unsafe { zfl_live_draft_get(dir_b.as_ptr(), dir_b.len() as u32, acct1.as_ptr(), acct1.len() as u32, dlg.as_ptr(), dlg.len() as u32, out.as_mut_ptr(), out.len() as u32, &mut n) };
+    if rc2 != 0 || &out[..n as usize] != draft { return false; }
+    let rc3 = unsafe { zfl_live_draft_get(dir_b.as_ptr(), dir_b.len() as u32, acct2.as_ptr(), acct2.len() as u32, dlg.as_ptr(), dlg.len() as u32, out.as_mut_ptr(), out.len() as u32, &mut n) };
+    if rc3 != 1 || n != 0 { return false; }
+
+    // 2. PersonalArchive open (create mode=1 inside 0700 ZapFastArchiveV1/archive.sqlite), append, search (excluding locked), export (refuse locked, allow unlocked)
+    let arch_dir = root.join("ZapFastArchiveV1");
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        if std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).is_err() { return false; }
+    }
+    let db_path = arch_dir.join("archive.sqlite");
+    let db_s = db_path.to_string_lossy().into_owned();
+    let master = [0x42u8; 32];
+    let ident = [0x24u8; 32];
+    let mut arch: *mut PersonalArchive = std::ptr::null_mut();
+    if unsafe { zfl_personal_archive_open(db_s.as_bytes().as_ptr(), db_s.len() as u32, master.as_ptr(), ident.as_ptr(), acct1.as_ptr(), acct1.len() as u32, 1, &mut arch) } != 0 || arch.is_null() {
+        return false;
+    }
+    let msg_row = json!({"kind":"message","dialog":"15559998888@s.whatsapp.net","id":"ffi-m1","timestamp":1700000100,"outgoing":false,"text":"searchable needle token","archive_eligible":true});
+    let msg_b = serde_json::to_vec(&msg_row).unwrap();
+    let nonce = [1u8; 12];
+    if unsafe { zfl_personal_archive_append(arch, msg_b.as_ptr(), msg_b.len() as u32, nonce.as_ptr()) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    let query = b"needle";
+    if unsafe { zfl_personal_archive_search(arch, std::ptr::null(), 0, query.as_ptr(), query.len() as u32, std::ptr::null(), 0, 0, 10, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    let Ok(sval) = serde_json::from_slice::<Value>(&out[..n as usize]) else {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    };
+    if sval.get("count").and_then(Value::as_u64) != Some(1) {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    // Locked dialog exclusion on search
+    if unsafe { zfl_personal_archive_search(arch, std::ptr::null(), 0, query.as_ptr(), query.len() as u32, dlg.as_ptr(), dlg.len() as u32, 0, 10, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    let Ok(sval_locked) = serde_json::from_slice::<Value>(&out[..n as usize]) else {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    };
+    if sval_locked.get("count").and_then(Value::as_u64) != Some(0) {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    // Export: locked refuses (-2), unlocked writes safe JSON bundle
+    let exp_name = b"chat-export.json";
+    if unsafe { zfl_live_export_chat(arch, dlg.as_ptr(), dlg.len() as u32, dir_b.as_ptr(), dir_b.len() as u32, exp_name.as_ptr(), exp_name.len() as u32, 1, 0, out.as_mut_ptr(), out.len() as u32, &mut n) } != -2 {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    if unsafe { zfl_live_export_chat(arch, dlg.as_ptr(), dlg.len() as u32, dir_b.as_ptr(), dir_b.len() as u32, exp_name.as_ptr(), exp_name.len() as u32, 0, 0, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut arch); }
+        return false;
+    }
+    unsafe { zfl_personal_archive_close(&mut arch); }
+
+    // 3. Image classification & Motion photo pairing
+    let jpeg_head = [0xFFu8, 0xD8, 0xFF, 0xE0];
+    let jpeg_tail = [0xFFu8, 0xD9];
+    if unsafe { zfl_live_classify_image_route(b"photo.jpg".as_ptr(), 9, 0, 0, jpeg_head.as_ptr(), 4, jpeg_tail.as_ptr(), 2, 1280, 960, 1, 1, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    let Ok(cls_v) = serde_json::from_slice::<Value>(&out[..n as usize]) else { return false; };
+    if cls_v.get("route").and_then(Value::as_str) != Some("original_photo") { return false; }
+    if unsafe { zfl_live_motion_photo_route(b"still-1".as_ptr(), 7, b"clip-1".as_ptr(), 6, 1, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    if !std::str::from_utf8(&out[..n as usize]).unwrap_or("").contains("paired_motion_photo") { return false; }
+
+    // 4. Waveform from genuine PCM + VoiceRecorder start/finish/unauth/cancel
+    let pcm: Vec<i16> = (0..1600).map(|i| if i % 2 == 0 { 12000 } else { -12000 }).collect();
+    if unsafe { zfl_live_pcm16_waveform(pcm.as_ptr(), pcm.len() as u32, 24, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 || n == 0 {
+        return false;
+    }
+    if unsafe { zfl_live_voice_recorder_op(1, 0, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut()) } != -2 {
+        return false;
+    }
+    if unsafe { zfl_live_voice_recorder_op(1, 1, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut()) } != 0 {
+        return false;
+    }
+    if unsafe { zfl_live_voice_recorder_op(2, 1, 2, pcm.as_ptr(), pcm.len() as u32, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    if unsafe { zfl_live_voice_recorder_op(1, 1, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut()) } != 0
+        || unsafe { zfl_live_voice_recorder_op(3, 1, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut()) } != 0
+    {
+        return false;
+    }
+
+    // 5. Sticker collection & maker WebP header
+    let mut webp_head = [0u8; 30];
+    webp_head[0..4].copy_from_slice(b"RIFF");
+    webp_head[8..16].copy_from_slice(b"WEBPVP8X");
+    webp_head[20] = 0x02;
+    webp_head[24] = 0xFF; webp_head[25] = 0x01; // width-1 = 511 -> 512
+    webp_head[27] = 0xFF; webp_head[28] = 0x01; // height-1 = 511 -> 512
+    let st_hash = b"zfl-makerhash-0123456789";
+    if unsafe { zfl_live_sticker_collection_op(dir_b.as_ptr(), dir_b.len() as u32, acct1.as_ptr(), acct1.len() as u32, 5, st_hash.as_ptr(), st_hash.len() as u32, webp_head.as_ptr(), webp_head.len() as u32, 2048, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    let Ok(st_v) = serde_json::from_slice::<Value>(&out[..n as usize]) else { return false; };
+    if st_v.get("maker").and_then(|m| m.get("width")).and_then(Value::as_u64) != Some(512) { return false; }
+
+    // 6. Batch composer preflight + per-item cancellation/submit state transitions
+    let files = b"a.jpg\nb.pdf";
+    if unsafe { zfl_live_batch_send_preflight(dlg.as_ptr(), dlg.len() as u32, 1, files.as_ptr(), files.len() as u32, b"first".as_ptr(), 5, std::ptr::null(), 0, std::ptr::null(), 0, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    if unsafe { zfl_live_batch_state_op(2, 0, std::ptr::null(), 0, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
+        return false;
+    }
+    let Ok(bv) = serde_json::from_slice::<Value>(&out[..n as usize]) else { return false; };
+    if bv.get("next_index").and_then(Value::as_i64) != Some(1) { return false; }
+
+    // 7. Media cache budget + reservation + memory warning eviction + temp cleanup + Reconnect guard
+    let mut reserved: u64 = 0;
+    if unsafe { zfl_live_media_cache_op(4, std::ptr::null(), 0, 0, 1024 * 1024, 512 * 1024 * 1024, &mut reserved) } != 0 || reserved == 0 {
+        return false;
+    }
+    if unsafe { zfl_live_media_cache_op(5, std::ptr::null(), 0, 0, 1024 * 1024, 512 * 1024 * 1024, &mut reserved) } != 0 || reserved != 0 {
+        return false;
+    }
+    if unsafe { zfl_live_media_cache_op(3, std::ptr::null(), 0, 0, 0, 0, std::ptr::null_mut()) } != 0 { return false; }
+    let stale_tmp = root.join("zfl-media-stale123");
+    let _ = std::fs::create_dir(&stale_tmp);
+    let _ = std::fs::write(stale_tmp.join("tmp.bin"), b"123");
+    if unsafe { zfl_live_cleanup_temp(dir_b.as_ptr(), dir_b.len() as u32) } != 0 || stale_tmp.exists() {
+        return false;
+    }
+    let mut g1: u64 = 0;
+    if unsafe { zfl_live_reconnect_gate(0, 0, 1, 1, &mut g1) } != 0 || g1 == 0 { return false; }
+    if unsafe { zfl_live_reconnect_gate(1, g1, 1, 1, std::ptr::null_mut()) } != 0 { return false; }
+    if unsafe { zfl_live_reconnect_gate(3, g1, 1, 1, std::ptr::null_mut()) } != 0 { return false; }
+    if unsafe { zfl_live_reconnect_gate(3, g1.wrapping_add(99), 1, 1, std::ptr::null_mut()) } == 0 { return false; }
+
+    // 8. VoIP FFI null-safety and bounds validation (without requiring hardware/live socket)
+    let mut vst = 0u32;
+    if unsafe { zfl_live_call_start(std::ptr::null_mut(), dlg.as_ptr(), dlg.len() as u32, 0, 1) } != -1 { return false; }
+    if unsafe { zfl_live_call_action(std::ptr::null_mut(), 4, std::ptr::null(), 0, 0) } != -1 { return false; }
+    if unsafe { zfl_live_call_state(std::ptr::null_mut(), &mut vst, std::ptr::null_mut(), std::ptr::null_mut()) } != -1 { return false; }
+    if unsafe { zfl_live_call_history(std::ptr::null_mut(), out.as_mut_ptr(), out.len() as u32, &mut n) } != -1 { return false; }
+    if unsafe { zfl_live_voip_push_pcm(std::ptr::null_mut(), pcm.as_ptr(), 960) } != -1 { return false; }
+    if unsafe { zfl_live_voip_push_opus(std::ptr::null_mut(), b"\x01\x02".as_ptr(), 2) } != -1 { return false; }
+    if unsafe { zfl_live_voip_push_video(std::ptr::null_mut(), b"\x00\x00\x00\x01\x65".as_ptr(), 5) } != -1 { return false; }
+
+    true
+}
+
 
 
 

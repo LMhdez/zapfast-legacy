@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <sys/stat.h>
+#include <unistd.h>
 extern int zfl_webp_first_rgba(const uint8_t*,size_t,uint8_t**,int*,int*);
 extern void zfl_codec_free(void*);
 extern int zfl_opus_to_wav(const char*,const char*);
@@ -15,6 +16,7 @@ extern int32_t zfl_voip_opus_encode(void*,const int16_t*,int,uint8_t*,int32_t);
 extern void *zfl_voip_opus_decoder_create(int,int);
 extern int32_t zfl_voip_opus_decode(void*,const uint8_t*,int32_t,int16_t*,int);
 extern void zfl_voip_opus_destroy(void*,void*);
+extern int zfl_pcm16_to_ogg_opus(const int16_t*,size_t,int,const char*);
 static uint32_t le32(const uint8_t *p){
     return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
 }
@@ -63,6 +65,12 @@ int main(int argc,char **argv){
     assert(dec_n==960);
     assert(zfl_voip_opus_encode(enc,pcm_in,960,pkt,0)<0);
     zfl_voip_opus_destroy(enc,dec);
-    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, VoIP Opus encode/decode, malformed input, exclusive WAV output");
+    unlink("zfl_ptt_roundtrip.opus");unlink("zfl_ptt_roundtrip.wav");
+    assert(zfl_pcm16_to_ogg_opus(pcm_in,960,16000,"zfl_ptt_roundtrip.opus"));
+    assert(!zfl_pcm16_to_ogg_opus(pcm_in,960,16000,"zfl_ptt_roundtrip.opus"));
+    assert(zfl_opus_to_wav("zfl_ptt_roundtrip.opus","zfl_ptt_roundtrip.wav"));
+    assert(!stat("zfl_ptt_roundtrip.wav",&s)&&s.st_size>44);
+    unlink("zfl_ptt_roundtrip.opus");unlink("zfl_ptt_roundtrip.wav");
+    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, PTT Ogg/Opus mux, VoIP Opus encode/decode, malformed input, exclusive WAV output");
     return 0;
 }

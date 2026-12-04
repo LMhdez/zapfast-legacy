@@ -172,3 +172,96 @@ void zfl_voip_opus_destroy(void *enc,void *dec){
     if(dec)opus_decoder_destroy((OpusDecoder*)dec);
 }
 
+static uint32_t zfl_ogg_crc(const uint8_t *data,size_t len){
+    uint32_t crc=0;
+    for(size_t i=0;i<len;i++){
+        crc^=((uint32_t)data[i])<<24;
+        for(int b=0;b<8;b++){
+            if(crc&0x80000000u)crc=(crc<<1)^0x04c11db7u;
+            else crc<<=1;
+        }
+    }
+    return crc;
+}
+
+static int zfl_ogg_write_page(FILE *fp,uint8_t header_type,uint64_t granule,uint32_t serial,
+        uint32_t seq,const uint8_t *payload,size_t len){
+    if(len>65025)return 0;
+    uint8_t nseg=(uint8_t)(len/255u+1u);
+    if(len>0&&(len%255u)==0){/* per Ogg spec, final lacing <255 terminates packet */}
+    uint8_t hdr[27+255];
+    memcpy(hdr,"OggS",4);
+    hdr[4]=0;
+    hdr[5]=header_type;
+    for(int i=0;i<8;i++)hdr[6+i]=(uint8_t)((granule>>(8*i))&0xffu);
+    for(int i=0;i<4;i++)hdr[14+i]=(uint8_t)((serial>>(8*i))&0xffu);
+    for(int i=0;i<4;i++)hdr[18+i]=(uint8_t)((seq>>(8*i))&0xffu);
+    hdr[22]=hdr[23]=hdr[24]=hdr[25]=0;
+    hdr[26]=nseg;
+    size_t rem=len;
+    for(uint8_t s=0;s+1<nseg;s++){hdr[27+s]=255;rem-=255;}
+    hdr[27+nseg-1]=(uint8_t)rem;
+    size_t hdr_len=(size_t)(27+nseg);
+    uint8_t *page=malloc(hdr_len+len);
+    if(!page)return 0;
+    memcpy(page,hdr,hdr_len);
+    if(len>0)memcpy(page+hdr_len,payload,len);
+    uint32_t crc=zfl_ogg_crc(page,hdr_len+len);
+    page[22]=(uint8_t)(crc&0xffu);
+    page[23]=(uint8_t)((crc>>8)&0xffu);
+    page[24]=(uint8_t)((crc>>16)&0xffu);
+    page[25]=(uint8_t)((crc>>24)&0xffu);
+    size_t wrote=fwrite(page,1,hdr_len+len,fp);
+    free(page);
+    return wrote==hdr_len+len;
+}
+
+int zfl_pcm16_to_ogg_opus(const int16_t *pcm,size_t sample_count,int sample_rate,const char *out_path){
+    if(!pcm||!out_path||sample_count==0||sample_count>16000u*600u)return 0;
+    if(sample_rate!=16000&&sample_rate!=48000)return 0;
+    int err=0;
+    OpusEncoder *enc=opus_encoder_create((opus_int32)sample_rate,1,OPUS_APPLICATION_VOIP,&err);
+    if(!enc||err!=OPUS_OK)return 0;
+    opus_encoder_ctl(enc,OPUS_SET_BITRATE(24000));
+    opus_int32 skip=0;
+    opus_encoder_ctl(enc,OPUS_GET_LOOKAHEAD(&skip));
+    if(skip<0)skip=312;
+    int preskip48=(sample_rate==16000)?(skip*3):skip;
+    int fd=open(out_path,O_WRONLY|O_CREAT|O_EXCL,0600);
+    if(fd<0){opus_encoder_destroy(enc);return 0;}
+    FILE *fp=fdopen(fd,"wb");
+    if(!fp){close(fd);unlink(out_path);opus_encoder_destroy(enc);return 0;}
+    uint32_t serial=0x5a464c31u,seq=0;
+    uint8_t head[19]={'O','p','u','s','H','e','a','d',1,1,(uint8_t)(preskip48&0xff),(uint8_t)((preskip48>>8)&0xff),
+        (uint8_t)(sample_rate&0xff),(uint8_t)((sample_rate>>8)&0xff),(uint8_t)((sample_rate>>16)&0xff),(uint8_t)((sample_rate>>24)&0xff),0,0,0};
+    uint8_t tags[23]={'O','p','u','s','T','a','g','s',7,0,0,0,'Z','a','p','F','a','s','t',0,0,0,0};
+    int ok=zfl_ogg_write_page(fp,0x02,0,serial,seq++,head,sizeof(head))
+         &&zfl_ogg_write_page(fp,0x00,0,serial,seq++,tags,sizeof(tags));
+    int frame_samples=(sample_rate==16000)?320:960;
+    uint64_t granule=0;
+    int16_t *frame=calloc((size_t)frame_samples,sizeof(int16_t));
+    uint8_t pkt[1276];
+    if(!frame)ok=0;
+    size_t total_in=sample_count+(size_t)skip;
+    for(size_t pos=0;ok&&pos<total_in;pos+=(size_t)frame_samples){
+        memset(frame,0,(size_t)frame_samples*sizeof(int16_t));
+        if(pos<sample_count){
+            size_t take=sample_count-pos;
+            if(take>(size_t)frame_samples)take=(size_t)frame_samples;
+            memcpy(frame,pcm+pos,take*sizeof(int16_t));
+        }
+        opus_int32 n=opus_encode(enc,(const opus_int16*)frame,frame_samples,pkt,(opus_int32)sizeof(pkt));
+        if(n<=0){ok=0;break;}
+        granule+=(uint64_t)(frame_samples*(48000/sample_rate));
+        int is_last=(pos+(size_t)frame_samples>=total_in);
+        if(is_last)granule=(uint64_t)(sample_count*(48000u/(unsigned)sample_rate))+(uint64_t)preskip48;
+        ok=zfl_ogg_write_page(fp,is_last?0x04:0x00,granule,serial,seq++,pkt,(size_t)n);
+    }
+    free(frame);
+    opus_encoder_destroy(enc);
+    if(fclose(fp)!=0)ok=0;
+    if(!ok)unlink(out_path);
+    return ok;
+}
+
+

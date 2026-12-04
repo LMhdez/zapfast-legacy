@@ -73,6 +73,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "reconnect_lifecycle"=>zfl_live::offline_reconnect_lifecycle_contract(),
         "presence_notifications"=>zfl_live::offline_presence_notifications_contract(),
         "export_account_controls"=>zfl_live::offline_export_account_controls_contract(root),
+        "ffi_integration"=>zfl_live::offline_ffi_integration_contract(root),
         _=>false,
     }
 }
@@ -138,6 +139,7 @@ fn run(name:&str){
 #[test] fn reconnect_lifecycle(){run("reconnect_lifecycle");}
 #[test] fn presence_notifications(){run("presence_notifications");}
 #[test] fn export_account_controls(){run("export_account_controls");}
+#[test] fn ffi_integration(){run("ffi_integration");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_personal_history

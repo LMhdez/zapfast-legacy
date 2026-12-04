@@ -1533,10 +1533,27 @@ jobs:
               bnew=bnew.replace(line,"",1)
           build.write_text(bnew)
           pathlib.Path("../out/ring-poly1305.patch").write_text("".join(difflib.unified_diff(before.splitlines(True),after.splitlines(True),"a/src/aead/poly1305.rs","b/src/aead/poly1305.rs"))+"".join(difflib.unified_diff(qold.splitlines(True),qnew.splitlines(True),"a/src/aead/poly1305/ffi_arm_neon.rs","b/src/aead/poly1305/ffi_arm_neon.rs"))+"".join(difflib.unified_diff(bold.splitlines(True),bnew.splitlines(True),"a/build.rs","b/build.rs")))
+          nix_roots=list(registry.glob("*/nix-0.31.3"))
+          assert len(nix_roots)==1,nix_roots
+          nix_dest=pathlib.Path("../nix-legacy").resolve()
+          shutil.copytree(nix_roots[0],nix_dest)
+          nix_sockopt=nix_dest/"src/sys/socket/sockopt.rs"
+          ns_old=nix_sockopt.read_text()
+          m_utun='#[cfg(apple_targets)]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,'
+          assert ns_old.count(m_utun)==1
+          ns_new=ns_old.replace(m_utun,'#[cfg(target_os = "macos")]\n#[cfg(feature = "net")]\nsockopt_impl!(\n    /// Get the utun interface name.\n    UtunIfname,',1)
+          nix_sockopt.write_text(ns_new)
+          nix_smod=nix_dest/"src/sys/socket/mod.rs"
+          nm_old=nix_smod.read_text()
+          m_kext='#[cfg(apple_targets)]\n    KextControl = libc::SYSPROTO_CONTROL,'
+          assert nm_old.count(m_kext)==1
+          nm_new=nm_old.replace(m_kext,'#[cfg(target_os = "macos")]\n    KextControl = libc::SYSPROTO_CONTROL,',1)
+          nix_smod.write_text(nm_new)
+          pathlib.Path("../out/nix-ios.patch").write_text("".join(difflib.unified_diff(ns_old.splitlines(True),ns_new.splitlines(True),"a/src/sys/socket/sockopt.rs","b/src/sys/socket/sockopt.rs"))+"".join(difflib.unified_diff(nm_old.splitlines(True),nm_new.splitlines(True),"a/src/sys/socket/mod.rs","b/src/sys/socket/mod.rs")))
           manifest=pathlib.Path("Cargo.toml")
           text=manifest.read_text()
           assert "[patch.crates-io]" not in text
-          manifest.write_text(text+'\n[patch.crates-io]\nring = { path = "../ring-legacy" }\n')
+          manifest.write_text(text+'\n[patch.crates-io]\nring = { path = "../ring-legacy" }\nnix = { path = "../nix-legacy" }\n')
           PY
           # Replace only the exact registry source entry. Cargo --locked below
           # must accept it, otherwise fail; do not resolve/update other packages.
@@ -1544,14 +1561,21 @@ jobs:
           import pathlib,tomllib,re
           p=pathlib.Path("Cargo.lock")
           original=p.read_text()
-          pattern=r'(\[\[package\]\]\nname = "ring"\nversion = "0\.17\.14"\n)source = "registry\+https://github\.com/rust-lang/crates\.io-index"\nchecksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"\n'
-          updated,count=re.subn(pattern,r'\1',original)
+          pat_ring=r'(\[\[package\]\]\nname = "ring"\nversion = "0\.17\.14"\n)source = "registry\+https://github\.com/rust-lang/crates\.io-index"\nchecksum = "a4689e6c2294d81e88dc6261c768b63bc4fcdb852be6d1352498b114f61383b7"\n'
+          updated,count=re.subn(pat_ring,r'\1',original)
           assert count==1
+          pat_nix=r'(\[\[package\]\]\nname = "nix"\nversion = "0\.31\.3"\n)source = "registry\+https://github\.com/rust-lang/crates\.io-index"\nchecksum = "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d"\n'
+          updated,count2=re.subn(pat_nix,r'\1',updated)
+          assert count2==1
           old,new=tomllib.loads(original),tomllib.loads(updated)
           rings=[pkg for pkg in old["package"] if pkg["name"]=="ring" and pkg["version"]=="0.17.14"]
           assert len(rings)==1
           rings[0].pop("source")
           rings[0].pop("checksum")
+          nixs=[pkg for pkg in old["package"] if pkg["name"]=="nix" and pkg["version"]=="0.31.3"]
+          assert len(nixs)==1
+          nixs[0].pop("source")
+          nixs[0].pop("checksum")
           assert old==new
           p.write_text(updated)
           pathlib.Path("../out/Cargo.patched.lock").write_text(updated)
@@ -1975,7 +1999,7 @@ jobs:
           TOOL_NAME := ZapFastPreview
           ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
           ZapFastPreview_CFLAGS := -DZFL_SSH_QUALIFICATION=$(ZFL_SSH_QUALIFICATION) -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
-          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia Security CoreFoundation ImageIO Photos AudioToolbox VideoToolbox
+          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia CoreVideo Security CoreFoundation ImageIO Photos AudioToolbox VideoToolbox
           ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
@@ -2035,7 +2059,7 @@ jobs:
           else
             if grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin" || grep -aqF zfl-ssh-qualification-request.plist "$bin"; then exit 1; fi
           fi
-          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
+          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_live_mark_read zfl_live_save_contact zfl_live_group_action zfl_live_create_group zfl_live_message_action zfl_live_send_with_context zfl_live_app_state_action zfl_live_vote_poll zfl_live_forward_text zfl_live_send_file_with_context zfl_live_set_presence_prefs zfl_live_send_chatstate zfl_live_account_control zfl_live_draft_set zfl_live_draft_get zfl_personal_archive_search zfl_live_classify_image_route zfl_live_motion_photo_route zfl_live_pcm16_waveform zfl_live_sticker_collection_op zfl_live_batch_send_preflight zfl_live_batch_state_op zfl_live_media_cache_op zfl_live_cleanup_temp zfl_live_export_chat zfl_live_reconnect_gate zfl_live_voice_recorder_op zfl_live_call_start zfl_live_call_action zfl_live_call_state zfl_live_call_history zfl_live_voip_push_pcm zfl_live_voip_pull_pcm zfl_live_voip_push_opus zfl_live_voip_pull_opus zfl_live_voip_push_video zfl_live_voip_pull_video zfl_voip_opus_encoder_create zfl_voip_opus_encode zfl_voip_opus_decoder_create zfl_voip_opus_decode zfl_voip_opus_destroy zfl_pcm16_to_ogg_opus zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
@@ -2052,6 +2076,8 @@ jobs:
           d.update(CFBundleDisplayName="ZapFast Preview",CFBundleExecutable="ZapFastPreview",
               CFBundleIdentifier="com.lmhdez.zapfast-legacy.preview",CFBundleName="ZapFastPreview",
               NSPhotoLibraryUsageDescription="Choose a local original JPEG photo to send in an explicitly selected chat.",
+              NSMicrophoneUsageDescription="Record voice notes and participate in audio or video calls when initiated.",
+              NSCameraUsageDescription="Share camera video during video calls when explicitly enabled.",
               MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
               CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
           if __import__("os").environ["ZFL_SSH_QUALIFICATION"]=="1":
@@ -2110,6 +2136,12 @@ jobs:
           test -n "$ARTIFACT_DIGEST"
           work="$(mktemp -d)"
           trap 'rm -rf -- "$work"' EXIT
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$work/metadata.json"
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$work/evidence.zip"
+          for attempt in 1 2 3 4 5; do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID" > "$work/metadata.json" &&
+               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > "$work/evidence.zip"; then
+              break
+            fi
+            [ "$attempt" -lt 5 ] || exit 1
+            sleep 4
+          done
           python3 -B ui-source/agy/verify-rehearsal-package.py "$work/evidence.zip" "$work/metadata.json" "$ARTIFACT_ID" "$ARTIFACT_DIGEST" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_REF_NAME" "$ZFL_SSH_QUALIFICATION"

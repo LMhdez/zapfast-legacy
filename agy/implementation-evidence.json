@@ -1,10 +1,11 @@
 {
   "schema": 1,
-  "evidence_revision": 2,
+  "evidence_revision": 3,
   "repository": "LMhdez/zapfast-legacy",
   "branch": "implementation/agy-oneshot",
   "go_commit": "4e43e2c8bd084735f2a98434a434bedcc13f71be",
   "launch_commit": "ed7b0974f568a28fc5eb96d5aa9afb815d0b1fff",
+  "starting_remediation_commit": "480c46551411d9b37131d200cd5ebf8196357869",
   "scope": "code-ci-only",
   "quota_mode": "provider-managed",
   "overages": "never",
@@ -31,6 +32,9 @@
     "T21",
     "T22"
   ],
+  "partial_offline_and_compile_time_tasks": {
+    "T23": "VoIP call state machine, native signaling hooks (whatsapp-rust voip-mlow/voip-relay-native), C Opus encode/decode (zfl_codecs.c), AudioQueue + AVFoundation/VideoToolbox guarded H.264 hooks (ZFLLiveBackend.m), and ZFLCallViewController wired offline and compile-time; live end-to-end call media/hardware testing blocked without physical iOS 9.3.5 device and active WhatsApp session"
+  },
   "blocked_tasks": {
     "T02": "Physical iOS device permission dialogs and runtime permission enforcement are blocked in code-ci-only scope"
   },
@@ -45,5 +49,64 @@
     "H04",
     "H05"
   ],
+  "remediation_pass": {
+    "ffi_exports_wired": [
+      "zfl_live_mark_read",
+      "zfl_live_save_contact",
+      "zfl_live_group_action",
+      "zfl_live_create_group",
+      "zfl_live_message_action",
+      "zfl_live_send_with_context",
+      "zfl_live_app_state_action",
+      "zfl_live_vote_poll",
+      "zfl_live_forward_text",
+      "zfl_live_send_file_with_context",
+      "zfl_live_set_presence_prefs",
+      "zfl_live_send_chatstate",
+      "zfl_live_account_control",
+      "zfl_live_draft_set",
+      "zfl_live_draft_get",
+      "zfl_personal_archive_search",
+      "zfl_live_classify_image_route",
+      "zfl_live_motion_photo_route",
+      "zfl_live_pcm16_waveform",
+      "zfl_live_sticker_collection_op",
+      "zfl_live_batch_send_preflight",
+      "zfl_live_batch_state_op",
+      "zfl_live_media_cache_op",
+      "zfl_live_cleanup_temp",
+      "zfl_live_export_chat",
+      "zfl_live_reconnect_gate",
+      "zfl_live_voice_recorder_op",
+      "zfl_live_call_start",
+      "zfl_live_call_action",
+      "zfl_live_call_state",
+      "zfl_live_call_history",
+      "zfl_live_voip_push_pcm",
+      "zfl_live_voip_pull_pcm",
+      "zfl_live_voip_push_opus",
+      "zfl_live_voip_pull_opus",
+      "zfl_live_voip_push_video",
+      "zfl_live_voip_pull_video"
+    ],
+    "uikit_and_donor_integrations": [
+      "native/ui/ZFLLiveBackend.m: extended ZFLLiveMessage + ZFLDisplayText, sanitized archiveMessage:historical:, wired event handlers, AVAudioRecorder 16kHz PCM + zfl_pcm16_to_ogg_opus + real PCM waveform, ZFLSearchArchiveController, ZFLStickerViewController, ZFLBatchComposerController, ZFLControlsViewController, ZFLCallViewController, and ZFLPersonal* C hooks",
+      "native/ui/patch-live-donor.py: patched Ninegram donor UI controllers (chats, chat composer/bubbles, settings, theme) within the 10-file diff allowance",
+      "native/media/zfl_codecs.c: added VoIP Opus encode/decode and PTT Ogg/Opus mux via libopus.a"
+    ],
+    "local_verification_passed": {
+      "fast_host_regression_scripts": 35,
+      "workflow_equivalence": true,
+      "codecs_c_suite": true,
+      "zfl_archive_identity_tests": 17,
+      "zfl_personal_history_tests": 44,
+      "donor_patch_apply": true
+    },
+    "unverified_physical_or_live_items": [
+      "T02 iOS 9.3.5 runtime microphone/camera/photo permission dialogs",
+      "Physical A5 / 512MB RAM memory pressure and UIKit rendering on iPad mini 1 / iPhone 4S",
+      "Live WhatsApp server messaging, media CDN up/down, app-state sync, and end-to-end VoIP audio/video calls"
+    ]
+  },
   "final_implementation_accepted": false
 }
