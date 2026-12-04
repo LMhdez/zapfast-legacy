@@ -8,7 +8,7 @@
     "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
     "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
   },
-  "next_step": "R3",
+  "next_step": "R4",
   "steps": [
     {
       "id": "R0",
@@ -53,7 +53,20 @@
     },
     {
       "id": "R3",
-      "status": "PENDING"
+      "status": "PASS",
+      "candidate": "4442d2d9add41f054a60d00dcab2f9e99ab6a835",
+      "integration": "86e7a1be104fea11a251d71dcae1945852b11db6",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/4442d2d9add41f054a60d00dcab2f9e99ab6a835/docs/agy-r3-cloud-contract.md",
+        "https://github.com/LMhdez/zapfast-legacy/blob/4442d2d9add41f054a60d00dcab2f9e99ab6a835/agy/cloud_contract.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/4442d2d9add41f054a60d00dcab2f9e99ab6a835/agy/cloud_evidence.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/4442d2d9add41f054a60d00dcab2f9e99ab6a835/agy/cloud_budget.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/4442d2d9add41f054a60d00dcab2f9e99ab6a835/agy/test_cloud_admission.py",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47349174625",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47348863403",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47331962790"
+      ],
+      "limitations": "Repository-side structural contract and 135 actual guard tests PASS; all physical/live, semantic and provider quota/permissions remain unqualified. Previous exact normal build is historical. New exact target/global rehearsal and explicit SSH dispatch R4 mandatory; actual cloud telemetry/persistence G5.3 remains BLOCKED; no GO."
     },
     {
       "id": "R4",
