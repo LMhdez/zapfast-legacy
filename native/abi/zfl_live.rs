@@ -5371,6 +5371,7 @@ pub(crate) fn verify_downloaded_file(file: &std::fs::File, expected_len: u64) ->
 pub(crate) fn offline_media_transport_contract(root: &Path) -> bool {
     use std::io::{Read, Seek, SeekFrom, Write};
     use wacore::download::{DownloadUtils, MediaType};
+    use wacore::upload::UploadSource as _;
 
     // 1. Dynamic disk headroom, ceiling, and time scaling (replacing 32 MiB / 60s fixed guards).
     let roomy = MediaReceivePolicy::with_available_disk(512 * 1024 * 1024);
