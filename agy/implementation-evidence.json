@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "repository": "LMhdez/zapfast-legacy",
+  "branch": "implementation/agy-oneshot",
+  "go_commit": "4e43e2c8bd084735f2a98434a434bedcc13f71be",
+  "launch_commit": "ed7b0974f568a28fc5eb96d5aa9afb815d0b1fff",
+  "scope": "code-ci-only",
+  "quota_mode": "provider-managed",
+  "overages": "never",
+  "implemented_tasks": [
+    "T01",
+    "T03",
+    "T04",
+    "T05",
+    "T06",
+    "T07",
+    "T08",
+    "T09",
+    "T10",
+    "T11",
+    "T12",
+    "T13",
+    "T14",
+    "T15",
+    "T16",
+    "T17",
+    "T18",
+    "T19",
+    "T20",
+    "T21",
+    "T22"
+  ],
+  "blocked_tasks": {
+    "T02": "Physical iOS device permission dialogs and runtime permission enforcement are blocked in code-ci-only scope"
+  },
+  "pending_physical_or_dependent_tasks": [
+    "T23",
+    "T24",
+    "T25",
+    "T26",
+    "H01",
+    "H02",
+    "H03",
+    "H04",
+    "H05"
+  ],
+  "final_implementation_accepted": false
+}

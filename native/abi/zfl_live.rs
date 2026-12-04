@@ -88,7 +88,7 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
     if let Some(m)=msg.video_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
         let gif=m.gif_playback.unwrap_or(false);
-        return Some(json!({"type":if gif{"gif"}else{"video"},"gif_playback":gif,"thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"duration":m.seconds.filter(|v|*v<=86400),"width":m.width,"height":m.height}));
+        return Some(json!({"type":"video","gif_playback":gif,"thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"duration":m.seconds.filter(|v|*v<=86400),"width":m.width,"height":m.height}));
     }
     if let Some(m)=msg.ptv_message.as_option() {
         if m.view_once.unwrap_or(false) {return None;}
@@ -4994,8 +4994,18 @@ pub(crate) fn offline_context_operations_contract() -> bool {
     if build_reply_context(&spec, "X", EphemeralPolicy::VerifiedTimer(123)).is_some() {
         return false;
     }
-    // 2. Forwarding preserves base content and strips reply chain/mentions, while blocking protected/view-once.
-    let Some(fwd) = prepare_forward_message(&reply_msg, EphemeralPolicy::Disabled) else {
+    // 2. Forwarding preserves base content and strips reply chain/mentions, while blocking protected/ephemeral/view-once.
+    if prepare_forward_message(&reply_msg, EphemeralPolicy::Disabled).is_some() {
+        return false;
+    }
+    let Some(normal_reply) = build_reply_context(
+        &MessageContextSpec { mentions: normalized.clone(), ..spec.clone() },
+        "Normal reply",
+        EphemeralPolicy::Disabled,
+    ) else {
+        return false;
+    };
+    let Some(fwd) = prepare_forward_message(&normal_reply, EphemeralPolicy::Disabled) else {
         return false;
     };
     if !fwd.is_forwarded() {
@@ -5417,7 +5427,18 @@ pub(crate) fn offline_media_transport_contract(root: &Path) -> bool {
             f.sync_all()?;
         }
         let input = std::fs::File::open(&in_path)?;
-        let spool = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).open(&sp_path)?;
+        let spool = {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let f = std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(&sp_path)?;
+            let _ = std::fs::remove_file(&sp_path);
+            f
+        };
         let stop = Arc::new(AtomicBool::new(false));
         let Ok((source, info)) = stage_file_upload(&input, spool, over_32, MediaType::Document, stop.clone()) else {
             return Ok(false);
@@ -5599,7 +5620,7 @@ pub(crate) fn offline_video_gif_audio_contract() -> bool {
         v.gif_playback = Some(true);
     });
     let Some(gv) = inline_media(&gif_vid) else { return false; };
-    if gv["type"] != "gif" || gv["gif_playback"] != true || gv["width"] != 480 {
+    if gv["type"] != "video" || gv["gif_playback"] != true || gv["width"] != 480 {
         return false;
     }
     if disk_format("anim.gif", 0, b"GIF89a", b";") != Some(DiskFormat::Document("image/gif")) {
