@@ -2485,6 +2485,84 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
                         }
                     }
+                    ChatActionCommand::GroupAction { dialog, op, target, text, flag, confirmed } => {
+                        if let Ok(jid) = dialog.parse::<crate::Jid>() {
+                            let meta = tokio::time::timeout(Duration::from_secs(12), client.groups().fetch_metadata(&jid))
+                                .await.ok().and_then(Result::ok);
+                            let authorized = meta.as_ref().is_some_and(|m| {
+                                let policy = GroupMembershipPolicy::from_metadata(m, snapshot.pn.as_ref(), snapshot.lid.as_ref());
+                                policy.can_admin_action(op, confirmed)
+                            });
+                            if !authorized {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_authority"}));
+                            } else {
+                                let g = client.groups();
+                                let res_ok = match op {
+                                    GroupAdminAction::AddMember => {
+                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
+                                            tokio::time::timeout(Duration::from_secs(15), g.add_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    }
+                                    GroupAdminAction::RemoveMember => {
+                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
+                                            tokio::time::timeout(Duration::from_secs(15), g.remove_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    }
+                                    GroupAdminAction::PromoteMember => {
+                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
+                                            tokio::time::timeout(Duration::from_secs(15), g.promote_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    }
+                                    GroupAdminAction::DemoteMember => {
+                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
+                                            tokio::time::timeout(Duration::from_secs(15), g.demote_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    }
+                                    GroupAdminAction::SetLocked => {
+                                        tokio::time::timeout(Duration::from_secs(15), g.set_locked(jid, flag)).await.is_ok_and(|r| r.is_ok())
+                                    }
+                                    GroupAdminAction::SetAnnounce => {
+                                        tokio::time::timeout(Duration::from_secs(15), g.set_announce(jid, flag)).await.is_ok_and(|r| r.is_ok())
+                                    }
+                                    GroupAdminAction::SetSubject => {
+                                        if let Some(Ok(subj)) = text.as_deref().map(crate::features::GroupSubject::new) {
+                                            tokio::time::timeout(Duration::from_secs(15), g.set_subject(jid, subj)).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    }
+                                    GroupAdminAction::LeaveGroup => {
+                                        tokio::time::timeout(Duration::from_secs(15), g.leave(jid)).await.is_ok_and(|r| r.is_ok())
+                                    }
+                                };
+                                if res_ok {
+                                    emit(&tx, &stop, json!({"kind":"group_updated","dialog":dialog}));
+                                } else {
+                                    emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_action"}));
+                                }
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                        }
+                    }
+                    ChatActionCommand::CreateGroup { subject, participants, confirmed } => {
+                        if !confirmed {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_authority"}));
+                        } else {
+                            let jids: Option<Vec<crate::features::GroupParticipantOptions>> = participants
+                                .iter()
+                                .map(|p| p.parse::<crate::Jid>().ok().map(crate::features::GroupParticipantOptions::new))
+                                .collect();
+                            if let Some(member_opts) = jids {
+                                let mut opts = crate::features::GroupCreateOptions::new(subject);
+                                opts.participants = member_opts;
+                                match tokio::time::timeout(Duration::from_secs(20), client.groups().create_group(opts)).await {
+                                    Ok(Ok(created)) => emit(&tx, &stop, json!({"kind":"group_created","dialog":created.metadata.id.to_non_ad_string()})),
+                                    _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"create_group"})),
+                                }
+                            } else {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -3899,6 +3977,19 @@ enum ChatActionCommand {
         dialog: String,
         name: String,
     },
+    GroupAction {
+        dialog: String,
+        op: GroupAdminAction,
+        target: Option<String>,
+        text: Option<String>,
+        flag: bool,
+        confirmed: bool,
+    },
+    CreateGroup {
+        subject: String,
+        participants: Vec<String>,
+        confirmed: bool,
+    },
 }
 
 impl ChatActionCommand {
@@ -3911,6 +4002,29 @@ impl ChatActionCommand {
             }
             Self::SaveContact { dialog, name } => {
                 direct && canonical_account(dialog) && safe_push_name(name).is_some()
+            }
+            Self::GroupAction { dialog, op, target, text, confirmed, .. } => {
+                if !direct || !*confirmed || !canonical_group(dialog) {
+                    return false;
+                }
+                match op {
+                    GroupAdminAction::AddMember
+                    | GroupAdminAction::RemoveMember
+                    | GroupAdminAction::PromoteMember
+                    | GroupAdminAction::DemoteMember => target.as_deref().is_some_and(canonical_participant),
+                    GroupAdminAction::SetSubject => text.as_deref().is_some_and(|s| safe_push_name(s).is_some() && s.len() <= 100),
+                    GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::LeaveGroup => {
+                        target.is_none()
+                    }
+                }
+            }
+            Self::CreateGroup { subject, participants, confirmed } => {
+                direct
+                    && *confirmed
+                    && safe_push_name(subject).is_some_and(|s| s.len() <= 100)
+                    && !participants.is_empty()
+                    && participants.len() <= 64
+                    && participants.iter().all(|p| canonical_account(p))
             }
         }
     }
@@ -4066,6 +4180,272 @@ pub(crate) fn offline_contacts_unread_contract() -> bool {
         && !save_bad.valid(true)
         && !save_good.valid(false)
         && save_good.valid(true)
+}
+
+// T08: Verified group membership, participant isolation, admin authority, and
+// protected group policy without automatic mutations or inferred group receipts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum GroupAdminAction {
+    AddMember,
+    RemoveMember,
+    PromoteMember,
+    DemoteMember,
+    SetLocked,
+    SetAnnounce,
+    SetSubject,
+    LeaveGroup,
+}
+
+impl GroupAdminAction {
+    fn from_code(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Self::AddMember),
+            2 => Some(Self::RemoveMember),
+            3 => Some(Self::PromoteMember),
+            4 => Some(Self::DemoteMember),
+            5 => Some(Self::SetLocked),
+            6 => Some(Self::SetAnnounce),
+            7 => Some(Self::SetSubject),
+            8 => Some(Self::LeaveGroup),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct GroupMembershipPolicy {
+    pub(crate) group: String,
+    pub(crate) participant: String,
+    pub(crate) is_member: bool,
+    pub(crate) is_admin: bool,
+    pub(crate) is_parent_group: bool,
+    pub(crate) is_announcement: bool,
+    pub(crate) has_missing_ident: bool,
+    pub(crate) participant_count: usize,
+    pub(crate) reported_count: Option<u32>,
+    pub(crate) ephemeral_expiration: Option<Option<u32>>,
+}
+
+impl GroupMembershipPolicy {
+    pub(crate) fn from_metadata(
+        meta: &crate::features::GroupMetadata,
+        own_pn: Option<&crate::Jid>,
+        own_lid: Option<&crate::Jid>,
+    ) -> Self {
+        use wacore::types::message::AddressingMode;
+        let group = meta.id.to_non_ad_string();
+        let own = match meta.addressing_mode {
+            AddressingMode::Pn => own_pn,
+            AddressingMode::Lid => own_lid,
+        };
+        let participant = own.map(crate::Jid::to_non_ad_string).unwrap_or_default();
+        let mut matching = meta.participants.iter().filter(|p| {
+            !participant.is_empty() && p.jid.to_non_ad_string() == participant
+        });
+        let member = matching.next();
+        let duplicate = matching.next().is_some();
+        Self {
+            group,
+            participant,
+            is_member: member.is_some() && !duplicate,
+            is_admin: member.is_some_and(|m| m.is_admin()) && !duplicate,
+            is_parent_group: meta.is_parent_group,
+            is_announcement: meta.is_announcement,
+            has_missing_ident: meta.has_missing_participant_identification,
+            participant_count: meta.participants.len(),
+            reported_count: meta.participant_count,
+            ephemeral_expiration: meta.ephemeral.as_ref().map(|e| e.expiration),
+        }
+    }
+
+    pub(crate) fn can_send(&self) -> bool {
+        canonical_group(&self.group)
+            && canonical_participant(&self.participant)
+            && group_send_policy(
+                self.is_parent_group,
+                self.is_announcement,
+                self.is_admin,
+                self.is_member,
+                self.has_missing_ident,
+                self.participant_count,
+                self.reported_count,
+                self.ephemeral_expiration,
+            )
+    }
+
+    pub(crate) fn can_admin_action(&self, action: GroupAdminAction, confirmed: bool) -> bool {
+        if !confirmed || !canonical_group(&self.group) || !canonical_participant(&self.participant) {
+            return false;
+        }
+        if !self.is_member || self.has_missing_ident || self.is_parent_group {
+            return false;
+        }
+        match action {
+            GroupAdminAction::LeaveGroup => true,
+            GroupAdminAction::AddMember
+            | GroupAdminAction::RemoveMember
+            | GroupAdminAction::PromoteMember
+            | GroupAdminAction::DemoteMember
+            | GroupAdminAction::SetLocked
+            | GroupAdminAction::SetAnnounce
+            | GroupAdminAction::SetSubject => self.is_admin,
+        }
+    }
+}
+
+pub(crate) fn group_receipt_allowed(is_group: bool) -> bool {
+    // Group delivery/read status is never inferred or aggregated as individual delivery.
+    !is_group
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_group_action(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    op_code: u32,
+    arg: *const u8,
+    arg_len: u32,
+    flag: u32,
+    confirmed: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || flag > 1 || confirmed != 1 || arg_len > 256 {
+        return -1;
+    }
+    if arg_len > 0 && arg.is_null() {
+        return -1;
+    }
+    let Some(op) = GroupAdminAction::from_code(op_code) else { return -1; };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let arg_str = if arg_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(arg, arg_len as usize) }) else {
+            return -1;
+        };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let (target, text) = match op {
+        GroupAdminAction::SetSubject => (None, arg_str),
+        GroupAdminAction::AddMember
+        | GroupAdminAction::RemoveMember
+        | GroupAdminAction::PromoteMember
+        | GroupAdminAction::DemoteMember => (arg_str, None),
+        GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::LeaveGroup => {
+            if arg_str.is_some() { return -1; }
+            (None, None)
+        }
+    };
+    let cmd = ChatActionCommand::GroupAction {
+        dialog: dialog.into(),
+        op,
+        target,
+        text,
+        flag: flag == 1,
+        confirmed: true,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_create_group(
+    h: *mut Live,
+    subject: *const u8,
+    n: u32,
+    members: *const u8,
+    m: u32,
+    confirmed: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if subject.is_null() || n == 0 || n > 100 || members.is_null() || m == 0 || m > 4096 || confirmed != 1 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(subject) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(subject, n as usize) }) else {
+        return -1;
+    };
+    let Ok(members_csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(members, m as usize) }) else {
+        return -1;
+    };
+    let participants: Vec<String> = members_csv
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    let cmd = ChatActionCommand::CreateGroup {
+        subject: subject.into(),
+        participants,
+        confirmed: true,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+pub(crate) fn offline_groups_admin_contract() -> bool {
+    if !offline_group_receive_contract() {
+        return false;
+    }
+    let admin = GroupMembershipPolicy {
+        group: "12345-67890@g.us".into(),
+        participant: "15550000001@s.whatsapp.net".into(),
+        is_member: true,
+        is_admin: true,
+        is_parent_group: false,
+        is_announcement: true,
+        has_missing_ident: false,
+        participant_count: 3,
+        reported_count: Some(3),
+        ephemeral_expiration: Some(Some(0)),
+    };
+    let member = GroupMembershipPolicy { is_admin: false, ..admin.clone() };
+    let nonmember = GroupMembershipPolicy { is_member: false, is_admin: false, ..admin.clone() };
+    let missing = GroupMembershipPolicy { has_missing_ident: true, ..admin.clone() };
+    if !admin.can_send() || member.can_send() || nonmember.can_send() || missing.can_send() {
+        return false;
+    }
+    // Admin actions require verified membership, admin authority, and explicit confirmation.
+    if !admin.can_admin_action(GroupAdminAction::AddMember, true)
+        || admin.can_admin_action(GroupAdminAction::AddMember, false)
+        || member.can_admin_action(GroupAdminAction::AddMember, true)
+        || !member.can_admin_action(GroupAdminAction::LeaveGroup, true)
+        || nonmember.can_admin_action(GroupAdminAction::LeaveGroup, true)
+        || missing.can_admin_action(GroupAdminAction::SetLocked, true)
+    {
+        return false;
+    }
+    // Group receipts are never aggregated into individual delivery status.
+    if group_receipt_allowed(true) || !group_receipt_allowed(false) {
+        return false;
+    }
+    let create = ChatActionCommand::CreateGroup {
+        subject: "Test Group".into(),
+        participants: vec!["15550000002@s.whatsapp.net".into()],
+        confirmed: true,
+    };
+    let unconfirmed = ChatActionCommand::CreateGroup { confirmed: false, ..create.clone() };
+    let bad_admin = ChatActionCommand::GroupAction {
+        dialog: "15550000002@s.whatsapp.net".into(),
+        op: GroupAdminAction::PromoteMember,
+        target: Some("15550000003@s.whatsapp.net".into()),
+        text: None,
+        flag: false,
+        confirmed: true,
+    };
+    create.valid(true) && !create.valid(false) && !unconfirmed.valid(true) && !bad_admin.valid(true)
 }
 
 
