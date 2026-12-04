@@ -8,7 +8,7 @@
     "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
     "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
   },
-  "next_step": "R2",
+  "next_step": "R3",
   "steps": [
     {
       "id": "R0",
@@ -39,7 +39,17 @@
     },
     {
       "id": "R2",
-      "status": "PENDING"
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/2be79b5865b9e42bc6c58da52d12eec3a9e03821/agy/residual.json",
+        "https://github.com/LMhdez/zapfast-legacy/blob/2be79b5865b9e42bc6c58da52d12eec3a9e03821/agy/validate_residual.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/2be79b5865b9e42bc6c58da52d12eec3a9e03821/agy/test_residual.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/2be79b5865b9e42bc6c58da52d12eec3a9e03821/docs/agy-r2-residual-index.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47326910814"
+      ],
+      "candidate": "2be79b5865b9e42bc6c58da52d12eec3a9e03821",
+      "integration": "7e66340516cc6bc5a71206125fa587470ccbfa2c",
+      "limitations": "88 exact criteria, 31 task dispositions, 54 rows with 71 scoped historical observations. Remaining rows retain pinned original observations; none has final acceptance. Structural/provenance validation is not semantic or physical proof. R3 must prevent stale reuse and require actual behavior evidence; R4 exact candidate qualification mandatory."
     },
     {
       "id": "R3",
