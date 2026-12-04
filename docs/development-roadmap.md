@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 Q3 first physical status PASS — 2026-12-04
+
+Operator transcript at corrected 535bda7: backup selector regression PASS; CI89 exact launcher and sleep helper; first cold-start status PASS, PID 15342 started 1796383520.018497, observed 1796383520.4362411, engine inactive/session absent, request consumed/nonce claimed, 14 historical reports unchanged. Foreground/background counts 1/1; RSS bytes startup 10309632, foreground 12300288, background 13828096. Blank notification observed, SSH OK; persistent display state not independently verified. Shell getcwd warning did not prevent launch; new runner changes cwd to / before su. CI81 comparison one sample only. Added preview-test-p7-ssh-negative.py: explicit offline stops, preserve original response bytes and ledger, replay nonce with fresh timestamp, expired request, disallowed mode, fresh positive control; verify fresh foreground PID, consumed request, no response/claim for negatives, background and aggregate invariants; no live account actions. Tests not yet run. No Q3 full acceptance or Q4 authorization.
+
 ## P7 Q3 first status runner correction — 2026-12-04
 
 Operator first attempt at 7abb192 stopped at local backup selection before wake, request creation, launch or device writes. Root cause confirmed in source: stale CI81 glob paired with CI89 prefix. Corrected to one CI89 prefix for selection and key normalization; added host regression exercising actual selector with 15 CI89 backups, CI81 decoys and missing backup. No IPA change, no reinstall, no removal of device files. Repeat only with corrected runner and all original stopped/empty-session/no-request/hash gates. Host regression and physical outcome pending.
