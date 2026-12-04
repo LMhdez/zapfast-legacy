@@ -1,5 +1,6 @@
 {
   "schema": 1,
+  "evidence_revision": 2,
   "repository": "LMhdez/zapfast-legacy",
   "branch": "implementation/agy-oneshot",
   "go_commit": "4e43e2c8bd084735f2a98434a434bedcc13f71be",

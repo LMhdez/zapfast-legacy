@@ -7072,10 +7072,14 @@ pub(crate) struct ChatExportJob {
 
 impl ChatExportJob {
     pub(crate) fn new(target_chat_id: &str, user_selected_name: &str) -> Option<Self> {
-        if target_chat_id.trim().is_empty() {
+        let trimmed = user_selected_name.trim();
+        if target_chat_id.trim().is_empty()
+            || trimmed.is_empty()
+            || !valid_upload_name(trimmed)
+        {
             return None;
         }
-        let clean_name = sanitize_export_filename(user_selected_name)?;
+        let clean_name = sanitize_export_filename(Some(trimmed), "json");
         Some(Self {
             target_chat_id: target_chat_id.trim().to_string(),
             dest_filename: clean_name,
