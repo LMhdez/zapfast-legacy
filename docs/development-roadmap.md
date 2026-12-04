@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 Q3 CI89 installation reconciliation — 2026-12-04
+
+Operator observed appinst success, strict UUID gate failed after persisted pre/post checkpoints. Read-only reconciliation PASS: bundle CB5A274B-76A5-4177-83C4-43883C629010 -> 058D0B9B-9F1D-40CA-AFC4-672D988434C9, data FFAF1923-958D-4399-875C-F2E3C3180D64 -> EE093BBB-A1C8-4F48-B326-AEAC46115E72; old data path absent. Exact CI89 executable and entitlement, qualification flag, stopped, empty session, no request, 15/15 byte-identical reports, exact CI81 rollback. GO offline only; full container preservation unproven. Added preview-launch-p7-ssh.py for first status-only cold launch, exclusive request publication as mobile, fresh response correlation, nonce marker, foreground/background and prior reports; retains response and ledger for negative tests. Runner not executed; no Q3 full acceptance or account activity. No reinstall.
+
 ## P7 Q3 CI89 staging observed — 2026-12-04
 
 Operator transcript PASS: CI88 and CI89 ZIP, IPA, ARMv7, actual XML/DER entitlement equality, codec licenses, normal/qualification marker separation, CI81 and CI72 rollback. CI88 IPA 6afb0040e5c6eef3e1ad40ee775a6ed320aaf73ccb4a6ca7fac01e4dccfe9972, binary e78cff0984d58e2f402d2165b459037d251ac624b07397e6dc5960747b8bc7ed (34710160 bytes); CI89 IPA c5b51292b6fb395718ee5df7abfc4f76b5fa50000f233e9c14d66c2f1d3f912f, binary 0089633cfcf723e856d584ea459437ce41edce1ec99a7ad8abcb80a3e8157de5 (34711936 bytes). Staged locally in ci89-stage-45on2vbs. Published install-p7-ssh.py with separate read-only preflight, explicit guarded stop of known offline CI81 PID 13616, explicit update only if stopped, persisted pre/post checkpoints and exact rollback. Full data preservation not inferred from aggregate reports. Stop and installation not executed yet. No account actions or system changes; Q3 physical pending.
