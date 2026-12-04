@@ -1,6 +1,11 @@
 name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
+    inputs:
+      ssh_qualification:
+        description: Build isolated SSH status qualification preview (not normal artifact)
+        type: boolean
+        default: false
   push:
     branches: [main, qualification/p68-recovery, qualification/p69-archive-identity]
     paths:
@@ -88,6 +93,7 @@ jobs:
       RUSTC_BOOTSTRAP: '1'
       IPHONEOS_DEPLOYMENT_TARGET: '9.0'
       CARGO_BUILD_JOBS: '2'
+      ZFL_SSH_QUALIFICATION: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && '1' || '0' }}
     steps:
       - name: Checkout pinned repository source for diagnostics
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -1952,11 +1958,12 @@ jobs:
           sha256sum -c ../out/donor-source.sha256
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLiveBackend.m" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLifecycle.h" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLSSHQualification.h" .
           cp "$GITHUB_WORKSPACE/ui-source/native/media/zfl_codecs.c" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
           python3 patch-live-donor.py
           git diff -- App Backends Core UI > ../out/live-donor.patch
-          cp ZFLLiveBackend.m ZFLLifecycle.h patch-live-donor.py ../out/
+          cp ZFLLiveBackend.m ZFLLifecycle.h ZFLSSHQualification.h patch-live-donor.py ../out/
           make clean
           # Explicitly link the real native self-chat service.
           cat > Makefile <<'MAKE'
@@ -1966,13 +1973,15 @@ jobs:
           include $(THEOS)/makefiles/common.mk
           TOOL_NAME := ZapFastPreview
           ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
-          ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
+          ZapFastPreview_CFLAGS := -DZFL_SSH_QUALIFICATION=$(ZFL_SSH_QUALIFICATION) -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
           ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia Security CoreFoundation ImageIO Photos
           ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
           cp Makefile ../out/Preview-Theos-Makefile
-          make -j2 all 2>&1 | tee ../out/preview-build.log
+          test "$ZFL_SSH_QUALIFICATION" = 0 || test "$ZFL_SSH_QUALIFICATION" = 1
+          printf "%s\n" "$ZFL_SSH_QUALIFICATION" > ../out/ssh-qualification-mode.txt
+          make -j2 all ZFL_SSH_QUALIFICATION="$ZFL_SSH_QUALIFICATION" 2>&1 | tee ../out/preview-build.log
           if grep -q 'built for newer iOS version' ../out/preview-build.log; then exit 1; fi
           bin=$(python3 - <<'PY'
           import pathlib,struct
@@ -2019,6 +2028,12 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
+          if [ "$ZFL_SSH_QUALIFICATION" = 1 ]; then
+            grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin"
+            grep -aqF zfl-ssh-qualification-request.plist "$bin"
+          else
+            if grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin" || grep -aqF zfl-ssh-qualification-request.plist "$bin"; then exit 1; fi
+          fi
           for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
@@ -2038,6 +2053,8 @@ jobs:
               NSPhotoLibraryUsageDescription="Choose a local original JPEG photo to send in an explicitly selected chat.",
               MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
               CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
+          if __import__("os").environ["ZFL_SSH_QUALIFICATION"]=="1":
+              d.update(CFBundleDisplayName="ZapFast SSH Lab",ZFLSSHQualification=True)
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
           b=(root/"ZapFastPreview").read_bytes()
           magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
@@ -2072,7 +2089,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: zapfast-p43-evidence
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && 'zapfast-p43-ssh-qualification-evidence' || 'zapfast-p43-evidence' }}
           path: ${{ runner.temp }}/p0/out/
           retention-days: 30
           if-no-files-found: warn

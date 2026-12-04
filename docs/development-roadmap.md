@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 SSH qualification Q1/Q2 status-only candidate — 2026-12-04
+
+Implemented initial opt-in build flag (default OFF, dispatch-only), distinct artifact name and display label, binary marker check on both build modes. Separate status-only cold-start request path: owner/mode/link/size checks, consume before action, fixed schema, 60s expiry, nonce, foreground/empty-session guard, exclusive bounded response. Bounded foreground wait up to five seconds, no continuous polling, account action, secret output, or change to offline request semantics. Host C policy regression added; CI and ARMv7 not yet observed. Q2 partial: no multi-operation channel, cross-launch nonce ledger, CLI, background cancellation or atomic response publication yet. Q3 must qualify before any live extension. Same bundle identity is deliberately retained for offline replacement; no install until separate qualification artifact and rollback verified. No P8 transition.
+
 ## P7 remote qualification constraint — 2026-12-04
 
 Operator is away from the iPad and can administer only through SSH. CI81 read-only collector confirmed PID 13616, inactive, zero account activity and errors, RSS 13484 KiB, ps CPU 0.0% at epochs 1796377639 and 1796377733; two idle samples, not connected workload or sustained CPU measurement. Inventory: uiopen, dpkg/dpkg-deb, sshd, AppSync, MobileSubstrate 0.9.6301, Safe Mode, PreferenceLoader and pfctl present; no identified VNC/AutoTouch/Activator, no apt-get/apt-cache or cached APT index. No package or firewall change. Existing CI81 diagnostic request is an offline-only, cold-start, empty-session mechanism and does not authorize live actions. ADR-0006 proposes a separate test-only SSH qualification channel, preserving the existing offline mechanism and explicit primary-account linking approval. Implementation and security regression pending; no remote live session or P8 transition yet.
