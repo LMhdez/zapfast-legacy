@@ -40,7 +40,7 @@ struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
 }
-pub struct FixtureArchive {db:SqliteConnection}
+pub struct FixtureArchive {db:SqliteConnection, read_only: bool}
 impl FixtureArchive {
     // Synthetic UI fixture only: never opens a file or session database.
     pub fn memory_fixture()->Result<Self,()>{
@@ -48,7 +48,7 @@ impl FixtureArchive {
         db.batch_execute("PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
         db.batch_execute(include_str!("zfl-schema-v1.sql")).map_err(|_|())?;
         db.batch_execute(include_str!("zfl-nonce-v1.sql")).map_err(|_|())?;
-        Ok(Self{db})
+        Ok(Self{db, read_only: false})
     }
     // Caller supplies an isolated diagnostic directory, never a session DB.
     pub fn create(path:&Path)->Result<Self,()>{
@@ -67,7 +67,7 @@ impl FixtureArchive {
     fn connect(path:&Path)->Result<Self,()>{
         let mut db=SqliteConnection::establish(path.to_str().ok_or(())?).map_err(|_|())?;
         db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
-        Ok(Self{db})
+        Ok(Self{db, read_only: false})
     }
     pub fn lookup(&mut self,route:&[u8;32],message:&[u8;32])->Result<Option<ArchiveRow>,()>{
         diesel::sql_query("SELECT timestamp,sealed FROM zfl_archive_v1 WHERE route_token=? AND message_token=? AND length(sealed) BETWEEN 29 AND 32768")
@@ -76,11 +76,13 @@ impl FixtureArchive {
     }
     // Own connection; no outer transaction. Commit before encrypting.
     fn reserve(&mut self,nonce:&[u8;12])->Result<(),()>{
+        if self.read_only { return Err(()); }
         let n=diesel::sql_query("INSERT INTO zfl_nonce_v1(nonce) VALUES(?)")
             .bind::<Binary,_>(nonce.as_slice()).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
     }
     fn insert(&mut self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
+        if self.read_only { return Err(()); }
         if sealed.len()<29||sealed.len()>32768||sealed[0]!=1{return Err(());}
         let n=diesel::sql_query("INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM zfl_nonce_v1 WHERE nonce=?)")
             .bind::<Binary,_>(route.as_slice()).bind::<Binary,_>(message.as_slice())
@@ -95,6 +97,7 @@ impl FixtureArchive {
     pub fn write_once<F>(&mut self,nonce:&[u8;12],route:&[u8;32],message:&[u8;32],
         timestamp:i64,seal:F)->Result<(),()>
     where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
+        if self.read_only { return Err(()); }
         if !(1..=4102444800).contains(&timestamp){return Err(());}
         self.reserve(nonce)?;
         let sealed=seal(nonce).ok_or(())?;
@@ -137,9 +140,7 @@ impl FixtureArchive {
         }).map_err(|_|())?;
         Ok(a)
     }
-    // No implicit creation. Verify account-bound header on a read-only
-    // connection first. Unknown or interrupted state is left untouched.
-    pub fn reopen_personal(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+    fn open_personal_ro_verified(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<SqliteConnection,()>{
         use std::os::unix::fs::MetadataExt;
         let dir=personal_parent(path)?;
         let file=path.symlink_metadata().map_err(|_|())?;
@@ -154,10 +155,22 @@ impl FixtureArchive {
         ro.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA cache_size=-512;").map_err(|_|())?;
         let row=personal_identity(&mut ro)?;
         if !check(&row){return Err(());}
+        Ok(ro)
+    }
+    // Restored backups / uncertain nonce state must remain read-only so no
+    // previously committed nonce can ever be reused after rollback.
+    pub fn reopen_personal_readonly(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+        let ro=Self::open_personal_ro_verified(path,check)?;
+        Ok(Self{db:ro,read_only:true})
+    }
+    // No implicit creation. Verify account-bound header on a read-only
+    // connection first. Unknown or interrupted state is left untouched.
+    pub fn reopen_personal(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+        let ro=Self::open_personal_ro_verified(path,check)?;
         drop(ro);
         let mut db=SqliteConnection::establish(&identity_uri(path)?.replace("?mode=ro&","?mode=rw&")).map_err(|_|())?;
         db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
-        Ok(Self{db})
+        Ok(Self{db, read_only: false})
     }
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
@@ -176,6 +189,7 @@ impl FixtureArchive {
     }
     // Synthetic fault only. Never used against an application archive.
     pub fn corrupt_page_fixture(&mut self,seq:i64)->Result<(),()>{
+        if self.read_only { return Err(()); }
         let n=diesel::sql_query("UPDATE zfl_archive_v1 SET sealed=zeroblob(length(sealed)) WHERE seq=?")
             .bind::<BigInt,_>(seq).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
@@ -186,6 +200,7 @@ impl FixtureArchive {
         Ok((rows.n,nonces.n))
     }
     pub fn fail_insert_fixture(&mut self,enabled:bool)->Result<(),()>{
+        if self.read_only { return Err(()); }
         let sql=if enabled {"CREATE TEMP TRIGGER zfl_fixture_fail BEFORE INSERT ON zfl_archive_v1 BEGIN SELECT RAISE(ABORT,'synthetic failure'); END;"}else{"DROP TRIGGER temp.zfl_fixture_fail;"};
         self.db.batch_execute(sql).map_err(|_|())
     }

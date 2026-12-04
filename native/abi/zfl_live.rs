@@ -2649,7 +2649,7 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
 // comes from the authenticated engine snapshot, never pairing input.
 const PERSONAL_PAGE:u32=8;
 const PERSONAL_PAGE_MAX:usize=PERSONAL_PAGE as usize*ARCHIVE_ENVELOPE_MAX+2048;
-pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys}
+pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys,read_only:bool}
 fn canonical_account(s:&str)->bool{
     s.parse::<crate::Jid>().ok().as_ref().and_then(pn_dialog).as_deref()==Some(s)
 }
@@ -2702,18 +2702,24 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
 }
 impl PersonalArchive {
     fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
+        Self::open_mode(path,master,id,account,if create{1}else{0})
+    }
+    fn open_mode(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,mode:u32)->Option<Self>{
         use subtle::ConstantTimeEq;
-        if !canonical_account(account){return None;}
+        if !canonical_account(account)||mode>2{return None;}
         let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
-        let db=if create {
-            FixtureArchive::create_personal(path,id,&tag).ok()?
-        }else{
-            FixtureArchive::reopen_personal(path,|row|
-                bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()))).ok()?
+        let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
+            bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()));
+        let db=match mode{
+            1=>FixtureArchive::create_personal(path,id,&tag).ok()?,
+            0=>FixtureArchive::reopen_personal(path,verify).ok()?,
+            2=>FixtureArchive::reopen_personal_readonly(path,verify).ok()?,
+            _=>return None,
         };
-        Some(Self{db,keys:ArchiveKeys::derive(master,id)?})
+        Some(Self{db,keys:ArchiveKeys::derive(master,id)?,read_only:mode==2})
     }
     fn append(&mut self,mut event:Value,nonce:&[u8;12])->FixtureWrite{
+        if self.read_only{return FixtureWrite::Rejected;}
         if event.as_object_mut().and_then(|m|m.remove("archive_eligible"))!=Some(Value::Bool(true)){
             return FixtureWrite::Rejected;
         }
@@ -2790,13 +2796,13 @@ impl PersonalArchive {
 pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*const u8,id:*const u8,
     account:*const u8,m:u32,create:u32,out:*mut *mut PersonalArchive)->i32{
     if path.is_null()||master.is_null()||id.is_null()||account.is_null()||out.is_null()||
-        n==0||n>1024||m==0||m>256||create>1||!unsafe{*out}.is_null(){return -1;}
+        n==0||n>1024||m==0||m>256||create>2||!unsafe{*out}.is_null(){return -1;}
     let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)})else{return -1;};
     let Ok(account)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(account,m as usize)})else{return -1;};
     if path.contains('\0'){return -1;}
     let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
     let id=unsafe{&*id.cast::<[u8;32]>()};
-    let Some(h)=PersonalArchive::open(Path::new(path),&master,id,account,create==1)else{return -2;};
+    let Some(h)=PersonalArchive::open_mode(Path::new(path),&master,id,account,create)else{return -2;};
     unsafe{*out=Box::into_raw(Box::new(h));}0
 }
 #[unsafe(no_mangle)]
@@ -3248,5 +3254,127 @@ pub(crate) fn offline_signal_session_contract() -> bool {
     if recv(&mut a, &b.addr, &ooo2).ok().as_deref() != Some(b"ooo-2") { return false; }
     if recv(&mut a, &b.addr, &ooo1).ok().as_deref() != Some(b"ooo-1") { return false; }
     matches!(recv(&mut a, &b.addr, &ooo1), Err(SignalProtocolError::DuplicatedMessage(_, _)))
+}
+
+pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+
+    let dir = root.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_err() {
+        return false;
+    }
+    let path = dir.join("archive.sqlite");
+    let Some(path_str) = path.to_str() else { return false; };
+    let master = [0x51u8; 32];
+    let id = [0x52u8; 32];
+    let account = "15550000001@s.whatsapp.net";
+
+    let mut handle: *mut PersonalArchive = std::ptr::null_mut();
+    let open = |p: &str, m: &[u8; 32], i: &[u8; 32], acct: &str, mode: u32, out: *mut *mut PersonalArchive| unsafe {
+        zfl_personal_archive_open(
+            p.as_ptr(), p.len() as u32,
+            m.as_ptr(), i.as_ptr(),
+            acct.as_ptr(), acct.len() as u32,
+            mode, out,
+        )
+    };
+    if open(path_str, &master, &id, account, 3, &mut handle) != -1 || !handle.is_null() {
+        return false;
+    }
+    if open(path_str, &master, &id, account, 1, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let body = br#"{"kind":"message","dialog":"self","id":"rec-1","timestamp":500,"outgoing":true,"text":"durable row","archive_eligible":true}"#;
+    let nonce1 = [0x11u8; 12];
+    if unsafe { zfl_personal_archive_append(handle, body.as_ptr(), body.len() as u32, nonce1.as_ptr()) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 || !handle.is_null() {
+        return false;
+    }
+
+    // Ambiguous sidecar must fail closed without altering archive or sidecar bytes.
+    let Ok(before_bytes) = std::fs::read(&path) else { return false; };
+    let journal = dir.join("archive.sqlite-journal");
+    let sidecar_bytes = b"ambiguous-interrupted-journal";
+    let Ok(mut jf) = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&journal) else {
+        return false;
+    };
+    if std::io::Write::write_all(&mut jf, sidecar_bytes).is_err() {
+        return false;
+    }
+    drop(jf);
+    if open(path_str, &master, &id, account, 0, &mut handle) != -2
+        || open(path_str, &master, &id, account, 2, &mut handle) != -2
+        || !handle.is_null()
+        || std::fs::read(&path).ok().as_ref() != Some(&before_bytes)
+        || std::fs::read(&journal).ok().as_deref() != Some(sidecar_bytes)
+    {
+        return false;
+    }
+    if std::fs::remove_file(&journal).is_err() {
+        return false;
+    }
+
+    // Verified backup / uncertain nonce state opens read-only (mode=2): reads succeed, writes fail.
+    let backup_parent = root.join("backup");
+    let backup_dir = backup_parent.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&backup_parent).is_err()
+        || std::fs::DirBuilder::new().mode(0o700).create(&backup_dir).is_err()
+    {
+        return false;
+    }
+    let backup_path = backup_dir.join("archive.sqlite");
+    let Some(backup_str) = backup_path.to_str() else { return false; };
+    let Ok(mut bf) = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&backup_path) else {
+        return false;
+    };
+    if std::io::Write::write_all(&mut bf, &before_bytes).is_err() {
+        return false;
+    }
+    drop(bf);
+    if open(backup_str, &master, &id, account, 2, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let mut out = vec![0u8; 4096];
+    let mut out_len: u32 = 0;
+    let page_rc = unsafe {
+        zfl_personal_archive_page(handle, b"self".as_ptr(), 4, -1, 4_102_444_801, i64::MAX, out.as_mut_ptr(), out.len() as u32, &mut out_len)
+    };
+    if page_rc != 0 || out_len == 0 || !std::str::from_utf8(&out[..out_len as usize]).is_ok_and(|s| s.contains("rec-1")) {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    let body2 = br#"{"kind":"message","dialog":"self","id":"rec-2","timestamp":501,"outgoing":true,"text":"blocked write","archive_eligible":true}"#;
+    let nonce2 = [0x22u8; 12];
+    if unsafe { zfl_personal_archive_append(handle, body2.as_ptr(), body2.len() as u32, nonce2.as_ptr()) } != -2 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0
+        || std::fs::read(&backup_path).ok().as_ref() != Some(&before_bytes)
+    {
+        return false;
+    }
+
+    // New key + archive ID required for further writes after uncertain restore.
+    let fresh_parent = root.join("rotated");
+    let fresh_dir = fresh_parent.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&fresh_parent).is_err()
+        || std::fs::DirBuilder::new().mode(0o700).create(&fresh_dir).is_err()
+    {
+        return false;
+    }
+    let fresh_path = fresh_dir.join("archive.sqlite");
+    let Some(fresh_str) = fresh_path.to_str() else { return false; };
+    let new_master = [0x61u8; 32];
+    let new_id = [0x62u8; 32];
+    if open(fresh_str, &new_master, &new_id, account, 1, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let append_rc = unsafe { zfl_personal_archive_append(handle, body2.as_ptr(), body2.len() as u32, nonce2.as_ptr()) };
+    let close_rc = unsafe { zfl_personal_archive_close(&mut handle) };
+    append_rc == 0 && close_rc == 0 && handle.is_null()
 }
 
