@@ -8,12 +8,16 @@
     "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
     "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
   },
-  "next_step": "R0",
+  "next_step": "R1",
   "steps": [
     {
       "id": "R0",
-      "status": "PENDING",
-      "deliverable": "Published four-tree inventory; guard and remote verification pending"
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/7f798317b779b035d794f8770b5f8bdec1f8c80e/agy/reconciliation-snapshot.json",
+        "https://github.com/LMhdez/zapfast-legacy/blob/7f798317b779b035d794f8770b5f8bdec1f8c80e/docs/agy-reconciliation-plan.md",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47317248032"
+      ]
     },
     {
       "id": "R1",
