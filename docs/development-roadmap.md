@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 local notification candidate — 2026-12-04
+
+Candidate only: main-thread live-event integration, existing EventKey (including group participant), session-memory deduplication capped at 1024 keys (fail closed at saturation, no eviction), per-dialog unread counts, visible-chat suppression through donor appearance hooks, explicit UIKit iOS 9 local alert/badge permission, generic private alert text, no content or identity in system notification. Alert only outside active foreground, for eligible messages delivered while authenticated or during finite background teardown; no persistent worker, APNs, background fetch or new dependency. 120-second past / 5-second future freshness gate is a provisional heuristic, not a proof of live origin; history import path does not notify. Counts are local to this process, not server read receipts, and reset on process restart/new pairing. Duplicate prevention is not durable across process restart. No device action, no IPA qualification, no production approval. Shared C policy has offline host test; UIKit integration, permission, dedup and background behaviour still need actual CI/device tests. No claim of reception while suspended or terminated.
+
 ## P7 network recovery candidate — 2026-12-04
 
 CI78 (47290588893), CI210 (47290588905) and CI211 (47290596371) completed all jobs successfully for foreground lifecycle commit d5d92fb385680b57ea3214b1f1109a584ac94e60. No device update or physical P7 acceptance.

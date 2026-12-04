@@ -1,6 +1,17 @@
 #ifndef ZFL_LIFECYCLE_H
 #define ZFL_LIFECYCLE_H
 #include <stdbool.h>
+#include <stddef.h>
+// Notification eligibility is independent of transport recovery. No history replay.
+#define ZFL_NOTIFICATION_LIMIT 1024u
+static inline bool zfl_notification_accept(bool authenticated,bool incoming,bool fresh,bool duplicate,size_t seen){
+    return authenticated&&incoming&&fresh&&!duplicate&&seen<ZFL_NOTIFICATION_LIMIT;
+}
+static inline bool zfl_notification_fresh(double timestamp,double now){
+    return timestamp>0&&now>0&&timestamp>=now-120.0&&timestamp<=now+5.0;
+}
+static inline bool zfl_notification_unread(bool foreground,bool visible){return !foreground||!visible;}
+static inline bool zfl_notification_alert(bool foreground,bool allowed){return !foreground&&allowed;}
 // Main-thread policy only. The caller owns the engine and authorization.
 typedef struct {
     bool active, running, stopping, authenticated, permitted, pending, clean, direct;
