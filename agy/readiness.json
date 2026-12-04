@@ -4,7 +4,7 @@
   "integration_pr": 3,
   "prep_branch": "prep/agy-oneshot",
   "decision": "NO-GO",
-  "next_step": "G3.2",
+  "next_step": "G3.3",
   "steps": [
     {
       "id": "G0.1",
@@ -90,8 +90,12 @@
     },
     {
       "id": "G3.2",
-      "status": "PENDING",
-      "evidence": []
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/commit/c6637dcaff1e6ffba9dea61d03e191347516f40e",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47214393327",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47214392993"
+      ]
     },
     {
       "id": "G3.3",
