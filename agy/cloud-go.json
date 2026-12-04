@@ -14,15 +14,15 @@
   "budget_policy": {
     "mode": "provider-enforced",
     "source": "operator-verified",
-    "observed_at": "2026-12-04T16:03:25Z",
+    "observed_at": "2026-12-04T17:03:21Z",
     "window_reset_at": "2026-12-04T19:40:00Z",
     "weekly_reset_at": "2026-12-06T15:42:44Z",
     "deadline": "2026-12-04T19:40:00Z",
-    "window_remaining_percent": 95,
+    "window_remaining_percent": 93,
     "weekly_remaining_percent": 72,
     "overages": "never",
     "reserve_seconds": 3300,
-    "reserve_basis": "Conservative 55-minute reserve: R4 global 783.973s plus measured ARMv7 628s, one serial retry of both = 2823.946s, remaining 476.054s for queue and code-only handoff. No physical operations in this session. Earlier UI reset estimates 19:43–19:47 UTC; use 19:40 UTC as conservative reset bound, weekly 3 days displayed at 15:42 UTC conservatively bounded to 2 days. Provider may exhaust quota earlier; these bounds are not exact provider reset timestamps.",
+    "reserve_basis": "Conservative 55-minute reserve: R4 global 783.973s plus measured ARMv7 628s, one serial retry of both = 2823.946s, remaining 476.054s for queue and code-only handoff. No physical operations in this session. Earlier UI reset estimates 19:43–19:47 UTC; use 19:40 UTC as conservative reset bound, weekly 3 days displayed at 15:42 UTC conservatively bounded to 2 days. Provider may exhaust quota earlier; these bounds are not exact provider reset timestamps. Renewed five-hour observation 17:03:21 UTC: 93%, displayed reset in 2h40m (~19:43 UTC); unchanged conservative deadline. Weekly 72% is the last owner-reported/reconfirmed reference (16:03:25 UTC), NOT a fresh weekly measurement. Operator must confirm the weekly quota is still available before submitting this launch; provider enforces actual quota, credits Never. No claim current weekly percentage is 72%.",
     "initial_quota_sufficient": true
   }
 }
