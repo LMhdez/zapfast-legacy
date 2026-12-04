@@ -1031,6 +1031,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (zfl_live*)liveEngine;
 @end
 
+@interface ZFLCallViewController : UIViewController
+@property(nonatomic,weak) ZFLLiveBackend *backend;
+@property(nonatomic,copy) NSString *peerDisplay;
+@property(nonatomic,copy) NSString *callId;
+@property(nonatomic,assign) BOOL isVideoCall;
+@property(nonatomic,assign) BOOL isIncoming;
+@end
+
 @implementation ZFLLiveBackend {
     zfl_live *_engine;
     ZFLLifecycle _lifecycle;
@@ -3915,9 +3923,10 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     NSString *q=[searchBar.text copy];
     __weak typeof(self) ws=self;
     [self.backend searchArchiveQuery:q dialog:self.dialogIdentifier completion:^(NSArray *rows){
-        if(!ws)return;
-        ws->_rows=rows?:@[];
-        [ws.tableView reloadData];
+        __typeof__(ws) strong=ws;
+        if(!strong)return;
+        strong->_rows=rows?:@[];
+        [strong.tableView reloadData];
     }];
 }
 - (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)section { return _rows.count; }
@@ -4168,14 +4177,6 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
         [self presentViewController:cf animated:YES completion:nil];
     }
 }
-@end
-
-@interface ZFLCallViewController : UIViewController
-@property(nonatomic,weak) ZFLLiveBackend *backend;
-@property(nonatomic,copy) NSString *peerDisplay;
-@property(nonatomic,copy) NSString *callId;
-@property(nonatomic,assign) BOOL isVideoCall;
-@property(nonatomic,assign) BOOL isIncoming;
 @end
 
 @interface ZFLCallViewController () <AVCaptureVideoDataOutputSampleBufferDelegate>
