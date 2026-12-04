@@ -9679,6 +9679,20 @@ pub unsafe extern "C" fn zfl_live_voip_pull_video(
     }
 }
 
+#[cfg(all(target_os = "ios", target_arch = "arm"))]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn memset_pattern16(b: *mut u8, pattern16: *const u8, len: usize) {
+    if b.is_null() || pattern16.is_null() || len == 0 {
+        return;
+    }
+    let pat = unsafe { core::slice::from_raw_parts(pattern16, 16) };
+    let mut i = 0usize;
+    while i < len {
+        unsafe { core::ptr::write_volatile(b.add(i), pat[i & 15]) };
+        i += 1;
+    }
+}
+
 static GLOBAL_VOICE_RECORDER: std::sync::OnceLock<std::sync::Mutex<Option<VoiceRecorderSession>>> = std::sync::OnceLock::new();
 static GLOBAL_SEND_BATCH: std::sync::OnceLock<std::sync::Mutex<Option<MultiFileSendBatch>>> = std::sync::OnceLock::new();
 
