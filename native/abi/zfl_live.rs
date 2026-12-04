@@ -104,7 +104,8 @@ fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
         return Some(json!({"type":"sticker","thumb":thumbnail(m.png_thumbnail.as_deref()),"animated":m.is_animated.unwrap_or(false),"lottie":lottie,"width":m.width,"height":m.height}));
     }
     if let Some(m)=msg.document_message.as_option() {
-        return Some(json!({"type":"document","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"filename":bounded_caption(m.file_name.as_deref())}));
+        let mime=m.mimetype.as_deref().filter(|s|s.len()<=128&&!s.chars().any(char::is_control));
+        return Some(json!({"type":"document","thumb":thumbnail(m.jpeg_thumbnail.as_deref()),"caption":bounded_caption(m.caption.as_deref()),"filename":bounded_caption(m.file_name.as_deref()),"page_count":m.page_count.filter(|v|*v>0&&*v<=50000),"mime":mime}));
     }
     None
 }
@@ -1415,7 +1416,7 @@ impl MediaJob {
         if media_params_with_policy(&self.kind,&self.reference,&policy).is_none(){return false;}
         let name=format!("zfl-media-{}",self.token);
         if parent.file_name().and_then(|n|n.to_str())!=Some(name.as_str())||
-           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.gif"|"media.mp4"|"media.mov"|"media.webm"|"media.mkv"|"media.avi"|"media.3gp"|"media.m4a"|"media.mp3"|"media.aac"|"media.amr"|"media.ogg"|"media.wav"|"media.flac"|"media.pdf"|"media.txt"|"media.bin")){return false;}
+           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.gif"|"media.mp4"|"media.mov"|"media.webm"|"media.mkv"|"media.avi"|"media.3gp"|"media.m4a"|"media.mp3"|"media.aac"|"media.amr"|"media.ogg"|"media.wav"|"media.flac"|"media.pdf"|"media.zip"|"media.txt"|"media.csv"|"media.json"|"media.html"|"media.doc"|"media.docx"|"media.xls"|"media.xlsx"|"media.ppt"|"media.pptx"|"media.bin")){return false;}
         parent.symlink_metadata().is_ok_and(|m|m.is_dir()&&m.mode()&0o7777==0o700)&&
             matches!(self.path.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
     }
@@ -1884,6 +1885,7 @@ fn disk_message(format:DiskFormat,name:&str,u:crate::upload::UploadResponse,meta
         DiskFormat::Document(mime)=>{
             let mut opts=DocumentOptions::default().with_mimetype(mime).with_file_name(name).with_title(name);
             opts.caption=caption;opts.jpeg_thumbnail=thumb;
+            opts.page_count=dimensions("page_count").filter(|v|*v<=50_000);
             media::document_message(u,opts)
         },
         DiskFormat::Sticker=>{
@@ -5954,6 +5956,103 @@ pub(crate) fn offline_stickers_contract() -> bool {
         && sticker_render_route(false, Some("application/was"), false) == "unsupported_lottie_placeholder"
         && sticker_render_route(false, Some("image/webp"), true) == "webp_animated_player"
         && sticker_render_route(false, Some("image/webp"), false) == "webp_static_image"
+}
+
+// T16: Original document bytes/name/MIME, real page counts, safe sanitized
+// export filenames, and non-destructive fallback when viewer cannot preview.
+pub(crate) fn sanitize_export_filename(name: Option<&str>, fallback_ext: &str) -> String {
+    let base = name
+        .and_then(|s| s.rsplit(['/', '\\']).next())
+        .map(str::trim)
+        .filter(|s| {
+            !s.is_empty()
+                && *s != "."
+                && *s != ".."
+                && s.len() <= 128
+                && valid_upload_name(s)
+        });
+    match base {
+        Some(clean) => clean.to_owned(),
+        None => {
+            let ext = fallback_ext.trim().trim_start_matches('.');
+            if ext.is_empty() || ext.len() > 12 || !ext.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                "attachment.bin".to_owned()
+            } else {
+                format!("attachment.{ext}")
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DocumentExportPlan {
+    pub(crate) export_filename: String,
+    pub(crate) mime: String,
+    pub(crate) page_count: Option<u32>,
+    pub(crate) byte_len: u64,
+    pub(crate) retain_bytes_on_unsupported_preview: bool,
+}
+
+impl DocumentExportPlan {
+    pub(crate) fn from_message(msg: &waproto::whatsapp::Message, fallback_ext: &str) -> Option<Self> {
+        let doc = msg.document_message.as_option()?;
+        let len = doc.file_length?;
+        if len == 0 || len > MEDIA_STREAM_CEILING {
+            return None;
+        }
+        let mime = doc
+            .mimetype
+            .as_deref()
+            .filter(|s| !s.is_empty() && s.len() <= 128 && !s.chars().any(char::is_control))
+            .unwrap_or("application/octet-stream")
+            .to_owned();
+        Some(Self {
+            export_filename: sanitize_export_filename(doc.file_name.as_deref(), fallback_ext),
+            mime,
+            page_count: doc.page_count.filter(|p| *p > 0 && *p <= 50_000),
+            byte_len: len,
+            retain_bytes_on_unsupported_preview: true,
+        })
+    }
+}
+
+pub(crate) fn offline_documents_export_contract() -> bool {
+    let u = crate::upload::UploadResponse {
+        url: "https://example.invalid/doc".into(),
+        direct_path: "/doc".into(),
+        media_key: [1; 32],
+        file_sha256: [2; 32],
+        file_enc_sha256: [3; 32],
+        file_length: 8192,
+        media_key_timestamp: 100,
+        streaming_sidecar: None,
+    };
+    let meta = json!({"page_count": 14, "caption": "Quarterly report"});
+    let Some(pdf) = disk_message(DiskFormat::Document("application/pdf"), "Q4-Report.pdf", u.clone(), &meta) else {
+        return false;
+    };
+    let Some(projected) = inline_media(&pdf) else { return false; };
+    if projected["type"] != "document"
+        || projected["filename"] != "Q4-Report.pdf"
+        || projected["page_count"] != 14
+        || projected["mime"] != "application/pdf"
+    {
+        return false;
+    }
+    let Some(plan) = DocumentExportPlan::from_message(&pdf, "pdf") else {
+        return false;
+    };
+    if plan.export_filename != "Q4-Report.pdf"
+        || plan.page_count != Some(14)
+        || plan.mime != "application/pdf"
+        || !plan.retain_bytes_on_unsupported_preview
+    {
+        return false;
+    }
+    // Traversal/bidi/control names must sanitize safely without losing verified payload export.
+    sanitize_export_filename(Some("../evil\nname.bin"), "zip") == "attachment.zip"
+        && sanitize_export_filename(Some("archive-bundle.docx"), "bin") == "archive-bundle.docx"
+        && sanitize_export_filename(None, "unknown!") == "attachment.bin"
 }
 
 

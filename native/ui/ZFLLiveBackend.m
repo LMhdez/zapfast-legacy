@@ -1063,7 +1063,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
         @"video/x-msvideo":@"avi",@"video/3gpp":@"3gp",
         @"audio/mp4":@"m4a",@"audio/m4a":@"m4a",@"audio/x-m4a":@"m4a",@"audio/aac":@"aac",@"audio/amr":@"amr",
         @"audio/mpeg":@"mp3",@"audio/ogg":@"ogg",@"application/ogg":@"ogg",@"audio/wav":@"wav",@"audio/flac":@"flac",
-        @"application/pdf":@"pdf",@"text/plain":@"txt"};
+        @"application/pdf":@"pdf",@"application/zip":@"zip",@"text/plain":@"txt",@"text/csv":@"csv",
+        @"text/html":@"html",@"application/json":@"json",@"application/msword":@"doc",
+        @"application/vnd.ms-excel":@"xls",@"application/vnd.ms-powerpoint":@"ppt",
+        @"application/vnd.openxmlformats-officedocument.wordprocessingml.document":@"docx",
+        @"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":@"xlsx",
+        @"application/vnd.openxmlformats-officedocument.presentationml.presentation":@"pptx"};
     NSString *ext=exts[mime]?:@"bin";
     NSString *token=[[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
     if(token.length!=32)return;
@@ -1147,8 +1152,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:path]];
     _mediaPreview.delegate=self;
     if(![_mediaPreview presentPreviewAnimated:YES]){
-        [self clearMedia];
-        [self mediaAlert:@"Download verified, but this format is not supported by the iOS 9 viewer." presenter:presenter];
+        if(![_mediaPreview presentOpenInMenuFromRect:presenter.view.bounds inView:presenter.view animated:YES]){
+            [self clearMedia];
+            [self mediaAlert:@"Download verified, but this format is not supported by the iOS 9 viewer." presenter:presenter];
+        }
     }
 }
 - (UIViewController*)documentInteractionControllerViewControllerForPreview:(UIDocumentInteractionController*)controller {

@@ -66,6 +66,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "video_gif_audio"=>zfl_live::offline_video_gif_audio_contract(),
         "voice_ptt"=>zfl_live::offline_voice_ptt_contract(),
         "stickers"=>zfl_live::offline_stickers_contract(),
+        "documents_export"=>zfl_live::offline_documents_export_contract(),
         _=>false,
     }
 }
@@ -124,6 +125,7 @@ fn run(name:&str){
 #[test] fn video_gif_audio(){run("video_gif_audio");}
 #[test] fn voice_ptt(){run("voice_ptt");}
 #[test] fn stickers(){run("stickers");}
+#[test] fn documents_export(){run("documents_export");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
