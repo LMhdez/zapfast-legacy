@@ -1,0 +1,1337 @@
+{
+  "schema": 1,
+  "plan": "AGY-PREP-01",
+  "source_baseline": "54aff28e0df428d7c4518a3c36244f10dd5db307",
+  "observed_integration": "80f480d2463f8279e8971aee425d23c732d24eb2",
+  "launch_sha": null,
+  "scope_authority": "docs/agy-g13-scope-decision.md",
+  "rules": {
+    "source_rows": "Historical wording in source rows retained as evidence, not unresolved scope decisions. G1.3 approved R/R+ override conditional 'if selected' or pending scope wording; only evidenced approved F/X and H04 disposition allowed. Full original acceptance applies including multi-task co-deliverables.",
+    "task_dependencies": "Implementation ordering only; physical/service evidence that needs exact final candidate remains pending until authorized final qualification. Never mark task accepted because implementation or offline tests pass; G4.2 defines separate checkpoint states. T02 is early prerequisite with physical access separately authorized; if blocked continue only independent ready work.",
+    "finish": "T26 requires all functional trace evidence and final exact candidate acceptance; H tasks only after T26 and within explicit authorization/quota. No task default PASS."
+  },
+  "upstreams": {
+    "desktop": {
+      "repo": "crmne/zapfast",
+      "sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+      "paths": [
+        "src/backend.rs",
+        "src/backend/worker.rs",
+        "src/model.rs",
+        "src/voice.rs",
+        "src/backend/worker/stickers.rs",
+        "src/backend/sticker_maker.rs",
+        "src/backend/worker/link_preview.rs",
+        "src/backend/worker/calls.rs"
+      ]
+    },
+    "engine": {
+      "repo": "oxidezap/whatsapp-rust",
+      "sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
+      "paths": [
+        "Cargo.toml",
+        "src/media.rs",
+        "src/upload.rs",
+        "src/download.rs",
+        "wacore/src/download.rs",
+        "src/features",
+        "src/handlers/call.rs",
+        "src/client/voip.rs",
+        "src/voip"
+      ]
+    },
+    "donor": {
+      "repo": "IlyaBOT/ninegram",
+      "sha": "336fe613098e4cba5f14de50a2d422b3ce1f8f5e",
+      "paths": [
+        "native/ui/patch-live-donor.py (local patch authority)"
+      ]
+    }
+  },
+  "tasks": [
+    {
+      "id": "T01",
+      "title": "Foundation and target ABI",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [],
+      "trace": [
+        "P0-01",
+        "P0-02",
+        "P2-01",
+        "P3-01"
+      ],
+      "paths": [
+        "native/abi",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "action": "Preserve qualified compiler restore, SDK, target patches and signed ARMv7 linkage. Verify existing rather than rebuild unnecessarily.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T02",
+      "title": "Early call feasibility",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T01"
+      ],
+      "trace": [],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "pinned engine Cargo.toml, src/client/voip.rs and src/voip"
+      ],
+      "action": "Required prerequisite for T23. Inspect actual feature closure, compile/link required ARMv7 call control, media, relay and codecs; inspect SDK imports and hardware AV capabilities with authorized canary. Typed NoBackend or signalling alone is not success. Record actual failure or qualified path, never exclude calls.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T03",
+      "title": "Authenticated session and Signal",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T01"
+      ],
+      "trace": [
+        "P0-03",
+        "P1-01"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/archive"
+      ],
+      "action": "Independent pairing and resume, no copying session; synthetic first, authorized pairing separately.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T04",
+      "title": "Archive and ordinary recovery",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T01"
+      ],
+      "trace": [
+        "P5-02",
+        "P5-03",
+        "P1-02",
+        "P1-05",
+        "MSG-07"
+      ],
+      "paths": [
+        "native/archive",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "action": "Preserve authenticated single writer, nonce reservation before seal, read-only ambiguous restore, ordinary interruption and backup. Session dependency T03 for live acceptance, not archive implementation.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T05",
+      "title": "Backend lifecycle and UI shell",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T01"
+      ],
+      "trace": [
+        "P3-02",
+        "P4-01"
+      ],
+      "paths": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Retain current lifecycle changes and contracts; main-thread ABI, ownership/queue teardown and donor shell. Do not reimplement already qualified behavior.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T06",
+      "title": "History, archive-backed dialogs and classification",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T03",
+        "T04",
+        "T05"
+      ],
+      "trace": [
+        "P5-01",
+        "P5-04",
+        "MSG-06",
+        "EXTRA-09"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/archive",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "action": "Bounded history, authenticated aliases, dedup and pagination. Separate protected, duplicate/control and visible unsupported; defer actual authorized history import to qualification.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T07",
+      "title": "Messaging, contacts and receipts",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T06"
+      ],
+      "trace": [
+        "P1-03",
+        "P4-02",
+        "P4-04",
+        "MSG-01",
+        "MSG-02",
+        "MSG-04",
+        "MSG-05"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        "donor"
+      ],
+      "action": "Real route/state/contacts/unread, independent receipt semantics; synthetic peers then authorized interoperability.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T08",
+      "title": "Group messaging and admin",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T07"
+      ],
+      "trace": [
+        "P1-07",
+        "MSG-03",
+        "MSG-17"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        "engine src/features/groups.rs"
+      ],
+      "action": "Verified membership, participant IDs, admin authority and protected policy. No real group mutation without explicit authorization.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T09",
+      "title": "Context and message operations",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T08"
+      ],
+      "trace": [
+        "MSG-08",
+        "MSG-09",
+        "MSG-10",
+        "MSG-11",
+        "MSG-12",
+        "MSG-13",
+        "MSG-14"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/archive",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "action": "Reply, mentions, forward context and CDN references, edit/revoke/local-delete, reactions, disappearing and view-once. Forwarded media transport qualification also in T11/T18; never persist protected content.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T10",
+      "title": "App state, drafts and search",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T07",
+        "T09"
+      ],
+      "trace": [
+        "MSG-15",
+        "MSG-16"
+      ],
+      "paths": [
+        "native/archive",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "action": "Implement all approved portable operations, actual app-state acknowledgements, bounded search, privacy-safe lock and labels; no automatic mutations.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T11",
+      "title": "File-backed media transport",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T05",
+        "T07"
+      ],
+      "trace": [
+        "P6-01",
+        "MED-01",
+        "MED-02"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "action": "D01/D06: new features use file ABI; retain old symbols/4 MiB buffer safety. Replace arbitrary receive 32MiB/60s with checked length/disk/time policy, independent validation and real >32MiB tests; no unbounded wait.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T12",
+      "title": "Images and conversion",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T11"
+      ],
+      "trace": [
+        "P6-02",
+        "MED-03",
+        "MED-04",
+        "MED-05"
+      ],
+      "paths": [
+        "native/media",
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Image primitives and verified previews, format-specific originals/fallback. P4-03 integrated presentation is downstream T19, not a circular prerequisite.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T13",
+      "title": "Video, GIF and ordinary audio",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T11"
+      ],
+      "trace": [
+        "P6-03",
+        "MED-06",
+        "MED-07",
+        "MED-08",
+        "MED-09",
+        "MED-11",
+        "EXTRA-03"
+      ],
+      "paths": [
+        "native/media",
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Actual metadata/playback and format fallback; P6-03 joint acceptance includes T14 recording and T19 integrated UI.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T14",
+      "title": "Voice recording and PTT",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T13"
+      ],
+      "trace": [
+        "MED-10"
+      ],
+      "paths": [
+        "native/media",
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Record/cancel/play/send using actual duration/waveform, permission and bounded scratch. PTT is not VoIP.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T15",
+      "title": "Sticker support and creation",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T12"
+      ],
+      "trace": [
+        "P6-04",
+        "MED-12",
+        "MED-13",
+        "MED-14"
+      ],
+      "paths": [
+        "native/media",
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Static/animated WebP, maker/packs/recent/favorites; Lottie required where supported, evidence-based fallback only as approved. No fabricated frames.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T16",
+      "title": "Documents and export primitives",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T11"
+      ],
+      "trace": [
+        "P6-05",
+        "MED-15"
+      ],
+      "paths": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Original bytes/name/MIME, pages when real, safe viewer/document fallback.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T17",
+      "title": "Rich content and explicit fallbacks",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T09",
+        "T12",
+        "T13"
+      ],
+      "trace": [
+        "EXTRA-01",
+        "EXTRA-02",
+        "EXTRA-04",
+        "EXTRA-05",
+        "EXTRA-06",
+        "EXTRA-07",
+        "EXTRA-08"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        "native/archive"
+      ],
+      "action": "Link preview SSRF protection, motion pair, locations, contacts, polls and supported interactive cards; EXTRA-08 tested unsupported types only. No unapproved service.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T18",
+      "title": "Composer attachments and forwarding",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T09",
+        "T12",
+        "T13",
+        "T14",
+        "T15",
+        "T16",
+        "T17"
+      ],
+      "trace": [
+        "P6-06",
+        "MED-16",
+        "MED-17"
+      ],
+      "paths": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Ordered multi-file, captions/quote/mentions on first only, partial failure/cancel. Complete MSG-10 file/CDN cases, protected view-once rules.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T19",
+      "title": "Integrated media presentation and cache",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T18"
+      ],
+      "trace": [
+        "P4-03",
+        "MED-18",
+        "MED-19"
+      ],
+      "paths": [
+        "native/ui",
+        "native/media"
+      ],
+      "action": "Complete P6-02/P6-03 co-deliverables without cycle. Real preview/waveform, scroll/rotation, memory warning, bounded expanded output, cancellation and cleanup. D10; no cache rewrite absent evidence.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T20",
+      "title": "Reconnect and lifecycle",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T07"
+      ],
+      "trace": [
+        "P1-04",
+        "P7-01"
+      ],
+      "paths": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m",
+        "native/abi/zfl_live.rs",
+        "scripts/test-p7-lifecycle.py"
+      ],
+      "action": "Verify latest integration behavior and actual outage/suspend/repeated generations, do not claim new lifecycle code absent.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T21",
+      "title": "Presence and notifications",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T20"
+      ],
+      "trace": [
+        "P7-02",
+        "MSG-18"
+      ],
+      "paths": [
+        "native/ui",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "Supported actual foreground/local/background mechanisms, privacy and limitations; no invented push entitlement or always-on claim.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T22",
+      "title": "Safe export and account controls",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T10",
+        "T16",
+        "T21"
+      ],
+      "trace": [
+        "EXTRA-12"
+      ],
+      "paths": [
+        "native/ui",
+        "native/archive",
+        "native/abi/zfl_live.rs"
+      ],
+      "action": "User-selected safe export/account/profile/linked-device controls, protected exclusions, explicit destructive authorization. Desktop-only X excluded.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T23",
+      "title": "Native call implementation",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T02",
+        "T08",
+        "T14",
+        "T20",
+        "T21"
+      ],
+      "trace": [
+        "EXTRA-10",
+        "EXTRA-11"
+      ],
+      "paths": [
+        "native/abi/zfl_live.rs",
+        "native/ui",
+        "pinned engine src/voip"
+      ],
+      "action": "Actual direct/group voice/video and supported call links, accurate log, typed commands and bounded AV, existing client/runtime. No hidden relay or parallel protocol. Test permission denial, teardown, bidirectional media. T02 failure blocks this, not scope reduction.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T24",
+      "title": "Representative workloads and media qualification",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T19",
+        "T20",
+        "T22",
+        "T23"
+      ],
+      "trace": [
+        "P1-06",
+        "P2-02",
+        "P6-07",
+        "MED-20"
+      ],
+      "paths": [
+        "native/ui",
+        "native/media",
+        "scripts",
+        "docs"
+      ],
+      "action": "Measure actual A5 idle/active/peak RSS, CPU/time/disk/latency/pressure; no invented thresholds. Conditional D02/03/04/07/09 only if measured failure. Exact final physical tests grouped in T26.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T25",
+      "title": "Normal release profile and package",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T24"
+      ],
+      "trace": [
+        "P8-01"
+      ],
+      "paths": [
+        "native/ui",
+        "native/abi",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "action": "D05/D12 exclude synthetic/test entrypoints, preserve shared writer and diagnostic qualification. Exact ARMv7 IPA signature/entitlements/imports/SBOM/licenses, provenance and all non-skipped jobs; no new dependencies without justified audit.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "T26",
+      "title": "FINAL-IMPLEMENTATION acceptance",
+      "phase": "FINAL-IMPLEMENTATION",
+      "depends": [
+        "T25"
+      ],
+      "trace": [
+        "P8-02"
+      ],
+      "paths": [
+        "docs",
+        "scripts",
+        "exact IPA"
+      ],
+      "action": "All ordinary rows and all portable features/fallbacks accepted on final exact candidate or independently proven unchanged evidence. Explicitly authorized install/rollback/live peers/calls/history, resource workload and data isolation. No physical consent inferred; if unavailable record blocked acceptance, not complete.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "H01",
+      "title": "Final anchor/generation",
+      "phase": "FINAL-HARDENING",
+      "depends": [
+        "T26"
+      ],
+      "trace": [
+        "P8-FINAL-01"
+      ],
+      "paths": [
+        "native/archive",
+        "docs/adr/0005-archive-durability-and-recovery.md"
+      ],
+      "action": "Minimum personal-use trust boundary, no permanent external service.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "H02",
+      "title": "Final nonce epochs and restore",
+      "phase": "FINAL-HARDENING",
+      "depends": [
+        "H01"
+      ],
+      "trace": [
+        "P8-FINAL-02"
+      ],
+      "paths": [
+        "native/archive"
+      ],
+      "action": "Advanced crash consistency, epochs and restore; never weaken immediate nonce safety.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "H03",
+      "title": "Final recovery pipeline",
+      "phase": "FINAL-HARDENING",
+      "depends": [
+        "T26"
+      ],
+      "trace": [
+        "P8-FINAL-03"
+      ],
+      "paths": [
+        "native/archive",
+        "scripts"
+      ],
+      "action": "Private authenticated copy, explicit promotion and rollback, no automated destructive repair.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "H04",
+      "title": "Conditional coordination decision",
+      "phase": "FINAL-HARDENING",
+      "depends": [
+        "T26"
+      ],
+      "trace": [
+        "P8-FINAL-04"
+      ],
+      "paths": [
+        "docs/adr/0005-archive-durability-and-recovery.md"
+      ],
+      "action": "Explicit owner disposition based on usefulness, if selected qualify coordination. No self-approved exclusion or unapproved infrastructure.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    },
+    {
+      "id": "H05",
+      "title": "Final extended fault qualification",
+      "phase": "FINAL-HARDENING",
+      "depends": [
+        "H02",
+        "H03",
+        "H04"
+      ],
+      "trace": [
+        "P8-FINAL-05"
+      ],
+      "paths": [
+        "native/archive",
+        "scripts",
+        "docs"
+      ],
+      "action": "Safe isolated fault/hardware tests, exact evidence, overall 100% only with all mandatory final rows and explicit conditional disposition.",
+      "validation": [
+        "inspect actual pinned source and existing evidence",
+        "RED meaningful failing test or recorded existing behavior",
+        "GREEN minimal implementation and cumulative fast host tests",
+        "REFACTOR only justified and retest",
+        "QUALIFY global/target/physical as required by trace; preserve exact evidence"
+      ],
+      "state": "UNASSESSED"
+    }
+  ],
+  "rows": {
+    "P0-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Genuine ARMv7 iOS 9.0–9.3.5 compiler, SDK and linked native engine; no dependencies",
+      "acceptance": "Final exact executable signed, valid ARMv7 load commands/imports, no metadata forgery or unresolved symbol suppression; launch on A5"
+    },
+    "P0-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Runtime, crypto, randomness, TLS/WSS, SQLite adapters; P0-01",
+      "acceptance": "Known-answer crypto, tamper rejection, timer/atomic/waker/thread and bounded allocation contracts, TLS correct host/trust and negative cases; exact integrated canary exit 0"
+    },
+    "P0-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Independent linked-device authentication and clean resume; P0-02",
+      "acceptance": "Explicit authorized pairing; separate-process resume without re-pairing, no secrets/logs, no original client session copied; retain accepted historical diagnostic evidence"
+    },
+    "P1-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Synthetic Signal exchange P1.1; P0-02",
+      "acceptance": "Preserve bidirectional fresh sessions, tamper leaves state unchanged, out-of-order and duplicate detection"
+    },
+    "P1-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Durable session + message store P1.2; P1-01,P5-02",
+      "acceptance": "Reopen correct identities/ratchet, continued decrypt; actual application messages transactionally durable and deduplicated"
+    },
+    "P1-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Ordinary-peer and self-chat send/receive, routing and separate ACK/delivery/read P1.3; P0-03,P3-02,P4-02",
+      "acceptance": "Authorized unique synthetic challenges both ways, actual route/content and separate ACK/read/delivery correlation; no unsupported status inference or automatic resend"
+    },
+    "P1-04": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Reconnect P1.4; P1-03",
+      "acceptance": "Forced close, abrupt network loss, bounded retries, no re-pair or duplicates, unique successful exchange after reconnect"
+    },
+    "P1-05": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Crash/restart P1.5; P1-02,P5-02",
+      "acceptance": "Separate-process isolated app/store interruption and restart; accepted inbound/outbound state/counters not lost or repeated; distinguish ordinary process interruption from power-loss FINAL-05"
+    },
+    "P1-06": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Resource/cleanup baseline P1.6; P0-02",
+      "acceptance": "Record idle/active/peak RSS where available, CPU/time/disk/exit/jetsam, matching workloads; cleanup only verified scratch, unlink test device only if authorized"
+    },
+    "P1-07": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Group send/receive, metadata, participant isolation and receipts; P1-03,P5-04",
+      "acceptance": "Authorized group exchange with correct own membership, announcement/ephemeral guards, participant-specific keys and no group delivery inferred from individual receipt; privacy policy governs persistence"
+    },
+    "P2-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Release profile and maintainable target patches; P0-01",
+      "acceptance": "Reproducible profile vs qualified diagnostic baseline, import audit, no unsupported Mio/ring/clock regressions; no speculative compiler tuning"
+    },
+    "P2-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Representative A5 budgets and bounded runtime; P1-06,P4-03,P5-04,P6-01,P7-01",
+      "acceptance": "Matched cold/warm idle, messaging, scroll, history, media and resume workloads; record RSS/CPU/I/O/latency/disk/pressure, establish numerical budgets from measurements, no jetsam/regressions on agreed workload"
+    },
+    "P3-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Versioned narrow C ABI and layout/ownership; P0-02",
+      "acceptance": "Fixed-width ARMv7 layout, invalid/null inputs, opaque handles, bounded buffers, no unwind/UAF; retain previously accepted offline ABI"
+    },
+    "P3-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Integrated live UI lifecycle/queue/descriptor ownership; P3-01",
+      "acceptance": "Main-thread delivery, backpressure, stale-generation rejection, cancellation/stop/destroy and no concurrent transfer while prior blocking reader alive; actual UIKit lifecycle and leak checks"
+    },
+    "P4-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Reused Ninegram native shell, independent bundle, English UI; P3-01",
+      "acceptance": "Authorized actual final candidate installation distinct from Wazzup, iPad split view/rotation/keyboard/navigation/scroll, correct rendering without modern APIs"
+    },
+    "P4-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Chat list, composer, direct/group dialogs, sender labels, message status; P3-02,P5-04",
+      "acceptance": "Real list/conversation/composer, pending/error/retry states tied to actual events, stable identifiers; contacts/unreads not fabricated"
+    },
+    "P4-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Reuse cells, scroll anchoring, media preview and interactions; P4-02,P6-02",
+      "acceptance": "Physical scroll/rotation/keyboard and thumbnails, playback, permissions and targeted non-regression; no fake waveform/status or permanent display wake; record teardown"
+    },
+    "P4-04": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Contact directory and unread count behavior; P4-02,P5-04",
+      "acceptance": "Correct verified contact source and per-dialog unread state across sync/reopen; no PN/LID merge or contact scraping without evidence"
+    },
+    "P5-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Bounded HistorySync staging, aliases and request correlation; P3-02",
+      "acceptance": "Bounded incremental chunks and paging, idempotent imports, duplicate/rejected/conflicting/out-of-order inputs; no access to original Wazzup DB; explicit history permission and correct older request behavior"
+    },
+    "P5-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Authenticated account archive/key lifecycle and nonce integrity; P0-02",
+      "acceptance": "Explicit provision vs resume, authenticated account/key/ID, single writer, durable reserve-before-encrypt, correct keychain/error handling, migrations and non-destructive failure; no automatic deletion/recreation, read-only uncertain restore"
+    },
+    "P5-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Basic SQLite transaction recovery and backup/restore safety; P5-02",
+      "acceptance": "Ordinary transaction recovery on isolated database; byte-preserving ambiguous failures; verified backup and authorized restore/rollback; uncertain nonce state read-only and new key/archive for further writes"
+    },
+    "P5-04": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Archive-backed dialog list, bounded history, direct/group dedup/persistence; P5-01,P5-02",
+      "acceptance": "Actual authenticated account opt-in, real data continuity across reopen, correct sender-scoped group IDs, protected/timer/locked exclusion, explicit edit/revoke/retention semantics; group live persistence only with verified policy, no alias inference"
+    },
+    "P6-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Bounded media download/upload integrity and file transport; P3-02",
+      "acceptance": "Actual file-backed send/receive beyond 4 MiB where supported; hash/length, offset/resume, retry/cancellation, disk admission/cleanup, no full file allocation; audit receive-reference 32 MiB guard separately from service limits"
+    },
+    "P6-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Photo/image preview, compatible conversion and original fallback; P6-01,P4-03 (UI integration co-deliverable)",
+      "acceptance": "Real JPEG + PNG/WebP/BMP/TIFF compatible cases, original-as-document fallback for unsupported formats (including HEIC/RAW); actual dimensions/thumbnail, bounded decode, preserve bytes when promised, no arbitrary product limit"
+    },
+    "P6-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Video, GIF, audio and voice notes; P6-01",
+      "acceptance": "MP4 poster/duration/dimensions, audio MIME/metadata and playback, PTT record/send/play and real waveform where available, compatible MP4 GIF mode and safe document fallback; arbitrary conversion scope G1.2/G1.3"
+    },
+    "P6-04": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Static/animated stickers and metadata, sticker creation/packs as applicable; P6-01",
+      "acceptance": "Actual static/animated WebP receive/display/send, metadata and bounded decode, creator/packs requirements reconciled with pinned desktop in G1.2; no unsupported/fake previews"
+    },
+    "P6-05": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "PDF and generic documents; P6-01",
+      "acceptance": "Actual original bytes/name/MIME preserved, safe preview/open or document fallback; large transfer, disk exhaustion and cancellation on device"
+    },
+    "P6-06": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Captions, replies, forward/CDN reuse, view-once, multiple attachments; P1-03,P5-04,P6-01",
+      "acceptance": "Reconcile every desktop behavior at G1.2; actual correct routing, ordering and content; protected/view-once media not persisted or exposed beyond policy"
+    },
+    "P6-07": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Media cache eviction and resource/physical non-regression; P6-01–05",
+      "acceptance": "Stage exact IPA and rollback baseline, authorized replacement, UIKit contract, picker/permissions/preview, resource/cancel/exhaustion/cleanup; then authorized live interoperability. Preserve scoped P6.9G closure: non-critical enhancements remain backlog, do not invent new letter phases or block P7 solely on feature expansion"
+    },
+    "P7-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Foreground reconnect, suspend/resume and network transitions; P1-04,P3-02",
+      "acceptance": "Actual foreground/background/resume, Wi-Fi transition/outage, repeated lifecycle, bounded retry, stale worker cleanup and state preservation; no continuous-background claim"
+    },
+    "P7-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Notifications and platform feasibility; P7-01",
+      "acceptance": "Document iOS9/service/push constraints and actual supported notification behavior; test supported foreground/local/background mechanisms and honest fallback; no unapproved relay or invented APNs entitlement"
+    },
+    "P8-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Independent IPA, provenance, imports and dependency licenses/SBOM; P0-01,P3-02,P4-01",
+      "acceptance": "Exact final SHA, non-skipped all build/test jobs, signed package/hash/artifact, deployment target/import/ABI and entitlement audit, lock/pins, license attribution and SBOM; no unlicensed Wazzup source import"
+    },
+    "P8-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Basic security, data isolation, upgrade/rollback and release acceptance; P1–P7 required rows",
+      "acceptance": "No secrets in logs/release, strict TLS/crypto, test keys/fixtures absent from release, own storage/entitlements, preserve installed Wazzup and existing data, authorized upgrade/rollback with verified backup, final physical/live acceptance and documented residual unsupported iOS9/unofficial protocol risks"
+    },
+    "P8-FINAL-01": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Independent anchor, authenticated commitments, monotonic generation/rollback resistance; P8-02",
+      "acceptance": "Final-stage design and verified trust boundary; not required for immediate personal-use milestone; no permanent external service assumed"
+    },
+    "P8-FINAL-02": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Advanced nonce/anchor ordering, epochs and controlled restore/migration; P5-02,P8-FINAL-01",
+      "acceptance": "Verify crash-consistent single-use reservations and safe recovery across epochs; immediate basic nonce safety stays mandatory"
+    },
+    "P8-FINAL-03": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Advanced non-destructive recovery pipeline; P5-03",
+      "acceptance": "Validated private copy, corruption/journal analysis, authenticated restore, explicit promotion/rollback; no destructive auto-repair"
+    },
+    "P8-FINAL-04": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Additional multi-device/writer coordination if useful; P5-02",
+      "acceptance": "Decide owner utility explicitly at G1.3/final phase; if selected verify coordination and exclusion; never silently convert to requirement for personal milestone"
+    },
+    "P8-FINAL-05": {
+      "source": "docs/agy-g11-acceptance.md",
+      "reference": "Extended fault-injection and hardware qualification; P2-02,P5-03",
+      "acceptance": "Test actual power-loss, storage/I/O failures, locked Keychain, concurrent access, rollback and performance in safe isolated environment; distinguish observed results from claims"
+    },
+    "MSG-01": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB 215 SendText; ZW 9823 send_text",
+      "acceptance": "existing offline_routing/direct_send/outbound; require authorized ordinary-peer two-way unique payload, actual UTF-8/length/error boundary; explicit refusal, no truncation/auto retry"
+    },
+    "MSG-02": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Message, ZB WatchReceipts; ZW receipt handling and on_receipt",
+      "acceptance": "existing offline_receipt/outbound and U offlineRoutingStoreContract; require actual ACK, rejection, delivery/read/play and unrelated sender, uncertain timeout never \"delivered\""
+    },
+    "MSG-03": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB group commands; engine src/features/groups.rs",
+      "acceptance": "existing offline_routing/direct_send/personal_history; require group send/receive with PN/LID participants, stale membership rejection; temporary group live, no download reference/persistence without verified policy; group receipts ignored, not aggregated"
+    },
+    "MSG-04": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW contact_name 3830/on_contact_update 4936; ZB FetchAvatar/SaveContact; engine src/features/contacts.rs 150/231",
+      "acceptance": "existing routing/group name/presentation; require verified contact directory/avatar and conflict fixtures, PN/LID mapping only authenticated; never infer profile name from number"
+    },
+    "MSG-05": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB MarkRead/MarkUnread/WatchReceipts; ZW 10278/10373; engine src/features/chat_actions.rs 655",
+      "acceptance": "require unread counts from actual state, read/unread sync and privacy-aware receipts, distinguish count unknown; do not report zero as measured"
+    },
+    "MSG-06": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB LoadChat/FetchOlder/ReloadHistory/SetHistoryPrefetch; ZW 6402,7240,11247",
+      "acceptance": "existing offline_history_metadata/stage/transfer/import/older_request/personal_history; require actual linked history, idempotent and partial/gap UI, no unrestricted prefetch; local paging fallback"
+    },
+    "MSG-07": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW file_history 6519; ZM Message identity",
+      "acceptance": "existing archive_crypto/writer/page/persistence/personal_history + P6.8/6.9B records; require real opt-in account identity, transaction recovery, duplicate and restart; ambiguous restored nonce read-only, no destructive recovery"
+    },
+    "MSG-08": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SendText/Files/Voice/Sticker/Gif quoting; ZW 9823,11774,12177",
+      "acceptance": "require quote target chat/message/participant validation, deleted/foreign target refusal; plain text is not quote parity"
+    },
+    "MSG-09": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SendText mentions, ZW 12474 spell_out_body",
+      "acceptance": "require valid member mention IDs, display and notification distinction, no cross-group leak; plain text remains plain"
+    },
+    "MSG-10": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB Forward/ForwardLimit; ZW 10005–10210,12448 outgoing_forward strips destination-inappropriate context",
+      "acceptance": "require allowed forward limit, ordered targets, CDN reuse only valid protected-safe references, reupload/error fallback, no recipient leakage or protected forwarding; no pretending manual resend is native forward"
+    },
+    "MSG-11": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB EditText/Revoke/DeleteLocal; ZW 11332,11670, edit accepted generation/restore; engine src/features/message_edit.rs",
+      "acceptance": "require authenticated own edit/revoke and accepted/rejected/stale state updates, local delete distinct from remote revoke, cache purge and fresh archive nonce; no destructive automatic recovery"
+    },
+    "MSG-12": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Reaction; ZB React 960; ZW 5723–5973,12279; engine src/features/reaction.rs 22/54",
+      "acceptance": "require participant-specific add/remove and dedup, reject foreign target; no fabricated reaction"
+    },
+    "MSG-13": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SetDisappearingTimer; ZM DisappearingTimer, ZW 12527",
+      "acceptance": "existing offline_timer/history_import; require explicit authenticated setting changes/expiration and no storage/leak; refuse ordinary send when known enabled/ambiguous, do not claim absent observation proves group policy"
+    },
+    "MSG-14": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 13249–13266 view-once/PhoneOnly, ZB SendFiles/SendImage view_once; ZW 11774–11891 validates photo selection",
+      "acceptance": "existing offline_media/timer/media_reference; require safe placeholder and allowed send only if scope/semantics validated; never download/persist/open protected media, do not fake content"
+    },
+    "MSG-15": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SaveDraft,SearchMessages,SearchChatMessages,LoadUntil; ZW 11247 pages",
+      "acceptance": "require persistence per account, bounded search/page and locked/protected exclusions if selected; local paging only"
+    },
+    "MSG-16": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SetStar/LoadStarred/SetMessagePinned/LoadPins/SetFavorite/SetArchived/SetPinned/SetMuted/SetLocked/labels/blocklist; engine src/features/chat_actions.rs 569–683",
+      "acceptance": "require separate app-state ACK/rollback, confirmed privacy policy and no destructive action by default; inventory, not approved feature scope"
+    },
+    "MSG-17": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB CreateGroup/AddGroupMembers/SetGroupPermission/ChangeGroupMember/LeaveGroup, group/profile settings; engine src/features/groups.rs",
+      "acceptance": "require actual group authority and explicit operator action, reject nonmember/nonadmin; no automatic mutations"
+    },
+    "MSG-18": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB Composing/SetOnline, engine src/features/chatstate.rs and presence.rs; ZB notification sound commands",
+      "acceptance": "require bounded privacy-aware event lifecycle/notification assessment; no fake online status, push or always-on connection"
+    },
+    "MED-01": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 13845 upload_media, EU 554 upload_stream",
+      "acceptance": "existing offline_disk_upload real structured PDF >6 MiB, offset, decrypt/hash; offline_outbound_large metadata 16 MiB+1/48 MiB+3; ABI ownership tests. Require real large transfers, cancel/network/retry/exhaustion, RSS; no whole-file allocation, no automatic resend"
+    },
+    "MED-02": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB Download manual; ZW 10465–10565 manual has no fixed size limit, deadline grows with length; ED 1454 download_to_writer",
+      "acceptance": "existing offline_media_reference intentionally rejects 32MiB+1, upstream decrypt/hash tests. Require replacement safety policy BEFORE changing guard: dynamic disk/length/time bounds, verified stream, short/overlong/tampered/expired source, >32MiB real file; current reject, not claimed service limit"
+    },
+    "MED-03": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 139xx–141xx prepare_media preserves JPEG original, thumb/dimensions",
+      "acceptance": "offline_file_formats/ABI; require actual JPEG >4MiB/12MP, hash equality, actual dimensions/thumbnail and EXIF warning; missing preview stays missing, original document option"
+    },
+    "MED-04": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW prepare_media PNG/WebP/BMP/TIFF -> JPEG quality 88",
+      "acceptance": "existing format/real codec and U conversion fixture; require separate real PNG/WebP/BMP/TIFF, orientation/dimensions/error, original-as-document preserved; no parity claim of default route, no silent forced quality reduction"
+    },
+    "MED-05": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW picture classifier excludes HEIC/HEIF/RAW; fallback prepare_document",
+      "acceptance": "existing HEIC/HEIF format cases, unknown extension; require original bytes/name/MIME and honest unsupported inline viewer, RAW extension MIME may be octet-stream; no new decoder assumed"
+    },
+    "MED-06": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW whatsapp_video_mime + prepare_media MP4 poster/dimensions/duration",
+      "acceptance": "offline_file_formats checks MP4/GIF sidecars and duration; require real playable MP4, thumbnail/duration/dimensions, rotation, no false metadata, native viewer success/fallback; physical/live pending"
+    },
+    "MED-07": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW whatsapp_video_mime MOV/WebM/MKV/AVI not inline, original document",
+      "acceptance": "existing format cases, require real hashes/recipient original, no silent unsupported video submission; preview may be unsupported, not claim playback"
+    },
+    "MED-08": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW whatsapp_audio_mime MP3/M4A/AAC/AMR/OGG and aliases; prepare_media ordinary audio",
+      "acceptance": "existing classification cases; require real files each codec + MIME alias and malformed header, duration/playback or original document fallback, no assumption all Ogg codecs are Opus"
+    },
+    "MED-09": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW whatsapp_audio_mime excludes WAV/FLAC/AIFF/WMA",
+      "acceptance": "require actual preservation of all four; MIME unknown explicit, no inline audio promise"
+    },
+    "MED-10": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW prepare_voice 138xx/12034 recording, real duration/PTT/waveform; ZV 244 waveform; EM AudioOptions",
+      "acceptance": "existing file_formats/media tests, codec Opus fixtures; require microphone permission/record/cancel/play/send, real measured duration and waveform, no synthetic amplitudes. EK 162–205 Audio/PTT and Video/GIF share key derivation/routes; live interoperability still required"
+    },
+    "MED-11": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 12177 send_gif obtains compatible MP4, sets gifPlayback; raw GIF falls through general document classifier",
+      "acceptance": "existing format test GIF flag; require actual looping received/sent compatible MP4 and original GIF fallback, provider search/arbitrary conversion scope not assumed"
+    },
+    "MED-12": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW prepare_sticker WebP real animated flag/dimensions, ZS sticker pack/metadata",
+      "acceptance": "existing offline_file_formats + actual static/animated codec fixtures; require real send/receive, duration/frame timing and alpha, malformed rejection/cleanup; decoder failure visible, original document option"
+    },
+    "MED-13": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB MakeSticker,CreateStickerPack,View/Add/SendStickerPack, favorite/recent; ZMaker, ZS 57/73/430–835; ED 1354 fetch_sticker_pack",
+      "acceptance": "require real static maker dimensions/metadata, pack manifest bounded download, favorites/recent/dedup if selected; no fabricated pack or UI"
+    },
+    "MED-14": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 13234/13361 classifies Lottie/application/was separately; ZW 2799 backfill_lottie_stickers",
+      "acceptance": "require explicit unsupported placeholder/actual safe fallback, don't treat Lottie as WebP; implementation applicability G1.3"
+    },
+    "MED-15": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW prepare_document original bytes/name/MIME; ZM Document pages/caption",
+      "acceptance": "existing structured PDF spool/file_format; require real PDF/ZIP/Office/text/unknown and filename/MIME, hash, page count when real, safe preview/export fallback for unsupported viewer; no lost verified bytes on unsupported open"
+    },
+    "MED-16": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB SendFiles/SendImage captions, ZW 11774–11927 first file caption",
+      "acceptance": "require end-to-end caption UI, text bounds and first-file semantics, no silent truncation/drop; existing builder test not caption acceptance"
+    },
+    "MED-17": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW send_files serial turns, caption/quote/mentions on first only; ZB SendFiles vector",
+      "acceptance": "require ordered multi-file, cancel per item, partial result and no duplicate retry, first-file context; current one at a time"
+    },
+    "MED-18": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM thumbnail/Media; ZW receive classifiers; desktop bounded_image.rs",
+      "acceptance": "existing offline_media and presentation fixtures; require real image/audio/sticker previews, reuse/scroll/memory warning, missing data no invented preview, bounds not service limits"
+    },
+    "MED-19": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW download cache, media paths and manual downloads; ZM MediaState",
+      "acceptance": "existing codec tests; require actual cache eviction, interrupted decode/cleanup and safe disk reservation for expanded output, repeat open/close; no permanent cache redesign before measured need"
+    },
+    "MED-20": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "EU/ED authentic encrypted transfer and sender media hashes",
+      "acceptance": "require real device picker/permissions, upload/download/preview, resource baseline and exact candidate installation, explicit authorized service test. Existing 21 synthetic native markers and #72 compile not substitute for UI/network"
+    },
+    "EXTRA-01": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB FetchLinkPreview/SendText preview; ZL 37/279/466/524 bounded metadata and local-IP guard; ZM Text preview",
+      "acceptance": "require trusted HTTP(S), SSRF/private/local-address/redirect rejection and bounded real thumbnail if selected; plain link, no implicit network prefetch"
+    },
+    "EXTRA-02": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Image motion; ZW 13297/13519/13606, download_motion 10765",
+      "acceptance": "require pair by authentic parent/child, no extra bubble; still image fallback where safe"
+    },
+    "EXTRA-03": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Video note PTV; ZW 13317–13337 and backfill_video_notes 3079",
+      "acceptance": "require actual PTV classification/play and no fake round presentation; honest unsupported"
+    },
+    "EXTRA-04": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Location/LiveLocation; ZW 9939,13114–13207,13379–13392",
+      "acceptance": "require correct coordinates/range, consent, live update ordering and phone-only placeholder; no fabricated tracking/map"
+    },
+    "EXTRA-05": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Contact, ZW 13393–13411 vCard/array",
+      "acceptance": "require parse bounded vCard/safe display, explicit import, no silent address book access; unsupported placeholder"
+    },
+    "EXTRA-06": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Poll, ZB CreatePoll/VotePoll/RefreshPoll; engine src/features/polls.rs 76/131/249/389",
+      "acceptance": "require real definition/vote/decryption/counts and membership, no fake vote count; placeholder"
+    },
+    "EXTRA-07": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Interactive; ZW 13436–13462 rich_response/interactive::classify; ZB ReplyInteractive",
+      "acceptance": "require safe readable card and verified reply if selected; no auto clicking/action, honest fallback"
+    },
+    "EXTRA-08": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 13451–13476 group invite/event/product/order/payment/scheduled call represented as Unsupported",
+      "acceptance": "require typed unsupported labels without rendering hidden content or executing payment/event; do not promise catalog/payment implementation as parity"
+    },
+    "EXTRA-09": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZW 13444–13450 and 13479–13516 skips album/motion children/HD copies/group status mention/control messages; unknown nonempty becomes Unsupported",
+      "acceptance": "require fixtures differentiating invisible control/duplicate from unsupported visible message; no generic control payload displayed, no missing content misreported"
+    },
+    "EXTRA-10": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZM Call and ZW 13473 calls::call_log_content, ZC 1036 call entries",
+      "acceptance": "require call history distinct from network messages, accurate duration/status, local ID never sent; not evidence of live VoIP"
+    },
+    "EXTRA-11": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB StartCall/JoinCallLink/Answer/Decline/Hangup/AV devices, ZC 227/322/396/464/747 actual one-to-one/group call paths; EC 243–279 feature-gated voip-control/runtime/engine/relay, engine src/handlers/call.rs",
+      "acceptance": "G1.3 explicitly decide voice/video/group call scope. If required: actual pinned feature graph, ARMv7/iOS9 media/signalling/permissions/relay feasibility and authorized bidirectional test. No \"impossible\" or \"supported\" inference, no claim PTT substitutes"
+    },
+    "EXTRA-12": {
+      "source": "docs/agy-g12-upstream-parity.md",
+      "reference": "ZB ExportChat/CancelChatExport, SaveAttachmentAs/SaveAttachments, account/proxy/profile/delete actions",
+      "acceptance": "require explicit user-selected destinations, isolated data, protected-content exclusions and rollback; destructive actions separately authorized; desktop settings/tray/auto-update/a11y/localization not blanket product scope"
+    }
+  }
+}
