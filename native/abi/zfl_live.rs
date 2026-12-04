@@ -6056,5 +6056,271 @@ pub(crate) fn offline_documents_export_contract() -> bool {
         && sanitize_export_filename(None, "unknown!") == "attachment.bin"
 }
 
+// T17: Link preview SSRF guard, motion photo pair/fallback, locations, vCard
+// contacts, polls, safe interactive cards, and explicit unsupported commerce markers.
+pub(crate) fn validate_link_preview_url(raw: &str) -> bool {
+    let url = raw.trim();
+    if url.len() < 10 || url.len() > 1024 || url.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return false;
+    }
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = if let Some(bracketed) = authority.strip_prefix('[') {
+        bracketed.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    let lower = host.to_ascii_lowercase();
+    if lower.is_empty()
+        || lower == "localhost"
+        || lower.ends_with(".localhost")
+        || lower.ends_with(".local")
+        || lower.ends_with(".internal")
+        || lower == "::1"
+        || lower.starts_with("fe80:")
+        || lower.starts_with("fc")
+        || lower.starts_with("fd")
+    {
+        return false;
+    }
+    if let Ok(ip) = lower.parse::<std::net::Ipv4Addr>() {
+        let o = ip.octets();
+        if ip.is_loopback()
+            || ip.is_private()
+            || ip.is_link_local()
+            || ip.is_unspecified()
+            || ip.is_multicast()
+            || (o[0] == 100 && (64..=127).contains(&o[1]))
+        {
+            return false;
+        }
+    }
+    lower.contains('.')
+}
+
+pub(crate) fn project_link_preview(ext: &waproto::whatsapp::message::ExtendedTextMessage) -> Option<Value> {
+    let url = ext.matched_text.as_deref().filter(|u| validate_link_preview_url(u))?;
+    Some(json!({
+        "kind": "link_preview",
+        "url": url,
+        "title": bounded_caption(ext.title.as_deref()),
+        "description": bounded_caption(ext.description.as_deref()),
+        "thumb": thumbnail(ext.jpeg_thumbnail.as_deref()),
+    }))
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct MotionPhotoPair {
+    pub(crate) still_id: String,
+    pub(crate) motion_clip_id: Option<String>,
+    pub(crate) verified_parent_link: bool,
+}
+
+impl MotionPhotoPair {
+    pub(crate) fn resolve_route(&self) -> &'static str {
+        if self.still_id.trim().is_empty() || self.still_id.len() > 160 {
+            return "invalid";
+        }
+        if self.verified_parent_link && self.motion_clip_id.as_deref().is_some_and(|id| !id.trim().is_empty() && id.len() <= 160) {
+            "paired_motion_photo"
+        } else {
+            "still_image_fallback"
+        }
+    }
+}
+
+pub(crate) fn project_location_message(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    if let Some(loc) = msg.location_message.as_option() {
+        let lat = loc.degrees_latitude?;
+        let lon = loc.degrees_longitude?;
+        if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+            return None;
+        }
+        return Some(json!({
+            "kind": "location",
+            "lat": lat,
+            "lon": lon,
+            "name": bounded_caption(loc.name.as_deref()),
+            "address": bounded_caption(loc.address.as_deref()),
+            "url": loc.url.as_deref().filter(|u| validate_link_preview_url(u)),
+        }));
+    }
+    if let Some(live) = msg.live_location_message.as_option() {
+        let lat = live.degrees_latitude?;
+        let lon = live.degrees_longitude?;
+        if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+            return None;
+        }
+        return Some(json!({
+            "kind": "live_location",
+            "lat": lat,
+            "lon": lon,
+            "sequence": live.sequence_number,
+            "caption": bounded_caption(live.caption.as_deref()),
+        }));
+    }
+    None
+}
+
+pub(crate) fn project_contact_vcard(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    if let Some(c) = msg.contact_message.as_option() {
+        let name = safe_push_name(c.display_name.as_deref()?)?;
+        let vcard = c.vcard.as_deref().filter(|v| !v.is_empty() && v.len() <= 16 * 1024 && v.contains("BEGIN:VCARD"))?;
+        return Some(json!({"kind": "contact", "display_name": name, "vcard": vcard}));
+    }
+    if let Some(arr) = msg.contacts_array_message.as_option() {
+        let mut items = Vec::new();
+        for c in arr.contacts.iter().take(16) {
+            if let (Some(name), Some(vcard)) = (
+                c.display_name.as_deref().and_then(safe_push_name),
+                c.vcard.as_deref().filter(|v| !v.is_empty() && v.len() <= 16 * 1024 && v.contains("BEGIN:VCARD")),
+            ) {
+                items.push(json!({"display_name": name, "vcard": vcard}));
+            }
+        }
+        if items.is_empty() {
+            return None;
+        }
+        return Some(json!({"kind": "contacts_array", "contacts": items}));
+    }
+    None
+}
+
+pub(crate) fn project_poll_creation(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    let poll = msg.poll_creation_message.as_option()?;
+    let title = safe_push_name(poll.name.as_deref()?)?;
+    let mut opts = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for opt in poll.options.iter().take(12) {
+        let Some(name) = opt.option_name.as_deref().and_then(safe_push_name) else {
+            return None;
+        };
+        if !seen.insert(name.to_owned()) {
+            return None;
+        }
+        opts.push(name.to_owned());
+    }
+    if opts.len() < 2 {
+        return None;
+    }
+    let selectable = poll.selectable_options_count.unwrap_or(1).min(opts.len() as u32);
+    Some(json!({
+        "kind": "poll",
+        "title": title,
+        "options": opts,
+        "selectable_count": selectable,
+    }))
+}
+
+pub(crate) fn project_interactive_card(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    let btn_msg = msg.buttons_message.as_option()?;
+    let body = bounded_caption(btn_msg.content_text.as_deref())?;
+    let mut buttons = Vec::new();
+    for b in btn_msg.buttons.iter().take(4) {
+        let id = b.button_id.as_deref().filter(|s| !s.is_empty() && s.len() <= 64 && !s.chars().any(char::is_control))?;
+        let label = b.button_text.as_option().and_then(|t| t.display_text.as_deref()).and_then(safe_push_name)?;
+        buttons.push(json!({"id": id, "label": label}));
+    }
+    if buttons.is_empty() {
+        return None;
+    }
+    Some(json!({"kind": "interactive_buttons", "body": body, "buttons": buttons}))
+}
+
+pub(crate) fn explicit_unsupported_marker(msg: &waproto::whatsapp::Message) -> Option<&'static str> {
+    if msg.product_message.is_set()
+        || msg.order_message.is_set()
+        || msg.payment_details_message.is_set()
+        || msg.invoice_message.is_set()
+    {
+        return Some("[Unsupported commerce/payment message]");
+    }
+    None
+}
+
+pub(crate) fn offline_rich_content_contract() -> bool {
+    use waproto::whatsapp::message::{buttons_message, poll_creation_message, ButtonsMessage, ContactMessage, ExtendedTextMessage, LocationMessage, PollCreationMessage};
+    use waproto::whatsapp::Message;
+    // 1. SSRF protection on link previews.
+    if !validate_link_preview_url("https://example.org/docs?v=1")
+        || validate_link_preview_url("http://example.org/")
+        || validate_link_preview_url("https://127.0.0.1/admin")
+        || validate_link_preview_url("https://169.254.169.254/latest/meta-data/")
+        || validate_link_preview_url("https://10.0.0.1/internal")
+        || validate_link_preview_url("https://user@example.org/")
+        || validate_link_preview_url("https://localhost/secret")
+    {
+        return false;
+    }
+    let mut ext = ExtendedTextMessage::default();
+    ext.matched_text = Some("https://example.org/docs".into());
+    ext.title = Some("Docs".into());
+    if project_link_preview(&ext).is_none_or(|v| v["url"] != "https://example.org/docs") {
+        return false;
+    }
+    // 2. Motion photo pair vs still fallback.
+    let paired = MotionPhotoPair { still_id: "img-1".into(), motion_clip_id: Some("vid-1".into()), verified_parent_link: true };
+    let unlinked = MotionPhotoPair { verified_parent_link: false, ..paired.clone() };
+    if paired.resolve_route() != "paired_motion_photo" || unlinked.resolve_route() != "still_image_fallback" {
+        return false;
+    }
+    // 3. Location coordinates + SSRF URL sanitization.
+    let mut loc = Message::default();
+    loc.location_message.modify(|l: &mut LocationMessage| {
+        l.degrees_latitude = Some(37.7749);
+        l.degrees_longitude = Some(-122.4194);
+        l.name = Some("HQ".into());
+        l.url = Some("http://127.0.0.1/bad".into());
+    });
+    let Some(lp) = project_location_message(&loc) else { return false; };
+    if lp["kind"] != "location" || !lp["url"].is_null() {
+        return false;
+    }
+    // 4. vCard projection.
+    let mut vc = Message::default();
+    vc.contact_message.modify(|c: &mut ContactMessage| {
+        c.display_name = Some("Ada Lovelace".into());
+        c.vcard = Some("BEGIN:VCARD\nVERSION:3.0\nFN:Ada Lovelace\nEND:VCARD".into());
+    });
+    if project_contact_vcard(&vc).is_none_or(|v| v["display_name"] != "Ada Lovelace") {
+        return false;
+    }
+    // 5. Poll creation projection.
+    let mut poll = Message::default();
+    poll.poll_creation_message.modify(|p: &mut PollCreationMessage| {
+        p.name = Some("Lunch?".into());
+        p.selectable_options_count = Some(1);
+        let mut o1 = poll_creation_message::Option::default();
+        o1.option_name = Some("Tacos".into());
+        let mut o2 = poll_creation_message::Option::default();
+        o2.option_name = Some("Pizza".into());
+        p.options = vec![o1, o2];
+    });
+    if project_poll_creation(&poll).is_none_or(|v| v["options"].as_array().is_none_or(|a| a.len() != 2)) {
+        return false;
+    }
+    // 6. Interactive buttons card projection + explicit unsupported commerce/payment marker.
+    let mut card = Message::default();
+    card.buttons_message.modify(|b: &mut ButtonsMessage| {
+        b.content_text = Some("Choose an option".into());
+        let mut btn = buttons_message::Button::default();
+        btn.button_id = Some("opt-1".into());
+        btn.button_text.modify(|t| t.display_text = Some("Confirm".into()));
+        b.buttons = vec![btn];
+    });
+    if project_interactive_card(&card).is_none_or(|v| v["buttons"][0]["id"] != "opt-1") {
+        return false;
+    }
+    let mut order = Message::default();
+    order.order_message.get_or_insert_default();
+    explicit_unsupported_marker(&order) == Some("[Unsupported commerce/payment message]")
+        && explicit_unsupported_marker(&card).is_none()
+}
+
 
 
