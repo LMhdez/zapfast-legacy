@@ -15,7 +15,7 @@ class Admission(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.d=Path(t.name)
         self.go="c"*40
-        self.tip="a"*40
+        self.tip=c.head()  # actual local git object for the unmocked ancestry predicate
         self.control={"branch":"implementation/agy-oneshot","model":"fixture","effort":"high"}
         self.backlog=c.read_json(c.ROOT/"agy/backlog.json")
         self.state=dict(schema=1,launch=self.tip,go_ref=self.go,
