@@ -209,11 +209,13 @@ def check_record(backlog,status,record,previous,directory,is_ancestor=ancestor,b
         if tid=="T02": ce.call_feasibility(directory,record,reader)
         if tid in {"T26","H05"}: ce.final_reports(directory,record,reader,tid=="H05")
     # Physical/service acceptance is intentionally not inferred from host logs.
-def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor,branch=None):
+def validate_journal(state,backlog,launch,go_ref,directory,is_ancestor=ancestor,branch=None,control=None):
     require(set(state)=={"schema","launch","go_ref","backlog_sha256","records","tip"} and state["schema"]==1,"invalid journal")
     require(state["launch"]==launch and state["go_ref"]==go_ref and state["backlog_sha256"]==digest(canonical(backlog)),"stale launch/backlog")
     status={}; previous=launch
     for rec in state["records"]:
+        if control is not None:
+            budget.read_admission(directory,control,go_ref,previous,rec["task"],rec["hardening"])
         check_record(backlog,status,rec,previous,directory,is_ancestor,branch)
         status[rec["task"]]=rec["status"]; previous=rec["commit"]
     require(state["tip"]==previous,"journal tip mismatch")
@@ -246,7 +248,7 @@ def run_action(args,directory,launch,backlog,control,seed):
 def locked_action(args,directory,launch,backlog,control,seed):
     state_path=safe_file(directory,"journal.json"); ce.private(state_path)
     state=read_json(state_path)
-    status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"])
+    status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"],control=control)
     require(ancestor(state["tip"],head()),"stale/divergent worktree")
     if args.action.startswith("capture-"):
         return capture(directory,args.action.removeprefix("capture-"),args.test)
@@ -256,6 +258,7 @@ def locked_action(args,directory,launch,backlog,control,seed):
         rec=read_json(path)
         require(rec["commit"]==head(),"record not at exact current HEAD")
         require(rec["hardening"]==args.hardening_authorized,"hardening flag mismatch")
+        budget.read_admission(directory,control,args.go_ref,state["tip"],rec["task"],rec["hardening"])
         check_record(backlog,status,rec,state["tip"],directory,branch=control["branch"])
         state["records"].append(rec); state["tip"]=head()
         write_state(directory,state)
@@ -264,7 +267,8 @@ def locked_action(args,directory,launch,backlog,control,seed):
     require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
     tid=choose(backlog,status,args.hardening_authorized)
     if tid:
-        decision=budget.read_budget(directory,control)
+        decision=budget.admit(directory,control,args.go_ref,state["tip"],tid,
+                              args.hardening_authorized,write_new)
         if not decision["allow_new_task"]:
             print(json.dumps({"next":None,"stop":"QUOTA_RESERVE","budget":decision,"tip":state["tip"]},indent=2))
             return 0
