@@ -8,7 +8,7 @@
     "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
     "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
   },
-  "next_step": "R4",
+  "next_step": "R5",
   "steps": [
     {
       "id": "R0",
@@ -70,7 +70,19 @@
     },
     {
       "id": "R4",
-      "status": "PENDING"
+      "status": "PASS",
+      "candidate": "84e291c982236dec53cba7418fcdb14a9cf4df87",
+      "integration": "86e7a1be104fea11a251d71dcae1945852b11db6",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/84e291c982236dec53cba7418fcdb14a9cf4df87/scripts/agy-r4-rehearse.py",
+        "https://github.com/LMhdez/zapfast-legacy/blob/84e291c982236dec53cba7418fcdb14a9cf4df87/agy/verify-rehearsal-package.py",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47349661233",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47349661295",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47349661106",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47349661112",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47352448245"
+      ],
+      "limitations": "Exact candidate host/target qualification only; actual fast/global captures, 135 guard tests, all identity/codecs/upstream-media jobs, normal attempt 2 and explicit SSH dispatch completed success. Normal attempt 1 failed HTTP 404 at immediate artifact verification; cause not established, no code change; attempt 2 verified artifact 15852061815, SSH 15851620626. No physical/live acceptance. R5 requires actual cloud evidence. Candidate immutable; later ledger/prompt documentation not a new qualified product SHA."
     },
     {
       "id": "R5",
