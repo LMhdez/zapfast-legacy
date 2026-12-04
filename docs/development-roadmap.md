@@ -4,6 +4,10 @@ Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.
 
+## P7 Q3 first status runner correction — 2026-12-04
+
+Operator first attempt at 7abb192 stopped at local backup selection before wake, request creation, launch or device writes. Root cause confirmed in source: stale CI81 glob paired with CI89 prefix. Corrected to one CI89 prefix for selection and key normalization; added host regression exercising actual selector with 15 CI89 backups, CI81 decoys and missing backup. No IPA change, no reinstall, no removal of device files. Repeat only with corrected runner and all original stopped/empty-session/no-request/hash gates. Host regression and physical outcome pending.
+
 ## P7 Q3 CI89 installation reconciliation — 2026-12-04
 
 Operator observed appinst success, strict UUID gate failed after persisted pre/post checkpoints. Read-only reconciliation PASS: bundle CB5A274B-76A5-4177-83C4-43883C629010 -> 058D0B9B-9F1D-40CA-AFC4-672D988434C9, data FFAF1923-958D-4399-875C-F2E3C3180D64 -> EE093BBB-A1C8-4F48-B326-AEAC46115E72; old data path absent. Exact CI89 executable and entitlement, qualification flag, stopped, empty session, no request, 15/15 byte-identical reports, exact CI81 rollback. GO offline only; full container preservation unproven. Added preview-launch-p7-ssh.py for first status-only cold launch, exclusive request publication as mobile, fresh response correlation, nonce marker, foreground/background and prior reports; retains response and ledger for negative tests. Runner not executed; no Q3 full acceptance or account activity. No reinstall.

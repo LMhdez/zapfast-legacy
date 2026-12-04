@@ -115,8 +115,12 @@ def report_hashes():
         require(0<len(raw)<=32768,"unsafe report")
         rows[name]=sha(raw)
     return rows
-saved={x.name.removeprefix("before-ci89-"):sha(local(x,32768)) for x in stage.glob("before-ci81-zfl-*.plist")}
-require(len(saved)==15 and report_hashes()==saved,"reconciled reports differ")
+def backup_hashes(stage):
+    prefix="before-ci89-"
+    return {x.name.removeprefix(prefix):sha(local(x,32768)) for x in stage.glob(prefix+"zfl-*.plist")}
+saved=backup_hashes(stage)
+require(len(saved)==15,"expected 15 CI89 report backups, found "+str(len(saved)))
+require(report_hashes()==saved,"reconciled report hashes differ")
 pre=json.loads(local(stage/"pre-install-ci89.json",32768))
 post=json.loads(local(stage/"post-install-ci89.json",32768))
 require(pre["reports"]==post["reports"]==saved and post["data_container"]==roots[bid][0] and post["bundle"]==binary.rsplit("/",1)[0] and post["running"] is False,"persisted installation checkpoint differs")
