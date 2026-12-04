@@ -250,6 +250,8 @@ def run_action(args,directory,launch,backlog,control,seed):
         return locked_action(args,directory,launch,backlog,control,seed)
 
 def locked_action(args,directory,launch,backlog,control,seed):
+    scope=budget.execution_scope(control)
+    require(scope!="code-ci-only" or not args.hardening_authorized,"hardening outside authorized execution scope")
     state_path=safe_file(directory,"journal.json"); ce.private(state_path)
     state=read_json(state_path)
     status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"],control=control)
@@ -273,6 +275,10 @@ def locked_action(args,directory,launch,backlog,control,seed):
         return 0
     require(head()==state["tip"],"unrecorded commits: inspect and record actual evidence before selecting another task")
     tid=choose(backlog,status,args.hardening_authorized)
+    if tid and not budget.permitted_task(control,tid,args.hardening_authorized):
+        print(json.dumps({"next":None,"stop":"PHYSICAL_HANDOFF_REQUIRED","tip":state["tip"],
+                         "final_implementation_accepted":False,"remaining":[t["id"] for t in backlog["tasks"] if status.get(t["id"]) not in DONE]},indent=2))
+        return 0
     if tid:
         decision=budget.admit(directory,control,args.go_ref,state["tip"],tid,
                               args.hardening_authorized,write_new)

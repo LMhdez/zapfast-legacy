@@ -19,8 +19,9 @@ def digest(raw): return hashlib.sha256(raw).hexdigest()
 def load_control(git,go_ref,launch,root):
     control=load(git("show",go_ref+":"+CONTRACT_PATH))
     fields={"schema","repository","branch","launch","seed","seed_sha256","backlog_sha256","model","effort","cloud_evidence"}
-    require(type(control.get("schema")) is int and control["schema"] in (1,2),"invalid cloud GO schema")
-    require(set(control)==fields | ({"budget_policy"} if control["schema"]==2 else set()),"invalid cloud GO fields")
+    require(type(control.get("schema")) is int and control["schema"] in (1,2,3),"invalid cloud GO schema")
+    extra={1:set(),2:{"budget_policy"},3:{"budget_policy","execution_scope","permission_preset"}}[control["schema"]]
+    require(set(control)==fields | extra,"invalid cloud GO fields")
     provider_policy(control)
     require(control["repository"]==REPOSITORY and control["branch"]==BRANCH and control["launch"]==launch and control["seed"]==SEED,"wrong cloud launch identity")
     for k in ("model","effort","cloud_evidence"):

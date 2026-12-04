@@ -9,12 +9,25 @@ PROVIDER_FIELDS={"mode","source","observed_at","window_reset_at","weekly_reset_a
                  "deadline","window_remaining_percent","weekly_remaining_percent",
                  "overages","reserve_seconds","reserve_basis","initial_quota_sufficient"}
 
+def execution_scope(control):
+    schema=control.get("schema",1)
+    if schema==3:
+        require(control.get("execution_scope")=="code-ci-only" and control.get("permission_preset")=="default",
+                "code/CI GO requires scoped Default permissions")
+        return "code-ci-only"
+    require("execution_scope" not in control and "permission_preset" not in control,"unexpected execution scope")
+    return "full"
+
+def permitted_task(control,tid,hardening):
+    return execution_scope(control)!="code-ci-only" or (not hardening and tid not in {"T26","H01","H02","H03","H04","H05"})
+
 def provider_policy(control):
-    """Only an explicit schema-2 GO object selects the alternative mode."""
+    """Only explicit schema-2/3 GO objects select the alternative mode."""
+    execution_scope(control)
     if control.get("schema",1)==1:
         require("budget_policy" not in control,"unexpected budget policy")
         return None
-    require(control.get("schema")==2,"unknown budget policy schema")
+    require(control.get("schema") in (2,3),"unknown budget policy schema")
     d=control.get("budget_policy")
     require(isinstance(d,dict) and set(d)==PROVIDER_FIELDS and d["mode"]=="provider-enforced",
             "invalid provider policy")
@@ -85,6 +98,7 @@ def admission_path(directory,go_ref,tip,tid):
 def read_admission(directory,control,go_ref,tip,tid,hardening,now=None):
     """Check a historical admission at its issuance time, not current quota."""
     now=now or datetime.now(timezone.utc)
+    require(permitted_task(control,tid,hardening),"task outside authorized execution scope")
     path=admission_path(directory,go_ref,tip,tid)
     private(path)
     d=load(path.read_text())
@@ -101,6 +115,7 @@ def read_admission(directory,control,go_ref,tip,tid,hardening,now=None):
 def admit(directory,control,go_ref,tip,tid,hardening,write_new,now=None):
     """Called under the journal writer lock; preserve initial receipt on resume."""
     now=now or datetime.now(timezone.utc)
+    require(permitted_task(control,tid,hardening),"task outside authorized execution scope")
     observation=provider_policy(control) or read_observation(directory)
     decision=assess(observation,control,now)
     if not decision["allow_new_task"]:
