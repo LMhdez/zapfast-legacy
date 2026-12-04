@@ -2563,6 +2563,119 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             }
                         }
                     }
+                    ChatActionCommand::MessageOp { dialog, target_id, op, text, from_me } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        if let Some(jid) = dest.and_then(|route| route.parse::<crate::Jid>().ok()) {
+                            match op {
+                                MessageMutation::Edit => {
+                                    let new_msg = waproto::whatsapp::Message::text(text.clone());
+                                    match tokio::time::timeout(
+                                        Duration::from_secs(20),
+                                        client.edit_message_raw(jid, target_id.clone(), new_msg, crate::EditOptions::default()),
+                                    ).await {
+                                        Ok(Ok(sent)) => emit(&tx, &stop, json!({"kind":"message_edited","dialog":dialog,"id":target_id,"new_id":sent.message_id})),
+                                        _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"edit_message"})),
+                                    }
+                                }
+                                MessageMutation::RevokeForEveryone => {
+                                    match tokio::time::timeout(
+                                        Duration::from_secs(20),
+                                        client.revoke_message_raw(jid, target_id.clone(), crate::RevokeType::Sender),
+                                    ).await {
+                                        Ok(Ok(_)) => emit(&tx, &stop, json!({"kind":"message_revoked","dialog":dialog,"id":target_id})),
+                                        _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"revoke_message"})),
+                                    }
+                                }
+                                MessageMutation::DeleteForMe => {
+                                    let ok = if let Ok(mid) = crate::MessageId::new(&target_id) {
+                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, None, from_me) {
+                                            tokio::time::timeout(
+                                                Duration::from_secs(15),
+                                                client.chat_actions().delete_message_for_me(&mref, false, None),
+                                            ).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    } else { false };
+                                    if ok {
+                                        emit(&tx, &stop, json!({"kind":"message_deleted_local","dialog":dialog,"id":target_id}));
+                                    } else {
+                                        emit(&tx, &stop, json!({"kind":"action_refused","reason":"delete_for_me"}));
+                                    }
+                                }
+                                MessageMutation::React => {
+                                    let ok = if let Ok(mid) = crate::MessageId::new(&target_id) {
+                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, None, from_me) {
+                                            tokio::time::timeout(
+                                                Duration::from_secs(15),
+                                                client.send_reaction(&mref, &text),
+                                            ).await.is_ok_and(|r| r.is_ok())
+                                        } else { false }
+                                    } else { false };
+                                    if ok {
+                                        emit(&tx, &stop, json!({"kind":"reaction_sent","dialog":dialog,"id":target_id,"emoji":text}));
+                                    } else {
+                                        emit(&tx, &stop, json!({"kind":"action_refused","reason":"react"}));
+                                    }
+                                }
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                        }
+                    }
+                    ChatActionCommand::SendContext { dialog, text, context, ephemeral } => {
+                        let dest = if dialog == "self" {
+                            snapshot.pn.as_ref().and_then(pn_dialog)
+                        } else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref() == Some(dialog.as_str()) {
+                            None
+                        } else {
+                            Some(dialog.clone())
+                        };
+                        let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        };
+                        let timer_ok = match ephemeral {
+                            EphemeralPolicy::Disabled => send_timers.lock().ok().is_some_and(|rows| rows.archive_allowed(&dialog)),
+                            EphemeralPolicy::VerifiedTimer(secs) => EphemeralPolicy::valid_seconds(secs),
+                        };
+                        if !timer_ok {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        }
+                        let participant = if canonical_group(&dialog) {
+                            let Some(p) = group_send_participant(&client, &jid).await else {
+                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                continue;
+                            };
+                            Some(p)
+                        } else {
+                            None
+                        };
+                        let Some(msg) = build_reply_context(&context, &text, ephemeral) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"context_invalid"}));
+                            continue;
+                        };
+                        let id = client.generate_message_id();
+                        let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
+                        if !registered {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            continue;
+                        }
+                        let request = crate::SendRequest::new(&jid, msg)
+                            .with_options(crate::SendOptions::default().with_message_id(id.clone()));
+                        match tokio::time::timeout(Duration::from_secs(30), client.send(request)).await {
+                            Ok(Ok(sent)) if sent.message_id == id => {
+                                let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                let eligible = matches!(ephemeral, EphemeralPolicy::Disabled)
+                                    && stamp.is_some()
+                                    && send_timers.lock().ok().is_some_and(|rows| rows.archive_allowed(&dialog))
+                                    && participant.is_none();
+                                let mut ev = json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),"text":text,"timestamp":stamp,"archive_eligible":eligible});
+                                if let Some(p) = participant { ev["participant"] = json!(p); }
+                                emit(&tx, &stop, ev);
+                            }
+                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                        }
+                    }
                 }
             }
         }
@@ -3990,6 +4103,19 @@ enum ChatActionCommand {
         participants: Vec<String>,
         confirmed: bool,
     },
+    MessageOp {
+        dialog: String,
+        target_id: String,
+        op: MessageMutation,
+        text: String,
+        from_me: bool,
+    },
+    SendContext {
+        dialog: String,
+        text: String,
+        context: MessageContextSpec,
+        ephemeral: EphemeralPolicy,
+    },
 }
 
 impl ChatActionCommand {
@@ -4025,6 +4151,24 @@ impl ChatActionCommand {
                     && !participants.is_empty()
                     && participants.len() <= 64
                     && participants.iter().all(|p| canonical_account(p))
+            }
+            Self::MessageOp { dialog, target_id, op, text, .. } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && !target_id.is_empty()
+                    && target_id.len() <= 256
+                    && !target_id.chars().any(char::is_control)
+                    && match op {
+                        MessageMutation::Edit => !text.trim().is_empty() && text.len() <= MAX_TEXT,
+                        MessageMutation::React => text.len() <= 32 && !text.chars().any(char::is_control),
+                        MessageMutation::RevokeForEveryone | MessageMutation::DeleteForMe => text.is_empty(),
+                    }
+            }
+            Self::SendContext { dialog, text, context, ephemeral } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && !text.trim().is_empty()
+                    && text.len() <= MAX_TEXT
+                    && ephemeral.is_supported()
+                    && context.valid()
             }
         }
     }
@@ -4446,6 +4590,355 @@ pub(crate) fn offline_groups_admin_contract() -> bool {
         confirmed: true,
     };
     create.valid(true) && !create.valid(false) && !unconfirmed.valid(true) && !bad_admin.valid(true)
+}
+
+// T09: Reply quoting, validated mentions, destination-safe forwarding, edit/revoke/
+// local-delete/reactions, disappearing timers, and protected view-once placeholders.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MessageMutation {
+    Edit,
+    RevokeForEveryone,
+    DeleteForMe,
+    React,
+}
+
+impl MessageMutation {
+    fn from_code(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Self::Edit),
+            2 => Some(Self::RevokeForEveryone),
+            3 => Some(Self::DeleteForMe),
+            4 => Some(Self::React),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum EphemeralPolicy {
+    Disabled,
+    VerifiedTimer(u32),
+}
+
+impl EphemeralPolicy {
+    pub(crate) fn valid_seconds(secs: u32) -> bool {
+        matches!(secs, 86_400 | 604_800 | 7_776_000)
+    }
+
+    pub(crate) fn is_supported(self) -> bool {
+        match self {
+            Self::Disabled => true,
+            Self::VerifiedTimer(secs) => Self::valid_seconds(secs),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct MessageContextSpec {
+    pub(crate) reply_to_id: Option<String>,
+    pub(crate) reply_participant: Option<String>,
+    pub(crate) quoted_text: Option<String>,
+    pub(crate) mentions: Vec<String>,
+}
+
+pub(crate) fn validate_mentions(mentions: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut seen = std::collections::BTreeSet::new();
+    for raw in mentions {
+        let m = raw.trim();
+        if (canonical_account(m) || valid_verified_lid(m)) && seen.insert(m.to_owned()) {
+            out.push(m.to_owned());
+            if out.len() == 32 {
+                break;
+            }
+        }
+    }
+    out
+}
+
+impl MessageContextSpec {
+    pub(crate) fn valid(&self) -> bool {
+        let reply_ok = match (&self.reply_to_id, &self.reply_participant) {
+            (Some(id), part) => {
+                !id.is_empty()
+                    && id.len() <= 256
+                    && !id.chars().any(char::is_control)
+                    && part.as_deref().is_none_or(canonical_participant)
+                    && self.quoted_text.as_deref().is_none_or(|q| q.len() <= MAX_TEXT)
+            }
+            (None, None) => self.quoted_text.is_none(),
+            (None, Some(_)) => false,
+        };
+        reply_ok
+            && self.mentions.len() <= 32
+            && self.mentions.iter().all(|m| canonical_account(m) || valid_verified_lid(m))
+    }
+}
+
+pub(crate) fn build_reply_context(
+    spec: &MessageContextSpec,
+    text: &str,
+    ephemeral: EphemeralPolicy,
+) -> Option<waproto::whatsapp::Message> {
+    use wacore::proto_helpers::{MessageBuilderExt as _, MessageExt as _};
+    if text.trim().is_empty() || text.len() > MAX_TEXT || !spec.valid() || !ephemeral.is_supported() {
+        return None;
+    }
+    let clean_mentions = validate_mentions(&spec.mentions);
+    let has_context = spec.reply_to_id.is_some() || !clean_mentions.is_empty();
+    let mut msg = if has_context {
+        let mut ctx = waproto::whatsapp::ContextInfo::default();
+        if let Some(id) = spec.reply_to_id.as_ref() {
+            ctx.stanza_id = Some(id.clone());
+            if let Some(part) = spec.reply_participant.as_ref() {
+                ctx.participant = Some(part.clone());
+            }
+            let quoted = waproto::whatsapp::Message::text(spec.quoted_text.as_deref().unwrap_or(""));
+            ctx.quoted_message = waproto::protobuf::MessageField::from_box(quoted.prepare_for_quote());
+        }
+        if !clean_mentions.is_empty() {
+            ctx.mentioned_jid = clean_mentions;
+        }
+        waproto::whatsapp::Message::text_with_context(text.to_owned(), ctx)
+    } else {
+        waproto::whatsapp::Message::text(text.to_owned())
+    };
+    if let EphemeralPolicy::VerifiedTimer(secs) = ephemeral {
+        if !msg.set_ephemeral_expiration(secs) {
+            return None;
+        }
+    }
+    Some(msg)
+}
+
+pub(crate) fn prepare_forward_message(
+    msg: &waproto::whatsapp::Message,
+    target_ephemeral: EphemeralPolicy,
+) -> Option<waproto::whatsapp::Message> {
+    use wacore::proto_helpers::MessageExt as _;
+    if !target_ephemeral.is_supported() || msg.is_view_once() || protected_payload(msg).is_some() {
+        return None;
+    }
+    let mut out = msg.prepare_for_forward();
+    if let EphemeralPolicy::VerifiedTimer(secs) = target_ephemeral {
+        if !out.set_ephemeral_expiration(secs) {
+            return None;
+        }
+    }
+    Some(out)
+}
+
+pub(crate) fn view_once_placeholder(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    use wacore::proto_helpers::MessageExt as _;
+    if msg.is_view_once() || protected_payload(msg) == Some("view_once") {
+        Some(json!({
+            "kind": "protected_view_once",
+            "text": "[View-once message]",
+            "archive_eligible": false
+        }))
+    } else {
+        None
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_message_action(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    op_code: u32,
+    target_id: *const u8,
+    id_len: u32,
+    text: *const u8,
+    text_len: u32,
+    from_me: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null()
+        || m == 0
+        || m > 256
+        || target_id.is_null()
+        || id_len == 0
+        || id_len > 256
+        || text_len as usize > MAX_TEXT
+        || from_me > 1
+    {
+        return -1;
+    }
+    if text_len > 0 && text.is_null() {
+        return -1;
+    }
+    let Some(op) = MessageMutation::from_code(op_code) else { return -1; };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let Ok(target_id) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(target_id, id_len as usize) }) else {
+        return -1;
+    };
+    let text = if text_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, text_len as usize) }) else {
+            return -1;
+        };
+        s.to_owned()
+    } else {
+        String::new()
+    };
+    let cmd = ChatActionCommand::MessageOp {
+        dialog: dialog.into(),
+        target_id: target_id.into(),
+        op,
+        text,
+        from_me: from_me == 1,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_with_context(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    text: *const u8,
+    n: u32,
+    reply_id: *const u8,
+    r_len: u32,
+    mentions_csv: *const u8,
+    mc_len: u32,
+    ephemeral_secs: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || text.is_null() || n == 0 || n as usize > MAX_TEXT || r_len > 256 || mc_len > 2048 {
+        return -1;
+    }
+    if (r_len > 0 && reply_id.is_null()) || (mc_len > 0 && mentions_csv.is_null()) {
+        return -1;
+    }
+    let ephemeral = if ephemeral_secs == 0 {
+        EphemeralPolicy::Disabled
+    } else if EphemeralPolicy::valid_seconds(ephemeral_secs) {
+        EphemeralPolicy::VerifiedTimer(ephemeral_secs)
+    } else {
+        return -1;
+    };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let Ok(text) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, n as usize) }) else {
+        return -1;
+    };
+    let reply_to_id = if r_len > 0 {
+        let Ok(rid) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(reply_id, r_len as usize) }) else {
+            return -1;
+        };
+        Some(rid.to_owned())
+    } else {
+        None
+    };
+    let mentions = if mc_len > 0 {
+        let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(mentions_csv, mc_len as usize) }) else {
+            return -1;
+        };
+        let raw: Vec<String> = csv.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+        validate_mentions(&raw)
+    } else {
+        Vec::new()
+    };
+    let context = MessageContextSpec { reply_to_id, reply_participant: None, quoted_text: None, mentions };
+    let cmd = ChatActionCommand::SendContext { dialog: dialog.into(), text: text.into(), context, ephemeral };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+pub(crate) fn offline_context_operations_contract() -> bool {
+    use wacore::proto_helpers::MessageExt as _;
+    if !offline_timer_contract() {
+        return false;
+    }
+    // 1. Reply context + mention validation & dedup.
+    let spec = MessageContextSpec {
+        reply_to_id: Some("orig-42".into()),
+        reply_participant: Some("15550000002@s.whatsapp.net".into()),
+        quoted_text: Some("Quoted body".into()),
+        mentions: vec![
+            "15550000003@s.whatsapp.net".into(),
+            "15550000003@s.whatsapp.net".into(),
+            "bad@g.us".into(),
+            "10004@lid".into(),
+        ],
+    };
+    let normalized = validate_mentions(&spec.mentions);
+    if normalized != vec!["15550000003@s.whatsapp.net", "10004@lid"] {
+        return false;
+    }
+    let reply_msg = build_reply_context(
+        &MessageContextSpec { mentions: normalized.clone(), ..spec.clone() },
+        "Reply text",
+        EphemeralPolicy::VerifiedTimer(86_400),
+    );
+    let Some(reply_msg) = reply_msg else { return false; };
+    let Some(ctx) = reply_msg.context_info() else { return false; };
+    if ctx.stanza_id.as_deref() != Some("orig-42")
+        || ctx.mentioned_jid != normalized
+        || reply_msg.get_ephemeral_expiration() != Some(86_400)
+    {
+        return false;
+    }
+    // Unsupported ephemeral duration must fail closed.
+    if build_reply_context(&spec, "X", EphemeralPolicy::VerifiedTimer(123)).is_some() {
+        return false;
+    }
+    // 2. Forwarding preserves base content and strips reply chain/mentions, while blocking protected/view-once.
+    let Some(fwd) = prepare_forward_message(&reply_msg, EphemeralPolicy::Disabled) else {
+        return false;
+    };
+    if !fwd.is_forwarded() {
+        return false;
+    }
+    let mut vo = waproto::whatsapp::Message::default();
+    vo.view_once_message.modify(|v| {
+        v.message.get_or_insert_default().image_message.get_or_insert_default().view_once = Some(true);
+    });
+    if prepare_forward_message(&vo, EphemeralPolicy::Disabled).is_some() {
+        return false;
+    }
+    let Some(placeholder) = view_once_placeholder(&vo) else { return false; };
+    if placeholder["text"] != "[View-once message]" || placeholder["archive_eligible"] != false {
+        return false;
+    }
+    // 3. Distinct message operation command validation.
+    let edit_ok = ChatActionCommand::MessageOp {
+        dialog: "self".into(),
+        target_id: "m1".into(),
+        op: MessageMutation::Edit,
+        text: "Updated".into(),
+        from_me: true,
+    };
+    let revoke_bad = ChatActionCommand::MessageOp {
+        dialog: "self".into(),
+        target_id: "m1".into(),
+        op: MessageMutation::RevokeForEveryone,
+        text: "unexpected".into(),
+        from_me: true,
+    };
+    let react_ok = ChatActionCommand::MessageOp {
+        dialog: "15550000001@s.whatsapp.net".into(),
+        target_id: "m2".into(),
+        op: MessageMutation::React,
+        text: "👍".into(),
+        from_me: false,
+    };
+    edit_ok.valid(false) && !revoke_bad.valid(true) && react_ok.valid(true) && !react_ok.valid(false)
 }
 
 
