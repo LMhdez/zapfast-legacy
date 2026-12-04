@@ -11,7 +11,7 @@ PROVIDER_FIELDS={"mode","source","observed_at","window_reset_at","weekly_reset_a
 
 def execution_scope(control):
     schema=control.get("schema",1)
-    if schema==3:
+    if schema in (3,4):
         require(control.get("execution_scope")=="code-ci-only" and control.get("permission_preset") in {"default","turbo"},
                 "code/CI GO requires explicitly authorized Default or Turbo permissions")
         return "code-ci-only"
@@ -22,13 +22,17 @@ def permitted_task(control,tid,hardening):
     return execution_scope(control)!="code-ci-only" or (not hardening and tid not in {"T26","H01","H02","H03","H04","H05"})
 
 def provider_policy(control):
-    """Only explicit schema-2/3 GO objects select the alternative mode."""
+    """Explicit schema-2/3 fixed windows and schema-4 provider-managed mode."""
     execution_scope(control)
     if control.get("schema",1)==1:
         require("budget_policy" not in control,"unexpected budget policy")
         return None
-    require(control.get("schema") in (2,3),"unknown budget policy schema")
+    require(control.get("schema") in (2,3,4),"unknown budget policy schema")
     d=control.get("budget_policy")
+    if control["schema"]==4:
+        require(d=={"mode":"provider-managed","overages":"never"},
+                "provider-managed policy must disable overages")
+        return d
     require(isinstance(d,dict) and set(d)==PROVIDER_FIELDS and d["mode"]=="provider-enforced",
             "invalid provider policy")
     require(d["source"] in {"cloud-ui","operator-verified"},"unknown quota source")
@@ -45,9 +49,9 @@ def provider_policy(control):
     return d
 
 def initial_check(control,now=None):
-    """A provider session may only initialize from a fresh owner observation."""
+    """Legacy fixed-window modes require freshness; provider-managed mode has no clock gate."""
     d=provider_policy(control)
-    if d is not None:
+    if d is not None and d["mode"]!="provider-managed":
         now=now or datetime.now(timezone.utc)
         require(0<=(now-utc(d["observed_at"])).total_seconds()<=300,"initial provider observation stale/future")
         require(assess(d,control,now)["allow_new_task"],"initial deadline reserve exhausted")
@@ -56,6 +60,8 @@ def assess(d,control,now=None):
     policy=provider_policy(control)
     if policy is not None:
         require(d==policy,"provider receipt differs from immutable GO policy")
+        if policy["mode"]=="provider-managed":
+            return {"mode":"provider-managed","allow_new_task":True,"current_quota":"UNKNOWN","overages":"never"}
         now=now or datetime.now(timezone.utc)
         require(now>=utc(policy["observed_at"]),"provider observation in future")
         remaining=(utc(policy["deadline"])-now).total_seconds()
