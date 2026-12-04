@@ -5762,7 +5762,9 @@ pub(crate) fn offline_voice_ptt_contract() -> bool {
     let mut rec = VoiceRecorderSession::new(true);
     let mut samples = vec![0i16; 48 * 10];
     samples[0] = 16_384;
-    samples[samples.len() - 1] = 32_767;
+    if let Some(last) = samples.last_mut() {
+        *last = 32_767;
+    }
     if !rec.start() || !rec.finish(5, &samples) {
         return false;
     }
@@ -6704,6 +6706,128 @@ pub(crate) fn offline_presentation_cache_contract(root: &std::path::Path) -> boo
     }
     cleanup_interrupted_temp(&tmp_part) && !tmp_part.exists()
 }
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReconnectOutcome {
+    SingleRetryAllowed,
+    BlockedNeedsCleanTeardown,
+    BlockedBudgetExhausted,
+    BlockedStaleGeneration,
+    BlockedNoSavedSession,
+}
+
+pub(crate) struct ReconnectGenerationGuard {
+    pub(crate) generation: u64,
+    pub(crate) opt_in_enabled: bool,
+    pub(crate) has_saved_session: bool,
+    pub(crate) clean_teardown: bool,
+    pub(crate) network_retry_used: bool,
+    pub(crate) auto_resend_on_reconnect: bool,
+    pub(crate) auto_repair_on_reconnect: bool,
+    pub(crate) stale_workers_rejected: u32,
+}
+
+impl ReconnectGenerationGuard {
+    pub(crate) fn new() -> Self {
+        Self {
+            generation: 0,
+            opt_in_enabled: false,
+            has_saved_session: false,
+            clean_teardown: false,
+            network_retry_used: false,
+            auto_resend_on_reconnect: false,
+            auto_repair_on_reconnect: false,
+            stale_workers_rejected: 0,
+        }
+    }
+
+    pub(crate) fn begin_generation(&mut self, opt_in: bool, has_saved_session: bool) -> Option<u64> {
+        if !opt_in || !has_saved_session {
+            return None;
+        }
+        self.generation = self.generation.saturating_add(1);
+        self.opt_in_enabled = true;
+        self.has_saved_session = true;
+        self.clean_teardown = false;
+        self.network_retry_used = false;
+        Some(self.generation)
+    }
+
+    pub(crate) fn on_clean_teardown(&mut self, generation: u64) -> bool {
+        if generation != self.generation || generation == 0 {
+            return false;
+        }
+        self.clean_teardown = true;
+        true
+    }
+
+    pub(crate) fn request_network_recovery(&mut self, generation: u64) -> ReconnectOutcome {
+        if !self.has_saved_session || !self.opt_in_enabled {
+            return ReconnectOutcome::BlockedNoSavedSession;
+        }
+        if generation != self.generation {
+            self.stale_workers_rejected = self.stale_workers_rejected.saturating_add(1);
+            return ReconnectOutcome::BlockedStaleGeneration;
+        }
+        if !self.clean_teardown {
+            return ReconnectOutcome::BlockedNeedsCleanTeardown;
+        }
+        if self.network_retry_used {
+            return ReconnectOutcome::BlockedBudgetExhausted;
+        }
+        self.network_retry_used = true;
+        ReconnectOutcome::SingleRetryAllowed
+    }
+
+    pub(crate) fn accept_worker_result(&mut self, worker_generation: u64) -> bool {
+        if worker_generation != self.generation || self.generation == 0 {
+            self.stale_workers_rejected = self.stale_workers_rejected.saturating_add(1);
+            return false;
+        }
+        true
+    }
+}
+
+pub(crate) fn offline_reconnect_lifecycle_contract() -> bool {
+    let mut guard = ReconnectGenerationGuard::new();
+    if guard.auto_resend_on_reconnect || guard.auto_repair_on_reconnect {
+        return false;
+    }
+    if guard.begin_generation(true, false).is_some() || guard.begin_generation(false, true).is_some() {
+        return false;
+    }
+    let Some(g1) = guard.begin_generation(true, true) else {
+        return false;
+    };
+    if g1 != 1 {
+        return false;
+    }
+    if guard.request_network_recovery(g1) != ReconnectOutcome::BlockedNeedsCleanTeardown {
+        return false;
+    }
+    if !guard.on_clean_teardown(g1)
+        || guard.request_network_recovery(g1) != ReconnectOutcome::SingleRetryAllowed
+        || guard.request_network_recovery(g1) != ReconnectOutcome::BlockedBudgetExhausted
+    {
+        return false;
+    }
+    // Suspend + repeated resume generation isolates g1 workers and resets bounded per-generation budget.
+    let Some(g2) = guard.begin_generation(true, true) else {
+        return false;
+    };
+    if g2 != 2
+        || guard.accept_worker_result(g1)
+        || !guard.accept_worker_result(g2)
+        || guard.request_network_recovery(g1) != ReconnectOutcome::BlockedStaleGeneration
+        || !guard.on_clean_teardown(g2)
+        || guard.request_network_recovery(g2) != ReconnectOutcome::SingleRetryAllowed
+        || guard.request_network_recovery(g2) != ReconnectOutcome::BlockedBudgetExhausted
+    {
+        return false;
+    }
+    guard.stale_workers_rejected >= 2
+}
+
 
 
 
