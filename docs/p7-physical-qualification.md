@@ -1,8 +1,8 @@
 # P7 physical qualification — candidate CI81
 
-Status: automated qualification PASS; device acceptance PENDING. No production approval.
+Status: automated qualification PASS; staging PASS; installed CI81 reconciled (15/15 reports); physical offline PASS; online acceptance PENDING. No production approval.
 Target: iPad2,4 / iOS 9.3.5 / ARMv7 / 512 MB; exact candidate 866fda075949e82c0aa4c8c39158316794956e30.
-CI72 is last known installed baseline, not a new physical observation.
+CI81 is installed and observed running offline. CI72 rollback retained. Previous container path was not persisted; unenumerated data preservation unproven.
 
 ## Gates (ordered)
 
@@ -17,4 +17,12 @@ CI72 is last known installed baseline, not a new physical observation.
 
 ## Current limitations
 
-Local unread counts and deduplication are process-memory only; freshness 120 seconds past / 5 seconds future is heuristic. The 1024-key cap fails closed without eviction. No APNs or persistent background connection. No claim of production-equivalent delivery or durable read state. Installation, live testing, rollback execution and resource acceptance are not performed by this document.
+Local unread counts and deduplication are process-memory only; freshness 120 seconds past / 5 seconds future is heuristic. The 1024-key cap fails closed without eviction. No APNs or persistent background connection. No claim of production-equivalent delivery or durable read state. Live testing, rollback execution and resource acceptance remain pending.
+
+## Observed offline checkpoint
+
+PID 13616, started_at 1796377494.506081, presentation and lifecycle contracts PASS, foreground/background events 1/1; RSS bytes 10366976 / 12304384 / 13848576. Zero account counters. 14 other historical reports preserved. Display blank event observed; persistent display state not independently verified. Initial no-wake launch rejected, second explicitly passcode-free launch succeeded. CPU unavailable in this transcript.
+
+## Online entry and evidence
+
+Use a separately authorized test account. On iPad wake manually, open Preview, select Account and Enable chats and groups only for the test scope. Link new device if no session, then manually Disconnect and wait for clean teardown before Resume + automatic reconnect. Do not copy pairing code or account data into reports. Run report-p7-live.py from Pi at each observation; it reads only a bounded aggregate diagnostic report, checks exact installed executable and PID, and optionally samples ps RSS/CPU. `active` is app foreground state, `connected` is cumulative event count, not current transport state. Missing counters are not measured; never fabricate zero. Use UI status in conjunction with counter deltas. First controlled connection and clean disconnect is the next gate, before network interruption. No network manipulation or automated message send by the collector.
