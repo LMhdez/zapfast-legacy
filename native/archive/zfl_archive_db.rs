@@ -23,6 +23,19 @@ pub struct ArchivePageRow {
     pub sealed:Vec<u8>,
 }
 #[derive(QueryableByName)]
+pub struct RecentArchiveRow {
+    #[diesel(sql_type=BigInt)]
+    pub seq:i64,
+    #[diesel(sql_type=BigInt)]
+    pub timestamp:i64,
+    #[diesel(sql_type=Binary)]
+    pub route_token:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub message_token:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub sealed:Vec<u8>,
+}
+#[derive(QueryableByName)]
 struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
@@ -62,18 +75,89 @@ impl FixtureArchive {
             .get_result::<ArchiveRow>(&mut self.db).optional().map_err(|_|())
     }
     // Own connection; no outer transaction. Commit before encrypting.
-    pub fn reserve(&mut self,nonce:&[u8;12])->Result<(),()>{
+    fn reserve(&mut self,nonce:&[u8;12])->Result<(),()>{
         let n=diesel::sql_query("INSERT INTO zfl_nonce_v1(nonce) VALUES(?)")
             .bind::<Binary,_>(nonce.as_slice()).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
     }
-    pub fn insert(&mut self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
+    fn insert(&mut self,route:&[u8;32],message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
         if sealed.len()<29||sealed.len()>32768||sealed[0]!=1{return Err(());}
         let n=diesel::sql_query("INSERT INTO zfl_archive_v1(route_token,message_token,timestamp,sealed) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM zfl_nonce_v1 WHERE nonce=?)")
             .bind::<Binary,_>(route.as_slice()).bind::<Binary,_>(message.as_slice())
             .bind::<BigInt,_>(timestamp).bind::<Binary,_>(sealed)
             .bind::<Binary,_>(&sealed[1..13]).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
+    }
+    // Single-owner writer: reserve and commit BEFORE invoking the one-shot
+    // encryption callback. On any failure the nonce stays burned. No API
+    // to insert ciphertext from a previous reservation, even after reopen.
+    // Not rollback protection; restored backups must remain read-only.
+    pub fn write_once<F>(&mut self,nonce:&[u8;12],route:&[u8;32],message:&[u8;32],
+        timestamp:i64,seal:F)->Result<(),()>
+    where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
+        if !(1..=4102444800).contains(&timestamp){return Err(());}
+        self.reserve(nonce)?;
+        let sealed=seal(nonce).ok_or(())?;
+        if sealed.get(1..13)!=Some(nonce.as_slice()){return Err(());}
+        self.insert(route,message,timestamp,&sealed)
+    }
+    // Global recent window for rebuilding the dialog list on reconnect.
+    // The returned token is authenticated against the decrypted event.
+    pub fn recent(&mut self,watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<RecentArchiveRow>,()>{
+        if watermark<0||before.0<1||before.0>4102444801||before.1<1||
+            !(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query("SELECT seq,timestamp,route_token,message_token,sealed FROM zfl_archive_v1 WHERE seq<=? AND (timestamp,seq)<(?,?) ORDER BY timestamp DESC,seq DESC LIMIT ?")
+            .bind::<BigInt,_>(watermark).bind::<BigInt,_>(before.0)
+            .bind::<BigInt,_>(before.1).bind::<BigInt,_>(i64::from(limit))
+            .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
+    }
+    // Latest message per distinct conversation at a stable watermark.
+    // Reuse the route/time and recent indexes; no duplicate metadata table.
+    pub fn dialogs(&mut self,watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<RecentArchiveRow>,()>{
+        if watermark<0||before.0<1||before.0>4102444801||before.1<1||
+            !(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query("SELECT a.seq,a.timestamp,a.route_token,a.message_token,a.sealed FROM zfl_archive_v1 a WHERE a.seq<=? AND (a.timestamp,a.seq)<(?,?) AND a.seq=(SELECT b.seq FROM zfl_archive_v1 b WHERE b.route_token=a.route_token AND b.seq<=? ORDER BY b.timestamp DESC,b.seq DESC LIMIT 1) ORDER BY a.timestamp DESC,a.seq DESC LIMIT ?")
+            .bind::<BigInt,_>(watermark).bind::<BigInt,_>(before.0)
+            .bind::<BigInt,_>(before.1).bind::<BigInt,_>(watermark)
+            .bind::<BigInt,_>(i64::from(limit)).load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
+    }
+    // A separate personal archive, never the existing diagnostic or session DB.
+    // Explicit creation, same DDL and one additional recent-list index.
+    pub fn create_personal(path:&Path,id:&[u8;32],tag:&[u8;32])->Result<Self,()>{
+        personal_parent(path)?;
+        if path.symlink_metadata().is_ok(){return Err(());}
+        let mut a=Self::create(path)?;
+        a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
+            db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
+            db.batch_execute("CREATE INDEX zfl_archive_recent_v1 ON zfl_archive_v1(timestamp DESC,seq DESC);")?;
+            let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
+                .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice()).execute(db)?;
+            if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
+            Ok(())
+        }).map_err(|_|())?;
+        Ok(a)
+    }
+    // No implicit creation. Verify account-bound header on a read-only
+    // connection first. Unknown or interrupted state is left untouched.
+    pub fn reopen_personal(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+        use std::os::unix::fs::MetadataExt;
+        let dir=personal_parent(path)?;
+        let file=path.symlink_metadata().map_err(|_|())?;
+        if !file.is_file()||file.mode()&0o7777!=0o600||file.nlink()!=1||file.uid()!=dir.uid(){return Err(());}
+        let journal=path.with_file_name("archive.sqlite-journal");
+        let wal=path.with_file_name("archive.sqlite-wal");
+        let shm=path.with_file_name("archive.sqlite-shm");
+        for side in [&journal,&wal,&shm]{
+            if !matches!(side.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound){return Err(());}
+        }
+        let mut ro=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+        ro.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA cache_size=-512;").map_err(|_|())?;
+        let row=personal_identity(&mut ro)?;
+        if !check(&row){return Err(());}
+        drop(ro);
+        let mut db=SqliteConnection::establish(&identity_uri(path)?.replace("?mode=ro&","?mode=rw&")).map_err(|_|())?;
+        db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
+        Ok(Self{db})
     }
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
@@ -105,4 +189,198 @@ impl FixtureArchive {
         let sql=if enabled {"CREATE TEMP TRIGGER zfl_fixture_fail BEFORE INSERT ON zfl_archive_v1 BEGIN SELECT RAISE(ABORT,'synthetic failure'); END;"}else{"DROP TRIGGER temp.zfl_fixture_fail;"};
         self.db.batch_execute(sql).map_err(|_|())
     }
+}
+
+
+// P6.9A: read-only identity probe, restricted to a synthetic lab directory.
+// This is NOT a writer, migration, or a production archive opener.
+#[derive(QueryableByName)]
+pub struct IdentityRecord {
+    #[diesel(sql_type=BigInt)]
+    pub format:i64,
+    #[diesel(sql_type=Binary)]
+    pub archive_id:Vec<u8>,
+    #[diesel(sql_type=Binary)]
+    pub tag:Vec<u8>,
+}
+
+fn identity_uri(path:&Path)->Result<String,()>{
+    if !path.is_absolute(){return Err(());}
+    let raw=path.to_str().ok_or(())?;
+    if raw.contains('\0'){return Err(());}
+    // Encode every byte except URI unreserved characters and path separators.
+    // In particular, '%' '?' and '#' cannot inject URI options.
+    let mut uri=String::from("file:");
+    for b in raw.bytes(){
+        if b.is_ascii_alphanumeric()||matches!(b,b'/'|b'-'|b'_'|b'.'|b'~'){
+            uri.push(char::from(b));
+        }else{
+            use std::fmt::Write;
+            write!(&mut uri,"%{b:02X}").map_err(|_|())?;
+        }
+    }
+    uri.push_str("?mode=ro&cache=private");
+    Ok(uri)
+}
+
+#[cfg(unix)]
+fn identity_lab_parent(path:&Path)->Result<(&Path,std::fs::Metadata),()>{
+    use std::os::unix::fs::MetadataExt;
+    if !path.is_absolute()||path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+        path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+    let parent=path.parent().ok_or(())?;
+    if parent.file_name().and_then(|n|n.to_str())!=Some("ZFLArchiveIdentityLabV1"){return Err(());}
+    let dir=parent.symlink_metadata().map_err(|_|())?;
+    if !dir.is_dir()||dir.mode()&0o7777!=0o700{return Err(());}
+    Ok((parent,dir))
+}
+
+#[cfg(unix)]
+fn identity_inventory(path:&Path)->Result<(u64,u64,u64,u64),()>{
+    use std::os::unix::fs::MetadataExt;
+    let (parent,dir)=identity_lab_parent(path)?;
+    let db=path.symlink_metadata().map_err(|_|())?;
+    if !db.is_file()||db.mode()&0o7777!=0o600||db.nlink()!=1||
+        db.uid()!=dir.uid()||db.len()==0||db.len()>1048576{return Err(());}
+    // No implicit recovery: even a legitimate journal is a blocked state.
+    let mut entries=std::fs::read_dir(parent).map_err(|_|())?;
+    if entries.next().ok_or(())?.map_err(|_|())?.file_name()!="archive.sqlite"||
+        entries.next().is_some(){return Err(());}
+    Ok((dir.dev(),dir.ino(),db.dev(),db.ino()))
+}
+
+// Explicit create of a NEW synthetic laboratory archive only. Never called
+// by the read-only probe; failures leave evidence in place, not a rollback
+// that deletes an identity or a database.
+#[cfg(unix)]
+pub fn create_identity_lab(path:&Path,id:&[u8;32],tag:&[u8;32])->Result<(),()>{
+    let (parent,_)=identity_lab_parent(path)?;
+    if std::fs::read_dir(parent).map_err(|_|())?.next().is_some(){return Err(());}
+    let mut a=FixtureArchive::create(path)?;
+    a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
+        db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
+        let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
+            .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice())
+            .execute(db)?;
+        if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
+        Ok(())
+    }).map_err(|_|())?;
+    drop(a);
+    identity_inventory(path)?;
+    Ok(())
+}
+
+#[cfg(unix)]
+pub fn probe_identity_lab(path:&Path)->Result<IdentityRecord,()>{
+    let initial=identity_inventory(path)?;
+    // Diesel 2.4 uses SQLITE_OPEN_URI; mode=ro overrides CREATE/READWRITE.
+    // Never call FixtureArchive::connect or modify journal_mode here.
+    let mut db=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+    db.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-512;").map_err(|_|())?;
+    let version=diesel::sql_query("SELECT user_version AS n FROM pragma_user_version")
+        .get_result::<Count>(&mut db).map_err(|_|())?;
+    if version.n!=2{return Err(());}
+    let shape=diesel::sql_query("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name='zfl_identity_v1' AND type='table' AND sql LIKE 'CREATE TABLE %'")
+        .get_result::<Count>(&mut db).map_err(|_|())?;
+    if shape.n!=1{return Err(());}
+    // Bound result allocation even if an untrusted schema contains oversized
+    // values. No payload reads; reject a second identity instead of masking it.
+    let mut records=diesel::sql_query("SELECT CASE WHEN typeof(format)='integer' THEN format ELSE -1 END AS format, CASE WHEN typeof(archive_id)='blob' AND length(archive_id)=32 THEN archive_id ELSE X'' END AS archive_id, CASE WHEN typeof(tag)='blob' AND length(tag)=32 THEN tag ELSE X'' END AS tag FROM zfl_identity_v1 LIMIT 2")
+        .load::<IdentityRecord>(&mut db).map_err(|_|())?;
+    if records.len()!=1{return Err(());}
+    let row=records.pop().ok_or(())?;
+    if row.format!=2||row.archive_id.len()!=32||row.tag.len()!=32{return Err(());}
+    drop(db);
+    if identity_inventory(path)?!=initial{return Err(());}
+    Ok(row)
+}
+
+
+// P6.9C1: bounded read-only structural audit of the existing synthetic lab.
+// No production writer, no repair, no journal recovery, no schema migration.
+#[derive(QueryableByName,PartialEq,Eq)]
+struct SchemaEntry {
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    kind:String,
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    name:String,
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    owner:String,
+    #[diesel(sql_type=diesel::sql_types::Nullable<diesel::sql_types::Text>)]
+    definition:Option<String>,
+}
+#[derive(QueryableByName)]
+struct IntegrityRow {
+    #[diesel(sql_type=diesel::sql_types::Text)]
+    integrity_check:String,
+}
+#[cfg(unix)]
+pub fn audit_identity_lab(path:&Path)->Result<(i64,i64),()>{
+    let initial=identity_inventory(path)?;
+    let mut db=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+    db.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA cache_size=-512;").map_err(|_|())?;
+    // Compare the entire schema against a reference built by this same engine
+    // from the exact versioned DDL. Include internal indexes and sqlite_sequence.
+    let mut reference=FixtureArchive::memory_fixture()?;
+    reference.db.batch_execute(include_str!("zfl-identity-v2.sql")).map_err(|_|())?;
+    let schema="SELECT type AS kind,name,tbl_name AS owner,sql AS definition FROM sqlite_schema ORDER BY type,name";
+    let expected=diesel::sql_query(schema).load::<SchemaEntry>(&mut reference.db).map_err(|_|())?;
+    let actual=diesel::sql_query(schema).load::<SchemaEntry>(&mut db).map_err(|_|())?;
+    if actual!=expected{return Err(());}
+    drop(reference);
+    let version=diesel::sql_query("SELECT user_version AS n FROM pragma_user_version").get_result::<Count>(&mut db).map_err(|_|())?;
+    if version.n!=2{return Err(());}
+    // Limit error rows and avoid returning database contents or error strings.
+    let integrity=diesel::sql_query("PRAGMA integrity_check(1)")
+        .load::<IntegrityRow>(&mut db).map_err(|_|())?;
+    if integrity.len()!=1||integrity[0].integrity_check!="ok"{return Err(());}
+    // Burned reservations without messages are legitimate. Missing reservations
+    // and repeated use of one nonce by distinct rows are never legitimate.
+    let checks=[
+        "SELECT COUNT(*) AS n FROM zfl_nonce_v1 WHERE typeof(nonce)<>'blob' OR length(nonce)<>12 OR slot<1 OR slot>1048576",
+        "SELECT COUNT(*) AS n FROM zfl_archive_v1 WHERE typeof(sealed)<>'blob' OR length(sealed) NOT BETWEEN 29 AND 32768 OR substr(sealed,1,1)<>X'01' OR NOT EXISTS(SELECT 1 FROM zfl_nonce_v1 n WHERE n.nonce=substr(zfl_archive_v1.sealed,2,12))",
+        "SELECT COUNT(*) AS n FROM (SELECT substr(sealed,2,12) FROM zfl_archive_v1 GROUP BY substr(sealed,2,12) HAVING COUNT(*)>1)",
+        "SELECT COUNT(*) AS n FROM (SELECT slot,ROW_NUMBER() OVER(ORDER BY slot) AS expected FROM zfl_nonce_v1) WHERE slot<>expected",
+        "SELECT COUNT(*) AS n FROM zfl_identity_v1 WHERE slot<>1 OR format<>2 OR typeof(archive_id)<>'blob' OR length(archive_id)<>32 OR typeof(tag)<>'blob' OR length(tag)<>32",
+        "SELECT COUNT(*) AS n FROM sqlite_sequence WHERE name NOT IN ('zfl_nonce_v1','zfl_archive_v1') OR typeof(seq)<>'integer' OR seq<0",
+        "SELECT COUNT(*) AS n FROM (SELECT name FROM sqlite_sequence GROUP BY name HAVING COUNT(*)<>1)",
+        "SELECT CASE WHEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name='zfl_nonce_v1'),0)=COALESCE((SELECT MAX(slot) FROM zfl_nonce_v1),0) THEN 0 ELSE 1 END AS n",
+        "SELECT CASE WHEN COALESCE((SELECT seq FROM sqlite_sequence WHERE name='zfl_archive_v1'),0)>=COALESCE((SELECT MAX(seq) FROM zfl_archive_v1),0) THEN 0 ELSE 1 END AS n",
+    ];
+    for sql in checks {
+        if diesel::sql_query(sql).get_result::<Count>(&mut db).map_err(|_|())?.n!=0{return Err(());}
+    }
+    let identities=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_identity_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    let rows=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_archive_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    let nonces=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_nonce_v1").get_result::<Count>(&mut db).map_err(|_|())?.n;
+    if identities!=1||rows<0||nonces<rows||nonces>1048576{return Err(());}
+    drop(db);
+    if identity_inventory(path)?!=initial{return Err(());}
+    Ok((rows,nonces))
+}
+
+
+fn personal_parent(path:&Path)->Result<std::fs::Metadata,()>{
+    use std::os::unix::fs::MetadataExt;
+    if !path.is_absolute()||path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+        path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+    let parent=path.parent().ok_or(())?;
+    if parent.file_name().and_then(|n|n.to_str())!=Some("ZapFastArchiveV1"){return Err(());}
+    let dir=parent.symlink_metadata().map_err(|_|())?;
+    if !dir.is_dir()||dir.mode()&0o7777!=0o700{return Err(());}
+    Ok(dir)
+}
+fn personal_identity(db:&mut SqliteConnection)->Result<IdentityRecord,()>{
+    if diesel::sql_query("PRAGMA user_version").get_result::<PersonalVersion>(db).map_err(|_|())?.user_version!=2{return Err(());}
+    let mut rows=diesel::sql_query("SELECT format,CASE WHEN typeof(archive_id)='blob' AND length(archive_id)=32 THEN archive_id ELSE X'' END AS archive_id,CASE WHEN typeof(tag)='blob' AND length(tag)=32 THEN tag ELSE X'' END AS tag FROM zfl_identity_v1 LIMIT 2")
+        .load::<IdentityRecord>(db).map_err(|_|())?;
+    if rows.len()!=1{return Err(());}
+    let row=rows.pop().ok_or(())?;
+    if row.format!=2||row.archive_id.len()!=32||row.tag.len()!=32{return Err(());}
+    Ok(row)
+}
+#[derive(QueryableByName)]
+struct PersonalVersion {
+    #[diesel(sql_type=BigInt)]
+    user_version:i64,
 }

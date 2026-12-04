@@ -1,0 +1,21 @@
+name: P6.9 host staging qualification
+on:
+  push:
+    branches: [main, qualification/p69-archive-identity]
+    paths:
+      - 'scripts/*p69*.py'
+      - '.github/workflows/zapfast-p69-host.yml'
+  pull_request:
+    paths:
+      - 'scripts/*p69*.py'
+      - '.github/workflows/zapfast-p69-host.yml'
+permissions:
+  contents: read
+jobs:
+  staging:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-p69-stage.py

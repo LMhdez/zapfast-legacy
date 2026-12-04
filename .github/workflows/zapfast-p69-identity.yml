@@ -1,0 +1,189 @@
+name: P6.9A archive identity laboratory
+on:
+  push:
+    branches: [main, qualification/p69-archive-identity]
+    paths:
+      - 'native/archive/**'
+      - 'native/media/**'
+      - 'native/abi/zfl_live.rs'
+      - 'native/ui/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
+  pull_request:
+    paths:
+      - 'native/archive/**'
+      - 'native/media/**'
+      - 'native/abi/zfl_live.rs'
+      - 'native/ui/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
+permissions:
+  contents: read
+jobs:
+  identity:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Checkout the qualified upstream revision
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: oxidezap/whatsapp-rust
+          ref: c0d5bac823da23e23d0b749de947241fb5e67000
+          path: upstream
+          persist-credentials: false
+      - name: Prepare exact existing archive adapter and identity tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          storage=upstream/storages/sqlite-storage/src
+          cp native/archive/zfl_archive_db.rs "$storage/"
+          cp native/archive/schema-v1.sql "$storage/zfl-schema-v1.sql"
+          cp native/archive/nonce-ledger-v1.sql "$storage/zfl-nonce-v1.sql"
+          cp native/archive/page-v1.sql "$storage/zfl-page-v1.sql"
+          printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
+          cp native/archive/zfl_archive_identity.rs upstream/tests/zfl_archive_identity.rs
+          cp native/archive/identity-v2.sql "$storage/zfl-identity-v2.sql"
+          python3 scripts/test-archive-sql.py
+      - name: Install qualified Rust toolchain
+        run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Exercise read-only identity authentication and non-destructive failure
+        working-directory: upstream
+        run: |
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
+
+      - name: Exercise every existing offline adapter contract on Linux
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp native/abi/zfl_live.rs upstream/src/zfl_live.rs
+          cp native/archive/zfl_archive_identity.rs upstream/src/zfl_archive_identity.rs
+          cat >> upstream/src/lib.rs <<'RUST'
+          mod zfl_live;
+          mod zfl_archive_identity;
+          fn legacy_own_chat(client: &crate::Client, chat: &crate::Jid) -> bool {
+              use wacore::types::jid::JidExt as _;
+              use wacore_binary::JidExt as _;
+              let own = client.persistence_manager().get_device_snapshot();
+              own.pn.iter().chain(own.lid.iter()).any(|j| j.is_same_chat_as(chat))
+          }
+          // One named dispatch for every offline contract. Integration tests
+          // report each independently rather than short-circuiting on the first failure.
+          pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
+              match name{
+                  "media"=>zfl_live::offline_media_contract(),
+                  "routing"=>zfl_live::offline_routing_contract(),
+                  "receipt"=>zfl_live::offline_receipt_contract(),
+                  "outbound"=>zfl_live::offline_outbound_contract(),
+                  "timer"=>zfl_live::offline_timer_contract(),
+                  "history_metadata"=>zfl_live::offline_history_metadata_contract(),
+                  "history_stage"=>zfl_live::offline_history_stage_contract(),
+                  "history_transfer"=>zfl_live::offline_history_transfer_contract(),
+                  "archive_crypto"=>zfl_live::offline_archive_crypto_contract(),
+                  "archive_writer"=>zfl_live::offline_archive_writer_contract(&root.join("writer.sqlite")),
+                  "archive_page"=>zfl_live::offline_archive_page_contract(&root.join("page.sqlite")),
+                  "archive_persistence"=>zfl_live::offline_archive_persistence_contract(root),
+                  "history_import"=>zfl_live::offline_history_import_contract(),
+                  "older_request"=>zfl_live::offline_older_request_contract(),
+                  "media_reference"=>zfl_live::offline_media_reference_contract(),
+                  "direct_send"=>zfl_live::offline_direct_send_contract(),
+                  "outbound_large"=>zfl_live::offline_outbound_large_contract(),
+                  "disk_upload"=>zfl_live::offline_disk_upload_contract(root),
+                  "file_formats"=>zfl_live::offline_file_formats_contract(),
+                  "file_abi"=>zfl_live::offline_file_abi_contract(root),
+                  "personal_history"=>zfl_live::offline_personal_history_contract(root),
+                  _=>false,
+              }
+          }
+          RUST
+          # Fail closed if a new or existing offline contract is omitted from this harness.
+          python3 - <<'PY'
+          import pathlib,re
+          source=pathlib.Path("native/abi/zfl_live.rs").read_text()
+          harness=pathlib.Path("upstream/src/lib.rs").read_text()
+          expected=set(re.findall(r"pub[(]crate[)] fn (offline_[A-Za-z0-9_]+_contract)[(]",source))
+          actual=set(re.findall(r"zfl_live::(offline_[A-Za-z0-9_]+_contract)[(]",harness))
+          assert expected and actual==expected,(sorted(expected-actual),sorted(actual-expected))
+          print(f"Global offline contract inventory: {len(expected)}")
+          PY
+          cat > upstream/tests/zfl_personal_history.rs <<'RUST'
+          fn run(name:&str){
+              let dir=std::env::temp_dir().join(format!("zfl-global-{}-{}",std::process::id(),name));
+              std::fs::create_dir(&dir).unwrap();
+              let ok=whatsapp_rust::legacy_global_host_check(name,&dir);
+              std::fs::remove_dir_all(&dir).unwrap();
+              assert!(ok,"contract failed: {name}");
+          }
+          #[test] fn media(){run("media");}
+          #[test] fn routing(){run("routing");}
+          #[test] fn receipt(){run("receipt");}
+          #[test] fn outbound(){run("outbound");}
+          #[test] fn timer(){run("timer");}
+          #[test] fn history_metadata(){run("history_metadata");}
+          #[test] fn history_stage(){run("history_stage");}
+          #[test] fn history_transfer(){run("history_transfer");}
+          #[test] fn archive_crypto(){run("archive_crypto");}
+          #[test] fn archive_writer(){run("archive_writer");}
+          #[test] fn archive_page(){run("archive_page");}
+          #[test] fn archive_persistence(){run("archive_persistence");}
+          #[test] fn history_import(){run("history_import");}
+          #[test] fn older_request(){run("older_request");}
+          #[test] fn media_reference(){run("media_reference");}
+          #[test] fn direct_send(){run("direct_send");}
+          #[test] fn outbound_large(){run("outbound_large");}
+          #[test] fn disk_upload(){run("disk_upload");}
+          #[test] fn file_formats(){run("file_formats");}
+          #[test] fn file_abi(){run("file_abi");}
+          #[test] fn personal_history(){run("personal_history");}
+          RUST
+          cd upstream
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
+
+
+  upstream-media:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: oxidezap/whatsapp-rust
+          ref: c0d5bac823da23e23d0b749de947241fb5e67000
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - name: Pinned upstream offline crypto and streaming regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo +1.100.0 test --locked -p wacore --lib upload::tests -- --nocapture
+          cargo +1.100.0 test --locked -p wacore --lib download::tests -- --nocapture
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --lib upload::tests -- --nocapture
+
+  codecs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build exact pinned codec libraries and decode real synthetic samples
+        shell: bash
+        run: |
+          set -euxo pipefail
+          if ! command -v ffmpeg; then sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends ffmpeg; fi
+          prefix="$RUNNER_TEMP/codec-prefix"
+          bash native/media/build-codecs.sh "$RUNNER_TEMP/codec-source" "$prefix"
+          cc -std=gnu11 -O2 -Wall -Wextra -Werror -I"$prefix/include" -I"$prefix/include/opus" \
+            native/media/zfl_codecs.c native/media/test-codecs.c \
+            "$prefix"/lib/libwebpdemux.a "$prefix"/lib/libwebp.a "$prefix"/lib/libsharpyuv.a \
+            "$prefix"/lib/libopusfile.a "$prefix"/lib/libopus.a "$prefix"/lib/libogg.a \
+            -lm -pthread -o "$RUNNER_TEMP/test-codecs"
+          cd "$RUNNER_TEMP"
+          ffmpeg -v error -f lavfi -i color=c=red:s=16x16:d=0.1 -frames:v 1 -c:v libwebp -lossless 1 fixture.webp
+          ffmpeg -v error -f lavfi -i sine=frequency=440:sample_rate=48000:duration=0.2 -c:a libopus fixture.ogg
+          ffmpeg -v error -f lavfi -i color=c=red:s=16x16:r=5:d=0.2 -f lavfi -i color=c=blue:s=16x16:r=5:d=0.2 -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0[v]' -map '[v]' -c:v libwebp_anim -lossless 1 -loop 0 fixture-animated.webp
+          ./test-codecs fixture.webp fixture.ogg fixture.wav fixture-animated.webp
+          ffprobe -v error -show_streams fixture.wav

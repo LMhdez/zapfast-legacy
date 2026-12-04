@@ -24,6 +24,54 @@ fn bounded_caption(s: Option<&str>) -> Option<&str> {
 
 // Only direct, non-expiring media fields. Never expose a URL, media key,
 // digest, view-once wrapper, or full attachment. Missing data stays missing.
+// Preserve only the minimal encrypted CDN reference, inside the existing
+// encrypted message archive. Never log the reference or use an arbitrary URL.
+const MEDIA_FILE_MAX:u64=32*1024*1024;
+fn media_reference(d:&dyn crate::download::Downloadable,mime:Option<&str>)->Option<Value>{
+    let path=d.direct_path()?;
+    let key=d.media_key()?;
+    let hash=d.file_sha256()?;
+    let enc=d.file_enc_sha256()?;
+    let len=d.file_length()?;
+    let mime=mime.filter(|m|m.len()<=128&&!m.chars().any(char::is_control)).unwrap_or("application/octet-stream");
+    if !valid_media_path(path)||key.len()!=32||hash.len()!=32||enc.len()!=32||len==0||len>MEDIA_FILE_MAX{return None;}
+    Some(json!({"path":path,"key":STANDARD.encode(key),"sha":STANDARD.encode(hash),
+        "enc":STANDARD.encode(enc),"length":len,"mime":mime}))
+}
+fn valid_media_path(path:&str)->bool{
+    path.starts_with('/')&&!path.starts_with("//")&&path.len()<=2048&&
+        !path.contains('\\')&&!path.contains('#')&&!path.chars().any(|c|c.is_control()||c.is_whitespace())&&
+        !path.split('?').next().unwrap_or("").split('/').any(|part|part==".."||part==".")
+}
+fn media_with_reference(msg:&waproto::whatsapp::Message)->Option<Value>{
+    let mut media=inline_media(msg)?;
+    let reference=if let Some(m)=msg.image_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.video_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.audio_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.sticker_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else if let Some(m)=msg.document_message.as_option(){media_reference(m,m.mimetype.as_deref())}
+        else{None};
+    if let Some(r)=reference{media["download"]=r;}
+    Some(media)
+}
+fn media_params(kind:&str,r:&Value)->Option<crate::download::DownloadParams>{
+    use crate::download::{DownloadParams,MediaType};
+    let ty=match kind{"photo"=>MediaType::Image,"video"=>MediaType::Video,"voice"|"audio"=>MediaType::Audio,
+        "sticker"=>MediaType::Sticker,"document"=>MediaType::Document,_=>return None};
+    let path=r.get("path")?.as_str()?;
+    let len=r.get("length")?.as_u64()?;
+    if !valid_media_path(path)||len==0||len>MEDIA_FILE_MAX||r.as_object()?.len()!=6{return None;}
+    let mime=r.get("mime")?.as_str()?;
+    if mime.len()>128||mime.chars().any(char::is_control){return None;}
+    let decode=|field:&str|->Option<Vec<u8>>{
+        let text=r.get(field)?.as_str()?;
+        if text.len()!=44{return None;}
+        let b=STANDARD.decode(text).ok()?;
+        (b.len()==32).then_some(b)
+    };
+    let key=Zeroizing::new(decode("key")?);
+    DownloadParams::encrypted(path,&key,&decode("sha")?,&decode("enc")?,len,ty).ok()
+}
 fn inline_media(msg: &waproto::whatsapp::Message) -> Option<Value> {
     if msg.view_once_message.is_set() || msg.view_once_message_v2.is_set()
         || msg.view_once_message_v2_extension.is_set() || msg.ephemeral_message.is_set() {
@@ -92,10 +140,84 @@ async fn direct_dialog(client:&crate::Client, chat:&crate::Jid) -> Option<String
     if crate::legacy_own_chat(client,&pn) {return Some("self".into());}
     pn_dialog(&pn)
 }
+// A notify/push name is a sender-supplied display label, not a verified
+// real name or an identity mapping. Reject control and bidi formatting.
+fn safe_push_name(name:&str)->Option<&str>{
+    let name=name.trim();
+    (!name.is_empty()&&name.len()<=128&&!name.chars().any(|c|c.is_control()||
+        matches!(c,'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))).then_some(name)
+}
+fn add_sender_label(item:&mut Value,name:Option<&str>){
+    if item.get("outgoing").and_then(Value::as_bool)!=Some(false){return;}
+    if let Some(name)=name.and_then(safe_push_name){item["sender_name"]=json!(name);}
+}
+// Preserve the namespace of an authenticated group sender; strip only the
+// per-device component. Do not resolve a LID to a PN without evidence.
+fn group_message_route(chat:&crate::Jid,sender:&crate::Jid,is_group:bool,allowed:bool)->Option<(String,String)>{
+    if !is_group||!allowed{return None;}
+    let dialog=chat.to_non_ad_string();
+    let participant=sender.to_non_ad_string();
+    (canonical_group(&dialog)&&canonical_participant(&participant)).then_some((dialog,participant))
+}
+// Reuse the same envelope as history. Live group rows are display-only
+// until current lock/timer policy can authorize persistent storage.
+fn group_live_event(route:&(String,String),mut item:Value)->Option<Value>{
+    let id=item.get("id")?.as_str()?;
+    if id.is_empty()||id.len()>160{return None;}
+    let stamp=item.get("timestamp")?.as_i64()?;
+    if !(1..=4_102_444_800).contains(&stamp){return None;}
+    item["dialog"]=json!(route.0);
+    item["participant"]=json!(route.1);
+    item["archive_eligible"]=json!(false);
+    if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}
+    archive_message(&{
+        let mut v=item.clone();v.as_object_mut()?.remove("archive_eligible");v
+    })?;
+    Some(item)
+}
+fn offline_group_receive_contract()->bool{
+    let Some(chat)="12345-67890@g.us".parse::<crate::Jid>().ok()else{return false;};
+    let Some(sender)="15550000002:4@s.whatsapp.net".parse::<crate::Jid>().ok()else{return false;};
+    let Some(lid)="1234@lid".parse::<crate::Jid>().ok()else{return false;};
+    let Some(route)=group_message_route(&chat,&sender,true,true)else{return false;};
+    let Some(other)=group_message_route(&chat,&lid,true,true)else{return false;};
+    if route.0!="12345-67890@g.us"||route.1!="15550000002@s.whatsapp.net"||other.1!="1234@lid"||
+        group_message_route(&chat,&sender,true,false).is_some()||
+        group_message_route(&chat,&sender,false,true).is_some()||
+        group_message_route(&chat,&chat,true,true).is_some()||
+        group_message_route(&sender,&lid,true,true).is_some(){return false;}
+    let item=json!({"kind":"message","id":"same","text":"Fixture","timestamp":100,"outgoing":false});
+    let Some(a)=group_live_event(&route,item.clone())else{return false;};
+    let Some(b)=group_live_event(&other,item.clone())else{return false;};
+    let mut media=item.clone();media["media"]=json!({"type":"photo","download":{"test":true}});
+    let mut invalid=item.clone();invalid["id"]=json!("x".repeat(161));
+    let mut named=a.clone();add_sender_label(&mut named,Some("  Fixture José  "));
+    let mut outgoing=a.clone();outgoing["outgoing"]=json!(true);add_sender_label(&mut outgoing,Some("Own"));
+    let mut spoof=b.clone();add_sender_label(&mut spoof,Some("A\u{202e}B"));
+    if named["sender_name"]!="Fixture José"||outgoing.get("sender_name").is_some()||
+        spoof.get("sender_name").is_some()||safe_push_name(&"x".repeat(129)).is_some()||
+        safe_push_name("A\nB").is_some()||safe_push_name("  ").is_some(){return false;}
+    a["participant"]!=b["participant"]&&a["archive_eligible"]==false&&
+        group_live_event(&route,media).is_some_and(|v|v["media"].get("download").is_none())&&
+        group_live_event(&route,invalid).is_none()
+}
+fn retryable_transport(reason:&wacore::net::DisconnectReason)->bool{
+    use wacore::net::DisconnectReason::*;
+    matches!(reason,StreamEnded|ReadError(_)|ServerClose{code:Some(1000|1001),..})
+}
+fn transport_policy_contract()->bool{
+    use wacore::net::DisconnectReason::*;
+    retryable_transport(&StreamEnded)&&retryable_transport(&ReadError("fixture".into()))&&
+        retryable_transport(&ServerClose{code:Some(1000),reason:String::new()})&&
+        retryable_transport(&ServerClose{code:Some(1001),reason:String::new()})&&
+        !retryable_transport(&ServerClose{code:None,reason:String::new()})&&
+        !retryable_transport(&ServerClose{code:Some(1008),reason:String::new()})&&
+        !retryable_transport(&PrimaryAppStateInitializationFailed)&&!retryable_transport(&Unknown)
+}
 pub(crate) fn offline_routing_contract() -> bool {
     let parse=|s:&str|s.parse::<crate::Jid>().ok();
     let route=|s:&str|parse(s).as_ref().and_then(pn_dialog);
-    route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
+    transport_policy_contract() && offline_group_receive_contract() && route("15550000001@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000001:4@s.whatsapp.net").as_deref()==Some("15550000001@s.whatsapp.net") &&
     route("15550000002@s.whatsapp.net").as_deref()!=route("15550000001@s.whatsapp.net").as_deref() &&
     route("15550000001@lid").is_none() && route("123-456@g.us").is_none() &&
@@ -219,6 +341,21 @@ struct TimerObservations {
     rows:std::collections::VecDeque<(String,TimerObservation)>,
 }
 impl TimerObservations {
+    // Archive ordinary decrypted messages only. The message-level
+    // expiration/view-once guard runs before this. An explicitly observed
+    // enabled or ambiguous timer blocks storage until a disabled setting.
+    // Missing stanza metadata alone is not a timer setting (upstream
+    // InboundMessage::ephemeral_expiration is optional).
+    fn archive_allowed(&self,dialog:&str)->bool{
+        self.rows.iter().find(|(d,_)|d==dialog).is_none_or(|(_,v)|v.seconds==Some(0))
+    }
+    fn mark_unknown(&mut self,dialog:&str){
+        if let Some(index)=self.rows.iter().position(|(d,_)|d==dialog){
+            self.rows.remove(index);
+        }
+        if self.rows.len()>=TIMER_LIMIT {self.rows.pop_front();}
+        self.rows.push_back((dialog.to_owned(),TimerObservation{at:0,seconds:None}));
+    }
     fn observe(&mut self,dialog:&str,signal:TimerSignal)->Option<TimerObservation> {
         if dialog.is_empty() || dialog.len()>256 {return None;}
         let TimerSignal::Setting{seconds,at}=signal else {return None;};
@@ -252,13 +389,16 @@ pub(crate) fn offline_timer_contract()->bool {
     let mut rows=TimerObservations::default();
     let a="15550000001@s.whatsapp.net";
     let b="15550000002@s.whatsapp.net";
-    if rows.observe(a,signal).and_then(|v|v.seconds)!=Some(0) ||
+    if !rows.archive_allowed(a) || rows.observe(a,signal).and_then(|v|v.seconds)!=Some(0) ||
         rows.observe(a,signal).is_some() ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_699_999_999}).is_some() ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_000}).is_none_or(|v|v.seconds.is_some()) ||
         rows.observe(a,signal).is_some() ||
         rows.observe(b,TimerSignal::Setting{seconds:604800,at:1_700_000_001}).and_then(|v|v.seconds)!=Some(604800) ||
         rows.observe(a,TimerSignal::Setting{seconds:86400,at:1_700_000_002}).and_then(|v|v.seconds)!=Some(86400) {return false;}
+    if rows.archive_allowed(a)||rows.archive_allowed(b){return false;}
+    rows.mark_unknown(a);
+    if rows.archive_allowed(a){return false;}
     for i in 0..TIMER_LIMIT {
         if rows.observe(&format!("fixture-{i}"),signal).is_none() {return false;}
     }
@@ -739,9 +879,10 @@ fn fixture_archive_write(db:&mut FixtureArchive,keys:&ArchiveKeys,dialog:&str,id
         Ok(None)=>{}
         Err(())=>return FixtureWrite::Rejected,
     }
-    if db.reserve(nonce).is_err(){return FixtureWrite::Rejected;}
-    let Some(sealed)=keys.seal_fixture(nonce,&route,&message,timestamp,body)else{return FixtureWrite::Rejected;};
-    if db.insert(&route,&message,timestamp,&sealed).is_err(){return FixtureWrite::Rejected;}
+    if db.write_once(nonce,&route,&message,timestamp,|reserved|
+        keys.seal_fixture(reserved,&route,&message,timestamp,body)).is_err(){
+        return FixtureWrite::Rejected;
+    }
     FixtureWrite::Inserted
 }
 pub(crate) fn offline_archive_writer_contract(path:&Path)->bool{
@@ -979,11 +1120,826 @@ pub unsafe extern "C" fn zfl_archive_demo_page(index:u32,out:*mut u8,cap:u32,n:*
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}
     0
 }
+// P6.9E/P5: import the actual linked-device history payload using the
+// upstream streaming decoder and the existing archive/display envelope.
+// No full history protobuf retained; bounded independently from live traffic.
+const IMPORT_COMPRESSED_MAX:usize=1024*1024;
+const IMPORT_INFLATED_MAX:u64=8*1024*1024;
+const IMPORT_CONVERSATION_MAX:usize=512*1024;
+const IMPORT_BYTES_MAX:usize=2*1024*1024;
+const IMPORT_ROWS_MAX:usize=2048;
+fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw_route:&str)->Option<Value>{
+    use wacore::proto_helpers::MessageExt as _;
+    let info=entry.message.as_option()?;
+    let key=info.key.as_option()?;
+    let id=key.id.as_deref()?;
+    let outgoing=key.from_me?;
+    let stamp=i64::try_from(info.message_timestamp?).ok()?;
+    let remote=key.remote_jid.as_deref()?.parse::<crate::Jid>().ok()?;
+    if remote.to_non_ad_string()!=raw_route||id.is_empty()||id.len()>256||
+        (dialog=="self"&&!outgoing)||!(1..=4_102_444_800).contains(&stamp)||
+        info.ephemeral_duration.unwrap_or(0)>0||info.ephemeral_start_timestamp.unwrap_or(0)>0||
+        info.ephemeral_expiration_timestamp.unwrap_or(0)>0||info.revoke_message_timestamp.unwrap_or(0)>0||
+        info.broadcast.unwrap_or(false)||info.message_stub_type.is_some(){return None;}
+    let msg=info.message.as_option()?;
+    if protected_payload(msg,None)||msg.edited_message.is_set()||
+        msg.get_base_message().protocol_message.is_set(){return None;}
+    let base=msg.get_base_message();
+    let mut event=if let Some(media)=media_with_reference(base){
+        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media})
+    }else{
+        if base.image_message.is_set()||base.video_message.is_set()||base.audio_message.is_set()||
+            base.sticker_message.is_set()||base.document_message.is_set(){return None;}
+        let text=msg.text_content().filter(|v|!v.is_empty()&&v.len()<=MAX_TEXT)?;
+        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text})
+    };
+    if canonical_group(dialog){
+        // Keep the original PN/LID namespace. Never infer the participant
+        // from the group ID or from an unauthenticated alias assertion.
+        let participant=key.participant.as_deref()?;
+        if !canonical_participant(participant)||id.len()>160{return None;}
+        event["participant"]=json!(participant);
+    }
+    event["archive_eligible"]=json!(true);
+    Some(event)
+}
+struct ImportedChunk {rows:std::collections::VecDeque<Vec<u8>>,partial:bool}
+fn import_chunk<F>(compressed:&[u8],account:&str,verified:&F)->Result<ImportedChunk,()>
+where F:Fn(&crate::Jid)->Option<String>{
+    if !canonical_account(account)||compressed.is_empty()||compressed.len()>IMPORT_COMPRESSED_MAX{return Err(());}
+    let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,IMPORT_INFLATED_MAX);
+    let mut result=ImportedChunk{rows:Default::default(),partial:false};
+    let mut routes=std::collections::HashSet::new();
+    let mut size=0usize;
+    while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|())?{
+        if bytes.len()>IMPORT_CONVERSATION_MAX{result.partial=true;continue;}
+        let mut conv=waproto::whatsapp::Conversation::default();
+        waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
+        let Some(pn)=(if canonical_group(&conv.id){Some(conv.id.clone())}else{history_route(&conv.id,verified)})else{result.partial=true;continue;};
+        let raw=conv.id.parse::<crate::Jid>().map_err(|_|())?.to_non_ad_string();
+        // Locked/unknown-lock routes and known expiring conversations are
+        // excluded. A conflicting duplicate route rejects this whole chunk.
+        if !routes.insert(pn.clone()){return Err(());}
+        if routes.len()>512{return Err(());}
+        if conv.locked!=Some(false)||conv.ephemeral_expiration.unwrap_or(0)>0||
+            conv.after_read_duration.unwrap_or(0)>0||conv.acp2_history_withheld.unwrap_or(false){
+            result.partial=true;continue;
+        }
+        let dialog=if pn==account{"self"}else{pn.as_str()};
+        for entry in &conv.messages{
+            let Some(event)=history_import_event(entry,dialog,&raw)else{result.partial=true;continue;};
+            let body=serde_json::to_vec(&event).map_err(|_|())?;
+            if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD||
+                result.rows.len()>=IMPORT_ROWS_MAX||size.saturating_add(body.len())>IMPORT_BYTES_MAX{
+                result.partial=true;continue;
+            }
+            size+=body.len();result.rows.push_back(body);
+        }
+    }
+    Ok(result)
+}
+// Collect the LIDs that are relevant to this bounded chunk; only the
+// authenticated client's persisted mapping can resolve them, not the
+// untrusted history Conversation.pnJid field.
+fn import_lids(compressed:&[u8])->Result<Vec<crate::Jid>,()>{
+    if compressed.is_empty()||compressed.len()>IMPORT_COMPRESSED_MAX{return Err(());}
+    let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,IMPORT_INFLATED_MAX);
+    let mut out=Vec::new();
+    while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|())?{
+        if bytes.len()>IMPORT_CONVERSATION_MAX{continue;}
+        let mut conv=waproto::whatsapp::Conversation::default();
+        waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
+        if conv.locked!=Some(false){continue;}
+        if let Ok(jid)=conv.id.parse::<crate::Jid>(){
+            if jid.is_lid()&&!out.iter().any(|old:&crate::Jid|old.to_non_ad_string()==jid.to_non_ad_string()){
+                if out.len()>=64{return Err(());}
+                out.push(jid);
+            }
+        }
+    }
+    Ok(out)
+}
+pub(crate) fn offline_history_import_contract()->bool{
+    use std::io::Write as _;
+    use waproto::whatsapp::{Conversation,HistorySync,HistorySyncMsg,WebMessageInfo,MessageKey,Message};
+    use wacore::proto_helpers::MessageBuilderExt as _;
+    let account="15550000001@s.whatsapp.net";
+    let peer="15550000002@s.whatsapp.net";
+    let entry=|route:&str,id:&str,from_me:bool,msg:Message|{
+        let mut key=MessageKey::default();
+        key.remote_jid=Some(route.into());key.id=Some(id.into());key.from_me=Some(from_me);
+        let mut info=WebMessageInfo::default();info.key=key.into();info.message=msg.into();info.message_timestamp=Some(100);
+        let mut row=HistorySyncMsg::default();row.message=info.into();row
+    };
+    let conv=|route:&str,locked:Option<bool>,messages:Vec<HistorySyncMsg>|{
+        let mut c=Conversation::default();c.id=route.into();c.locked=locked;c.messages=messages;c
+    };
+    let mut audio=Message::default();
+    audio.audio_message.modify(|m|{m.ptt=Some(true);m.seconds=Some(12);m.waveform=Some(vec![0,20,80].into());});
+    let mut protected=Message::default();protected.image_message.modify(|m|m.view_once=Some(true));
+    let mut expiring=entry(peer,"expiring",false,Message::text("protected"));
+    expiring.message.modify(|m|m.ephemeral_duration=Some(86400));
+    let direct=conv(peer,Some(false),vec![entry(peer,"text",false,Message::text("Fixture")),
+        entry(peer,"audio",true,audio),entry(peer,"protected",false,protected),expiring,
+        entry(account,"wrong-route",true,Message::text("Wrong"))]);
+    let own=conv(account,Some(false),vec![entry(account,"self",true,Message::text("Own"))]);
+    let locked=conv("15550000003@s.whatsapp.net",Some(true),vec![entry("15550000003@s.whatsapp.net","locked",false,Message::text("Locked"))]);
+    let lid=conv("1234@lid",Some(false),vec![entry("1234@lid","alias",false,Message::text("Alias"))]);
+    let mut h=HistorySync::default();h.conversations=vec![direct.clone(),own,locked,lid];
+    let compress=|h:&HistorySync|{
+        let mut enc=flate2::write::ZlibEncoder::new(Vec::new(),flate2::Compression::fast());
+        enc.write_all(&h.encode_to_vec()).ok()?;enc.finish().ok()
+    };
+    let Some(bytes)=compress(&h)else{return false;};
+    if import_lids(&bytes).ok().is_none_or(|v|v.len()!=1){return false;}
+    let verified=|jid:&crate::Jid|(jid.to_non_ad_string()=="1234@lid").then(||"15550000004@s.whatsapp.net".into());
+    let Ok(result)=import_chunk(&bytes,account,&verified)else{return false;};
+    let rows=result.rows.iter().map(|b|serde_json::from_slice::<Value>(b)).collect::<Result<Vec<_>,_>>();
+    let Ok(rows)=rows else{return false;};
+    if !result.partial||rows.len()!=4||rows[0]["text"]!="Fixture"||rows[1]["media"]["type"]!="voice"||
+        rows[2]["dialog"]!="self"||rows[3]["dialog"]!="15550000004@s.whatsapp.net"{return false;}
+    let group="12345-67890@g.us";
+    let group_entry=|participant:Option<&str>,id:&str,from_me:bool|{
+        let mut row=entry(group,id,from_me,Message::text("Group fixture"));
+        row.message.modify(|m|m.key.modify(|k|k.participant=participant.map(str::to_owned)));
+        row
+    };
+    let mut expiring_group=group_entry(Some(peer),"expired",false);
+    expiring_group.message.modify(|m|m.ephemeral_duration=Some(86400));
+    h.conversations=vec![conv(group,Some(false),vec![
+        group_entry(Some(peer),"same",false),group_entry(Some("1234@lid"),"same",false),
+        group_entry(Some(account),"outgoing",true),group_entry(None,"missing",false),
+        group_entry(Some(group),"bad",false),expiring_group])];
+    let Some(bytes)=compress(&h)else{return false;};
+    let Ok(result)=import_chunk(&bytes,account,&verified)else{return false;};
+    let rows=result.rows.iter().map(|b|serde_json::from_slice::<Value>(b)).collect::<Result<Vec<_>,_>>();
+    let Ok(rows)=rows else{return false;};
+    if !result.partial||rows.len()!=3||rows[0]["participant"]!=peer||
+        rows[1]["participant"]!="1234@lid"||rows[2]["participant"]!=account||
+        !rows.iter().all(|v|v["dialog"]==group&&v["archive_eligible"]==true){return false;}
+    h.conversations=vec![conv(group,Some(true),vec![group_entry(Some(peer),"locked",false)])];
+    if compress(&h).and_then(|b|import_chunk(&b,account,&verified).ok()).is_none_or(|r|!r.partial||!r.rows.is_empty()){return false;}
+    h.conversations=vec![direct.clone(),direct];
+    compress(&h).is_some_and(|b|import_chunk(&b,account,&verified).is_err())&&
+        import_chunk(&[1,2,3],account,&verified).is_err()
+}
 type Events = async_channel::Sender<Vec<u8>>;
 
-pub struct Live {
-    tx: async_channel::Sender<String>,
+pub // One explicit phone request at a time; no automatic retry or prefetch.
+// Correlate with the exact engine-generated PDO ID, not progress=100.
+const PHONE_HISTORY_COUNT:i32=32;
+const PHONE_HISTORY_TIMEOUT:Duration=Duration::from_secs(45);
+struct OlderRequest {dialog:String,id:String,from_me:bool,stamp:i64}
+impl OlderRequest {
+    fn valid(&self)->bool{
+        (self.dialog=="self"||canonical_account(&self.dialog))&&
+            !self.id.is_empty()&&self.id.len()<=256&&!self.id.chars().any(char::is_control)&&
+            (1..=4_102_444_800).contains(&self.stamp)&&(self.dialog!="self"||self.from_me)
+    }
+    fn matches_row(&self,row:&[u8])->bool{
+        serde_json::from_slice::<Value>(row).ok().is_some_and(|v|
+            v.get("dialog").and_then(Value::as_str)==Some(self.dialog.as_str())&&
+            v.get("id").and_then(Value::as_str).is_some_and(|id|id!=self.id)&&
+            v.get("timestamp").and_then(Value::as_i64).is_some_and(|t|t<=self.stamp))
+    }
+}
+struct PendingOlder {
+    request:OlderRequest,session:String,until:std::time::Instant,answered:bool,
+}
+impl PendingOlder {
+    fn matches(&self,chunk:&wacore::types::events::LazyHistorySync)->bool{
+        std::time::Instant::now()<self.until&&chunk.sync_type()==6&&
+            chunk.peer_data_request_session_id()==Some(self.session.as_str())
+    }
+}
+pub(crate) fn offline_older_request_contract()->bool{
+    use wacore::types::events::LazyHistorySync;
+    let req=OlderRequest{dialog:"15550000001@s.whatsapp.net".into(),id:"anchor".into(),from_me:false,stamp:200};
+    if !req.valid(){return false;}
+    let row=|dialog:&str,id:&str,t:i64|serde_json::to_vec(&json!({"dialog":dialog,"id":id,"timestamp":t})).unwrap();
+    if !req.matches_row(&row(&req.dialog,"older",199))||!req.matches_row(&row(&req.dialog,"tie",200))||
+        req.matches_row(&row(&req.dialog,"anchor",200))||req.matches_row(&row(&req.dialog,"new",201))||
+        req.matches_row(&row("15550000002@s.whatsapp.net","older",199)){return false;}
+    let pending=PendingOlder{request:req,session:"test-session".into(),until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false};
+    let event=|kind,session:Option<&str>|LazyHistorySync::new(vec![1].into(),1,kind,Some(0),Some(100))
+        .with_peer_data_request_session_id(session.map(str::to_owned));
+    pending.matches(&event(6,Some("test-session")))&&!pending.matches(&event(6,Some("other")))&&
+        !pending.matches(&event(6,None))&&!pending.matches(&event(3,Some("test-session")))&&
+        !OlderRequest{dialog:"self".into(),id:"a".into(),from_me:false,stamp:1}.valid()&&
+        !OlderRequest{dialog:"group@g.us".into(),id:"a".into(),from_me:true,stamp:1}.valid()
+}
+struct MediaJob {token:String,kind:String,reference:Value,path:std::path::PathBuf}
+impl MediaJob {
+    fn valid(&self)->bool{
+        use std::os::unix::fs::MetadataExt;
+        if self.token.len()!=32||!self.token.bytes().all(|b|b.is_ascii_hexdigit())||!self.path.is_absolute()||
+            self.path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+            media_params(&self.kind,&self.reference).is_none(){return false;}
+        let Some(parent)=self.path.parent()else{return false;};
+        let name=format!("zfl-media-{}",self.token);
+        if parent.file_name().and_then(|n|n.to_str())!=Some(name.as_str())||
+           !matches!(self.path.file_name().and_then(|n|n.to_str()),Some("media.jpg"|"media.png"|"media.webp"|"media.mp4"|"media.m4a"|"media.mp3"|"media.ogg"|"media.pdf"|"media.txt"|"media.bin")){return false;}
+        parent.symlink_metadata().is_ok_and(|m|m.is_dir()&&m.mode()&0o7777==0o700)&&
+            matches!(self.path.symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound)
+    }
+}
+struct MediaFile {path:std::path::PathBuf,publish:bool}
+impl Drop for MediaFile{
+    fn drop(&mut self){if !self.publish{let _=std::fs::remove_file(&self.path);}}
+}
+async fn fetch_media(client:Arc<crate::Client>,job:MediaJob)->bool{
+    use crate::download::{DownloadLimits,Downloadable};
+    use std::os::unix::fs::OpenOptionsExt;
+    if !job.valid(){return false;}
+    let Some(params)=media_params(&job.kind,&job.reference)else{return false;};
+    let Some(len)=params.file_length()else{return false;};
+    let Ok(file)=std::fs::OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&job.path)else{return false;};
+    let mut cleanup=MediaFile{path:job.path,publish:false};
+    let result=tokio::time::timeout(Duration::from_secs(60),client.download_to_writer(
+        &params,file,DownloadLimits::new(len.saturating_mul(2)+65536,len))).await;
+    if let Ok(Ok(file))=result{
+        if file.metadata().is_ok_and(|m|m.len()==len)&&file.sync_all().is_ok(){
+            cleanup.publish=true;return true;
+        }
+    }
+    false
+}
+pub(crate) fn offline_media_reference_contract()->bool{
+    use crate::download::Downloadable;
+    let r=json!({"path":"/v/t62.7118-24/fixture?x=1","key":STANDARD.encode([1;32]),
+        "sha":STANDARD.encode([2;32]),"enc":STANDARD.encode([3;32]),"length":100,"mime":"image/jpeg"});
+    let mut image=waproto::whatsapp::Message::default();
+    image.image_message.modify(|m|{
+        m.direct_path=Some("/v/t62.7118-24/fixture?x=1".into());m.media_key=Some(vec![1;32].into());
+        m.file_sha256=Some(vec![2;32].into());m.file_enc_sha256=Some(vec![3;32].into());
+        m.file_length=Some(100);m.mimetype=Some("image/jpeg".into());
+    });
+    if media_with_reference(&image).is_none_or(|v|v.get("download")!=Some(&r)){return false;}
+    image.image_message.modify(|m|m.view_once=Some(true));
+    if media_with_reference(&image).is_some(){return false;}
+    let Some(p)=media_params("photo",&r)else{return false;};
+    if p.file_length()!=Some(100)||p.media_key()!=Some(&[1u8;32][..]){return false;}
+    for path in ["https://example.com/a","//example.com/a","/../file","/a\\b","/a#x"]{
+        let mut v=r.clone();v["path"]=json!(path);
+        if media_params("photo",&v).is_some(){return false;}
+    }
+    let mut big=r.clone();big["length"]=json!(MEDIA_FILE_MAX+1);
+    let mut missing=r.clone();missing.as_object_mut().unwrap().remove("enc");
+    media_params("video",&big).is_none()&&media_params("photo",&missing).is_none()&&media_params("unknown",&r).is_none()
+}
+// Slim authenticated group overview: no participants, descriptions or
+// attachments. The bounded projection is presentation-only.
+const GROUP_NAME_LIMIT:usize=512;
+const GROUP_NAME_BATCH:usize=32;
+fn group_name_batches(rows:impl IntoIterator<Item=(String,Option<String>)>)->std::collections::VecDeque<Vec<u8>>{
+    let mut names=std::collections::BTreeMap::<String,String>::new();
+    let mut conflicts=std::collections::HashSet::new();
+    for (dialog,subject) in rows.into_iter().take(GROUP_NAME_LIMIT){
+        let Some(name)=subject else{continue;};
+        if !canonical_group(&dialog)||name.len()>256||name.trim().is_empty()||
+            name.chars().any(char::is_control)||conflicts.contains(&dialog){continue;}
+        if names.get(&dialog).is_some_and(|old|old!=&name){
+            names.remove(&dialog);conflicts.insert(dialog);continue;
+        }
+        names.insert(dialog,name);
+    }
+    let rows:Vec<_>=names.into_iter().map(|(dialog,name)|json!({"dialog":dialog,"name":name})).collect();
+    rows.chunks(GROUP_NAME_BATCH).filter_map(|rows|{
+        let bytes=serde_json::to_vec(&json!({"kind":"group_names","rows":rows})).ok()?;
+        (bytes.len()<=MAX_EVENT).then_some(bytes)
+    }).collect()
+}
+fn offline_group_names_contract()->bool{
+    let valid="12345@g.us";
+    let rows=vec![(valid.into(),Some("Fixture group".into())),
+        ("12346@g.us".into(),Some("A".into())),("12346@g.us".into(),Some("B".into())),
+        ("12346@g.us".into(),Some("A".into())),("12347@g.us".into(),Some("bad\nname".into())),
+        ("12348@g.us".into(),Some("x".repeat(257))),("123@s.whatsapp.net".into(),Some("Wrong".into()))];
+    let batches=group_name_batches(rows);
+    if batches.len()!=1{return false;}
+    let Ok(v)=serde_json::from_slice::<Value>(&batches[0])else{return false;};
+    if v["rows"].as_array().is_none_or(|r|r.len()!=1)||v["rows"][0]["dialog"]!=valid||
+        v["rows"][0]["name"]!="Fixture group"{return false;}
+    let many=group_name_batches((1..=600).map(|i|(format!("{i}@g.us"),Some("Fixture".into()))));
+    many.len()==16&&many.iter().all(|b|b.len()<=MAX_EVENT&&serde_json::from_slice::<Value>(b).ok()
+        .and_then(|v|v["rows"].as_array().map(|r|r.len()))==Some(GROUP_NAME_BATCH))
+}
+// Explicit group send preflight uses fresh server metadata. The upstream
+// send path still owns routing, sender keys and encryption.
+fn group_send_policy(parent:bool,announcement:bool,admin:bool,member:bool,
+    missing:bool,count:usize,reported:Option<u32>,expiration:Option<Option<u32>>)->bool{
+    !parent&&(!announcement||admin)&&member&&!missing&&count>0&&count<=512&&
+        reported.is_none_or(|n|n as usize==count)&&matches!(expiration,None|Some(Some(0)))
+}
+async fn group_send_participant(client:&crate::Client,dest:&crate::Jid)->Option<String>{
+    use wacore::types::message::AddressingMode;
+    let meta=tokio::time::timeout(Duration::from_secs(12),client.groups().fetch_metadata(dest)).await.ok()?.ok()?;
+    if meta.id.to_non_ad_string()!=dest.to_non_ad_string(){return None;}
+    let snapshot=client.persistence_manager().get_device_snapshot();
+    let own=match meta.addressing_mode{AddressingMode::Pn=>snapshot.pn.as_ref(),AddressingMode::Lid=>snapshot.lid.as_ref()}?;
+    let participant=own.to_non_ad_string();
+    if !canonical_participant(&participant){return None;}
+    let mut matching=meta.participants.iter().filter(|p|p.jid.to_non_ad_string()==participant);
+    let member=matching.next()?;
+    if matching.next().is_some(){return None;}
+    group_send_policy(meta.is_parent_group,meta.is_announcement,member.is_admin(),true,
+        meta.has_missing_participant_identification,meta.participants.len(),meta.participant_count,
+        meta.ephemeral.as_ref().map(|e|e.expiration)).then_some(participant)
+}
+// First outbound media increment: existing JPEG/PDF bytes only, no transcoding.
+const OUTBOUND_MEDIA_MAX:usize=4*1024*1024;
+#[derive(Clone,Copy,PartialEq,Eq)]
+enum OutboundMediaKind{Jpeg,Pdf}
+struct PhotoPreview{width:u32,height:u32,jpeg:Vec<u8>}
+impl PhotoPreview{
+    fn valid(&self)->bool{
+        self.width>0&&self.height>0&&self.width<=8192&&self.height<=8192&&
+        u64::from(self.width)*u64::from(self.height)<=12_000_000&&
+        self.jpeg.len()>=5&&self.jpeg.len()<=MAX_THUMB&&self.jpeg.starts_with(&[0xff,0xd8,0xff])&&self.jpeg.ends_with(&[0xff,0xd9])
+    }
+}
+struct OutboundMedia{kind:OutboundMediaKind,filename:String,bytes:Vec<u8>,preview:Option<PhotoPreview>}
+impl OutboundMedia{
+    fn valid(&self)->bool{
+        !self.filename.trim().is_empty()&&self.filename.len()<=128&&
+        !self.filename.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))&&
+        self.bytes.len()<=OUTBOUND_MEDIA_MAX&&self.preview.as_ref().is_none_or(|p|self.kind==OutboundMediaKind::Jpeg&&p.valid())&&match self.kind{
+            OutboundMediaKind::Jpeg=>self.bytes.len()>=5&&self.bytes.starts_with(&[0xff,0xd8,0xff])&&self.bytes.ends_with(&[0xff,0xd9]),
+            OutboundMediaKind::Pdf=>self.bytes.starts_with(b"%PDF-"),
+        }
+    }
+}
+fn outbound_media_message(kind:OutboundMediaKind,filename:&str,u:crate::upload::UploadResponse,preview:Option<PhotoPreview>)->Option<waproto::whatsapp::Message>{
+    if preview.as_ref().is_some_and(|p|kind!=OutboundMediaKind::Jpeg||!p.valid()){return None;}
+    // Upload admission belongs to the transport, not protobuf metadata.
+    // Buffered callers retain their independent 4 MiB memory guard.
+    if !valid_media_path(&u.direct_path)||u.file_length==0{return None;}
+    let mut msg=waproto::whatsapp::Message::default();
+    macro_rules! fields {($m:ident,$mime:expr)=>{
+        $m.url=Some(u.url.clone());$m.direct_path=Some(u.direct_path.clone());
+        $m.mimetype=Some($mime.into());$m.media_key=Some(u.media_key.to_vec().into());
+        $m.file_sha256=Some(u.file_sha256.to_vec().into());$m.file_enc_sha256=Some(u.file_enc_sha256.to_vec().into());
+        $m.file_length=Some(u.file_length);$m.media_key_timestamp=Some(u.media_key_timestamp);
+    }}
+    match kind{
+        OutboundMediaKind::Jpeg=>msg.image_message.modify(|m|{
+            fields!(m,"image/jpeg");
+            if let Some(p)=preview{m.width=Some(p.width);m.height=Some(p.height);m.jpeg_thumbnail=Some(p.jpeg.into());}
+        }),
+        OutboundMediaKind::Pdf=>msg.document_message.modify(|m|{fields!(m,"application/pdf");m.file_name=Some(filename.into());}),
+    }
+    Some(msg)
+}
+fn offline_outbound_media_contract()->bool{
+    let valid=|kind,filename:&str,bytes:Vec<u8>|OutboundMedia{kind,filename:filename.into(),bytes,preview:None}.valid();
+    if !valid(OutboundMediaKind::Pdf,"fixture.pdf",b"%PDF-1.4".to_vec())||
+        !valid(OutboundMediaKind::Jpeg,"fixture.jpg",vec![255,216,255,255,217])||
+        valid(OutboundMediaKind::Pdf,"../fixture.pdf",b"%PDF-1.4".to_vec())||
+        valid(OutboundMediaKind::Pdf,"x.pdf",vec![0;OUTBOUND_MEDIA_MAX+1])||
+        valid(OutboundMediaKind::Jpeg,"x.jpg",b"not jpeg".to_vec()){return false;}
+    let upload=||crate::upload::UploadResponse{url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],file_length:16,media_key_timestamp:100,streaming_sidecar:None};
+    for (kind,label,mime) in [(OutboundMediaKind::Jpeg,"photo","image/jpeg"),(OutboundMediaKind::Pdf,"document","application/pdf")]{
+        let Some(msg)=outbound_media_message(kind,"fixture.pdf",upload(),None)else{return false;};
+        let Some(media)=media_with_reference(&msg)else{return false;};
+        if media["type"]!=label||media["download"]["mime"]!=mime||media_params(label,&media["download"]).is_none(){return false;}
+    }
+    let jpeg=vec![255,216,255,255,217];
+    let preview=PhotoPreview{width:640,height:480,jpeg:jpeg.clone()};
+    let Some(msg)=outbound_media_message(OutboundMediaKind::Jpeg,"fixture.jpg",upload(),Some(preview))else{return false;};
+    let Some(image)=msg.image_message.as_option()else{return false;};
+    image.width==Some(640)&&image.height==Some(480)&&image.jpeg_thumbnail.as_deref()==Some(jpeg.as_slice())&&
+        media_with_reference(&msg).is_some_and(|m|m["thumb"]==STANDARD.encode(&jpeg))&&
+        !PhotoPreview{width:8192,height:8192,jpeg:jpeg.clone()}.valid()&&
+        !PhotoPreview{width:640,height:480,jpeg:vec![0;MAX_THUMB+1]}.valid()&&
+        outbound_media_message(OutboundMediaKind::Pdf,"fixture.pdf",upload(),Some(PhotoPreview{width:640,height:480,jpeg})).is_none()
+}
+// RED: the file length encoded in an upload response is not a RAM budget.
+// A streaming backend must be able to describe files above the old 4 MiB
+// buffered ABI ceiling without materializing any of those bytes in a Vec.
+// These lengths are regression fixtures, not a declaration of server limits.
+pub(crate) fn offline_outbound_large_contract()->bool{
+    let upload=|size|crate::upload::UploadResponse{
+        url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],
+        file_length:size,media_key_timestamp:100,streaming_sidecar:None,
+    };
+    let photo_len=16*1024*1024u64+1;
+    let document_len=48*1024*1024u64+3;
+    let Some(photo)=outbound_media_message(OutboundMediaKind::Jpeg,"large.jpg",upload(photo_len),None)else{
+        eprintln!("OUTBOUND LARGE RED: image message rejects valid streamed length");
+        return false;
+    };
+    let Some(doc)=outbound_media_message(OutboundMediaKind::Pdf,"large.pdf",upload(document_len),None)else{
+        eprintln!("OUTBOUND LARGE RED: document message rejects valid streamed length");
+        return false;
+    };
+    photo.image_message.as_option().is_some_and(|p|p.file_length==Some(photo_len))&&
+        doc.document_message.as_option().is_some_and(|p|p.file_length==Some(document_len))&&
+        outbound_media_message(OutboundMediaKind::Jpeg,"empty.jpg",upload(0),None).is_none()&&
+        OUTBOUND_MEDIA_MAX==4*1024*1024
+}
+// File-backed ciphertext: each retry owns an independent positional cursor.
+// No path reopen, shared seek offset or full-file allocation.
+struct DiskUploadSource{file:Arc<std::fs::File>,len:u64,stop:Arc<AtomicBool>}
+struct DiskUploadReader{file:Arc<std::fs::File>,position:u64,len:u64,stop:Arc<AtomicBool>}
+impl std::io::Read for DiskUploadReader{
+    fn read(&mut self,out:&mut [u8])->std::io::Result<usize>{
+        use std::{io::ErrorKind,os::unix::fs::FileExt};
+        if self.stop.load(Ordering::Acquire){return Err(ErrorKind::ConnectionAborted.into());}
+        let n=(self.len.saturating_sub(self.position)).min(out.len() as u64).min(8192) as usize;
+        if n==0{return Ok(0);}
+        let got=self.file.read_at(&mut out[..n],self.position)?;
+        if got==0{return Err(ErrorKind::UnexpectedEof.into());}
+        self.position+=got as u64;Ok(got)
+    }
+}
+impl wacore::upload::UploadSource for DiskUploadSource{
+    fn len(&self)->u64{self.len}
+    fn reader_from(&self,offset:u64)->std::io::Result<Box<dyn std::io::Read+Send>>{
+        if offset>self.len{return Err(std::io::ErrorKind::InvalidInput.into());}
+        if self.stop.load(Ordering::Acquire){return Err(std::io::ErrorKind::ConnectionAborted.into());}
+        Ok(Box::new(DiskUploadReader{file:self.file.clone(),position:offset,len:self.len,stop:self.stop.clone()}))
+    }
+}
+fn stage_file_upload(input:&std::fs::File,mut spool:std::fs::File,expected:u64,
+    ty:crate::download::MediaType,stop:Arc<AtomicBool>)
+    ->std::io::Result<(DiskUploadSource,wacore::upload::EncryptedMediaInfo)>{
+    use std::{io::{ErrorKind,Seek,SeekFrom},os::unix::fs::MetadataExt};
+    let src=input.metadata()?;let dst=spool.metadata()?;
+    if stop.load(Ordering::Acquire){return Err(ErrorKind::ConnectionAborted.into());}
+    if expected==0||expected>usize::MAX as u64-32||!src.is_file()||!dst.is_file()||
+        src.len()!=expected||dst.len()!=0||dst.nlink()!=0||dst.mode()&0o077!=0||
+        (src.dev()==dst.dev()&&src.ino()==dst.ino()){
+        return Err(ErrorKind::InvalidInput.into());
+    }
+    let reader=DiskUploadReader{file:Arc::new(input.try_clone()?),position:0,len:expected,stop:stop.clone()};
+    spool.seek(SeekFrom::Start(0))?;
+    let info=wacore::upload::encrypt_media_streaming(reader,&mut spool,ty)
+        .map_err(|_|std::io::Error::other("stream encryption failed"))?;
+    let len=wacore::upload::encrypted_len(expected as usize) as u64;
+    let after=input.metadata()?;
+    if stop.load(Ordering::Acquire)||info.file_length!=expected||after.len()!=expected||
+        after.mtime()!=src.mtime()||after.mtime_nsec()!=src.mtime_nsec()||spool.metadata()?.len()!=len{
+        return Err(ErrorKind::InvalidData.into());
+    }
+    Ok((DiskUploadSource{file:Arc::new(spool),len,stop},info))
+}
+
+// A real PDF with an uncompressed 2048x1024 RGB image, generated a row at
+// a time. This is not a padded magic-header fixture. Never log its bytes.
+fn disk_upload_pdf_fixture(f:&mut std::fs::File)->std::io::Result<u64>{
+    use std::io::{Write,Seek};
+    let mut offsets=[0u64;6];
+    f.write_all(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")?;
+    for (i,body) in [
+        (1,"<< /Type /Catalog /Pages 2 0 R >>"),
+        (2,"<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+        (3,"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"),
+    ]{
+        offsets[i]=f.stream_position()?;
+        writeln!(f,"{i} 0 obj\n{body}\nendobj")?;
+    }
+    offsets[4]=f.stream_position()?;
+    writeln!(f,"4 0 obj\n<< /Type /XObject /Subtype /Image /Width 2048 /Height 1024 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {} >>\nstream",2048*1024*3)?;
+    let mut row=[0u8;2048*3];
+    for y in 0..1024usize{
+        for (x,b) in row.iter_mut().enumerate(){*b=((x+y)&255) as u8;}
+        f.write_all(&row)?;
+    }
+    f.write_all(b"\nendstream\nendobj\n")?;
+    offsets[5]=f.stream_position()?;
+    let content=b"q\n612 0 0 306 0 0 cm\n/Im0 Do\nQ\n";
+    writeln!(f,"5 0 obj\n<< /Length {} >>\nstream",content.len())?;
+    f.write_all(content)?;f.write_all(b"endstream\nendobj\n")?;
+    let xref=f.stream_position()?;
+    f.write_all(b"xref\n0 6\n0000000000 65535 f \n")?;
+    for offset in &offsets[1..]{writeln!(f,"{offset:010} 00000 n ")?;}
+    writeln!(f,"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF")?;
+    f.flush()?;f.stream_position()
+}
+pub(crate) fn offline_disk_upload_contract(root:&Path)->bool{
+    use std::{fs::{File,OpenOptions},io::{self,Read,Write,Seek,SeekFrom},
+        os::unix::fs::OpenOptionsExt};
+    use wacore::upload::UploadSource;
+    use crate::download::{DownloadUtils,MediaType};
+    fn scratch(root:&Path,name:&str)->io::Result<File>{
+        let path=root.join(name);
+        let f=OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path)?;
+        std::fs::remove_file(path)?;Ok(f)
+    }
+    // A streaming comparison sink, never accumulates the decrypted PDF.
+    struct Compare{input:File,count:u64}
+    impl Write for Compare{
+        fn write(&mut self,bytes:&[u8])->io::Result<usize>{
+            let mut expected=[0u8;8192];
+            for chunk in bytes.chunks(expected.len()){
+                self.input.read_exact(&mut expected[..chunk.len()])?;
+                if chunk!=&expected[..chunk.len()]{return Err(io::ErrorKind::InvalidData.into());}
+            }
+            self.count+=bytes.len() as u64;Ok(bytes.len())
+        }
+        fn flush(&mut self)->io::Result<()>{Ok(())}
+    }
+    let test=(||->io::Result<bool>{
+        let mut input=scratch(root,"upload-pdf-source")?;
+        let expected=disk_upload_pdf_fixture(&mut input)?;
+        if expected<=5*1024*1024||input.metadata()?.len()!=expected{return Ok(false);}
+        let stop=Arc::new(AtomicBool::new(false));
+        let spool=scratch(root,"upload-pdf-cipher")?;
+        let (source,info)=match stage_file_upload(&input,spool,expected,MediaType::Document,stop.clone()){
+            Ok(v)=>v,
+            Err(e)=>{
+                if e.kind()==io::ErrorKind::Unsupported{
+                    eprintln!("DISK UPLOAD RED: file-backed staging not implemented");
+                }else{eprintln!("DISK UPLOAD: staging failed");}
+                return Ok(false);
+            }
+        };
+        if info.file_length!=expected||source.len()!=wacore::upload::encrypted_len(expected as usize) as u64||
+            info.streaming_sidecar.is_some()||source.reader_from(source.len()+1).is_ok(){return Ok(false);}
+        let mut a=source.reader_from(0)?;
+        let mut prefix=[0u8;64];a.read_exact(&mut prefix)?;
+        let mut b=source.reader_from(32)?;
+        let mut tail=[0u8;32];b.read_exact(&mut tail)?;
+        if tail!=prefix[32..64]{return Ok(false);}
+        let mut from_a=[0u8;32];let mut from_b=[0u8;32];
+        a.read_exact(&mut from_a)?;b.read_exact(&mut from_b)?;
+        if from_a!=from_b{return Ok(false);}
+        let mut retry=source.reader_from(32)?;retry.read_exact(&mut tail)?;
+        if tail!=prefix[32..64]||source.reader_from(source.len())?.read(&mut tail)?!=0{return Ok(false);}
+        let mut compare=Compare{input:input.try_clone()?,count:0};
+        compare.input.seek(SeekFrom::Start(0))?;
+        let verified=DownloadUtils::decrypt_stream_to_writer_with_hashes(source.reader_from(0)?,
+            &info.media_key,MediaType::Document,Some(&info.file_enc_sha256),Some(&info.file_sha256),&mut compare);
+        if !verified.is_ok_and(|n|n==expected)||compare.count!=expected{return Ok(false);}
+        // Reject declared length mismatch, aliased descriptors, nonempty spool,
+        // and pre-cancelled work before any encryption or file truncation.
+        if stage_file_upload(&input,scratch(root,"upload-wrong-size")?,expected+1,MediaType::Document,stop.clone()).is_ok()||
+            stage_file_upload(&input,input.try_clone()?,expected,MediaType::Document,stop.clone()).is_ok(){return Ok(false);}
+        let mut dirty=scratch(root,"upload-dirty-spool")?;dirty.write_all(b"not empty")?;
+        if stage_file_upload(&input,dirty,expected,MediaType::Document,stop.clone()).is_ok()||
+            input.metadata()?.len()!=expected{return Ok(false);}
+        stop.store(true,Ordering::Release);
+        if source.reader_from(0).and_then(|mut r|r.read(&mut tail)).is_ok()||
+            stage_file_upload(&input,scratch(root,"upload-cancelled")?,expected,MediaType::Document,stop).is_ok(){return Ok(false);}
+        Ok(true)
+    })();
+    matches!(test,Ok(true))
+}
+
+// File-mode format semantics are tested independently of the CDN. Explicit
+// modes: 0 ordinary attachment, 1 original document, 2 sticker,
+// 3 existing Opus voice clip, 4 compatible MP4 GIF-style clip.
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum DiskFormat{Photo,Video,Gif,Audio(&'static str),Voice,Sticker,Document(&'static str)}
+fn valid_upload_name(name:&str)->bool{
+    !name.trim().is_empty()&&name.len()<=128&&
+        !name.chars().any(|c|c.is_control()||matches!(c,'/'|'\\'|'\u{061c}'|'\u{200e}'|'\u{200f}'|'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
+}
+fn disk_webp_meta(head:&[u8])->Option<(u32,u32,bool)>{
+    if head.len()<25||&head[..4]!=b"RIFF"||&head[8..12]!=b"WEBP"{return None;}
+    let (w,h,animated)=match &head[12..16]{
+        b"VP8X" if head.len()>=30=>{
+            let u24=|i:usize|1+u32::from(head[i])+ (u32::from(head[i+1])<<8)+(u32::from(head[i+2])<<16);
+            (u24(24),u24(27),head[20]&2!=0)
+        },
+        b"VP8L" if head[20]==0x2f=>{
+            let bits=u32::from_le_bytes(head[21..25].try_into().ok()?);
+            (1+(bits&0x3fff),1+((bits>>14)&0x3fff),false)
+        },
+        b"VP8 " if head.len()>=30&&&head[23..26]==b"\x9d\x01\x2a"=>{
+            (u32::from(u16::from_le_bytes(head[26..28].try_into().ok()?)&0x3fff),
+                u32::from(u16::from_le_bytes(head[28..30].try_into().ok()?)&0x3fff),false)
+        },
+        _=>return None,
+    };
+    (w>0&&h>0&&w<=16384&&h<=16384).then_some((w,h,animated))
+}
+fn disk_format(filename:&str,mode:u32,head:&[u8],tail:&[u8])->Option<DiskFormat>{
+    use DiskFormat::*;
+    if !valid_upload_name(filename)||mode>4||head.is_empty(){return None;}
+    let ext=filename.rsplit_once('.').map(|(_,x)|x.to_ascii_lowercase()).unwrap_or_default();
+    let mime=match ext.as_str(){
+        "jpg"|"jpeg"=>"image/jpeg","png"=>"image/png","bmp"=>"image/bmp","tif"|"tiff"=>"image/tiff",
+        "webp"=>"image/webp","gif"=>"image/gif","heic"=>"image/heic","heif"=>"image/heif",
+        "mp4"|"m4v"=>"video/mp4","mov"=>"video/quicktime","webm"=>"video/webm","mkv"=>"video/x-matroska",
+        "avi"=>"video/x-msvideo","3gp"|"3gpp"=>"video/3gpp",
+        "mp3"=>"audio/mpeg","m4a"=>"audio/mp4","aac"=>"audio/aac","amr"=>"audio/amr",
+        "ogg"|"opus"=>"audio/ogg","wav"=>"audio/wav","flac"=>"audio/flac",
+        "pdf"=>"application/pdf","zip"=>"application/zip","txt"=>"text/plain",
+        "csv"=>"text/csv","html"|"htm"=>"text/html","json"=>"application/json",
+        "doc"=>"application/msword","xls"=>"application/vnd.ms-excel","ppt"=>"application/vnd.ms-powerpoint",
+        "docx"=>"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xlsx"=>"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pptx"=>"application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        _=>"application/octet-stream",
+    };
+    let mp4=head.len()>=12&&&head[4..8]==b"ftyp";
+    let opus=head.starts_with(b"OggS")&&head.get(26).is_some_and(|n|{
+        let start=27+usize::from(*n);head.get(start..start+8)==Some(b"OpusHead")
+    });
+    let jpeg=head.starts_with(&[0xff,0xd8,0xff])&&tail.ends_with(&[0xff,0xd9]);
+    match mode{
+        1=>return Some(Document(mime)),
+        2=>return (ext=="webp"&&disk_webp_meta(head).is_some()).then_some(Sticker),
+        3=>return opus.then_some(Voice),
+        4=>return (mime=="video/mp4"&&mp4).then_some(Gif),
+        _=>{},
+    }
+    Some(match mime{
+        "image/jpeg" if jpeg=>Photo,
+        "video/mp4" if mp4=>Video,
+        "audio/mpeg" if head.starts_with(b"ID3")||head.len()>=2&&head[0]==255&&head[1]&0xe0==0xe0=>Audio(mime),
+        "audio/mp4" if mp4=>Audio(mime),
+        "audio/aac" if head.len()>=2&&head[0]==255&&head[1]&0xf6==0xf0=>Audio(mime),
+        "audio/amr" if head.starts_with(b"#!AMR\n")||head.starts_with(b"#!AMR-WB\n")=>Audio(mime),
+        "audio/ogg" if head.starts_with(b"OggS")=>Audio(mime),
+        _=>Document(mime),
+    })
+}
+impl DiskFormat{
+    fn media_type(self)->crate::download::MediaType{
+        use crate::download::MediaType;
+        match self{Self::Photo=>MediaType::Image,Self::Video=>MediaType::Video,Self::Gif=>MediaType::Gif,
+            Self::Audio(_)=>MediaType::Audio,Self::Voice=>MediaType::Ptt,Self::Sticker=>MediaType::Sticker,
+            Self::Document(_)=>MediaType::Document}
+    }
+}
+fn disk_message(format:DiskFormat,name:&str,u:crate::upload::UploadResponse,meta:&Value)->Option<waproto::whatsapp::Message>{
+    use crate::media::{self,ImageOptions,VideoOptions,AudioOptions,DocumentOptions};
+    if !valid_upload_name(name)||!valid_media_path(&u.direct_path)||u.file_length==0{return None;}
+    let dimensions=|k:&str|meta.get(k).and_then(Value::as_u64).and_then(|v|u32::try_from(v).ok()).filter(|v|*v>0);
+    let width=dimensions("width");let height=dimensions("height");
+    let seconds=meta.get("seconds").and_then(Value::as_u64).and_then(|v|u32::try_from(v).ok());
+    let thumb=meta.get("thumb").and_then(Value::as_str).filter(|s|s.len()<=MAX_THUMB*4/3+4)
+        .and_then(|s|STANDARD.decode(s).ok()).filter(|v|v.len()<=MAX_THUMB&&v.starts_with(&[0xff,0xd8,0xff])&&v.ends_with(&[0xff,0xd9]));
+    let caption=bounded_caption(meta.get("caption").and_then(Value::as_str)).map(str::to_owned);
+    Some(match format{
+        DiskFormat::Photo=>{
+            let mut opts=ImageOptions::default().with_mimetype("image/jpeg");
+            opts.jpeg_thumbnail=thumb;opts.caption=caption;
+            let mut msg=media::image_message(u,opts);
+            msg.image_message.modify(|m|{m.width=width;m.height=height;});msg
+        },
+        DiskFormat::Video|DiskFormat::Gif=>{
+            let mut opts=VideoOptions::default().with_mimetype("video/mp4").with_gif_playback(format==DiskFormat::Gif);
+            opts.jpeg_thumbnail=thumb;opts.duration_seconds=seconds;opts.caption=caption;
+            let mut msg=media::video_message(u,opts);
+            msg.video_message.modify(|m|{m.width=width;m.height=height;});msg
+        },
+        DiskFormat::Audio(_)|DiskFormat::Voice=>{
+            let mime=match format{DiskFormat::Audio(m)=>m,_=>"audio/ogg; codecs=opus"};
+            let mut opts=AudioOptions::default().with_mimetype(mime).with_ptt(format==DiskFormat::Voice);
+            opts.duration_seconds=seconds;
+            media::audio_message(u,opts)
+        },
+        DiskFormat::Document(mime)=>{
+            let mut opts=DocumentOptions::default().with_mimetype(mime).with_file_name(name).with_title(name);
+            opts.caption=caption;opts.jpeg_thumbnail=thumb;
+            media::document_message(u,opts)
+        },
+        DiskFormat::Sticker=>{
+            let (w,h)=(width?,height?);
+            let animated=meta.get("animated")?.as_bool()?;
+            if w>16384||h>16384{return None;}
+            let mut msg=waproto::whatsapp::Message::default();
+            msg.sticker_message.modify(|m|{
+                m.url=Some(u.url);m.direct_path=Some(u.direct_path);m.media_key=Some(u.media_key.to_vec().into());
+                m.file_sha256=Some(u.file_sha256.to_vec().into());m.file_enc_sha256=Some(u.file_enc_sha256.to_vec().into());
+                m.file_length=Some(u.file_length);m.media_key_timestamp=Some(u.media_key_timestamp);
+                m.mimetype=Some("image/webp".into());m.width=Some(w);m.height=Some(h);m.is_animated=Some(animated);
+            });
+            msg
+        },
+    })
+}
+
+pub(crate) fn offline_file_formats_contract()->bool{
+    use DiskFormat::*;
+    let jpg=[0xff,0xd8,0xff,0xe0,0xff,0xd9];
+    let mp4=b"\x00\x00\x00\x18ftypisom";
+    let opus=b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x13OpusHead";
+    let webp=b"RIFF\x1e\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00";
+    let cases=[
+        ("a.JPG",0,&jpg[..],&jpg[4..],Some(Photo)),
+        ("a.jpg",1,&jpg[..],&jpg[4..],Some(Document("image/jpeg"))),
+        ("a.jpg",0,b"not jpeg".as_slice(),b"xx".as_slice(),Some(Document("image/jpeg"))),
+        ("a.png",0,b"\x89PNG\r\n\x1a\n",b"",Some(Document("image/png"))),
+        ("a.bmp",0,b"BM",b"",Some(Document("image/bmp"))),
+        ("a.tiff",0,b"II",b"",Some(Document("image/tiff"))),
+        ("a.heic",0,mp4,b"",Some(Document("image/heic"))),
+        ("a.heif",0,mp4,b"",Some(Document("image/heif"))),
+        ("a.mp4",0,mp4,b"",Some(Video)),
+        ("a.mp4",4,mp4,b"",Some(Gif)),
+        ("a.mov",0,mp4,b"",Some(Document("video/quicktime"))),
+        ("a.webm",0,b"\x1a\x45\xdf\xa3",b"",Some(Document("video/webm"))),
+        ("a.mkv",0,b"\x1a\x45\xdf\xa3",b"",Some(Document("video/x-matroska"))),
+        ("a.avi",0,b"RIFF",b"",Some(Document("video/x-msvideo"))),
+        ("a.3gp",0,mp4,b"",Some(Document("video/3gpp"))),
+        ("a.mp3",0,b"ID3",b"",Some(Audio("audio/mpeg"))),
+        ("a.m4a",0,mp4,b"",Some(Audio("audio/mp4"))),
+        ("a.aac",0,b"\xff\xf1",b"",Some(Audio("audio/aac"))),
+        ("a.amr",0,b"#!AMR\n",b"",Some(Audio("audio/amr"))),
+        ("a.ogg",0,opus,b"",Some(Audio("audio/ogg"))),
+        ("a.opus",3,opus,b"",Some(Voice)),
+        ("a.ogg",3,b"OggS",b"",None),
+        ("a.webp",2,webp,b"",Some(Sticker)),
+        ("a.webp",0,webp,b"",Some(Document("image/webp"))),
+        ("a.gif",0,b"GIF89a",b"",Some(Document("image/gif"))),
+        ("a.pdf",0,b"%PDF-1.4",b"",Some(Document("application/pdf"))),
+        ("a.zip",0,b"PK",b"",Some(Document("application/zip"))),
+        ("a.docx",0,b"PK",b"",Some(Document("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))),
+        ("a.unknown",0,b"arbitrary",b"",Some(Document("application/octet-stream"))),
+        ("../a.pdf",0,b"%PDF",b"",None),
+        ("a.txt",5,b"fixture",b"",None),
+    ];
+    for (name,mode,head,tail,want) in cases{
+        if disk_format(name,mode,head,tail)!=want{
+            eprintln!("FILE FORMATS RED: classification contract");return false;
+        }
+    }
+    let upload=||crate::upload::UploadResponse{url:"https://example.invalid/fixture".into(),direct_path:"/fixture".into(),
+        media_key:[1;32],file_sha256:[2;32],file_enc_sha256:[3;32],file_length:16*1024*1024,
+        media_key_timestamp:100,streaming_sidecar:Some(vec![9;10])};
+    let meta=json!({"width":512,"height":512,"seconds":3,"animated":true});
+    for (format,label) in [(Photo,"photo"),(Video,"video"),(Gif,"video"),(Audio("audio/mpeg"),"audio"),
+        (Voice,"voice"),(Sticker,"sticker"),(Document("application/zip"),"document")]{
+        let Some(msg)=disk_message(format,"fixture.bin",upload(),&meta)else{return false;};
+        let Some(media)=media_with_reference(&msg)else{return false;};
+        if media["type"]!=label||media["download"]["length"]!=16*1024*1024{return false;}
+        if matches!(format,Video|Gif)&&!msg.video_message.as_option().is_some_and(|m|
+            m.streaming_sidecar.as_deref()==Some(&[9u8;10][..])&&m.gif_playback.unwrap_or(false)==(format==Gif)&&m.seconds==Some(3)){return false;}
+        if matches!(format,Audio(_)|Voice)&&!msg.audio_message.as_option().is_some_and(|m|
+            m.streaming_sidecar.as_deref()==Some(&[9u8;10][..])&&m.ptt.unwrap_or(false)==(format==Voice)&&m.seconds==Some(3)){return false;}
+        if format==Sticker&&!msg.sticker_message.as_option().is_some_and(|m|m.is_animated==Some(true)&&m.width==Some(512)){return false;}
+        if matches!(format,Document(_))&&!msg.document_message.as_option().is_some_and(|m|m.file_name.as_deref()==Some("fixture.bin")){return false;}
+    }
+    true
+}
+struct DiskAttachment{format:DiskFormat,filename:String,input:std::fs::File,spool:std::fs::File,len:u64,meta:Value}
+fn disk_attachment(filename:&str,mode:u32,input:std::fs::File,spool:std::fs::File,mut meta:Value)->Option<DiskAttachment>{
+    use std::{os::unix::fs::{FileExt,MetadataExt},io::Read};
+    let src=input.metadata().ok()?;let dst=spool.metadata().ok()?;
+    let len=src.len();
+    if !src.is_file()||!dst.is_file()||len==0||len>usize::MAX as u64-32||
+        dst.len()!=0||dst.nlink()!=0||dst.mode()&0o077!=0||
+        (src.dev()==dst.dev()&&src.ino()==dst.ino()){return None;}
+    let mut head=[0u8;512];let mut tail=[0u8;2];
+    let mut r=DiskUploadReader{file:Arc::new(input.try_clone().ok()?),position:0,len,stop:Arc::new(AtomicBool::new(false))};
+    let n=(len.min(head.len() as u64)) as usize;
+    r.read_exact(&mut head[..n]).ok()?;
+    if len>=2{input.read_exact_at(&mut tail,len-2).ok()?;}
+    let format=disk_format(filename,mode,&head[..n],&tail)?;
+    if !meta.is_object(){return None;}
+    if format==DiskFormat::Sticker{
+        let (w,h,a)=disk_webp_meta(&head[..n])?;
+        meta["width"]=json!(w);meta["height"]=json!(h);meta["animated"]=json!(a);
+    }
+    Some(DiskAttachment{format,filename:filename.into(),input,spool,len,meta})
+}
+struct SendCommand {dialog:String,text:String,attachment:Option<OutboundMedia>,disk:Option<DiskAttachment>}
+impl SendCommand {
+    fn valid(&self,direct:bool)->bool{
+        (self.dialog=="self"||(direct&&(canonical_account(&self.dialog)||canonical_group(&self.dialog))))&&
+            match (&self.attachment,&self.disk){
+                (Some(media),None)=>self.text.is_empty()&&media.valid(),
+                (None,Some(media))=>self.text.is_empty()&&valid_upload_name(&media.filename)&&media.len>0,
+                (None,None)=>!self.text.trim().is_empty()&&self.text.len()<=MAX_TEXT,
+                _=>false,
+            }
+    }
+}
+pub(crate) fn offline_direct_send_contract()->bool{
+    if !offline_group_names_contract()||!offline_outbound_media_contract(){return false;}
+    let valid=|dialog:&str,text:&str,direct|SendCommand{dialog:dialog.into(),text:text.into(),attachment:None,disk:None}.valid(direct);
+    valid("self","Hello",false)&&valid("15550000001@s.whatsapp.net","Hello",true)&&
+        !valid("15550000001@s.whatsapp.net","Hello",false)&&
+        !valid("15550000001:4@s.whatsapp.net","Hello",true)&&
+        !valid("1234@lid","Hello",true)&&valid("123-456@g.us","Hello",true)&&
+        !valid("123-456@g.us","Hello",false)&&!valid("123--456@g.us","Hello",true)&&
+        group_send_policy(false,false,false,true,false,3,Some(3),None)&&
+        group_send_policy(false,true,true,true,false,3,None,Some(Some(0)))&&
+        !group_send_policy(false,true,false,true,false,3,None,None)&&
+        !group_send_policy(false,false,false,false,false,3,None,None)&&
+        !group_send_policy(true,false,true,true,false,3,None,None)&&
+        !group_send_policy(false,false,true,true,true,3,None,None)&&
+        !group_send_policy(false,false,true,true,false,513,None,None)&&
+        !group_send_policy(false,false,true,true,false,3,Some(4),None)&&
+        !group_send_policy(false,false,true,true,false,3,None,Some(None))&&
+        !group_send_policy(false,false,true,true,false,3,None,Some(Some(86400)))&&
+        !valid("status@broadcast","Hello",true)&&!valid("self"," ",true)&&
+        !valid("self",&"a".repeat(MAX_TEXT+1),true)
+}
+struct Live {
+    tx: async_channel::Sender<SendCommand>,
+    media_tx:async_channel::Sender<MediaJob>,
+    older_tx: async_channel::Sender<OlderRequest>,
+    allow_direct:bool,
     rx: async_channel::Receiver<Vec<u8>>,
+    history_rx: async_channel::Receiver<Vec<u8>>,
+    history_partial: Arc<AtomicBool>,
+    history_pending: Option<Vec<u8>>,
     stop: Arc<AtomicBool>,
     ready: Arc<AtomicBool>,
     worker: Option<thread::JoinHandle<()>>,
@@ -998,8 +1954,9 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
     stop.store(true, Ordering::Release);
 }
 
-async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<String>,
-                 tx: Events, stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
+async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<SendCommand>,
+                 older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
+                 stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
     let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
     let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25), SqliteStore::open(&path)).await else {
@@ -1009,11 +1966,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let at=auth_tx.clone(); let lt=auth_tx.clone(); let qt=auth_tx.clone(); let et=auth_tx.clone();
     let ct=tx.clone(); let cs=stop.clone();
     let dt=tx.clone(); let ds=stop.clone(); let dr=ready.clone();
+    let transport_hint=Arc::new(AtomicBool::new(false));let dh=transport_hint.clone();
+    let protocol_fault=Arc::new(AtomicBool::new(false));let pf=protocol_fault.clone();
     let mt=tx.clone(); let ms=stop.clone();
     let kt=tx.clone(); let ks=stop.clone();
     let ledger=Arc::new(std::sync::Mutex::new(OutboundLedger::default()));
     let ack_ledger=ledger.clone();
     let timers=Arc::new(std::sync::Mutex::new(TimerObservations::default()));
+    let send_timers=timers.clone();
+    let (chunk_tx,chunk_rx)=async_channel::bounded::<wacore::types::events::LazyHistorySync>(2);
+    let history_dropped=history_partial.clone();
+    let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
+    let mut pending_older:Option<PendingOlder>=None;
+    let mut media_task:Option<tokio::task::JoinHandle<()>>=None;
+    let mut names_task:Option<tokio::task::JoinHandle<std::collections::VecDeque<Vec<u8>>>>=None;
+    let mut names_pending=std::collections::VecDeque::<Vec<u8>>::new();
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -1021,7 +1988,6 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         .with_http_client(crate::http::UreqHttpClient::new())
         .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
         .with_presence_policy(crate::features::PresencePolicy::Manual)
-        .skip_history_sync()
         .on_qr_code(move |_,_| { let t=qt.clone(); async move { if !pair { let _=t.try_send(false); } } })
         .on_pair_code(move |code,ttl| {
             let t=ct.clone(); let s=cs.clone();
@@ -1034,18 +2000,23 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let t=mt.clone(); let s=ms.clone(); let timers=timers.clone();
             let own=crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat);
             let outgoing=ctx.info.source.is_from_me;
-            let scope=!ctx.info.source.is_group
+            let group=group_message_route(&ctx.info.source.chat,&ctx.info.source.sender,ctx.info.source.is_group,allow_direct);
+            let scope=group.is_some()||(!ctx.info.source.is_group
                 && ((own && outgoing) || (!own && allow_direct &&
-                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid())));
+                    (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid()))));
             let timer=if scope {timer_signal(&ctx.message)}else{TimerSignal::NotSetting};
             let valid=scope && timer==TimerSignal::NotSetting &&
                 !protected_payload(&ctx.message,ctx.ephemeral_expiration);
             let chat=ctx.info.source.chat.clone();
+            let sender_matches_chat=ctx.info.source.sender.to_non_ad_string()==chat.to_non_ad_string();
+            let sender_name=if valid&&!outgoing&&(group.is_some()||sender_matches_chat){
+                safe_push_name(ctx.info.push_name.as_str()).map(str::to_owned)
+            }else{None};
             let client=ctx.client.clone();
             let item=if valid {
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
-                if id.len()>256 {None} else if let Some(media)=inline_media(&ctx.message) {
+                if id.len()>256 {None} else if let Some(media)=media_with_reference(&ctx.message) {
                     Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media}))
                 } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
                     // A rejected direct media (e.g. view-once) must not fall through to its caption.
@@ -1058,9 +2029,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             async move {
                 if timer!=TimerSignal::NotSetting {
                     if s.load(Ordering::Acquire) {return;}
-                    let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if timer==TimerSignal::UnknownSetting {
+                            if let Ok(mut rows)=timers.lock(){rows.mark_unknown(&dialog);}
                             emit(&t,&s,json!({"kind":"timer_unknown"}));
                         }else if let Some(next)=timers.lock().ok().and_then(|mut rows|rows.observe(&dialog,timer)){
                             emit(&t,&s,json!({"kind":if next.seconds.is_some() {"timer_observed"}else{"timer_conflict"}}));
@@ -1069,18 +2041,57 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     return;
                 }
                 if let Some(mut item)=item {
+                    if let Some(route)=group.as_ref(){
+                        if !s.load(Ordering::Acquire)&&timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&route.0)){
+                            if let Some(mut event)=group_live_event(route,item){
+                                add_sender_label(&mut event,sender_name.as_deref());emit(&t,&s,event);
+                            }
+                        }
+                        return;
+                    }
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
+                        let eligible=timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
+                        item["archive_eligible"]=json!(eligible);
+                        if !eligible{if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}}
+                        if dialog!="self"&&eligible{add_sender_label(&mut item,sender_name.as_deref());}
                         item["dialog"]=json!(dialog);
                         if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
                     }
                 }
             }
         })
-        .on_event_for(&[EventKind::Disconnected],move |_,_| {
-            let t=dt.clone(); let s=ds.clone(); let r=dr.clone();
-            async move { r.store(false,Ordering::Release); emit(&t,&s,json!({"kind":"disconnected"})); s.store(true,Ordering::Release); }
+        .on_event_for(&[EventKind::HistorySync],move |event,_|{
+            let chunks=chunk_tx.clone();let partial=history_dropped.clone();
+            async move {
+                if !allow_direct{return;}
+                if let Event::HistorySync(chunk)=event.as_ref(){
+                    // Type 6 is accepted only after correlation in session.
+                    if !matches!(chunk.sync_type(),0|2|3|6){return;}
+                    if chunk.compressed_bytes().len()>IMPORT_COMPRESSED_MAX||
+                        chunk.decompressed_size() as u64>IMPORT_INFLATED_MAX||
+                        chunks.try_send((**chunk).clone()).is_err(){
+                        partial.store(true,Ordering::Release);
+                    }
+                }
+            }
+        })
+        .on_event_for(&[EventKind::LoggedOut,EventKind::TemporaryBan,EventKind::ClientOutdated,
+            EventKind::StreamReplaced,EventKind::ConnectFailure,EventKind::StreamError],move |_,_| {
+            let fault=pf.clone();
+            async move { fault.store(true,Ordering::Release); }
+        })
+        .on_event_for(&[EventKind::Disconnected],move |event,_| {
+            let t=dt.clone(); let s=ds.clone(); let r=dr.clone();let hint=dh.clone();
+            async move {
+                let was_ready=r.swap(false,Ordering::AcqRel);
+                let was_stopped=s.swap(true,Ordering::AcqRel);
+                let retryable=!pair&&was_ready&&!was_stopped&&matches!(event.as_ref(),
+                    Event::Disconnected(d) if retryable_transport(&d.reason));
+                if retryable{hint.store(true,Ordering::Release);}
+                emit(&t,&s,json!({"kind":"disconnected","retryable":retryable}));
+            }
         })
         .on_event_for(&[EventKind::ServerAck,EventKind::Receipt],move |event,client| {
             let t=kt.clone(); let s=ks.clone(); let ledger=ack_ledger.clone();
@@ -1088,6 +2099,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 match event.as_ref() {
                     Event::ServerAck(a) if a.class.as_deref()==Some("message") => {
                         let source=match a.from.as_ref() {
+                            Some(j) if canonical_group(&j.to_non_ad_string())=>Some(j.to_non_ad_string()),
                             Some(j)=>match direct_dialog(&client,j).await {Some(d)=>Some(d),None=>return},
                             None=>None,
                         };
@@ -1117,6 +2129,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
             }
         });
+    if !allow_direct {builder=builder.skip_history_sync();}
     if let Some(phone_number)=phone {builder=builder.with_pair_code(crate::pair_code::PairCodeOptions{phone_number,..Default::default()});}
     let Ok(Ok(bot))=tokio::time::timeout(Duration::from_secs(25),builder.build()).await else {fail("build");return;};
     let client=bot.client();
@@ -1132,42 +2145,261 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     }
     if connected && !stop.load(Ordering::Acquire) {
         ready.store(true,Ordering::Release);
-        emit(&tx,&stop,json!({"kind":"connected"}));
+        let account=client.persistence_manager().get_device_snapshot().pn.as_ref().and_then(pn_dialog);
+        emit(&tx,&stop,json!({"kind":"connected","archive_account":account}));
+        if allow_direct{
+            let client=client.clone();
+            names_task=Some(tokio::spawn(async move{
+                let Ok(Ok(groups))=tokio::time::timeout(Duration::from_secs(12),client.groups().list_participating()).await else{
+                    return Default::default();
+                };
+                group_name_batches(groups.into_iter().map(|g|(g.id.to_non_ad_string(),g.subject)))
+            }));
+        }
     } else if !stop.load(Ordering::Acquire) {fail("authentication");}
     while connected && !stop.load(Ordering::Acquire) {
         if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
-        if let Ok(text)=cmds.try_recv() {
+        if names_task.as_ref().is_some_and(|task|task.is_finished()){
+            if let Some(task)=names_task.take(){if let Ok(rows)=task.await{names_pending=rows;}}
+        }
+        if media_task.as_ref().is_some_and(|task|task.is_finished()){
+            if let Some(task)=media_task.take(){let _=task.await;}
+        }
+        if let Ok(job)=media_cmds.try_recv(){
+            if media_task.is_some()||!ready.load(Ordering::Acquire)||!client.is_logged_in(){
+                emit(&tx,&stop,json!({"kind":"media_result","token":job.token,"ok":false}));
+            }else{
+                let client=client.clone();let events=tx.clone();let stopped=stop.clone();
+                media_task=Some(tokio::spawn(async move{
+                    let token=job.token.clone();
+                    let ok=fetch_media(client,job).await;
+                    emit(&events,&stopped,json!({"kind":"media_result","token":token,"ok":ok}));
+                }));
+            }
+        }
+        if pending_older.as_ref().is_some_and(|p|std::time::Instant::now()>=p.until){
+            if let Some(p)=pending_older.take(){
+                emit(&tx,&stop,json!({"kind":"history_phone_result","dialog":p.request.dialog,
+                    "answered":p.answered}));
+            }
+        }
+        if let Ok(request)=older_cmds.try_recv(){
+            if !allow_direct||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                !request.valid()||pending_older.is_some(){
+                emit(&tx,&stop,json!({"kind":"history_phone_refused","dialog":request.dialog}));
+            }else{
+                let snap=client.persistence_manager().get_device_snapshot();
+                let route=if request.dialog=="self"{snap.pn.as_ref().and_then(pn_dialog)}else{Some(request.dialog.clone())};
+                if let Some(dest)=route.and_then(|s|s.parse::<crate::Jid>().ok()){
+                    let id=client.generate_message_id();
+                    // Publish correlation BEFORE awaiting transmission.
+                    pending_older=Some(PendingOlder{request,session:id.as_str().to_owned(),
+                        until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false});
+                    let p=pending_older.as_ref().expect("just assigned");
+                    let sent=tokio::time::timeout(Duration::from_secs(12),
+                        client.fetch_message_history_with_id(&dest,&p.request.id,p.request.from_me,
+                            p.request.stamp,PHONE_HISTORY_COUNT,&id)).await;
+                    if !matches!(sent,Ok(Ok(()))){
+                        // Outcome may be uncertain; retain correlation until
+                        // deadline, so a response is still accepted if sent.
+                        emit(&tx,&stop,json!({"kind":"history_phone_uncertain","dialog":p.request.dialog}));
+                    }
+                }else{emit(&tx,&stop,json!({"kind":"history_phone_refused","dialog":request.dialog}));}
+            }
+        }
+        // Bulk history never occupies the live message/receipt queue.
+        // Consume one bounded chunk only after authenticating the account.
+        if allow_direct&&history_rows.is_empty(){
+            if let Ok(chunk)=chunk_rx.try_recv(){
+                let on_demand=chunk.sync_type()==6;
+                if on_demand&&!pending_older.as_ref().is_some_and(|p|p.matches(&chunk)){continue;}
+                let snapshot=client.persistence_manager().get_device_snapshot();
+                let account=snapshot.pn.as_ref().and_then(pn_dialog);
+                if let Some(account)=account{
+                    let mut aliases=std::collections::HashMap::<String,String>::new();
+                    if let Ok(lids)=import_lids(chunk.compressed_bytes()){
+                        for lid in lids{
+                            if stop.load(Ordering::Acquire){break;}
+                            if let Some(route)=direct_dialog(&client,&lid).await{
+                                aliases.insert(lid.to_non_ad_string(),if route=="self"{account.clone()}else{route});
+                            }
+                        }
+                    }
+                    match import_chunk(chunk.compressed_bytes(),&account,&|jid|aliases.get(&jid.to_non_ad_string()).cloned()){
+                        Ok(mut parsed)=>{
+                            if parsed.partial {history_partial.store(true,Ordering::Release);}
+                            if on_demand{
+                                if let Some(p)=pending_older.as_mut(){
+                                    if p.matches(&chunk){
+                                        parsed.rows.retain(|row|p.request.matches_row(row));
+                                        p.answered=true;
+                                    }else{parsed.rows.clear();}
+                                }else{parsed.rows.clear();}
+                            }
+                            history_rows=parsed.rows;
+                        }
+                        Err(())=>history_partial.store(true,Ordering::Release),
+                    }
+                }else{history_partial.store(true,Ordering::Release);}
+            }
+        }
+        for _ in 0..4{
+            let Some(row)=history_rows.pop_front()else{break;};
+            match history_tx.try_send(row){
+                Ok(())=>{},
+                Err(async_channel::TrySendError::Full(row))=>{history_rows.push_front(row);break;},
+                Err(async_channel::TrySendError::Closed(_))=>{history_rows.clear();break;},
+            }
+        }
+        if let Ok(command)=cmds.try_recv() {
             if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
                 fail("not connected"); break;
             }
-            // Exact qualified self-chat destination; no caller-supplied JID.
+            // Explicit single-chat send through the existing authenticated client.
+            // Self-only mode cannot submit peer commands. Known enabled or
+            // ambiguous disappearing-message settings are not sent as ordinary
+            // text until native timer-aware sending is implemented.
+            if !command.valid(allow_direct)||!send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&command.dialog)){
+                emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+            }
+            let dialog=command.dialog;
+            let text=command.text;
+            let attachment=command.attachment;
+            let disk=command.disk;
             let snapshot=client.persistence_manager().get_device_snapshot();
-            if let Some(pn)=snapshot.pn.as_ref() {
-                use wacore_binary::JidExt as _;
-                let dest=pn.to_non_ad();
+            let dest=if dialog=="self"{snapshot.pn.as_ref().and_then(pn_dialog)}
+                else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref()==Some(dialog.as_str()){None}
+                else{Some(dialog.clone())};
+            if let Some(dest)=dest.and_then(|route|route.parse::<crate::Jid>().ok()) {
+                let participant=if canonical_group(&dialog){
+                    let Some(p)=group_send_participant(&client,&dest).await else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    Some(p)
+                }else{None};
                 use wacore::proto_helpers::MessageBuilderExt as _;
+                // Upload before registering a message ID. Upload failure
+                // has not submitted a chat message; never auto-resend.
+                let message=if let Some(file)=disk{
+                    if media_task.is_some(){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
+                    }
+                    let DiskAttachment{format,filename,input,spool,len,meta}=file;
+                    let media_type=format.media_type();
+                    let cancel=stop.clone();
+                    let staged=tokio::task::spawn_blocking(move||stage_file_upload(&input,spool,len,media_type,cancel)).await;
+                    let Ok(Ok((source,info)))=staged else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    // Await the actual upstream HTTP operation, not a detached timeout.
+                    // Cancellation is cooperative in reader_from/read; underlying
+                    // network I/O may finish only when its own timeout expires.
+                    let Ok(upload)=client.upload_stream(source,info,media_type).await else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    if let Some(p)=participant.as_ref(){
+                        if group_send_participant(&client,&dest).await.as_ref()!=Some(p){
+                            emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                        }
+                    }
+                    let Some(msg)=disk_message(format,&filename,upload,&meta)else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    msg
+                }else if let Some(media)=attachment{
+                    if media_task.is_some(){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_busy"}));continue;
+                    }
+                    let OutboundMedia{kind,filename,bytes,preview}=media;
+                    let media_type=match kind{OutboundMediaKind::Jpeg=>crate::download::MediaType::Image,OutboundMediaKind::Pdf=>crate::download::MediaType::Document};
+                    let upload=tokio::time::timeout(Duration::from_secs(60),client.upload(bytes,media_type,crate::UploadOptions::default())).await;
+                    let Ok(Ok(upload))=upload else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                        !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                    }
+                    if let Some(p)=participant.as_ref(){
+                        if group_send_participant(&client,&dest).await.as_ref()!=Some(p){
+                            emit(&tx,&stop,json!({"kind":"send_refused","reason":"group_policy"}));continue;
+                        }
+                    }
+                    let Some(msg)=outbound_media_message(kind,&filename,upload,preview)else{
+                        emit(&tx,&stop,json!({"kind":"send_refused","reason":"media_upload"}));continue;
+                    };
+                    msg
+                }else{waproto::whatsapp::Message::text(text.clone())};
+                if stop.load(Ordering::Acquire)||!ready.load(Ordering::Acquire)||!client.is_logged_in()||
+                    !send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog)){
+                    emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));continue;
+                }
+                let media=media_with_reference(&message);
                 let id=client.generate_message_id();
                 let registered=ledger.lock().ok().is_some_and(|mut l|
-                    l.register(id.as_str(),"self",std::time::Instant::now()));
+                    l.register(id.as_str(),&dialog,std::time::Instant::now()));
                 if !registered {
                     emit(&tx,&stop,json!({"kind":"send_refused","reason":"correlation_capacity"}));
                     continue;
                 }
-                let request=crate::SendRequest::new(&dest,waproto::whatsapp::Message::text(text.clone()))
+                let request=crate::SendRequest::new(&dest,message)
                     .with_options(crate::SendOptions::default().with_message_id(id.clone()));
                 // Timeout is uncertain, not a negative delivery result. Never retry.
                 match tokio::time::timeout(Duration::from_secs(30),client.send(request)).await {
-                    Ok(Ok(sent)) if sent.message_id==id=>emit(&tx,&stop,json!({"kind":"submitted","dialog":"self","outgoing":true,"id":id.as_str(),"text":text})),
+                    Ok(Ok(sent)) if sent.message_id==id=>{
+                        let stamp=std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d|d.as_secs());
+                        let eligible=stamp.is_some()&&send_timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
+                        let mut event=json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),
+                            "text":text,"timestamp":stamp,"archive_eligible":eligible&&participant.is_none()});
+                        if let Some(mut media)=media{
+                            if !eligible||participant.is_some(){if let Some(m)=media.as_object_mut(){m.remove("download");}}
+                            event["media"]=media;
+                        }
+                        if let Some(p)=participant{event["participant"]=json!(p);}
+                        emit(&tx,&stop,event);
+                    },
                     _=>emit(&tx,&stop,json!({"kind":"send_uncertain"})),
                 }
-            } else {emit(&tx,&stop,json!({"kind":"send_uncertain"}));}
+            } else {emit(&tx,&stop,json!({"kind":"send_refused","reason":"route_or_timer"}));}
+        }
+        // Metadata is lower priority than live sends and receipts; retain
+        // a bounded pending batch rather than terminating on backpressure.
+        if tx.len()<32{
+            if let Some(bytes)=names_pending.pop_front(){
+                match tx.try_send(bytes){
+                    Ok(())=>{},
+                    Err(async_channel::TrySendError::Full(bytes))=>names_pending.push_front(bytes),
+                    Err(async_channel::TrySendError::Closed(_))=>names_pending.clear(),
+                }
+            }
         }
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
     ready.store(false,Ordering::Release);
+    if let Some(task)=names_task.take(){task.abort();let _=task.await;}
+    if let Some(task)=media_task.take(){task.abort();let _=task.await;}
+    let released=client.store_release();
     drop(client);
-    let clean=matches!(tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await,Ok(report) if report.is_clean());
-    emit(&tx,&stop,json!({"kind":"stopped","clean":clean}));
+    let report=tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await;
+    let storage_released=tokio::time::timeout(Duration::from_secs(10),released.wait()).await.is_ok();
+    let clean=storage_released&&report.as_ref().is_ok_and(|r|r.is_clean());
+    // Distinguish ordinary terminal shutdown from the supervisor having
+    // stopped after transport failure. A clean flush alone is insufficient.
+    let recovery_safe=storage_released&&transport_hint.load(Ordering::Acquire)&&
+        !protocol_fault.load(Ordering::Acquire)&&report.as_ref().is_ok_and(|r|
+            r.shutdown.is_clean()&&matches!(&r.run,
+                crate::BotRunOutcome::Completed(crate::RunCompletionReason::AutoReconnectDisabled{
+                    connection:Some(reason),connect_error:None,protocol_error:None
+                }) if retryable_transport(reason)));
+    emit(&tx,&stop,json!({"kind":"stopped","clean":clean,"transport_recovery":recovery_safe}));
 }
 
 // Serialized main-thread calls; opaque handle and copied buffers only.
@@ -1190,26 +2422,177 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     } else if !std::fs::symlink_metadata(p).is_ok_and(|x|x.file_type().is_file()){return -2;}
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
+    let (ot,orx)=async_channel::bounded(1);
+    let (media_tx,media_rx)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
+    let (ht,hr)=async_channel::bounded(16);
+    let history_partial=Arc::new(AtomicBool::new(false));
+    let hp=history_partial.clone();
     let stop=Arc::new(AtomicBool::new(false));let ready=Arc::new(AtomicBool::new(false));
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,et,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,rx:er,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send(h:*mut Live,text:*const u8,n:u32)->i32{
+    unsafe{zfl_live_send_to(h,b"self".as_ptr(),4,text,n)}
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,text:*const u8,n:u32)->i32{
     let Some(h)=(unsafe{h.as_mut()})else{return -1;};
-    if text.is_null()||n==0||n as usize>MAX_TEXT{return -1;}
+    if text.is_null()||dialog.is_null()||m==0||m>256||n==0||n as usize>MAX_TEXT{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
     let Ok(text)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(text,n as usize)})else{return -1;};
-    if text.trim().is_empty(){return -1;}
-    if h.tx.try_send(text.to_owned()).is_ok(){0}else{2}
+    let command=SendCommand{dialog:dialog.into(),text:text.into(),attachment:None,disk:None};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// Caller-owned bytes copied once into the existing bounded command lane.
+// 1 = JPEG photo; 2 = PDF document. Success means queued, not sent.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,kind:u32,
+    filename:*const u8,f:u32,data:*const u8,n:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||data.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let kind=match kind{1=>OutboundMediaKind::Jpeg,2=>OutboundMediaKind::Pdf,_=>return -1};
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let bytes=unsafe{std::slice::from_raw_parts(data,n as usize)};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{kind,filename:filename.into(),bytes:bytes.to_vec(),preview:None}),disk:None};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// JPEG with a bounded preview and source dimensions. Old media ABI retained.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_photo(h:*mut Live,dialog:*const u8,m:u32,
+    filename:*const u8,f:u32,data:*const u8,n:u32,width:u32,height:u32,thumb:*const u8,t:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||data.is_null()||thumb.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX||t==0||t as usize>MAX_THUMB{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let preview=PhotoPreview{width,height,jpeg:unsafe{std::slice::from_raw_parts(thumb,t as usize)}.to_vec()};
+    if !preview.valid(){return -1;}
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:Some(OutboundMedia{
+        kind:OutboundMediaKind::Jpeg,filename:filename.into(),bytes:unsafe{std::slice::from_raw_parts(data,n as usize)}.to_vec(),preview:Some(preview)}),disk:None};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// File-backed send ABI: duplicate both caller-owned descriptors synchronously.
+// The caller closes its copies at any time after return. 0 means queued only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_file(h:*mut Live,dialog:*const u8,m:u32,mode:u32,
+    filename:*const u8,f:u32,input_fd:i32,spool_fd:i32,metadata:*const u8,n:u32)->i32{
+    use std::os::fd::FromRawFd;
+    unsafe extern "C"{fn dup(fd:i32)->i32;}
+    // A bad numeric descriptor is rejected by the OS, not turned into an
+    // invalid Rust BorrowedFd. The final clone uses Rust's CLOEXEC policy.
+    let duplicate=|fd:i32|->Option<std::fs::File>{
+        let fd=unsafe{dup(fd)};
+        if fd<0{return None;}
+        let file=unsafe{std::fs::File::from_raw_fd(fd)};
+        file.try_clone().ok()
+    };
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||filename.is_null()||metadata.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>MAX_EVENT||input_fd<0||spool_fd<0||input_fd==spool_fd{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
+    let Ok(filename)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(filename,f as usize)})else{return -1;};
+    let Ok(meta)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(metadata,n as usize)})else{return -1;};
+    let Some(input)=duplicate(input_fd)else{return -1;};
+    let Some(spool)=duplicate(spool_fd)else{return -1;};
+    let Some(disk)=disk_attachment(filename,mode,input,spool,meta)else{return -1;};
+    let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:None,disk:Some(disk)};
+    if !command.valid(h.allow_direct){return -1;}
+    if h.tx.try_send(command).is_ok(){0}else{2}
+}
+
+// Exercise the real C ABI queue and ownership with no network or engine.
+pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
+    use std::{fs::{File,OpenOptions},io::{self,Write},os::{fd::AsRawFd,unix::fs::{FileExt,OpenOptionsExt}}};
+    fn scratch(root:&Path,name:&str)->io::Result<File>{
+        let path=root.join(name);
+        let f=OpenOptions::new().read(true).write(true).create_new(true).mode(0o600).open(&path)?;
+        std::fs::remove_file(path)?;Ok(f)
+    }
+    let test=(||->io::Result<bool>{
+        let mut input=scratch(root,"file-abi-input")?;
+        let len=disk_upload_pdf_fixture(&mut input)?;
+        let spool=scratch(root,"file-abi-spool")?;
+        let (tx,cmds)=async_channel::bounded(1);
+        let (media_tx,_media_rx)=async_channel::bounded(1);
+        let (older_tx,_older_rx)=async_channel::bounded(1);
+        let (_events,rx)=async_channel::bounded(1);
+        let (_history,history_rx)=async_channel::bounded(1);
+        let stop=Arc::new(AtomicBool::new(false));
+        let mut live=Live{tx,media_tx,older_tx,allow_direct:false,rx,history_rx,
+            history_partial:Arc::new(AtomicBool::new(false)),history_pending:None,
+            stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:None,pending:None};
+        let call=|h:&mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
+            zfl_live_send_file(h,route.as_ptr(),route.len() as u32,mode,
+                b"fixture.pdf".as_ptr(),11,fd,sp,b"{}".as_ptr(),2)
+        };
+        if len<=OUTBOUND_MEDIA_MAX as u64||
+            call(&mut live,b"12345@g.us",input.as_raw_fd(),spool.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),input.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),9)!=-1||
+            call(&mut live,b"self",i32::MAX,spool.as_raw_fd(),0)!=-1{return Ok(false);}
+        let mut dirty=scratch(root,"file-abi-dirty")?;dirty.write_all(b"dirty")?;
+        if call(&mut live,b"self",input.as_raw_fd(),dirty.as_raw_fd(),0)!=-1||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=0||
+            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=2{return Ok(false);}
+        // Caller can immediately close both descriptors; queued copies remain.
+        drop(input);drop(spool);
+        let Ok(cmd)=cmds.try_recv()else{return Ok(false);};
+        if !cmd.valid(false)||cmd.dialog!="self"||cmd.attachment.is_some(){return Ok(false);}
+        let Some(disk)=cmd.disk else{return Ok(false);};
+        let mut head=[0u8;5];disk.input.read_exact_at(&mut head,0)?;
+        if disk.format!=DiskFormat::Document("application/pdf")||disk.len!=len||head!=*b"%PDF-"||disk.spool.metadata()?.len()!=0{return Ok(false);}
+        stop.store(true,Ordering::Release);
+        if call(&mut live,b"self",disk.input.as_raw_fd(),disk.spool.as_raw_fd(),0)!=-2{return Ok(false);}
+        Ok(true)
+    })();
+    matches!(test,Ok(true))
+}
+
+// Explicit phone request from the current authenticated archive anchor.
+// Inputs are copied; caller retains no Rust memory. Success=queued only.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_request_media(h:*mut Live,body:*const u8,n:u32,path:*const u8,m:u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if body.is_null()||path.is_null()||n==0||n>8192||m==0||m>1024{return -1;}
+    if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(v)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,m as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let (Some(token),Some(kind),Some(reference))=(v.get("token").and_then(Value::as_str),v.get("type").and_then(Value::as_str),v.get("reference"))else{return -1;};
+    let job=MediaJob{token:token.to_owned(),kind:kind.to_owned(),reference:reference.clone(),path:path.into()};
+    if !job.valid(){return -1;}
+    if h.media_tx.try_send(job).is_ok(){0}else{2}
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_request_older(h:*mut Live,dialog:*const u8,dn:u32,
+    id:*const u8,in_:u32,from_me:u32,stamp:i64)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if dialog.is_null()||id.is_null()||dn==0||dn>256||in_==0||in_>256||from_me>1{return -1;}
+    if !h.allow_direct||h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
+    let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,dn as usize)})else{return -1;};
+    let Ok(id)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(id,in_ as usize)})else{return -1;};
+    let request=OlderRequest{dialog:dialog.to_owned(),id:id.to_owned(),from_me:from_me==1,stamp};
+    if !request.valid(){return -1;}
+    if h.older_tx.try_send(request).is_ok(){0}else{2}
 }
 
 #[unsafe(no_mangle)]
@@ -1222,6 +2605,24 @@ pub unsafe extern "C" fn zfl_live_poll(h:*mut Live,out:*mut u8,cap:u32,n:*mut u3
     if b.len()>cap as usize{return 2;}
     unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
     h.pending=None;0
+}
+
+// Separate bounded history drain; the UI only polls when the archive
+// queue has space. A partial notice is informational, never "sync complete".
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_poll_history(h:*mut Live,out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null(){return -1;}
+    if h.history_pending.is_none(){
+        if h.history_partial.swap(false,Ordering::AcqRel){
+            h.history_pending=Some(b"{\"kind\":\"history_partial\"}".to_vec());
+        }else{h.history_pending=h.history_rx.try_recv().ok();}
+    }
+    let Some(b)=h.history_pending.as_ref()else{return 1;};
+    unsafe{*n=b.len() as u32;}
+    if b.len()>cap as usize{return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
+    h.history_pending=None;0
 }
 
 #[unsafe(no_mangle)]
@@ -1240,4 +2641,296 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
     let mut h=unsafe{Box::from_raw(ptr)};
     unsafe{*slot=std::ptr::null_mut();}
     if h.worker.take().is_some_and(|w|w.join().is_ok()){0}else{-3}
+}
+
+
+// Personal history adapter: one connection and existing AEAD/nonce writer.
+// UI supplies the private path, Keychain master and archive ID; account
+// comes from the authenticated engine snapshot, never pairing input.
+const PERSONAL_PAGE:u32=8;
+const PERSONAL_PAGE_MAX:usize=PERSONAL_PAGE as usize*ARCHIVE_ENVELOPE_MAX+2048;
+pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys}
+fn canonical_account(s:&str)->bool{
+    s.parse::<crate::Jid>().ok().as_ref().and_then(pn_dialog).as_deref()==Some(s)
+}
+// Group route identity is distinct from an authenticated PN account.
+fn canonical_group(s:&str)->bool{
+    let Some(user)=s.strip_suffix("@g.us")else{return false;};
+    if user.is_empty()||user.len()>64{return false;}
+    let mut parts=user.split('-');
+    let digits=|p:&str|!p.is_empty()&&p.len()<=32&&p.bytes().all(|b|b.is_ascii_digit());
+    if !parts.next().is_some_and(digits)||parts.next().is_some_and(|p|!digits(p))||parts.next().is_some(){return false;}
+    s.parse::<crate::Jid>().ok().is_some_and(|jid|jid.to_non_ad_string()==s)
+}
+fn canonical_participant(s:&str)->bool{
+    if canonical_account(s){return true;}
+    let Some(user)=s.strip_suffix("@lid")else{return false;};
+    !user.is_empty()&&user.len()<=32&&user.bytes().all(|b|b.is_ascii_digit())&&
+        s.parse::<crate::Jid>().ok().is_some_and(|jid|jid.is_lid()&&jid.to_non_ad_string()==s)
+}
+// Only new group rows use a participant-scoped storage ID. Existing direct
+// message tokens and archive account authentication remain unchanged.
+fn archive_storage_id(v:&Value,dialog:&str,id:&str)->Option<String>{
+    if canonical_group(dialog){
+        let participant=v.get("participant")?.as_str()?;
+        if !canonical_participant(participant)||id.len()>160{return None;}
+        let key=format!("{}:{}{}",participant.len(),participant,id);
+        (key.len()<=256).then_some(key)
+    }else{
+        if v.get("participant").is_some(){return None;}
+        Some(id.to_owned())
+    }
+}
+fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
+    if v.get("kind")?.as_str()? != "message"{return None;}
+    let dialog=v.get("dialog")?.as_str()?;
+    let id=v.get("id")?.as_str()?;
+    let outgoing=v.get("outgoing")?.as_bool()?;
+    let stamp=v.get("timestamp")?.as_i64()?;
+    if id.is_empty()||id.len()>256||!(1..=4_102_444_800).contains(&stamp)||
+       (dialog=="self"&&!outgoing)||(dialog!="self"&&!canonical_account(dialog)&&!canonical_group(dialog))||
+       v.get("text")?.as_str()?.len()>MAX_TEXT{return None;}
+    archive_storage_id(v,dialog,id)?;
+    if let Some(media)=v.get("media"){
+        let m=media.as_object()?;
+        if !matches!(m.get("type")?.as_str()?,"photo"|"video"|"voice"|"audio"|"sticker"|"document")||
+            m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated"|"download")){return None;}
+        if let Some(reference)=m.get("download"){media_params(m.get("type")?.as_str()?,reference)?;}
+    }
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant")){return None;}
+    Some((dialog,id,stamp))
+}
+impl PersonalArchive {
+    fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
+        use subtle::ConstantTimeEq;
+        if !canonical_account(account){return None;}
+        let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
+        let db=if create {
+            FixtureArchive::create_personal(path,id,&tag).ok()?
+        }else{
+            FixtureArchive::reopen_personal(path,|row|
+                bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()))).ok()?
+        };
+        Some(Self{db,keys:ArchiveKeys::derive(master,id)?})
+    }
+    fn append(&mut self,mut event:Value,nonce:&[u8;12])->FixtureWrite{
+        if event.as_object_mut().and_then(|m|m.remove("archive_eligible"))!=Some(Value::Bool(true)){
+            return FixtureWrite::Rejected;
+        }
+        // Local send-return and phone echo are the same message identity.
+        // Normalize to the ordinary display envelope. Keep first authenticated
+        // timestamp for a matching self-chat text; never replace its body or
+        // mistake send-return for server delivery. Uncertain sends never arrive.
+        if event.get("kind").and_then(Value::as_str)==Some("submitted"){
+            if event.get("outgoing").and_then(Value::as_bool)!=Some(true)||event.get("media").is_some(){return FixtureWrite::Rejected;}
+            event["kind"]=json!("message");
+        }
+        let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
+        let Some(storage_id)=archive_storage_id(&event,dialog,id)else{return FixtureWrite::Rejected;};
+        if event.get("outgoing").and_then(Value::as_bool)==Some(true)&&event.get("media").is_none(){
+            let Some((route,message))=self.keys.tokens(dialog,&storage_id)else{return FixtureWrite::Rejected;};
+            match self.db.lookup(&route,&message){
+                Ok(Some(row))=>{
+                    let Some(plain)=self.keys.open(&route,&message,row.timestamp,&row.sealed)else{return FixtureWrite::Rejected;};
+                    let Ok(mut prior)=serde_json::from_slice::<Value>(&plain)else{return FixtureWrite::Rejected;};
+                    if archive_message(&prior)!=Some((dialog,id,row.timestamp)) {return FixtureWrite::Rejected;}
+                    prior["timestamp"]=json!(timestamp);
+                    return if prior==event{FixtureWrite::Duplicate}else{FixtureWrite::Rejected};
+                }
+                Ok(None)=>{},
+                Err(())=>return FixtureWrite::Rejected,
+            }
+        }
+        let Ok(body)=serde_json::to_vec(&event)else{return FixtureWrite::Rejected;};
+        fixture_archive_write(&mut self.db,&self.keys,dialog,&storage_id,timestamp,&body,nonce)
+    }
+    // One bounded, authenticated page; no partially decrypted rows on error.
+    // The global window reconstructs recent conversations; per-dialog pages
+    // use the existing composite index and a stable insertion watermark.
+    fn page(&mut self,dialog:Option<&str>,watermark:i64,before:(i64,i64))->Option<Vec<u8>>{
+        self.page_impl(dialog,watermark,before,false)
+    }
+    fn page_impl(&mut self,dialog:Option<&str>,watermark:i64,before:(i64,i64),dialogs:bool)->Option<Vec<u8>>{
+        let watermark=if watermark==-1{self.db.watermark().ok()?}else{watermark};
+        let mut rows=Vec::new();
+        if let Some(dialog)=dialog{
+            if dialog!="self"&&!canonical_account(dialog)&&!canonical_group(dialog){return None;}
+            let (route,_)=self.keys.tokens(dialog,"page")?;
+            for row in self.db.page(&route,watermark,before,PERSONAL_PAGE).ok()?{
+                rows.push((row.seq,row.timestamp,route,row.message_token,row.sealed));
+            }
+        }else{
+            let results=if dialogs{self.db.dialogs(watermark,before,PERSONAL_PAGE)}else{self.db.recent(watermark,before,PERSONAL_PAGE)}.ok()?;
+            for row in results{
+                rows.push((row.seq,row.timestamp,row.route_token.as_slice().try_into().ok()?,row.message_token,row.sealed));
+            }
+        }
+        let mut next=before;
+        let mut events=Vec::with_capacity(rows.len());
+        for (seq,timestamp,route,message,sealed) in rows{
+            if seq<=0||seq>watermark||(timestamp,seq)>=next{return None;}
+            let token:&[u8;32]=message.as_slice().try_into().ok()?;
+            let plain=self.keys.open(&route,token,timestamp,&sealed)?;
+            let event:Value=serde_json::from_slice(&plain).ok()?;
+            let (d,id,t)=archive_message(&event)?;
+            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,&archive_storage_id(&event,d,id)?)?!=(route,*token){return None;}
+            if dialogs{
+                let text=event.get("text")?.as_str()?.chars().take(160).collect::<String>();
+                let media=event.get("media").and_then(|m|m.get("type")).and_then(Value::as_str);
+                events.push(json!({"dialog":d,"id":id,"timestamp":timestamp,"text":text,"media_type":media}));
+            }else{events.push(event);}
+            next=(timestamp,seq);
+        }
+        let bytes=serde_json::to_vec(&json!({"rows":events,"watermark":watermark,
+            "before_timestamp":next.0,"before_seq":next.1,"more":events.len()==PERSONAL_PAGE as usize})).ok()?;
+        (bytes.len()<=PERSONAL_PAGE_MAX).then_some(bytes)
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*const u8,id:*const u8,
+    account:*const u8,m:u32,create:u32,out:*mut *mut PersonalArchive)->i32{
+    if path.is_null()||master.is_null()||id.is_null()||account.is_null()||out.is_null()||
+        n==0||n>1024||m==0||m>256||create>1||!unsafe{*out}.is_null(){return -1;}
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)})else{return -1;};
+    let Ok(account)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(account,m as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
+    let id=unsafe{&*id.cast::<[u8;32]>()};
+    let Some(h)=PersonalArchive::open(Path::new(path),&master,id,account,create==1)else{return -2;};
+    unsafe{*out=Box::into_raw(Box::new(h));}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if body.is_null()||nonce.is_null()||n==0||n as usize>MAX_EVENT{return -1;}
+    let Ok(value)=serde_json::from_slice(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    match h.append(value,unsafe{&*nonce.cast::<[u8;12]>()}){
+        FixtureWrite::Inserted=>0,FixtureWrite::Duplicate=>1,FixtureWrite::Rejected=>-2
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_page(h:*mut PersonalArchive,dialog:*const u8,m:u32,
+    watermark:i64,before_timestamp:i64,before_seq:i64,out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null()||m>256||(m>0&&dialog.is_null()){return -1;}
+    let dialog=if m==0{None}else{
+        let Ok(s)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};Some(s)
+    };
+    let Some(bytes)=h.page(dialog,watermark,(before_timestamp,before_seq))else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_dialogs(h:*mut PersonalArchive,watermark:i64,before_timestamp:i64,before_seq:i64,
+    out:*mut u8,cap:u32,n:*mut u32)->i32{
+    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    if out.is_null()||n.is_null(){return -1;}
+    let Some(bytes)=h.page_impl(None,watermark,(before_timestamp,before_seq),true)else{return -2;};
+    unsafe{*n=bytes.len() as u32;}
+    if (cap as usize)<bytes.len(){return 2;}
+    unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_close(slot:*mut *mut PersonalArchive)->i32{
+    if slot.is_null(){return -1;}
+    let h=unsafe{*slot};
+    if !h.is_null(){unsafe{drop(Box::from_raw(h));*slot=std::ptr::null_mut();}}
+    0
+}
+
+pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
+    use std::os::unix::fs::DirBuilderExt;
+    let dir=root.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_err(){return false;}
+    let path=dir.join("archive.sqlite");
+    let master=[0x31;32];let id=[0x32;32];let account="15550000001@s.whatsapp.net";
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,true)else{return false;};
+    let item=|i:u8,d:&str|json!({"kind":"message","dialog":d,"id":format!("m{i}"),"timestamp":100+i as i64,
+        "outgoing":true,"text":format!("Fixture {i}"),"archive_eligible":true});
+    for i in 1u8..=12{
+        let mut v=item(i,"self");
+        if i==12{v["kind"]=json!("submitted");}
+        if a.append(v,&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    let mut echo=item(12,"self");echo["timestamp"]=json!(113);
+    if a.append(echo.clone(),&[16;12])!=FixtureWrite::Duplicate{return false;}
+    echo["text"]=json!("conflicting body");
+    if a.append(echo,&[17;12])!=FixtureWrite::Rejected{return false;}
+    let peer="15550000002@s.whatsapp.net";
+    let mut media=item(13,peer);media["media"]=json!({"type":"voice","duration":12,"waveform":"ABQ=",
+        "download":{"path":"/v/t62.7118-24/fixture","key":STANDARD.encode([1;32]),
+            "sha":STANDARD.encode([2;32]),"enc":STANDARD.encode([3;32]),"length":100,"mime":"audio/ogg"}});
+    if a.append(media,&[13;12])!=FixtureWrite::Inserted||
+        a.append(item(12,"self"),&[14;12])!=FixtureWrite::Duplicate{return false;}
+    let mut forbidden=item(14,peer);forbidden["archive_eligible"]=json!(false);
+    if a.append(forbidden,&[15;12])!=FixtureWrite::Rejected||a.db.counts()!=Ok((13,13)){return false;}
+    drop(a);
+    let Ok(original)=std::fs::read(&path)else{return false;};
+    if PersonalArchive::open(&path,&master,&id,account,true).is_some()||
+       PersonalArchive::open(&path,&[0x33;32],&id,account,false).is_some()||
+       PersonalArchive::open(&path,&master,&id,peer,false).is_some()||
+       std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let parse=|bytes:Vec<u8>|serde_json::from_slice::<Value>(&bytes).ok();
+    let Some(first)=a.page(None,-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["media"]["type"]!="voice"||
+        media_params("voice",&first["rows"][0]["media"]["download"]).is_none(){return false;}
+    let (Some(w),Some(t),Some(s))=(first["watermark"].as_i64(),first["before_timestamp"].as_i64(),first["before_seq"].as_i64())else{return false;};
+    let Some(second)=a.page(None,w,(t,s)).and_then(parse)else{return false;};
+    if second["rows"].as_array().is_none_or(|v|v.len()!=5)||second["rows"][4]["id"]!="m1"{return false;}
+    let Some(self_page)=a.page(Some("self"),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    if self_page["rows"][0]["id"]!="m12"||self_page["rows"].as_array().is_none_or(|v|v.len()!=8){return false;}
+    let Some(dialogs)=a.page_impl(None,-1,(4_102_444_801,i64::MAX),true).and_then(parse)else{return false;};
+    if dialogs["rows"].as_array().is_none_or(|v|v.len()!=2)||dialogs["rows"][0]["dialog"]!=peer||
+        dialogs["rows"][0]["media_type"]!="voice"||dialogs["rows"][0].get("media").is_some()||
+        dialogs["rows"][1]["id"]!="m12"{return false;}
+    drop(a);
+    if std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
+    // Many messages in one conversation must not crowd older dialogs out.
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    for i in 20u8..=29{
+        let d=format!("155500000{i:02}@s.whatsapp.net");
+        if a.append(item(i,&d),&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    for i in 40u8..=79{
+        if a.append(item(i,"self"),&[i;12])!=FixtureWrite::Inserted{return false;}
+    }
+    let Some(first)=a.page_impl(None,-1,(4_102_444_801,i64::MAX),true).and_then(parse)else{return false;};
+    let (Some(w),Some(t),Some(s))=(first["watermark"].as_i64(),first["before_timestamp"].as_i64(),first["before_seq"].as_i64())else{return false;};
+    if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["id"]!="m79"{return false;}
+    if a.append(item(80,peer),&[80;12])!=FixtureWrite::Inserted{return false;}
+    let Some(second)=a.page_impl(None,w,(t,s),true).and_then(parse)else{return false;};
+    if second["rows"].as_array().is_none_or(|v|v.len()!=4)||second["rows"][3]["id"]!="m13"{return false;}
+    let mut routes=std::collections::HashSet::new();
+    if !first["rows"].as_array().unwrap().iter().chain(second["rows"].as_array().unwrap()).all(|v|routes.insert(v["dialog"].as_str().unwrap()))||routes.len()!=12{return false;}
+    // Group archive qualification, deliberately no live group routing yet.
+    let g="12345-67890@g.us";let h="123456789@g.us";
+    let p="15550000002@s.whatsapp.net";let q="123456789@lid";
+    if !canonical_group(g)||!canonical_group(h)||canonical_account(g)||
+        ["@g.us","123--456@g.us","123-@g.us","123:4@g.us","123@broadcast","abc@g.us"].iter().any(|v|canonical_group(v)){
+        return false;
+    }
+    let group=|dialog:&str,participant:&str|json!({"kind":"message","dialog":dialog,"participant":participant,
+        "id":"shared-id","timestamp":200,"outgoing":false,"text":"Fixture group","archive_eligible":true});
+    if a.append(group(g,p),&[81;12])!=FixtureWrite::Inserted||
+        a.append(group(g,q),&[82;12])!=FixtureWrite::Inserted||
+        a.append(group(h,p),&[83;12])!=FixtureWrite::Inserted||
+        a.append(group(g,p),&[84;12])!=FixtureWrite::Duplicate{return false;}
+    let mut conflict=group(g,p);conflict["text"]=json!("changed");
+    let mut missing=group(g,p);missing.as_object_mut().unwrap().remove("participant");
+    if a.append(conflict,&[85;12])!=FixtureWrite::Rejected||
+        a.append(missing,&[86;12])!=FixtureWrite::Rejected||
+        a.append(group(g,g),&[87;12])!=FixtureWrite::Rejected||
+        a.append(group(g,"15550000002:1@s.whatsapp.net"),&[88;12])!=FixtureWrite::Rejected||
+        a.append(group(peer,p),&[89;12])!=FixtureWrite::Rejected{return false;}
+    drop(a);
+    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let Some(page)=a.page(Some(g),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
+    let Some(rows)=page["rows"].as_array()else{return false;};
+    rows.len()==2&&rows[0]["participant"]==q&&rows[1]["participant"]==p&&
+        rows.iter().all(|v|v["dialog"]==g&&v["id"]=="shared-id")&&
+        a.page(Some(h),-1,(4_102_444_801,i64::MAX)).and_then(parse).is_some_and(|v|
+            v["rows"].as_array().is_some_and(|r|r.len()==1&&r[0]["participant"]==p))&&
+        PersonalArchive::open(&path,&master,&id,g,false).is_none()
 }

@@ -68,14 +68,49 @@ P63_ARTIFACT = 15647226694
 P63_DIGEST = "sha256:6b4962fd95b914c2be8f30f0dfd8fb234bbe3811c2cd04e1c558d4d0d0a098e4"
 MAX_SIZE = 128 * 1024 * 1024
 
+# Candidate is never inferred from "latest". Require the exact full-green
+# host and ARMv7 runs plus the expected artifact identity from the operator.
+def media_candidate(r, jobs, regression, regression_jobs, art, run, head, artifact, digest):
+    branch = "qualification/p69-archive-identity"
+    def exact(obj, expected_run, path):
+        return (obj.get("id") == expected_run and obj.get("head_sha") == head
+                and obj.get("head_branch") == branch and obj.get("path") == path
+                and obj.get("event") == "push"
+                and obj.get("status") == "completed" and obj.get("conclusion") == "success")
+    def passed(rows, names):
+        return all(len([j for j in rows if j.get("name") == name
+                       and j.get("status") == "completed" and j.get("conclusion") == "success"]) == 1
+                   and len([j for j in rows if j.get("name") == name]) == 1 for name in names)
+    origin = art.get("workflow_run") or {}
+    return (re.fullmatch(r"[0-9a-f]{40}", head) is not None
+            and re.fullmatch(r"sha256:[0-9a-f]{64}", digest) is not None
+            and exact(r, run, ".github/workflows/zapfast-p43.yml")
+            and exact(regression, regression.get("id"), ".github/workflows/zapfast-p69-identity.yml")
+            and passed(jobs, ("gate", "rust-armv7"))
+            and passed(regression_jobs, ("identity", "codecs", "upstream-media"))
+            and art.get("id") == artifact and art.get("digest") == digest
+            and art.get("name") == "zapfast-p43-evidence" and art.get("expired") is False
+            and origin.get("id") == run and origin.get("head_sha") == head)
+
 p = argparse.ArgumentParser()
 p.add_argument("--resume-crash", nargs=4, metavar=("DIR", "PID", "LAST", "CEILING"),
                help="resume only an observed exit-137 synthetic crash; supply original PID and counters from transcript")
-p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive"])
+p.add_argument("--candidate-head")
+p.add_argument("--candidate-artifact", type=int)
+p.add_argument("--candidate-digest")
+p.add_argument("--candidate-regression-run", type=int)
+p.add_argument("--allow-media-canary", action="store_true", help="explicitly run synthetic media probe; never install or link an account")
+p.add_argument("mode", choices=["native", "integrated", "p09", "p010", "p011", "p012", "p012-live", "p012-code", "p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive", "p69-media"])
 p.add_argument("run", type=int)
 p.add_argument("ssh_args", nargs=argparse.REMAINDER)
 a = p.parse_args()
 resume = a.resume_crash
+if a.mode == "p69-media":
+    if (not a.allow_media_canary or not a.candidate_head or not a.candidate_digest
+            or not a.candidate_artifact or not a.candidate_regression_run or resume):
+        p.error("exact candidate pins, green regression run and explicit offline permission required")
+elif any((a.candidate_head, a.candidate_digest, a.candidate_artifact, a.candidate_regression_run, a.allow_media_canary)):
+    p.error("candidate pins are only for p69-media")
 if resume:
     directory, pid, last, ceiling = resume
     if (a.mode != "p15-crash" or not re.fullmatch(r"/private/var/tmp/zapfast-p0-[0-9a-f]{24}", directory)
@@ -146,12 +181,14 @@ def get(path):
     return json.loads(gh(path))
 
 r = get(f"actions/runs/{a.run}")
-batch = (a.mode == "p3-abi" and a.run in P43_HEADS) or a.mode == "p63-archive"
+batch = (a.mode == "p3-abi" and a.run in P43_HEADS) or a.mode in ("p63-archive", "p69-media")
 expected_path = ".github/workflows/zapfast-p43.yml" if batch else f".github/workflows/zapfast-p0{'6' if a.mode == 'native' else '7'}.yml"
-assert r["path"] == expected_path and r["head_branch"] == "main"
+assert r["path"] == expected_path and r["head_branch"] == ("qualification/p69-archive-identity" if a.mode == "p69-media" else "main")
 assert r["status"] == "completed" and r["conclusion"] == "success", "CI not qualified"
 if a.mode == "native":
     assert r["head_sha"] == NATIVE_HEAD
+elif a.mode == "p69-media":
+    assert r["head_sha"] == a.candidate_head
 else:
     assert r["head_sha"] == {"integrated": INTEGRATED_HEAD, "p09": P09_HEAD, "p010": P010_HEAD, "p011": P011_HEAD, "p012": P012_HEAD, "p012-live": P012_HEAD, "p012-code": P012_CODE_HEAD, "p1": P1_HEAD, "p12-restart": P12_RESTART_HEAD, "p13-self": P13_HEAD, "p13-rx": P13_RX_HEAD, "p14-reconnect": P14_HEAD, "p15-crash": P15_HEAD, "p2-release": P2_RELEASE_HEAD, "p2-thin": P2_THIN_HEAD, "p3-abi": P43_HEADS.get(a.run, P31_HEAD), "p63-archive": P63_HEAD}[a.mode]
 jobs = get(f"actions/runs/{a.run}/jobs")["jobs"]
@@ -161,6 +198,13 @@ filename = "native-control" if a.mode == "native" else "legacy-arch-probe"
 arts = [x for x in get(f"actions/runs/{a.run}/artifacts")["artifacts"] if x["name"] == name and not x["expired"]]
 assert len(arts) == 1
 art = arts[0]
+if a.mode == "p69-media":
+    regression = get(f"actions/runs/{a.candidate_regression_run}")
+    regression_jobs = get(f"actions/runs/{a.candidate_regression_run}/jobs")["jobs"]
+    if regression.get("id") != a.candidate_regression_run or not media_candidate(
+            r, jobs, regression, regression_jobs, art, a.run, a.candidate_head,
+            a.candidate_artifact, a.candidate_digest):
+        raise RuntimeError("media candidate provenance or cumulative CI gate failed")
 if a.mode == "p63-archive":
     assert art["id"] == P63_ARTIFACT and art["digest"] == P63_DIGEST
 if a.mode == "integrated":
@@ -289,10 +333,10 @@ try:
         copy = remote(f"cat {q(b)}", capture_output=True, timeout=180, check=True).stdout
         assert hashlib.sha256(copy).hexdigest() == sha, "device byte verification failed"
         command = f"cd {q(tmp)} && unset ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME=/var/mobile {q(b)}"
-        if a.mode == "p63-archive":
+        if a.mode in ("p63-archive", "p69-media"):
             command = f"cd {q(tmp)} && unset ZAPFAST_P3_ABI ZAPFAST_P012 ZAPFAST_P12_RESTART ZAPFAST_P13_RX && umask 077 && TMPDIR={q(tmp)} HOME={q(tmp)} {q(b)}"
         print("Executing as mobile, no real account or messages", flush=True)
-        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive") else 120,
+        result = remote("cd / && su mobile -c " + q(command), timeout=240 if a.mode in ("p1", "p12-restart", "p13-self", "p13-rx", "p14-reconnect", "p15-crash", "p2-release", "p2-thin", "p3-abi", "p63-archive", "p69-media") else 120,
                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         sys.stdout.buffer.write(result.stdout)
         sys.stdout.flush()
@@ -327,16 +371,22 @@ try:
             lines = result.stdout.splitlines()
             if any(lines.count(marker) != 1 for marker in expected_markers):
                 raise RuntimeError(f"Missing or repeated {a.mode} qualification markers")
-        if a.mode == "p63-archive":
+        if a.mode in ("p63-archive", "p69-media"):
             expected = [b"P61 INLINE MEDIA CONTRACT PASS", b"P46 DIRECT ROUTING CONTRACT PASS",
                         b"P47 RECEIPT ROUTING CONTRACT PASS", b"P48 OUTBOUND CORRELATION CONTRACT PASS",
                         b"P49 TIMER OBSERVATION CONTRACT PASS", b"P50 HISTORY METADATA CONTRACT PASS",
                         b"P54 HISTORY STAGE CONTRACT PASS", b"P55 HISTORY TRANSFER CONTRACT PASS",
                         b"P57 ARCHIVE CRYPTO CONTRACT PASS", b"P59 ARCHIVE WRITER CONTRACT PASS",
                         b"P60 ARCHIVE PAGE CONTRACT PASS", b"P07 18 cleanup returned"]
+            if a.mode == "p69-media":
+                expected += [b"MEDIA REFERENCE CONTRACT PASS", b"HISTORY IMPORT CONTRACT PASS",
+                    b"OLDER REQUEST CONTRACT PASS", b"DIRECT SEND CONTRACT PASS",
+                    b"OUTBOUND LARGE CONTRACT PASS", b"FILE FORMATS CONTRACT PASS",
+                    b"P68 ARCHIVE PERSISTENCE CONTRACT PASS", b"DISK UPLOAD CONTRACT PASS",
+                    b"FILE ABI CONTRACT PASS", b"PERSONAL HISTORY CONTRACT PASS"]
             lines = result.stdout.splitlines()
             if any(lines.count(marker) != 1 for marker in expected):
-                raise RuntimeError("Missing or repeated P6.3 qualification markers")
+                raise RuntimeError("Missing or repeated cumulative qualification markers")
         print(f"PASS: {a.mode} offline canary returned 0 (not full application acceptance)", flush=True)
     if a.mode in ("p15-crash", "p2-release", "p2-thin", "p3-abi"):
         finished = False

@@ -1,9 +1,18 @@
 name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
   workflow_dispatch:
+    inputs:
+      ssh_qualification:
+        description: Build isolated SSH status qualification preview (not normal artifact)
+        type: boolean
+        default: false
   push:
-    branches: [main, qualification/p68-recovery]
-    paths: ['.github/workflows/zapfast-p43.yml']
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity]
+    paths:
+      - 'native/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
   contents: read
   actions: read
@@ -40,6 +49,21 @@ jobs:
           persist-credentials: false
       - name: Validate exact native recovery metadata policy offline
         run: python3 recovery-policy-source/scripts/test-p68-recovery-policy.py
+      - name: Checkout exact candidate for cumulative host regression
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          path: candidate-source
+          persist-credentials: false
+      - name: Run cumulative current host regressions without device access
+        working-directory: candidate-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in scripts/test-*.py; do
+            echo "=== $test ==="
+            python3 "$test"
+          done
       - name: Require both exact prerequisite runs to succeed
         id: check
         shell: bash
@@ -56,7 +80,7 @@ jobs:
             if ! jq -e '.status == "completed" and .conclusion == "success"' <<< "$r" >/dev/null; then
               echo "Not qualified: $run"
               echo "ready=false" >> "$GITHUB_OUTPUT"
-              exit 0
+              exit 1
             fi
           done
           echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -69,6 +93,7 @@ jobs:
       RUSTC_BOOTSTRAP: '1'
       IPHONEOS_DEPLOYMENT_TARGET: '9.0'
       CARGO_BUILD_JOBS: '2'
+      ZFL_SSH_QUALIFICATION: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && '1' || '0' }}
     steps:
       - name: Checkout pinned repository source for diagnostics
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -87,12 +112,17 @@ jobs:
           ref: 58c53c633fcc4a935969bbeb09bc994512884f4b
           path: abi-source
           persist-credentials: false
-      - name: Checkout pinned integrated UI qualification source
+      - name: Checkout exact integrated candidate source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7e8d6993ebfe2fc553bba014816183cac958bf46
+          ref: ${{ github.sha }}
           path: ui-source
           persist-credentials: false
+      - name: Record exact candidate provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C ui-source rev-parse HEAD)" = "$GITHUB_SHA"
       - name: Restore and verify qualified compiler artifact
         shell: bash
         env:
@@ -282,6 +312,10 @@ jobs:
           cp "$archive/schema-v1.sql" "$storage/zfl-schema-v1.sql"
           cp "$archive/nonce-ledger-v1.sql" "$storage/zfl-nonce-v1.sql"
           cp "$archive/page-v1.sql" "$storage/zfl-page-v1.sql"
+          cp "$archive/identity-v2.sql" "$storage/zfl-identity-v2.sql"
+          cp "$archive/zfl_archive_identity.rs" src/zfl_archive_identity.rs
+          cp "$archive/identity-v2.sql" "$archive/zfl_archive_identity.rs" ../out/
+          printf '\nmod zfl_archive_identity;\n' >> src/lib.rs
           cp "$archive/zfl_archive_db.rs" "$archive/schema-v1.sql" "$archive/nonce-ledger-v1.sql" "$archive/page-v1.sql" ../out/
           printf '\npub mod zfl_archive_db;\n' >> "$storage/lib.rs"
           printf '\nmod zfl_live;\n' >> src/lib.rs
@@ -1221,6 +1255,8 @@ jobs:
               use std::{io::{Read, Write}, net::{TcpListener, TcpStream}, time::Duration};
               if !crate::zfl_live::offline_media_contract() { eprintln!("P61 INLINE MEDIA CONTRACT FAIL"); return 81; }
               eprintln!("P61 INLINE MEDIA CONTRACT PASS");
+              if !crate::zfl_live::offline_media_reference_contract() { eprintln!("MEDIA REFERENCE CONTRACT FAIL"); return 96; }
+              eprintln!("MEDIA REFERENCE CONTRACT PASS");
               if !crate::zfl_live::offline_routing_contract() { eprintln!("P46 DIRECT ROUTING CONTRACT FAIL"); return 82; }
               eprintln!("P46 DIRECT ROUTING CONTRACT PASS");
               if !crate::zfl_live::offline_receipt_contract() { eprintln!("P47 RECEIPT ROUTING CONTRACT FAIL"); return 83; }
@@ -1235,6 +1271,16 @@ jobs:
               eprintln!("P54 HISTORY STAGE CONTRACT PASS");
               if !crate::zfl_live::offline_history_transfer_contract() { eprintln!("P55 HISTORY TRANSFER CONTRACT FAIL"); return 88; }
               eprintln!("P55 HISTORY TRANSFER CONTRACT PASS");
+              if !crate::zfl_live::offline_history_import_contract() { eprintln!("HISTORY IMPORT CONTRACT FAIL"); return 94; }
+              eprintln!("HISTORY IMPORT CONTRACT PASS");
+              if !crate::zfl_live::offline_older_request_contract() { eprintln!("OLDER REQUEST CONTRACT FAIL"); return 95; }
+              eprintln!("OLDER REQUEST CONTRACT PASS");
+              if !crate::zfl_live::offline_direct_send_contract() { eprintln!("DIRECT SEND CONTRACT FAIL"); return 97; }
+              eprintln!("DIRECT SEND CONTRACT PASS");
+              if !crate::zfl_live::offline_outbound_large_contract() { eprintln!("OUTBOUND LARGE CONTRACT FAIL"); return 99; }
+              eprintln!("OUTBOUND LARGE CONTRACT PASS");
+              if !crate::zfl_live::offline_file_formats_contract() { eprintln!("FILE FORMATS CONTRACT FAIL"); return 101; }
+              eprintln!("FILE FORMATS CONTRACT PASS");
               if !crate::zfl_live::offline_archive_crypto_contract() { eprintln!("P57 ARCHIVE CRYPTO CONTRACT FAIL"); return 89; }
               eprintln!("P57 ARCHIVE CRYPTO CONTRACT PASS");
               eprintln!("P07 01 HKDF begin");
@@ -1325,6 +1371,24 @@ jobs:
                   return 92;
               }
               eprintln!("P68 ARCHIVE PERSISTENCE CONTRACT PASS");
+              if !crate::zfl_live::offline_disk_upload_contract(&dir) {
+                  eprintln!("DISK UPLOAD CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 100;
+              }
+              eprintln!("DISK UPLOAD CONTRACT PASS");
+              if !crate::zfl_live::offline_file_abi_contract(&dir) {
+                  eprintln!("FILE ABI CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 102;
+              }
+              eprintln!("FILE ABI CONTRACT PASS");
+              if !crate::zfl_live::offline_personal_history_contract(&dir) {
+                  eprintln!("PERSONAL HISTORY CONTRACT FAIL");
+                  let _=std::fs::remove_dir_all(&dir);
+                  return 93;
+              }
+              eprintln!("PERSONAL HISTORY CONTRACT PASS");
               eprintln!("P07 08 file copy passed; SQLite begin");
               let persistence_result=runtime.block_on(legacy_persistence_canary(&dir.join("p010-isolated.sqlite")));
               if let Err(e)=persistence_result {
@@ -1872,6 +1936,17 @@ jobs:
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
           (cd ../out && sha256sum ZapFastLab.ipa > UI-SHA256SUMS)
+      - name: Build pinned static media codecs for ARMv7
+        shell: bash
+        run: |
+          set -euxo pipefail
+          cd "$RUNNER_TEMP/p0"
+          command -v pkg-config
+          bash "$GITHUB_WORKSPACE/ui-source/native/media/build-codecs.sh" "$PWD/codec-source" "$PWD/codecs" \
+            "$PWD/theos/toolchain/linux/iphone/bin" "$PWD/theos/sdks/iPhoneOS9.3.sdk" 2>&1 | tee out/codecs-build.log
+          cp codec-source/codec-undefined-symbols.txt out/
+          cp -a codecs/licenses out/codec-licenses
+          sha256sum codecs/lib/*.a > out/codec-static.sha256
       - name: Compile independent real self-chat preview
         shell: bash
         run: |
@@ -1882,10 +1957,13 @@ jobs:
           git restore -- App Backends Core UI
           sha256sum -c ../out/donor-source.sha256
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLiveBackend.m" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLifecycle.h" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLSSHQualification.h" .
+          cp "$GITHUB_WORKSPACE/ui-source/native/media/zfl_codecs.c" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
           python3 patch-live-donor.py
           git diff -- App Backends Core UI > ../out/live-donor.patch
-          cp ZFLLiveBackend.m patch-live-donor.py ../out/
+          cp ZFLLiveBackend.m ZFLLifecycle.h ZFLSSHQualification.h patch-live-donor.py ../out/
           make clean
           # Explicitly link the real native self-chat service.
           cat > Makefile <<'MAKE'
@@ -1894,14 +1972,16 @@ jobs:
           DEBUG := 1
           include $(THEOS)/makefiles/common.mk
           TOOL_NAME := ZapFastPreview
-          ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m
-          ZapFastPreview_CFLAGS := -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d))
-          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation Security CoreFoundation ImageIO
-          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a
+          ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
+          ZapFastPreview_CFLAGS := -DZFL_SSH_QUALIFICATION=$(ZFL_SSH_QUALIFICATION) -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
+          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia Security CoreFoundation ImageIO Photos
+          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
           cp Makefile ../out/Preview-Theos-Makefile
-          make -j2 all 2>&1 | tee ../out/preview-build.log
+          test "$ZFL_SSH_QUALIFICATION" = 0 || test "$ZFL_SSH_QUALIFICATION" = 1
+          printf "%s\n" "$ZFL_SSH_QUALIFICATION" > ../out/ssh-qualification-mode.txt
+          make -j2 all ZFL_SSH_QUALIFICATION="$ZFL_SSH_QUALIFICATION" 2>&1 | tee ../out/preview-build.log
           if grep -q 'built for newer iOS version' ../out/preview-build.log; then exit 1; fi
           bin=$(python3 - <<'PY'
           import pathlib,struct
@@ -1948,7 +2028,13 @@ jobs:
           assert changed==expected,(changed,expected)
           PY
           llvm-nm --defined-only "$bin" > ../out/preview-defined-symbols.txt
-          for sym in zfl_live_open zfl_live_send zfl_live_poll zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture; do
+          if [ "$ZFL_SSH_QUALIFICATION" = 1 ]; then
+            grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin"
+            grep -aqF zfl-ssh-qualification-request.plist "$bin"
+          else
+            if grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin" || grep -aqF zfl-ssh-qualification-request.plist "$bin"; then exit 1; fi
+          fi
+          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
@@ -1957,14 +2043,18 @@ jobs:
           mkdir -p "$dest"
           install -m755 "$bin" "$dest/ZapFastPreview"
           cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          cp -a ../codecs/licenses "$dest/Codec-Licenses"
           python3 - "$dest" <<'PY'
           import pathlib,plistlib,struct,sys
           root=pathlib.Path(sys.argv[1])
           d=plistlib.loads(pathlib.Path("Resources/Info.plist").read_bytes())
           d.update(CFBundleDisplayName="ZapFast Preview",CFBundleExecutable="ZapFastPreview",
               CFBundleIdentifier="com.lmhdez.zapfast-legacy.preview",CFBundleName="ZapFastPreview",
+              NSPhotoLibraryUsageDescription="Choose a local original JPEG photo to send in an explicitly selected chat.",
               MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
               CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
+          if __import__("os").environ["ZFL_SSH_QUALIFICATION"]=="1":
+              d.update(CFBundleDisplayName="ZapFast SSH Lab",ZFLSSHQualification=True)
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
           b=(root/"ZapFastPreview").read_bytes()
           magic,cpu,sub,kind,ncmd,sizeofcmds=struct.unpack_from("<6I",b)
@@ -1999,7 +2089,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: zapfast-p43-evidence
+          name: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && 'zapfast-p43-ssh-qualification-evidence' || 'zapfast-p43-evidence' }}
           path: ${{ runner.temp }}/p0/out/
           retention-days: 30
           if-no-files-found: warn

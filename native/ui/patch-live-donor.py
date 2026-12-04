@@ -37,11 +37,26 @@ extern BOOL ZFLArchiveDemoCanLoad(id);
 extern void ZFLArchiveDemoLoad(id);
 extern void ZFLArchiveDemoClose(id);
 extern void ZFLArchiveDemoAnchor(id,BOOL,CGFloat);
+extern BOOL ZFLPersonalIsBackend(id);
+extern BOOL ZFLPersonalCanSend(id,NSString *);
+extern BOOL ZFLPersonalCanAttach(id,NSString *);
+extern void ZFLPersonalPickAttachment(id,NSString *,UIViewController *);
+extern void ZFLPersonalOpenMedia(id,NGMessage *,UIViewController *);
+extern void ZFLPersonalHistoryOpen(id,NSString *);
+extern void ZFLPersonalNotificationVisible(id,NSString *,BOOL);
+extern void ZFLPersonalHistoryClose(id,NSString *);
+extern BOOL ZFLPersonalHistoryCanLoad(id,NSString *);
+extern NSString *ZFLPersonalHistoryStatus(id,NSString *);
+extern void ZFLPersonalHistoryLoad(id,NSString *);
+extern BOOL ZFLPersonalHistoryCanRequestPhone(id,NSString *);
+extern void ZFLPersonalHistoryRequestPhone(id,NSString *);
 
 static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
-    self.inputBar.hidden=![self.dialog.identifier isEqualToString:@"self"];
-    if(self.inputBar.hidden) self.navigationItem.prompt=@"Read-only preview";'''),
+    self.inputBar.hidden=ZFLPersonalIsBackend(self.backend)?!ZFLPersonalCanSend(self.backend,self.dialog.identifier):![self.dialog.identifier isEqualToString:@"self"];
+    if(self.inputBar.hidden) self.navigationItem.prompt=@"Connect to send";'''),
+    ('    [super viewDidAppear:animated];', '''    [super viewDidAppear:animated];
+    ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,YES);'''),
     ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
 
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
@@ -51,19 +66,61 @@ static NSString * const NGMessageCellIdentifier'''),
         self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Older"
             style:UIBarButtonItemStylePlain target:self action:@selector(zflLoadOlder)];
         ZFLArchiveDemoLoad(self.backend);
+    }else if(ZFLPersonalIsBackend(self.backend)){
+        self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Older"
+            style:UIBarButtonItemStylePlain target:self action:@selector(zflLoadOlder)];
+        self.navigationItem.rightBarButtonItems=@[self.navigationItem.rightBarButtonItem,[[UIBarButtonItem alloc]initWithTitle:@"Attach" style:UIBarButtonItemStylePlain target:self action:@selector(zflAttach)]];
+        ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
+        [self zflRefreshHistoryButton];
     }
 }'''),
     ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
 @property (nonatomic, assign) NSUInteger reloadGeneration;'''),
+    ('- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {', '''- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+    if(indexPath.section>=self.sectionedMessages.count)return;
+    NSArray *rows=self.sectionedMessages[indexPath.section];
+    if(indexPath.row>=rows.count)return;
+    ZFLPersonalOpenMedia(self.backend,rows[indexPath.row],self);
+}
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {'''),
     ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note {
     if(ZFLArchiveDemoIsBackend(self.backend)){
         self.navigationItem.prompt=ZFLArchiveDemoStatus(self.backend);
         self.navigationItem.rightBarButtonItem.enabled=ZFLArchiveDemoCanLoad(self.backend);
         self.navigationItem.rightBarButtonItem.title=[self.navigationItem.prompt hasPrefix:@"Load failed"]?@"Retry":@"Older";
     }
+    if(ZFLPersonalIsBackend(self.backend)){
+        [self.backend fetchDialogWithIdentifier:self.dialog.identifier completion:^(NGDialog *dialog) {
+            if(dialog&&[dialog.identifier isEqual:self.dialog.identifier])self.title=dialog.title;
+        }];
+        BOOL hidden=!ZFLPersonalCanSend(self.backend,self.dialog.identifier);
+        if(self.inputBar.hidden!=hidden){self.inputBar.hidden=hidden;[self.view setNeedsLayout];}
+        ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
+        [self zflRefreshHistoryButton];
+    }
     [self reloadMessages];
 }
-- (void)zflLoadOlder { ZFLArchiveDemoLoad(self.backend); }
+- (void)zflRefreshHistoryButton {
+    if(!ZFLPersonalIsBackend(self.backend))return;
+    self.navigationItem.prompt=ZFLPersonalHistoryStatus(self.backend,self.dialog.identifier);
+    BOOL phone=ZFLPersonalHistoryCanRequestPhone(self.backend,self.dialog.identifier);
+    self.navigationItem.rightBarButtonItem.enabled=ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier)||phone;
+    self.navigationItem.rightBarButtonItem.title=phone?@"From phone":@"Older";
+    if(self.navigationItem.rightBarButtonItems.count>1)self.navigationItem.rightBarButtonItems[1].enabled=ZFLPersonalCanAttach(self.backend,self.dialog.identifier);
+}
+- (void)zflAttach {
+    ZFLPersonalPickAttachment(self.backend,self.dialog.identifier,self);
+}
+- (void)zflLoadOlder {
+    if(ZFLPersonalIsBackend(self.backend)){
+        if(ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier))
+            ZFLPersonalHistoryLoad(self.backend,self.dialog.identifier);
+        else if(ZFLPersonalHistoryCanRequestPhone(self.backend,self.dialog.identifier))
+            ZFLPersonalHistoryRequestPhone(self.backend,self.dialog.identifier);
+        [self zflRefreshHistoryButton];
+    }else ZFLArchiveDemoLoad(self.backend);
+}
 // Programmatic qualification uses the same controller action and table.
 - (BOOL)zflPrepareDemoAnchor {
     if(!ZFLArchiveDemoIsBackend(self.backend)||!self.view.window||!self.messages.count)return NO;
@@ -79,10 +136,19 @@ static NSString * const NGMessageCellIdentifier'''),
        ![ZFLArchiveDemoStatus(self.backend) hasPrefix:@"Load failed"]&&
        scrollView.contentOffset.y<=-scrollView.contentInset.top+48.0)
         ZFLArchiveDemoLoad(self.backend);
+    else if(scrollView==self.tableView&&scrollView.dragging&&self.messages.count&&
+       ZFLPersonalHistoryCanLoad(self.backend,self.dialog.identifier)&&
+       ![ZFLPersonalHistoryStatus(self.backend,self.dialog.identifier) hasPrefix:@"Load failed"]&&
+       scrollView.contentOffset.y<=-scrollView.contentInset.top+48.0)
+        [self zflLoadOlder];
 }
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    if(self.isMovingFromParentViewController)ZFLArchiveDemoClose(self.backend);
+    ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,NO);
+    if(self.isMovingFromParentViewController){
+        ZFLArchiveDemoClose(self.backend);
+        ZFLPersonalHistoryClose(self.backend,self.dialog.identifier);
+    }
 }
 
 // Preserve the first visible message identity and pixel offset across
@@ -112,6 +178,10 @@ static NSString * const NGMessageCellIdentifier'''),
         BOOL stick=!weakSelf.hasScrolledToBottom ||
             (table.contentSize.height-CGRectGetMaxY(table.bounds)<80.0);
         BOOL prepend=ZFLArchiveDemoIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count;
+        if(ZFLPersonalIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count){
+            NGMessage *first=[messages firstObject],*oldFirst=[weakSelf.messages firstObject];
+            if(![first.identifier isEqual:oldFirst.identifier]&&[first.date compare:oldFirst.date]!=NSOrderedDescending)prepend=YES;
+        }
         if(prepend)stick=NO;
         NSString *anchorID=nil;
         CGFloat anchorDelta=0;
