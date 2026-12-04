@@ -17,6 +17,12 @@ REQUIRED = (
     "test-p68-recovery-policy.py", "test-p69-media-canary.py",
     "test-p69-media-package.py", "test-p69-stage.py",
 )
+CURRENT_REQUIRED = REQUIRED + (
+    "test-p7-lifecycle.py",
+    "test-p7-notifications.py",
+    "test-p7-ssh-qualification.py",
+    "test-p7-ssh-status.py",
+)
 WORKFLOW = ".github/workflows/zapfast-p69-identity.yml"
 NAMES = (
     "Prepare exact existing archive adapter and identity tests",
@@ -47,7 +53,7 @@ def inventory(source, baseline=False):
             run(args, source)
     paths = sorted((source / "scripts").glob("test-*.py"))
     require(all(p.is_file() and not p.is_symlink() for p in paths), "invalid test path")
-    expected = set(REQUIRED) - ({"test-p69-media-package.py"} if baseline else set())
+    expected = set(REQUIRED) - {"test-p69-media-package.py"} if baseline else set(CURRENT_REQUIRED)
     missing = expected - {p.name for p in paths}
     require(not missing, "missing required tests: " + ", ".join(sorted(missing)))
     return paths
@@ -55,7 +61,7 @@ def inventory(source, baseline=False):
 def syntax_paths(source):
     directory = source / "scripts"
     names = {directory / x for x in ("batch-canary.py", "display-sleep.py", "ui-launch-retry.py")}
-    for pattern in ("*p68*.py", "preview-recovery-*.py", "*p69*.py"):
+    for pattern in ("*p68*.py", "preview-recovery-*.py", "*p69*.py", "*p7*.py"):
         matches = list(directory.glob(pattern))
         require(matches, "missing syntax inventory: " + pattern)
         names.update(matches)

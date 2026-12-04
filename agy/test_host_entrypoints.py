@@ -16,22 +16,32 @@ class HostEntry(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         (self.root / "scripts").mkdir()
-        for name in h.REQUIRED:
+        for name in h.CURRENT_REQUIRED:
             (self.root / "scripts" / name).write_text("pass\n")
     def test_inventory_all_and_new(self):
         (self.root / "scripts/test-new.py").write_text("pass\n")
-        self.assertEqual(len(h.inventory(self.root)), 9)
-        self.assertEqual([p.name for p in h.inventory(self.root)], sorted((*h.REQUIRED, "test-new.py")))
+        self.assertEqual(len(h.inventory(self.root)), 13)
+        self.assertEqual([p.name for p in h.inventory(self.root)], sorted((*h.CURRENT_REQUIRED, "test-new.py")))
     def test_required_missing(self):
         (self.root / "scripts/test-p69-media-package.py").unlink()
         with self.assertRaisesRegex(RuntimeError, "missing required tests"):
             h.inventory(self.root)
+    def test_each_p7_required(self):
+        for name in set(h.CURRENT_REQUIRED) - set(h.REQUIRED):
+            with self.subTest(name=name):
+                path = self.root / "scripts" / name
+                path.unlink()
+                with self.assertRaisesRegex(RuntimeError, "missing required tests"):
+                    h.inventory(self.root)
+                path.write_text("pass\n")
     def test_baseline_requires_exact_sha(self):
         with patch.object(h, "revision", return_value="b"*40):
             with self.assertRaisesRegex(RuntimeError, "exact baseline"):
                 h.inventory(self.root, True)
     def test_baseline_audit_only(self):
         (self.root / "scripts/test-p69-media-package.py").unlink()
+        for name in set(h.CURRENT_REQUIRED) - set(h.REQUIRED):
+            (self.root / "scripts" / name).unlink()
         with patch.object(h, "revision", return_value=h.BASELINE), patch.object(h, "run") as run:
             self.assertEqual(len(h.inventory(self.root, True)), 7)
             self.assertEqual(run.call_count, 2)
