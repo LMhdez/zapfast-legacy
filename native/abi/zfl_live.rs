@@ -330,9 +330,79 @@ fn timer_signal(msg:&waproto::whatsapp::Message)->TimerSignal {
 }
 fn protected_payload(msg:&waproto::whatsapp::Message,stanza_expiration:Option<u32>)->bool {
     use wacore::proto_helpers::MessageExt as _;
+    let base=msg.get_base_message();
     stanza_expiration.unwrap_or(0)>0 || msg.is_ephemeral() || msg.is_view_once() ||
+        msg.secret_encrypted_message.is_set() || base.secret_encrypted_message.is_set() ||
         msg.get_ephemeral_expiration().is_some() ||
-        msg.get_base_message().get_ephemeral_expiration().is_some()
+        base.get_ephemeral_expiration().is_some()
+}
+
+#[derive(Debug, PartialEq)]
+enum MessageClassification {
+    Skip,
+    Text(String),
+    Media(Value),
+    Unsupported,
+}
+
+fn classify_message(msg: &waproto::whatsapp::Message) -> MessageClassification {
+    use wacore::proto_helpers::MessageExt as _;
+    use waproto::protobuf::Message as _;
+
+    if protected_payload(msg, None) {
+        return MessageClassification::Skip;
+    }
+    let base = msg.get_base_message();
+    // Skip invisible control, edits, reactions, albums, and motion/HD/album associated children.
+    if msg.associated_child_message.is_set()
+        || msg.edited_message.is_set()
+        || base.edited_message.is_set()
+        || msg.album_message.is_set()
+        || base.album_message.is_set()
+        || msg.group_status_mention_message.is_set()
+        || base.group_status_mention_message.is_set()
+        || msg.status_mention_message.is_set()
+        || base.status_mention_message.is_set()
+        || msg.message_context_info.as_option().is_some_and(|c| c.message_association.is_set())
+        || base.message_context_info.as_option().is_some_and(|c| c.message_association.is_set())
+        || base.protocol_message.is_set()
+        || base.sender_key_distribution_message.is_set()
+        || base.fast_ratchet_key_sender_key_distribution_message.is_set()
+        || base.keep_in_chat_message.is_set()
+        || base.pin_in_chat_message.is_set()
+        || base.reaction_message.is_set()
+        || base.enc_reaction_message.is_set()
+        || base.poll_update_message.is_set()
+        || base.enc_event_response_message.is_set()
+        || base.enc_comment_message.is_set()
+        || base.sticker_sync_rmr_message.is_set()
+        || base.message_history_notice.is_set()
+        || base.message_history_bundle.is_set()
+        || base.status_notification_message.is_set()
+    {
+        return MessageClassification::Skip;
+    }
+    if let Some(media) = media_with_reference(base) {
+        return MessageClassification::Media(media);
+    }
+    if base.image_message.is_set()
+        || base.video_message.is_set()
+        || base.audio_message.is_set()
+        || base.sticker_message.is_set()
+        || base.document_message.is_set()
+    {
+        return MessageClassification::Skip;
+    }
+    if let Some(text) = msg.text_content().filter(|v| !v.is_empty() && v.len() <= MAX_TEXT) {
+        return MessageClassification::Text(text.to_owned());
+    }
+    let mut probe = base.clone();
+    probe.message_context_info = waproto::protobuf::MessageField::none();
+    if !probe.encode_to_vec().is_empty() {
+        MessageClassification::Unsupported
+    } else {
+        MessageClassification::Skip
+    }
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 struct TimerObservation { at:i64, seconds:Option<u32> }
@@ -1142,16 +1212,11 @@ fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw
         info.ephemeral_expiration_timestamp.unwrap_or(0)>0||info.revoke_message_timestamp.unwrap_or(0)>0||
         info.broadcast.unwrap_or(false)||info.message_stub_type.is_some(){return None;}
     let msg=info.message.as_option()?;
-    if protected_payload(msg,None)||msg.edited_message.is_set()||
-        msg.get_base_message().protocol_message.is_set(){return None;}
-    let base=msg.get_base_message();
-    let mut event=if let Some(media)=media_with_reference(base){
-        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media})
-    }else{
-        if base.image_message.is_set()||base.video_message.is_set()||base.audio_message.is_set()||
-            base.sticker_message.is_set()||base.document_message.is_set(){return None;}
-        let text=msg.text_content().filter(|v|!v.is_empty()&&v.len()<=MAX_TEXT)?;
-        json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text})
+    let mut event=match classify_message(msg){
+        MessageClassification::Media(media)=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media}),
+        MessageClassification::Text(text)=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text}),
+        MessageClassification::Unsupported=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"[Unsupported message]","unsupported":true}),
+        MessageClassification::Skip=>return None,
     };
     if canonical_group(dialog){
         // Keep the original PN/LID namespace. Never infer the participant
@@ -2016,14 +2081,13 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let item=if valid {
                 let id=ctx.info.id.to_string();
                 let timestamp=ctx.info.timestamp.as_secs();
-                if id.len()>256 {None} else if let Some(media)=media_with_reference(&ctx.message) {
-                    Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media}))
-                } else if ctx.message.image_message.is_set()||ctx.message.video_message.is_set()||ctx.message.audio_message.is_set() {
-                    // A rejected direct media (e.g. view-once) must not fall through to its caption.
-                    None
-                } else {
-                    ctx.message.text_content().filter(|x|x.len()<=MAX_TEXT)
-                        .map(|text|json!({"kind":"message","outgoing":outgoing,"id":id,"text":text,"timestamp":timestamp}))
+                if id.len()>256 {None} else {
+                    match classify_message(&ctx.message) {
+                        MessageClassification::Media(media) => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media})),
+                        MessageClassification::Text(text) => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":text,"timestamp":timestamp})),
+                        MessageClassification::Unsupported => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"[Unsupported message]","unsupported":true,"timestamp":timestamp})),
+                        MessageClassification::Skip => None,
+                    }
                 }
             } else {None};
             async move {
@@ -2697,7 +2761,8 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
             m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated"|"download")){return None;}
         if let Some(reference)=m.get("download"){media_params(m.get("type")?.as_str()?,reference)?;}
     }
-    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant")){return None;}
+    if let Some(u)=v.get("unsupported"){u.as_bool()?;}
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported")){return None;}
     Some((dialog,id,stamp))
 }
 impl PersonalArchive {
@@ -3539,5 +3604,90 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
     let _ = std::fs::remove_dir_all(&base);
     ok
 }
+
+pub(crate) fn offline_classification_contract() -> bool {
+    use wacore::proto_helpers::MessageBuilderExt as _;
+    use waproto::whatsapp::Message;
+
+    // 1. Supported text -> Text
+    if !matches!(classify_message(&Message::text("hello")), MessageClassification::Text(ref t) if t == "hello") {
+        return false;
+    }
+
+    // 2. Empty message and message_context_info-only wrapper -> Skip (never Unsupported)
+    if classify_message(&Message::default()) != MessageClassification::Skip {
+        return false;
+    }
+    let mut ctx_only = Message::default();
+    ctx_only.message_context_info.modify(|_| {});
+    if classify_message(&ctx_only) != MessageClassification::Skip {
+        return false;
+    }
+
+    // 3. Invisible control, duplicate children, albums, reactions, and group status mentions -> Skip
+    let mut album = Message::default();
+    album.album_message.modify(|_| {});
+    let mut assoc_child = Message::default();
+    assoc_child.associated_child_message.modify(|m| {
+        m.message = waproto::protobuf::MessageField::some(Message::text("hd-copy"));
+    });
+    let mut assoc_ctx = Message::text("motion-child");
+    assoc_ctx.message_context_info.modify(|c| c.message_association.modify(|_| {}));
+    let mut group_mention = Message::default();
+    group_mention.group_status_mention_message.modify(|m| {
+        m.message = waproto::protobuf::MessageField::some(Message::text("mention"));
+    });
+    let mut proto_ctrl = Message::default();
+    proto_ctrl.protocol_message.modify(|_| {});
+    let mut skdm = Message::default();
+    skdm.sender_key_distribution_message.modify(|_| {});
+    let mut keep = Message::default();
+    keep.keep_in_chat_message.modify(|_| {});
+    let mut pin = Message::default();
+    pin.pin_in_chat_message.modify(|_| {});
+    let mut react = Message::default();
+    react.reaction_message.modify(|_| {});
+
+    for skip_msg in [&album, &assoc_child, &assoc_ctx, &group_mention, &proto_ctrl, &skdm, &keep, &pin, &react] {
+        if classify_message(skip_msg) != MessageClassification::Skip {
+            return false;
+        }
+    }
+
+    // 4. Protected payloads (view_once, ephemeral, secret_encrypted) -> Skip (never Unsupported)
+    let mut secret = Message::default();
+    secret.secret_encrypted_message.modify(|_| {});
+    let mut view_once = Message::default();
+    view_once.view_once_message_v2.modify(|m| {
+        m.message = waproto::protobuf::MessageField::some(Message::text("secret"));
+    });
+    if classify_message(&secret) != MessageClassification::Skip
+        || classify_message(&view_once) != MessageClassification::Skip
+    {
+        return false;
+    }
+
+    // 5. Unknown nonempty visible payload -> Unsupported
+    let mut unknown_visible = Message::default();
+    unknown_visible.order_message.modify(|_| {});
+    if classify_message(&unknown_visible) != MessageClassification::Unsupported {
+        return false;
+    }
+
+    // 6. Archive schema accepts explicit unsupported placeholder event and rejects non-bool flag.
+    let valid_unsup = json!({
+        "kind": "message",
+        "dialog": "self",
+        "id": "u-1",
+        "outgoing": true,
+        "timestamp": 100,
+        "text": "[Unsupported message]",
+        "unsupported": true
+    });
+    let mut bad_unsup = valid_unsup.clone();
+    bad_unsup["unsupported"] = json!("yes");
+    archive_message(&valid_unsup).is_some() && archive_message(&bad_unsup).is_none()
+}
+
 
 

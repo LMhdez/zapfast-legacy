@@ -56,6 +56,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "signal_session"=>zfl_live::offline_signal_session_contract(),
         "archive_recovery"=>zfl_live::offline_archive_recovery_contract(root),
         "live_lifecycle"=>zfl_live::offline_live_lifecycle_contract(),
+        "classification"=>zfl_live::offline_classification_contract(),
         _=>false,
     }
 }
@@ -104,6 +105,7 @@ fn run(name:&str){
 #[test] fn signal_session(){run("signal_session");}
 #[test] fn archive_recovery(){run("archive_recovery");}
 #[test] fn live_lifecycle(){run("live_lifecycle");}
+#[test] fn classification(){run("classification");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
