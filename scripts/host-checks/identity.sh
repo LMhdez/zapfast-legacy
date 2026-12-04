@@ -60,6 +60,7 @@ pub fn legacy_global_host_check(name:&str,root:&std::path::Path)->bool{
         "contacts_unread"=>zfl_live::offline_contacts_unread_contract(),
         "groups_admin"=>zfl_live::offline_groups_admin_contract(),
         "context_operations"=>zfl_live::offline_context_operations_contract(),
+        "appstate_drafts_search"=>zfl_live::offline_appstate_drafts_search_contract(),
         _=>false,
     }
 }
@@ -112,6 +113,7 @@ fn run(name:&str){
 #[test] fn contacts_unread(){run("contacts_unread");}
 #[test] fn groups_admin(){run("groups_admin");}
 #[test] fn context_operations(){run("context_operations");}
+#[test] fn appstate_drafts_search(){run("appstate_drafts_search");}
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history

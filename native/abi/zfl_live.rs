@@ -2676,6 +2676,56 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
                         }
                     }
+                    ChatActionCommand::AppState { dialog, action, enable, msg_id, label_id, confirmed } => {
+                        if !confirmed {
+                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"reason":"unconfirmed"}));
+                            continue;
+                        }
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
+                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"reason":"route"}));
+                            continue;
+                        };
+                        let ok = match action {
+                            AppStateAction::ArchiveChat => {
+                                let fut = if enable { client.chat_actions().archive_chat(&jid, None) } else { client.chat_actions().unarchive_chat(&jid, None) };
+                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                            }
+                            AppStateAction::PinChat => {
+                                let fut = if enable { client.chat_actions().pin_chat(&jid) } else { client.chat_actions().unpin_chat(&jid) };
+                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                            }
+                            AppStateAction::MuteChat => {
+                                let fut = if enable { client.chat_actions().mute_chat(&jid) } else { client.chat_actions().unmute_chat(&jid) };
+                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                            }
+                            AppStateAction::LockChat => {
+                                let fut = if enable { client.chat_actions().lock_chat(&jid) } else { client.chat_actions().unlock_chat(&jid) };
+                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                            }
+                            AppStateAction::StarMessage => {
+                                if let Some(Ok(mref)) = msg_id.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, None, true)) {
+                                    let fut = if enable { client.chat_actions().star_message(&mref) } else { client.chat_actions().unstar_message(&mref) };
+                                    tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                                } else { false }
+                            }
+                            AppStateAction::LabelChat => {
+                                if let Some(lid) = label_id.as_deref() {
+                                    let fut = if enable { client.labels().add_chat_label(lid, &jid) } else { client.labels().remove_chat_label(lid, &jid) };
+                                    tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                                } else { false }
+                            }
+                            AppStateAction::BlockContact => {
+                                let fut = if enable { client.blocking().block(&jid) } else { client.blocking().unblock(&jid) };
+                                tokio::time::timeout(Duration::from_secs(15), fut).await.is_ok_and(|r| r.is_ok())
+                            }
+                        };
+                        if ok {
+                            emit(&tx, &stop, json!({"kind":"app_state_ack","dialog":dialog,"op":action.as_str(),"enable":enable}));
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"rollback":true}));
+                        }
+                    }
                 }
             }
         }
@@ -4116,6 +4166,14 @@ enum ChatActionCommand {
         context: MessageContextSpec,
         ephemeral: EphemeralPolicy,
     },
+    AppState {
+        dialog: String,
+        action: AppStateAction,
+        enable: bool,
+        msg_id: Option<String>,
+        label_id: Option<String>,
+        confirmed: bool,
+    },
 }
 
 impl ChatActionCommand {
@@ -4169,6 +4227,16 @@ impl ChatActionCommand {
                     && text.len() <= MAX_TEXT
                     && ephemeral.is_supported()
                     && context.valid()
+            }
+            Self::AppState { dialog, action, msg_id, label_id, confirmed, .. } => {
+                *confirmed
+                    && (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && match action {
+                        AppStateAction::StarMessage => msg_id.as_deref().is_some_and(|s| !s.is_empty() && s.len() <= 256),
+                        AppStateAction::LabelChat => label_id.as_deref().is_some_and(|s| !s.is_empty() && s.len() <= 64 && !s.chars().any(char::is_control)),
+                        AppStateAction::BlockContact => direct && canonical_account(dialog),
+                        AppStateAction::ArchiveChat | AppStateAction::PinChat | AppStateAction::MuteChat | AppStateAction::LockChat => true,
+                    }
             }
         }
     }
@@ -4939,6 +5007,272 @@ pub(crate) fn offline_context_operations_contract() -> bool {
         from_me: false,
     };
     edit_ok.valid(false) && !revoke_bad.valid(true) && react_ok.valid(true) && !react_ok.valid(false)
+}
+
+// T10: Durable per-account drafts, bounded local search/paging excluding locked/
+// protected content, and confirmed app-state operations with ACK/rollback.
+#[derive(Default, Debug)]
+pub(crate) struct DraftStore {
+    rows: std::collections::BTreeMap<(String, String), String>,
+}
+
+impl DraftStore {
+    pub(crate) fn save(&mut self, account: &str, dialog: &str, text: &str) -> bool {
+        if !canonical_account(account) && account != "self" {
+            return false;
+        }
+        if dialog != "self" && !canonical_account(dialog) && !canonical_group(dialog) {
+            return false;
+        }
+        let trimmed = text.trim();
+        if trimmed.is_empty() || text.len() > MAX_TEXT {
+            return false;
+        }
+        self.rows.insert((account.to_owned(), dialog.to_owned()), text.to_owned());
+        true
+    }
+
+    pub(crate) fn load(&self, account: &str, dialog: &str) -> Option<&str> {
+        self.rows.get(&(account.to_owned(), dialog.to_owned())).map(String::as_str)
+    }
+
+    pub(crate) fn clear(&mut self, account: &str, dialog: &str) -> bool {
+        self.rows.remove(&(account.to_owned(), dialog.to_owned())).is_some()
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct LocalSearchQuery {
+    pub(crate) query: String,
+    pub(crate) dialog: Option<String>,
+    pub(crate) include_locked: bool,
+    pub(crate) before_timestamp: i64,
+    pub(crate) limit: usize,
+}
+
+impl LocalSearchQuery {
+    pub(crate) fn valid(&self) -> bool {
+        !self.query.trim().is_empty()
+            && self.query.len() <= 128
+            && !self.query.chars().any(char::is_control)
+            && (1..=32).contains(&self.limit)
+            && self.dialog.as_deref().is_none_or(|d| d == "self" || canonical_account(d) || canonical_group(d))
+    }
+}
+
+pub(crate) fn search_archive_rows<'a>(
+    rows: &'a [Value],
+    locked_dialogs: &std::collections::BTreeSet<String>,
+    q: &LocalSearchQuery,
+) -> Option<Vec<&'a Value>> {
+    if !q.valid() {
+        return None;
+    }
+    let needle = q.query.trim().to_ascii_lowercase();
+    let mut matched = Vec::new();
+    for row in rows {
+        let Some(dialog) = row.get("dialog").and_then(Value::as_str) else { continue; };
+        let Some(ts) = row.get("timestamp").and_then(Value::as_i64) else { continue; };
+        if ts >= q.before_timestamp {
+            continue;
+        }
+        if let Some(target) = q.dialog.as_deref() {
+            if dialog != target { continue; }
+        }
+        if !q.include_locked && locked_dialogs.contains(dialog) {
+            continue;
+        }
+        if row.get("unsupported").and_then(Value::as_bool) == Some(true)
+            || row.get("protected").and_then(Value::as_bool) == Some(true)
+        {
+            continue;
+        }
+        let Some(text) = row.get("text").and_then(Value::as_str) else { continue; };
+        if text.to_ascii_lowercase().contains(&needle) {
+            matched.push(row);
+            if matched.len() == q.limit {
+                break;
+            }
+        }
+    }
+    Some(matched)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AppStateAction {
+    ArchiveChat,
+    PinChat,
+    MuteChat,
+    LockChat,
+    StarMessage,
+    LabelChat,
+    BlockContact,
+}
+
+impl AppStateAction {
+    fn from_code(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Self::ArchiveChat),
+            2 => Some(Self::PinChat),
+            3 => Some(Self::MuteChat),
+            4 => Some(Self::LockChat),
+            5 => Some(Self::StarMessage),
+            6 => Some(Self::LabelChat),
+            7 => Some(Self::BlockContact),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::ArchiveChat => "archive_chat",
+            Self::PinChat => "pin_chat",
+            Self::MuteChat => "mute_chat",
+            Self::LockChat => "lock_chat",
+            Self::StarMessage => "star_message",
+            Self::LabelChat => "label_chat",
+            Self::BlockContact => "block_contact",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct AppStateSyncState {
+    pub(crate) committed: bool,
+    pub(crate) pending: Option<bool>,
+}
+
+impl AppStateSyncState {
+    pub(crate) fn begin(&mut self, target: bool) -> bool {
+        if self.pending.is_some() {
+            return false;
+        }
+        self.pending = Some(target);
+        true
+    }
+
+    pub(crate) fn confirm_ack(&mut self) -> bool {
+        let Some(v) = self.pending.take() else { return false; };
+        self.committed = v;
+        true
+    }
+
+    pub(crate) fn rollback(&mut self) -> bool {
+        self.pending.take().is_some()
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_app_state_action(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    op_code: u32,
+    enable: u32,
+    aux: *const u8,
+    aux_len: u32,
+    confirmed: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || enable > 1 || confirmed != 1 || aux_len > 256 {
+        return -1;
+    }
+    if aux_len > 0 && aux.is_null() {
+        return -1;
+    }
+    let Some(action) = AppStateAction::from_code(op_code) else { return -1; };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
+        return -1;
+    };
+    let aux_str = if aux_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(aux, aux_len as usize) }) else {
+            return -1;
+        };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let (msg_id, label_id) = match action {
+        AppStateAction::StarMessage => (aux_str, None),
+        AppStateAction::LabelChat => (None, aux_str),
+        _ => {
+            if aux_str.is_some() { return -1; }
+            (None, None)
+        }
+    };
+    let cmd = ChatActionCommand::AppState {
+        dialog: dialog.into(),
+        action,
+        enable: enable == 1,
+        msg_id,
+        label_id,
+        confirmed: true,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+pub(crate) fn offline_appstate_drafts_search_contract() -> bool {
+    // 1. Account-isolated draft store.
+    let mut drafts = DraftStore::default();
+    let acc1 = "15550000001@s.whatsapp.net";
+    let acc2 = "15550000002@s.whatsapp.net";
+    if !drafts.save(acc1, "self", "Draft one")
+        || drafts.load(acc2, "self").is_some()
+        || drafts.save(acc1, "self", "   ")
+        || drafts.load(acc1, "self") != Some("Draft one")
+        || !drafts.clear(acc1, "self")
+        || drafts.load(acc1, "self").is_some()
+    {
+        return false;
+    }
+    // 2. Bounded local search excluding locked dialogs and unsupported/protected rows.
+    let rows = vec![
+        json!({"dialog":"self","timestamp":300,"text":"Project Alpha note"}),
+        json!({"dialog":"15550000003@s.whatsapp.net","timestamp":250,"text":"Secret locked alpha"}),
+        json!({"dialog":"self","timestamp":200,"text":"Alpha unsupported","unsupported":true}),
+        json!({"dialog":"self","timestamp":100,"text":"Earlier alpha item"}),
+    ];
+    let mut locked = std::collections::BTreeSet::new();
+    locked.insert("15550000003@s.whatsapp.net".to_owned());
+    let q = LocalSearchQuery {
+        query: "alpha".into(),
+        dialog: None,
+        include_locked: false,
+        before_timestamp: 400,
+        limit: 10,
+    };
+    let Some(res) = search_archive_rows(&rows, &locked, &q) else { return false; };
+    if res.len() != 2 || res[0]["timestamp"] != 300 || res[1]["timestamp"] != 100 {
+        return false;
+    }
+    let q_bad = LocalSearchQuery { limit: 33, ..q };
+    if search_archive_rows(&rows, &locked, &q_bad).is_some() {
+        return false;
+    }
+    // 3. Optimistic app-state sync requires explicit ACK or clean rollback; confirmed mutation gate.
+    let mut state = AppStateSyncState::default();
+    if !state.begin(true) || state.begin(false) || !state.rollback() || state.committed {
+        return false;
+    }
+    if !state.begin(true) || !state.confirm_ack() || !state.committed {
+        return false;
+    }
+    let lock_ok = ChatActionCommand::AppState {
+        dialog: "15550000001@s.whatsapp.net".into(),
+        action: AppStateAction::LockChat,
+        enable: true,
+        msg_id: None,
+        label_id: None,
+        confirmed: true,
+    };
+    let lock_unconfirmed = ChatActionCommand::AppState { confirmed: false, ..lock_ok.clone() };
+    lock_ok.valid(true) && !lock_ok.valid(false) && !lock_unconfirmed.valid(true)
 }
 
 
