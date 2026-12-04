@@ -8,7 +8,7 @@
     "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
     "merge_base": "51009561562522b14ba1f0ed98eb3ae54ee2c0cb"
   },
-  "next_step": "R1",
+  "next_step": "R2",
   "steps": [
     {
       "id": "R0",
@@ -21,7 +21,21 @@
     },
     {
       "id": "R1",
-      "status": "PENDING"
+      "status": "PASS",
+      "evidence": [
+        "https://github.com/LMhdez/zapfast-legacy/blob/9a2904997840a9ff4523eb5c6e051d2c441d0987/docs/agy-r1-source-reconciliation.md",
+        "https://github.com/LMhdez/zapfast-legacy/tree/9a2904997840a9ff4523eb5c6e051d2c441d0987",
+        "https://github.com/LMhdez/zapfast-legacy/tree/535bda7acf323060d82caea028719837575b2718",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370799",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370899",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47325370875",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47321981485",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47321981577",
+        "https://github.com/LMhdez/zapfast-legacy/actions/runs/47322077035"
+      ],
+      "candidate": "9a2904997840a9ff4523eb5c6e051d2c441d0987",
+      "integration": "535bda7acf323060d82caea028719837575b2718",
+      "limitations": "R1 source reconciliation and incremental guard/fast/gate PASS only. Full prior product package and global tests at earlier pins; current global/ARMv7/identity jobs in progress when observed. No current exact-SHA full qualification or physical acceptance claimed; R4 mandatory."
     },
     {
       "id": "R2",
