@@ -4,16 +4,19 @@
 // Main-thread policy only. The caller owns the engine and authorization.
 typedef struct {
     bool active, running, stopping, authenticated, permitted, pending, clean, direct;
+    bool network_pending, network_used;
 } ZFLLifecycle;
 static inline bool zfl_lifecycle_start(ZFLLifecycle *s,bool permitted,bool direct){
     if(!s->active||s->running)return false;
     s->running=true;s->stopping=false;s->authenticated=false;
-    s->permitted=permitted;s->direct=direct;s->pending=false;s->clean=false;return true;
+    s->permitted=permitted;s->direct=direct;s->pending=false;s->clean=false;
+    s->network_pending=false;s->network_used=false;return true;
 }
 static inline void zfl_lifecycle_connected(ZFLLifecycle *s){if(s->running&&!s->stopping)s->authenticated=true;}
-static inline void zfl_lifecycle_disarm(ZFLLifecycle *s){s->pending=false;s->permitted=false;}
+static inline void zfl_lifecycle_disarm(ZFLLifecycle *s){s->pending=false;s->permitted=false;s->network_pending=false;}
 static inline bool zfl_lifecycle_background(ZFLLifecycle *s,bool session,bool uncertain){
     s->active=false;
+    if(s->network_pending)zfl_lifecycle_disarm(s);
     if(!s->running||s->stopping)return false;
     s->pending=s->permitted&&s->authenticated&&session&&!uncertain;
     if(uncertain)zfl_lifecycle_disarm(s);
@@ -26,13 +29,17 @@ static inline void zfl_lifecycle_destroyed(ZFLLifecycle *s,bool joined){s->runni
 static inline bool zfl_lifecycle_take_resume(ZFLLifecycle *s,bool session){
     if(!s->active||s->running||s->stopping||!s->pending||!s->clean)return false;
     if(!session){zfl_lifecycle_disarm(s);return false;}
-    s->pending=false;return true;
+    s->pending=false;s->network_pending=false;return true;
 }
-// RED seam: recovery is distinct from a normal foreground transition.
+// Recovery is distinct from a normal foreground transition.
 // Explicitly authorized recovery must never reuse the old engine's commands.
 static inline bool zfl_lifecycle_network_lost(ZFLLifecycle *s,bool retryable,bool session,bool uncertain){
-    (void)retryable;(void)session;(void)uncertain;
-    zfl_lifecycle_stop(s);return false;
+    if(s->stopping)return false;
+    bool eligible=s->active&&s->running&&s->authenticated&&s->permitted&&
+        !s->network_used&&retryable&&session&&!uncertain;
+    if(!eligible){zfl_lifecycle_stop(s);return false;}
+    s->network_used=true;s->network_pending=true;s->pending=true;s->stopping=true;
+    return true;
 }
 // Same offline policy exercised by the physical presentation contract.
 static inline bool zfl_lifecycle_contract(void){

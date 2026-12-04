@@ -870,6 +870,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 @implementation ZFLLiveBackend {
     zfl_live *_engine;
     ZFLLifecycle _lifecycle;
+    NSTimeInterval _networkRetryAt;
     NSTimer *_timer;
     NSMutableArray<ZFLLiveMessage *> *_messages;
     NSMutableDictionary<NSString *,NSString *> *_historyNames;
@@ -1308,11 +1309,26 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)tryForegroundResume {
     if(_engine||[UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
+    BOOL network=_lifecycle.network_pending;
+    if(network&&_lifecycle.pending&&_lifecycle.clean){
+        NSTimeInterval delay=_networkRetryAt-[NSProcessInfo processInfo].systemUptime;
+        if(delay>0){
+            NSUInteger generation=_archiveGeneration;
+            __weak ZFLLiveBackend *weakBackend=self;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+                ZFLLiveBackend *backend=weakBackend;
+                if(backend&&backend->_archiveGeneration==generation&&backend->_lifecycle.network_pending)
+                    [backend tryForegroundResume];
+            });
+            return;
+        }
+    }
     if(!zfl_lifecycle_take_resume(&_lifecycle,self.hasSession))return;
     if([self uncertainLifecycleWork]){zfl_lifecycle_disarm(&_lifecycle);return;}
-    BOOL direct=_lifecycle.direct;
-    [self count:@"foreground_resume_attempts"];
+    BOOL direct=_lifecycle.direct,used=_lifecycle.network_used;
+    [self count:network?@"network_resume_attempts":@"foreground_resume_attempts"];
     [self start:nil direct:direct foregroundReconnect:YES];
+    _lifecycle.network_used=used;
 }
 - (void)becameActive:(NSNotification*)n {
     zfl_lifecycle_foreground(&_lifecycle);
@@ -1671,18 +1687,31 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"disconnected"]){
         // A transport-close callback during our own background shutdown is
         // expected; a spontaneous disconnect still requires manual recovery.
-        if(!_stopping)zfl_lifecycle_stop(&_lifecycle);
-        _connected=NO;_stopping=YES;_code=nil;[self setStatus:@"Connection lost — resume manually"];
+        if(!_stopping){
+            BOOL eligible=zfl_lifecycle_network_lost(&_lifecycle,[event[@"retryable"] isEqual:@YES],
+                self.hasSession,[self uncertainLifecycleWork]);
+            if(eligible){
+                _networkRetryAt=[NSProcessInfo processInfo].systemUptime+2.0;
+                [self count:@"network_recovery_candidates"];
+            }
+            [self requestEngineStop];
+        }
+        _connected=NO;_stopping=YES;_code=nil;
+        [self setStatus:_lifecycle.network_pending?@"Connection lost — checking safe recovery":@"Connection lost — resume manually"];
     }else if([kind isEqual:@"error"]){
         zfl_lifecycle_stop(&_lifecycle);
         [self count:@"errors"];
         _connected=NO;_code=nil;_terminal=YES;
         [self setStatus:@"Connection failed or unlinked — inspect linked devices"];
     }else if([kind isEqual:@"stopped"]){
-        zfl_lifecycle_terminal(&_lifecycle,[event[@"clean"] isEqual:@YES]);
+        BOOL recovered=_lifecycle.network_pending&&[event[@"transport_recovery"] isEqual:@YES];
+        // A transport recovery requires its own final supervisor verdict,
+        // not an ordinary shutdown report that lacks the cause.
+        zfl_lifecycle_terminal(&_lifecycle,_lifecycle.network_pending?recovered:[event[@"clean"] isEqual:@YES]);
+        if(recovered)[self count:@"transport_cleanup_confirmed"];
         if([event[@"clean"] boolValue])[self count:@"clean_shutdown"];
         _connected=NO;_code=nil;_terminal=YES;
-        [self setStatus:[event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices"];
+        [self setStatus:recovered?@"Transport closed — recovering…":([event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices")];
     }
 }
 - (void)tick:(NSTimer*)timer {
@@ -3009,13 +3038,13 @@ static NSDictionary *ZFLConsumeDiagnosticRequest(void){
     BOOL direct=_direct.isOn;
     NSString *scope=direct?@"Chats and groups enabled. Eligible history is saved locally; new live group messages are temporary.":@"Self-chat only.";
     UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Resume linked device?"
-        message:[scope stringByAppendingString:@"\nForeground reconnect is optional for this app run only, after clean shutdown. No automatic resend or new pairing. This unofficial client may affect your account."]
+        message:[scope stringByAppendingString:@"\nAutomatic reconnect is optional for this app run only, after verified shutdown. One network recovery attempt; foreground resume after clean stop. No automatic resend or new pairing. This unofficial client may affect your account."]
         preferredStyle:UIAlertControllerStyleAlert];
     [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
     [a addAction:[UIAlertAction actionWithTitle:@"Resume once" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
         [[ZFLLiveBackend shared] start:nil direct:direct foregroundReconnect:NO];
     }]];
-    [a addAction:[UIAlertAction actionWithTitle:@"Resume + foreground reconnect" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
+    [a addAction:[UIAlertAction actionWithTitle:@"Resume + automatic reconnect" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){
         [[ZFLLiveBackend shared] start:nil direct:direct foregroundReconnect:YES];
     }]];
     [self presentViewController:a animated:YES completion:nil];

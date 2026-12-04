@@ -69,7 +69,7 @@ int main(void){
     // with an explicit opt-in and no unresolved operations.
     s=session(true,true);
     if(!zfl_lifecycle_network_lost(&s,true,true,false)){
-        fputs("NETWORK RED: authorized transient transport recovery missing\\n",stderr);return 1;
+        fputs("NETWORK RED: authorized transient transport recovery missing\n",stderr);return 1;
     }
     assert(!zfl_lifecycle_take_resume(&s,true));
     zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
@@ -88,6 +88,22 @@ int main(void){
     assert(!zfl_lifecycle_network_lost(&s,true,true,false));
     zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
     assert(zfl_lifecycle_take_resume(&s,true));assert(!zfl_lifecycle_take_resume(&s,true));
+    // Background during a network recovery cancels it, even after join.
+    for(int phase=0;phase<2;phase++){
+        s=session(true,false);assert(zfl_lifecycle_network_lost(&s,true,true,false));
+        if(phase){zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);}
+        zfl_lifecycle_background(&s,true,false);
+        if(!phase){zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);}
+        zfl_lifecycle_foreground(&s);assert(!zfl_lifecycle_take_resume(&s,true));
+    }
+    s=session(true,false);assert(zfl_lifecycle_network_lost(&s,true,true,false));
+    zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
+    assert(zfl_lifecycle_take_resume(&s,true));
+    bool used=s.network_used;
+    assert(zfl_lifecycle_start(&s,true,false));s.network_used=used;
+    zfl_lifecycle_connected(&s);
+    assert(!zfl_lifecycle_network_lost(&s,true,true,false));
+    assert(!s.pending);
     assert(zfl_lifecycle_contract());
     puts("PASS: foreground lifecycle policy, one-shot opt-in and fail-closed teardown");
     return 0;
