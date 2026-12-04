@@ -149,7 +149,7 @@
       "id": "G5.3",
       "status": "BLOCKED",
       "evidence": [],
-      "reason": "Partial cloud preflight reported at exact R4 candidate; missing ffmpeg/ffprobe and unqualified scoped push, resume durability, physical handoff, model entitlement, weekly quota/reset, credits and permissions. Owner reports Hydrogen High used, 98% five-hour quota remaining with 4h49m reset at 14:55 UTC; weekly quota and credit settings not supplied. Provider-enforced alternative contract under guard qualification; no GO or live authority."
+      "reason": "Q2 operator-reported full cloud preflight PASS, 143 tests PASS, ffmpeg/ffprobe installed, same-conversation resume probe preserved. Global interrupted by reported command timeout near 591s; no complete log. Diagnostic git push HTTP 403 (remote ref independently absent); missing project resource likely, not established cause. Exact CI global evidence alternative under qualification. Weekly quota/reset, credits Never, actual scoped permissions/push/project attachment and physical handoff pending. No GO."
     },
     {
       "id": "G6.1",
@@ -176,6 +176,7 @@
     "G5.3: Actual operator Antigravity installation, model entitlement, five-hour/weekly remaining quota, Linux execution environment, sandbox permissions and local GitHub credentials not observable through repository tools. Operator preflight evidence required; no AGY implementation launch.",
     "2026-12-04 G5.3 cloud correction supersedes the earlier local-CLI prerequisite. Operator clarified Google-managed Antigravity Remote Agents (web/cloud), not local CLI. Actual remote model entitlement/quota, remote runtime toolchain, GitHub integration permissions, journal storage/resume, quota visibility and separately authorized physical test handoff remain unverified. Cloud-specific bounded diagnostic and UI evidence required; no implementation launch.",
     "R5 partial cloud diagnostic 2026-12-04T14:44:33Z, operator-reported; exact R4 artifact hash agrees with independently inspected CI. Full guest preflight RC=1 due missing ffmpeg/ffprobe; checkpoint capture-global runs local subprocess, CI metadata alone cannot substitute. Actual model/quota/credits/preset, verified task-boundary observation path, scoped push, resumed private state and physical handoff remain BLOCKED. No G6.1/G6.2 advancement.",
-    "R5 provider-enforced budget alternative authorized for repository preparation: owner reports Hydrogen High and 98% five-hour remaining at 14:55 UTC, reset in 4h49m. No weekly or credits observation yet. Provider-enforced deadline is not current quota telemetry; requires immutable GO policy and actual evidence; no launch."
+    "R5 provider-enforced budget alternative authorized for repository preparation: owner reports Hydrogen High and 98% five-hour remaining at 14:55 UTC, reset in 4h49m. No weekly or credits observation yet. Provider-enforced deadline is not current quota telemetry; requires immutable GO policy and actual evidence; no launch.",
+    "Q2 and resume evidence 2026-12-04: FFmpeg installed and persisted, private probe SHA256 matched, exact worktrees clean. Guest global interrupted near 591s and wrapper lost buffered log; no global PASS. Git push 403, ref absent confirmed independently. Owner reports 95% five-hour remaining at 15:28 UTC, reset in 4h15m; not fresh launch evidence. CI global capture alternative requires actual rehearsal and cloud import. No G6.1/G6.2 advancement."
   ]
 }

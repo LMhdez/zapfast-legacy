@@ -40,6 +40,10 @@ def utc(value):
     return x
 def actual_capture(directory,info):
     """Match real capture manifest. Cannot resist a malicious writer with file access."""
+    if info.get("command")=="github-actions:python3 scripts/host-regression.py global":
+        import ci_global
+        ci_global.verify_saved(directory,info,"implementation/agy-oneshot")
+        return
     name=info["file"]
     require(name.endswith(".log") and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,180}",name),"capture filename")
     manifest=(directory/name).with_suffix(".json")

@@ -17,6 +17,7 @@ from validate_backlog import validate as validate_backlog
 import cloud_contract as cloud
 import cloud_evidence as ce
 import cloud_budget as budget
+import ci_global as cg
 
 ROOT = Path(__file__).resolve().parents[1]
 SHA = re.compile(r"[0-9a-f]{40}")
@@ -132,7 +133,8 @@ def check_log(directory,info,commit,kind=None,success=True,branch=None):
     raw=path.read_bytes()
     require(raw and digest(raw)==info["sha256"],"evidence bytes changed")
     if kind in HOST_MARKERS:
-        require(info["command"]=="python3 scripts/host-regression.py "+kind,"wrong host command")
+        require(info["command"]=="python3 scripts/host-regression.py "+kind or
+                (kind=="global" and branch is not None and info["command"]==cg.CI_COMMAND),"wrong host command")
         require(HOST_MARKERS[kind] in raw.decode("utf-8","replace"),"host success marker absent")
         require(b"FAIL: host regression" not in raw,"failed host run")
     if kind=="target":
@@ -252,6 +254,9 @@ def locked_action(args,directory,launch,backlog,control,seed):
     state=read_json(state_path)
     status=validate_journal(state,backlog,launch,args.go_ref,directory,branch=control["branch"],control=control)
     require(ancestor(state["tip"],head()),"stale/divergent worktree")
+    if args.action=="import-global-ci":
+        require(args.run_id is not None and args.artifact_id is not None,"exact CI run/artifact IDs required")
+        return cg.collect(directory,head(),control["branch"],args.run_id,args.artifact_id)
     if args.action.startswith("capture-"):
         return capture(directory,args.action.removeprefix("capture-"),args.test)
     if args.action=="record":
@@ -287,8 +292,10 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state-dir",required=True,type=Path)
     parser.add_argument("--go-ref",required=True)
-    parser.add_argument("action",choices=("init","next","capture-fast","capture-global","capture-red","capture-existing","capture-row-test","record"))
+    parser.add_argument("action",choices=("init","next","capture-fast","capture-global","capture-red","capture-existing","capture-row-test","import-global-ci","record"))
     parser.add_argument("--record",type=Path)
+    parser.add_argument("--run-id",type=int)
+    parser.add_argument("--artifact-id",type=int)
     parser.add_argument("--test",help="committed offline scripts/test-*.py basename")
     parser.add_argument("--hardening-authorized",action="store_true",help="only with explicit owner authorization and sufficient measured quota")
     args=parser.parse_args()
