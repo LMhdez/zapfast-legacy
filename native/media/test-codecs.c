@@ -10,6 +10,11 @@ extern int zfl_opus_to_wav(const char*,const char*);
 extern void *zfl_webp_animation_open(const uint8_t*,size_t,int*,int*);
 extern int zfl_webp_animation_next(void*,uint8_t**,int*);
 extern void zfl_webp_animation_close(void*);
+extern void *zfl_voip_opus_encoder_create(int,int);
+extern int32_t zfl_voip_opus_encode(void*,const int16_t*,int,uint8_t*,int32_t);
+extern void *zfl_voip_opus_decoder_create(int,int);
+extern int32_t zfl_voip_opus_decode(void*,const uint8_t*,int32_t,int16_t*,int);
+extern void zfl_voip_opus_destroy(void*,void*);
 static uint32_t le32(const uint8_t *p){
     return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);
 }
@@ -45,6 +50,19 @@ int main(int argc,char **argv){
     }
     zfl_webp_animation_close(anim);
     assert(!zfl_webp_animation_open(data,8,&w,&h));
-    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, malformed input, exclusive WAV output");
+    void *enc=zfl_voip_opus_encoder_create(16000,1);
+    void *dec=zfl_voip_opus_decoder_create(16000,1);
+    assert(enc&&dec);
+    assert(!zfl_voip_opus_encoder_create(11025,1));
+    int16_t pcm_in[960],pcm_out[960];
+    for(int i=0;i<960;i++)pcm_in[i]=(int16_t)((i%40)<20?4000:-4000);
+    uint8_t pkt[512];
+    int32_t pkt_len=zfl_voip_opus_encode(enc,pcm_in,960,pkt,(int32_t)sizeof(pkt));
+    assert(pkt_len>0&&pkt_len<=512);
+    int32_t dec_n=zfl_voip_opus_decode(dec,pkt,pkt_len,pcm_out,960);
+    assert(dec_n==960);
+    assert(zfl_voip_opus_encode(enc,pcm_in,960,pkt,0)<0);
+    zfl_voip_opus_destroy(enc,dec);
+    puts("PASS: WebP RGBA, animation frame order/loop, Ogg/Opus PCM, VoIP Opus encode/decode, malformed input, exclusive WAV output");
     return 0;
 }

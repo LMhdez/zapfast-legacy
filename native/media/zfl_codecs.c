@@ -6,6 +6,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <webp/demux.h>
+#include <opus/opus.h>
 #include <opus/opusfile.h>
 
 // Input is an authenticated downloaded attachment in a private directory.
@@ -134,3 +135,40 @@ void zfl_webp_animation_close(void *handle){
     ZFLWebPAnimation *a=handle;
     if(a){WebPAnimDecoderDelete(a->decoder);free(a);}
 }
+
+void *zfl_voip_opus_encoder_create(int sample_rate,int channels){
+    if((sample_rate!=16000&&sample_rate!=48000)||(channels!=1&&channels!=2))return NULL;
+    int err=0;
+    OpusEncoder *enc=opus_encoder_create((opus_int32)sample_rate,channels,OPUS_APPLICATION_VOIP,&err);
+    if(!enc||err!=OPUS_OK)return NULL;
+    opus_encoder_ctl(enc,OPUS_SET_BITRATE(24000));
+    opus_encoder_ctl(enc,OPUS_SET_COMPLEXITY(5));
+    return enc;
+}
+
+int32_t zfl_voip_opus_encode(void *enc,const int16_t *pcm,int frame_samples,uint8_t *out,int32_t max_bytes){
+    if(!enc||!pcm||!out||frame_samples<=0||frame_samples>2880||max_bytes<=0||max_bytes>4096)return -1;
+    opus_int32 n=opus_encode((OpusEncoder*)enc,(const opus_int16*)pcm,frame_samples,(unsigned char*)out,(opus_int32)max_bytes);
+    return (n>0)?(int32_t)n:-1;
+}
+
+void *zfl_voip_opus_decoder_create(int sample_rate,int channels){
+    if((sample_rate!=16000&&sample_rate!=48000)||(channels!=1&&channels!=2))return NULL;
+    int err=0;
+    OpusDecoder *dec=opus_decoder_create((opus_int32)sample_rate,channels,&err);
+    if(!dec||err!=OPUS_OK)return NULL;
+    return dec;
+}
+
+int32_t zfl_voip_opus_decode(void *dec,const uint8_t *packet,int32_t len,int16_t *pcm_out,int max_frame_samples){
+    if(!dec||!pcm_out||max_frame_samples<=0||max_frame_samples>2880)return -1;
+    if((!packet&&len!=0)||len<0||len>4096)return -1;
+    int n=opus_decode((OpusDecoder*)dec,(const unsigned char*)packet,(opus_int32)len,(opus_int16*)pcm_out,max_frame_samples,0);
+    return (n>0)?(int32_t)n:-1;
+}
+
+void zfl_voip_opus_destroy(void *enc,void *dec){
+    if(enc)opus_encoder_destroy((OpusEncoder*)enc);
+    if(dec)opus_decoder_destroy((OpusDecoder*)dec);
+}
+

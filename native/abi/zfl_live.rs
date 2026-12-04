@@ -416,6 +416,167 @@ fn classify_message(msg: &waproto::whatsapp::Message) -> MessageClassification {
         MessageClassification::Skip
     }
 }
+
+fn extract_context_projection(msg: &waproto::whatsapp::Message) -> Option<Value> {
+    use wacore::proto_helpers::MessageExt as _;
+    let base = msg.get_base_message();
+    let ci = base.context_info().or_else(|| msg.context_info())?;
+    let mut obj = serde_json::Map::new();
+    if let Some(id) = ci.stanza_id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+        obj.insert("reply_to_id".into(), json!(id));
+    }
+    if let Some(part) = ci.participant.as_deref().filter(|s| canonical_participant(s)) {
+        obj.insert("reply_participant".into(), json!(part));
+    }
+    if let Some(quoted) = ci.quoted_message.as_option() {
+        if let Some(qt) = quoted.text_content().filter(|t| !t.is_empty()) {
+            let capped: String = qt.chars().take(160).collect();
+            obj.insert("quoted_text".into(), json!(capped));
+        }
+    }
+    if !ci.mentioned_jid.is_empty() {
+        let mentions = validate_mentions(&ci.mentioned_jid);
+        if !mentions.is_empty() {
+            obj.insert("mentions".into(), json!(mentions));
+        }
+    }
+    if ci.is_forwarded.unwrap_or(false) || ci.forwarding_score.unwrap_or(0) > 0 {
+        obj.insert("is_forwarded".into(), json!(true));
+        if let Some(score) = ci.forwarding_score.filter(|s| *s > 0) {
+            obj.insert("forwarding_score".into(), json!(score));
+        }
+    }
+    (!obj.is_empty()).then_some(Value::Object(obj))
+}
+
+fn project_inbound_mutation(base: &waproto::whatsapp::Message, timestamp: i64) -> Option<Value> {
+    use wacore::proto_helpers::MessageExt as _;
+    use waproto::whatsapp::message::{pin_in_chat_message, protocol_message};
+    if let Some(fp) = base.edited_message.as_option() {
+        if let Some(inner) = fp.message.as_option() {
+            if let Some(pm) = inner.protocol_message.as_option() {
+                if pm.r#type == Some(protocol_message::Type::MESSAGE_EDIT) {
+                    if let (Some(key), Some(edited)) = (pm.key.as_option(), pm.edited_message.as_option()) {
+                        if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+                            let new_text = edited.text_content().unwrap_or("").to_owned();
+                            if new_text.len() <= MAX_TEXT {
+                                return Some(json!({
+                                    "kind": "message_mutation",
+                                    "op": "edit",
+                                    "id": target_id,
+                                    "text": new_text,
+                                    "timestamp": timestamp,
+                                }));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if let Some(rm) = base.reaction_message.as_option() {
+        if let Some(target_id) = rm.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
+            let emoji = rm.text.as_deref().unwrap_or("");
+            if emoji.len() <= 32 && !emoji.chars().any(char::is_control) {
+                return Some(json!({
+                    "kind": "message_mutation",
+                    "op": "react",
+                    "id": target_id,
+                    "emoji": emoji,
+                    "timestamp": timestamp,
+                }));
+            }
+        }
+    }
+    if let Some(pm) = base.protocol_message.as_option() {
+        if pm.r#type == Some(protocol_message::Type::REVOKE) {
+            if let Some(target_id) = pm.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
+                return Some(json!({
+                    "kind": "message_mutation",
+                    "op": "revoke",
+                    "id": target_id,
+                    "timestamp": timestamp,
+                }));
+            }
+        }
+    }
+    if let Some(pin) = base.pin_in_chat_message.as_option() {
+        if let Some(target_id) = pin.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
+            let pinned = pin.r#type == Some(pin_in_chat_message::Type::PIN_FOR_ALL);
+            return Some(json!({
+                "kind": "message_mutation",
+                "op": "pin",
+                "id": target_id,
+                "pinned": pinned,
+                "timestamp": timestamp,
+            }));
+        }
+    }
+    if let Some(poll_upd) = base.poll_update_message.as_option() {
+        if let Some(target_id) = poll_upd.poll_creation_message_key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
+            return Some(json!({
+                "kind": "message_mutation",
+                "op": "poll_update",
+                "id": target_id,
+                "timestamp": timestamp,
+            }));
+        }
+    }
+    None
+}
+
+struct PollSecretEntry {
+    creator: String,
+    secret: [u8; 32],
+}
+
+#[derive(Default)]
+struct PollSecretCache {
+    rows: std::collections::VecDeque<((String, String), PollSecretEntry)>,
+}
+
+impl PollSecretCache {
+    fn insert(&mut self, dialog: &str, msg_id: &str, creator: String, secret: &[u8]) {
+        if secret.len() != 32 { return; }
+        let Ok(arr): Result<[u8; 32], _> = secret.try_into() else { return; };
+        let key = (dialog.to_owned(), msg_id.to_owned());
+        self.rows.retain(|(k, _)| k != &key);
+        if self.rows.len() >= 128 { self.rows.pop_front(); }
+        self.rows.push_back((key, PollSecretEntry { creator, secret: arr }));
+    }
+
+    fn get(&self, dialog: &str, msg_id: &str) -> Option<(&str, &[u8; 32])> {
+        self.rows
+            .iter()
+            .rev()
+            .find(|((d, id), _)| d == dialog && id == msg_id)
+            .map(|(_, e)| (e.creator.as_str(), &e.secret))
+    }
+}
+
+fn enrich_rich_projection(base: &waproto::whatsapp::Message) -> (Option<String>, Option<Value>) {
+    if let Some(loc) = project_location_message(base) {
+        let name = loc.get("name").and_then(Value::as_str).or_else(|| loc.get("caption").and_then(Value::as_str));
+        let summary = match name {
+            Some(n) if !n.is_empty() => format!("[Location] {n}"),
+            _ => format!("[Location {}, {}]", loc["lat"], loc["lon"]),
+        };
+        return (Some(summary), Some(loc));
+    }
+    if let Some(vcard) = project_contact_vcard(base) {
+        let label = vcard.get("display_name").and_then(Value::as_str).unwrap_or("Contacts");
+        return (Some(format!("[Contact] {label}")), Some(vcard));
+    }
+    if let Some(poll) = project_poll_creation(base) {
+        let title = poll.get("title").and_then(Value::as_str).unwrap_or("Poll");
+        return (Some(format!("[Poll] {title}")), Some(poll));
+    }
+    if let Some(card) = project_interactive_card(base) {
+        let body = card.get("body").and_then(Value::as_str).unwrap_or("[Interactive]");
+        return (Some(body.to_owned()), Some(card));
+    }
+    (None, None)
+}
 #[derive(Clone,Copy,Debug,PartialEq,Eq)]
 struct TimerObservation { at:i64, seconds:Option<u32> }
 #[derive(Default)]
@@ -2020,9 +2181,122 @@ pub(crate) fn offline_direct_send_contract()->bool{
         !valid("status@broadcast","Hello",true)&&!valid("self"," ",true)&&
         !valid("self",&"a".repeat(MAX_TEXT+1),true)
 }
+const VOIP_STATE_IDLE: u32 = 0;
+const VOIP_STATE_RINGING: u32 = 1;
+const VOIP_STATE_DIALING: u32 = 2;
+const VOIP_STATE_CONNECTING: u32 = 3;
+const VOIP_STATE_ACTIVE: u32 = 4;
+
+enum VoipCommand {
+    StartCall {
+        dialog: String,
+        is_video: bool,
+        use_opus: bool,
+    },
+    Action {
+        op_code: u32,
+        call_id: String,
+        flag: bool,
+    },
+}
+
+struct VoipMediaQueues {
+    state_code: std::sync::atomic::AtomicU32,
+    muted: AtomicBool,
+    video_enabled: AtomicBool,
+    active_call_id: std::sync::Mutex<Option<String>>,
+    active_peer: std::sync::Mutex<Option<String>>,
+    mic_pcm_tx: async_channel::Sender<Vec<i16>>,
+    mic_pcm_rx: async_channel::Receiver<Vec<i16>>,
+    spk_pcm_tx: async_channel::Sender<Vec<i16>>,
+    spk_pcm_rx: async_channel::Receiver<Vec<i16>>,
+    mic_opus_tx: async_channel::Sender<bytes::Bytes>,
+    mic_opus_rx: async_channel::Receiver<bytes::Bytes>,
+    #[cfg(feature = "voip-control")]
+    spk_opus_tx: async_channel::Sender<wacore::voip_control::MediaEncodedFrame>,
+    #[cfg(feature = "voip-control")]
+    spk_opus_rx: async_channel::Receiver<wacore::voip_control::MediaEncodedFrame>,
+    vid_out_tx: async_channel::Sender<Vec<u8>>,
+    vid_out_rx: async_channel::Receiver<Vec<u8>>,
+    #[cfg(feature = "voip-control")]
+    vid_in_tx: async_channel::Sender<wacore::voip_control::VideoFrame>,
+    #[cfg(feature = "voip-control")]
+    vid_in_rx: async_channel::Receiver<wacore::voip_control::VideoFrame>,
+    history: std::sync::Mutex<std::collections::VecDeque<Value>>,
+}
+
+impl VoipMediaQueues {
+    fn new() -> Self {
+        let (mic_pcm_tx, mic_pcm_rx) = async_channel::bounded(16);
+        let (spk_pcm_tx, spk_pcm_rx) = async_channel::bounded(16);
+        let (mic_opus_tx, mic_opus_rx) = async_channel::bounded(16);
+        #[cfg(feature = "voip-control")]
+        let (spk_opus_tx, spk_opus_rx) = async_channel::bounded(16);
+        let (vid_out_tx, vid_out_rx) = async_channel::bounded(8);
+        #[cfg(feature = "voip-control")]
+        let (vid_in_tx, vid_in_rx) = async_channel::bounded(8);
+        Self {
+            state_code: std::sync::atomic::AtomicU32::new(VOIP_STATE_IDLE),
+            muted: AtomicBool::new(false),
+            video_enabled: AtomicBool::new(false),
+            active_call_id: std::sync::Mutex::new(None),
+            active_peer: std::sync::Mutex::new(None),
+            mic_pcm_tx,
+            mic_pcm_rx,
+            spk_pcm_tx,
+            spk_pcm_rx,
+            mic_opus_tx,
+            mic_opus_rx,
+            #[cfg(feature = "voip-control")]
+            spk_opus_tx,
+            #[cfg(feature = "voip-control")]
+            spk_opus_rx,
+            vid_out_tx,
+            vid_out_rx,
+            #[cfg(feature = "voip-control")]
+            vid_in_tx,
+            #[cfg(feature = "voip-control")]
+            vid_in_rx,
+            history: std::sync::Mutex::new(std::collections::VecDeque::with_capacity(128)),
+        }
+    }
+
+    fn record_history(&self, entry: Value) {
+        if let Ok(mut h) = self.history.lock() {
+            if h.len() >= 128 {
+                h.pop_front();
+            }
+            h.push_back(entry);
+        }
+    }
+
+    fn drain_media(&self) {
+        while self.mic_pcm_rx.try_recv().is_ok() {}
+        while self.spk_pcm_rx.try_recv().is_ok() {}
+        while self.mic_opus_rx.try_recv().is_ok() {}
+        while self.vid_out_rx.try_recv().is_ok() {}
+        #[cfg(feature = "voip-control")]
+        {
+            while self.spk_opus_rx.try_recv().is_ok() {}
+            while self.vid_in_rx.try_recv().is_ok() {}
+        }
+    }
+
+    fn reset_idle(&self) {
+        self.state_code.store(VOIP_STATE_IDLE, Ordering::Release);
+        self.muted.store(false, Ordering::Release);
+        self.video_enabled.store(false, Ordering::Release);
+        if let Ok(mut c) = self.active_call_id.lock() { *c = None; }
+        if let Ok(mut p) = self.active_peer.lock() { *p = None; }
+        self.drain_media();
+    }
+}
+
 struct Live {
     tx: async_channel::Sender<SendCommand>,
     action_tx: async_channel::Sender<ChatActionCommand>,
+    voip_tx: async_channel::Sender<VoipCommand>,
+    voip_queues: Arc<VoipMediaQueues>,
     media_tx:async_channel::Sender<MediaJob>,
     older_tx: async_channel::Sender<OlderRequest>,
     allow_direct:bool,
@@ -2046,6 +2320,7 @@ fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
 
 async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: async_channel::Receiver<SendCommand>,
                  action_cmds: async_channel::Receiver<ChatActionCommand>,
+                 voip_cmds: async_channel::Receiver<VoipCommand>, voip_queues: Arc<VoipMediaQueues>,
                  older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
     let pair = phone.is_some();
@@ -2065,6 +2340,35 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let ack_ledger=ledger.clone();
     let timers=Arc::new(std::sync::Mutex::new(TimerObservations::default()));
     let send_timers=timers.clone();
+    let contacts=Arc::new(std::sync::Mutex::new(ContactDirectory::default()));
+    let msg_contacts=contacts.clone();
+    let act_contacts=contacts.clone();
+    let ev_contacts=contacts.clone();
+    let notif_prefs=Arc::new(std::sync::Mutex::new(NotificationPreferences::default_privacy_safe()));
+    let msg_prefs=notif_prefs.clone();
+    let act_prefs=notif_prefs.clone();
+    let foreground_active=Arc::new(AtomicBool::new(true));
+    let msg_fg=foreground_active.clone();
+    let act_fg=foreground_active.clone();
+    let poll_cache=Arc::new(std::sync::Mutex::new(PollSecretCache::default()));
+    let msg_polls=poll_cache.clone();
+    let act_polls=poll_cache.clone();
+    let account_plan=Arc::new(std::sync::Mutex::new(AccountControlPlan::new("ZapFast User")));
+    let pt_tx_ev=tx.clone();
+    let pt_s_ev=stop.clone();
+    let pending_incoming: Arc<std::sync::Mutex<Option<wacore::types::call::IncomingCall>>> =
+        Arc::new(std::sync::Mutex::new(None));
+    let ev_incoming = pending_incoming.clone();
+    let ev_voip_q = voip_queues.clone();
+    let ev_voip_tx = tx.clone();
+    let ev_voip_s = stop.clone();
+    let ev_voip_contacts = contacts.clone();
+    #[cfg(feature = "voip-runtime")]
+    let mut active_call: Option<crate::voip::CallHandle> = None;
+    #[cfg(feature = "voip-runtime")]
+    let mut call_events_task: Option<tokio::task::JoinHandle<()>> = None;
+    #[cfg(feature = "voip-runtime")]
+    let mut call_setup_task: Option<tokio::task::JoinHandle<Result<(String, String, crate::voip::CallHandle), String>>> = None;
     let (chunk_tx,chunk_rx)=async_channel::bounded::<wacore::types::events::LazyHistorySync>(2);
     let history_dropped=history_partial.clone();
     let mut history_rows=std::collections::VecDeque::<Vec<u8>>::new();
@@ -2088,7 +2392,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         .on_connected(move |_| { let t=at.clone(); async move { let _=t.try_send(true); } })
         .on_logged_out(move |_| { let t=lt.clone(); async move { let _=t.try_send(false); } })
         .on_message(move |ctx| {
+            use wacore::proto_helpers::MessageExt as _;
             let t=mt.clone(); let s=ms.clone(); let timers=timers.clone();
+            let contacts=msg_contacts.clone(); let prefs=msg_prefs.clone();
+            let fg=msg_fg.clone(); let polls=msg_polls.clone();
             let own=crate::legacy_own_chat(&ctx.client,&ctx.info.source.chat);
             let outgoing=ctx.info.source.is_from_me;
             let group=group_message_route(&ctx.info.source.chat,&ctx.info.source.sender,ctx.info.source.is_group,allow_direct);
@@ -2096,24 +2403,68 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 && ((own && outgoing) || (!own && allow_direct &&
                     (ctx.info.source.chat.is_pn() || ctx.info.source.chat.is_lid()))));
             let timer=if scope {timer_signal(&ctx.message)}else{TimerSignal::NotSetting};
-            let valid=scope && timer==TimerSignal::NotSetting &&
-                !protected_payload(&ctx.message,ctx.ephemeral_expiration);
+            let is_view_once=scope && timer==TimerSignal::NotSetting && ctx.message.is_view_once();
+            let protected=protected_payload(&ctx.message,ctx.ephemeral_expiration);
+            let valid=scope && timer==TimerSignal::NotSetting && !protected;
             let chat=ctx.info.source.chat.clone();
-            let sender_matches_chat=ctx.info.source.sender.to_non_ad_string()==chat.to_non_ad_string();
-            let sender_name=if valid&&!outgoing&&(group.is_some()||sender_matches_chat){
-                safe_push_name(ctx.info.push_name.as_str()).map(str::to_owned)
+            let sender_jid=ctx.info.source.sender.clone();
+            let sender_alt=ctx.info.source.sender_alt.clone();
+            let sender_matches_chat=sender_jid.to_non_ad_string()==chat.to_non_ad_string();
+            let raw_push=safe_push_name(ctx.info.push_name.as_str()).map(str::to_owned);
+            let sender_name=if (valid || is_view_once)&&!outgoing&&(group.is_some()||sender_matches_chat){
+                raw_push.clone()
             }else{None};
             let client=ctx.client.clone();
-            let item=if valid {
-                let id=ctx.info.id.to_string();
-                let timestamp=ctx.info.timestamp.as_secs();
-                if id.len()>256 {None} else {
-                    match classify_message(&ctx.message) {
-                        MessageClassification::Media(media) => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media})),
-                        MessageClassification::Text(text) => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":text,"timestamp":timestamp})),
-                        MessageClassification::Unsupported => Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":"[Unsupported message]","unsupported":true,"timestamp":timestamp})),
-                        MessageClassification::Skip => None,
+            let timestamp=ctx.info.timestamp.as_secs();
+            let id=ctx.info.id.to_string();
+            let base=ctx.message.get_base_message();
+            let vo_placeholder=if is_view_once {view_once_placeholder(&ctx.message)}else{None};
+            let mutation=if valid && id.len()<=256 && classify_message(&ctx.message)==MessageClassification::Skip {
+                project_inbound_mutation(base, timestamp)
+            }else{None};
+            let poll_secret=base.message_context_info.as_option().and_then(|c|c.message_secret.clone());
+            let poll_creator=sender_jid.to_non_ad_string();
+            let item=if valid && id.len()<=256 {
+                let ctx_proj=extract_context_projection(&ctx.message);
+                match classify_message(&ctx.message) {
+                    MessageClassification::Media(mut media) => {
+                        if let Some(st)=base.sticker_message.as_option() {
+                            let route=sticker_render_route(st.is_lottie.unwrap_or(false), st.mimetype.as_deref(), st.is_animated.unwrap_or(false));
+                            media["render_route"]=json!(route);
+                        }
+                        if let Some(plan)=DocumentExportPlan::from_message(base, "bin") {
+                            media["export_plan"]=json!({
+                                "filename":plan.export_filename,
+                                "mime":plan.mime,
+                                "page_count":plan.page_count,
+                                "byte_len":plan.byte_len,
+                                "retain_bytes":plan.retain_bytes_on_unsupported_preview,
+                            });
+                        }
+                        let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media});
+                        if let Some(c)=ctx_proj {v["context"]=c;}
+                        Some(v)
                     }
+                    MessageClassification::Text(text) => {
+                        let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":text,"timestamp":timestamp});
+                        if let Some(ext)=base.extended_text_message.as_option() {
+                            if let Some(lp)=project_link_preview(ext) {v["rich"]=lp;}
+                        }
+                        if let Some(c)=ctx_proj {v["context"]=c;}
+                        Some(v)
+                    }
+                    MessageClassification::Unsupported => {
+                        let (rich_text, rich_obj)=enrich_rich_projection(base);
+                        if let (Some(summary), Some(obj))=(rich_text, rich_obj) {
+                            let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":summary,"rich":obj,"unsupported":false,"timestamp":timestamp});
+                            if let Some(c)=ctx_proj {v["context"]=c;}
+                            Some(v)
+                        } else {
+                            let marker=explicit_unsupported_marker(base).unwrap_or("[Unsupported message]");
+                            Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":marker,"unsupported":true,"timestamp":timestamp}))
+                        }
+                    }
+                    MessageClassification::Skip => None,
                 }
             } else {None};
             async move {
@@ -2130,11 +2481,49 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     }
                     return;
                 }
+                if let Some(mut vo)=vo_placeholder {
+                    if s.load(Ordering::Acquire) {return;}
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    if let Some(dialog)=dialog {
+                        vo["dialog"]=json!(dialog);
+                        vo["id"]=json!(id);
+                        vo["outgoing"]=json!(outgoing);
+                        vo["timestamp"]=json!(timestamp);
+                        if let Some(p)=group.as_ref().map(|(_,p)|p) {vo["participant"]=json!(p);}
+                        emit(&t,&s,json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":timestamp,"text":"[View-once message]","rich":vo,"archive_eligible":false}));
+                    }
+                    return;
+                }
+                if let Some(mut mut_ev)=mutation {
+                    if s.load(Ordering::Acquire) {return;}
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    if let Some(dialog)=dialog {
+                        mut_ev["dialog"]=json!(dialog);
+                        if let Some((_,p))=group.as_ref() {mut_ev["participant"]=json!(p);}
+                        emit(&t,&s,mut_ev);
+                    }
+                    return;
+                }
                 if let Some(mut item)=item {
                     if let Some(route)=group.as_ref(){
                         if !s.load(Ordering::Acquire)&&timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&route.0)){
+                            if item.get("rich").and_then(|r|r.get("kind")).and_then(Value::as_str)==Some("poll") {
+                                if let Some(sec)=poll_secret.as_deref() {
+                                    if let Ok(mut pc)=polls.lock() {pc.insert(&route.0, &id, poll_creator.clone(), sec);}
+                                }
+                            }
                             if let Some(mut event)=group_live_event(route,item){
-                                add_sender_label(&mut event,sender_name.as_deref());emit(&t,&s,event);
+                                let resolved=sender_name.or_else(||contacts.lock().ok().and_then(|d|d.display_name(&route.1).map(str::to_owned)));
+                                add_sender_label(&mut event,resolved.as_deref());
+                                let preview_txt=event.get("text").and_then(Value::as_str).unwrap_or("");
+                                if let Ok(pf)=prefs.lock() {
+                                    if let Some(notice)=format_local_notice(&pf, fg.load(Ordering::Acquire), true, outgoing, false, &route.0, resolved.as_deref().unwrap_or(&route.1), preview_txt) {
+                                        if notice.show_alert {
+                                            emit(&t,&s,json!({"kind":"local_notice","dialog":notice.chat_id,"alert_body":notice.alert_body,"badge_increment":notice.badge_increment,"uses_apns":notice.uses_apns}));
+                                        }
+                                    }
+                                }
+                                emit(&t,&s,event);
                             }
                         }
                         return;
@@ -2142,13 +2531,218 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
+                        if canonical_account(&dialog) {
+                            let chat_str=chat.to_non_ad_string();
+                            let lid_opt=if valid_verified_lid(&chat_str) {Some(chat_str)}
+                                else {sender_alt.as_ref().map(|a|a.to_non_ad_string()).filter(|l|valid_verified_lid(l))};
+                            if let Ok(mut dir)=contacts.lock() {
+                                let _=dir.upsert(&dialog, lid_opt.as_deref(), sender_name.as_deref(), None);
+                            }
+                        }
+                        if item.get("rich").and_then(|r|r.get("kind")).and_then(Value::as_str)==Some("poll") {
+                            if let Some(sec)=poll_secret.as_deref() {
+                                if let Ok(mut pc)=polls.lock() {pc.insert(&dialog, &id, poll_creator.clone(), sec);}
+                            }
+                        }
                         let eligible=timers.lock().ok().is_some_and(|rows|rows.archive_allowed(&dialog));
                         item["archive_eligible"]=json!(eligible);
                         if !eligible{if let Some(media)=item.get_mut("media").and_then(Value::as_object_mut){media.remove("download");}}
-                        if dialog!="self"&&eligible{add_sender_label(&mut item,sender_name.as_deref());}
+                        let resolved_name=sender_name.or_else(||contacts.lock().ok().and_then(|d|d.display_name(&dialog).map(str::to_owned)));
+                        if dialog!="self"&&eligible{add_sender_label(&mut item,resolved_name.as_deref());}
                         item["dialog"]=json!(dialog);
-                        if !s.load(Ordering::Acquire) {emit(&t,&s,item);}
+                        if !s.load(Ordering::Acquire) {
+                            let preview_txt=item.get("text").and_then(Value::as_str).unwrap_or("");
+                            if let Ok(pf)=prefs.lock() {
+                                if let Some(notice)=format_local_notice(&pf, fg.load(Ordering::Acquire), true, outgoing, false, &dialog, resolved_name.as_deref().unwrap_or(&dialog), preview_txt) {
+                                    if notice.show_alert {
+                                        emit(&t,&s,json!({"kind":"local_notice","dialog":notice.chat_id,"alert_body":notice.alert_body,"badge_increment":notice.badge_increment,"uses_apns":notice.uses_apns}));
+                                    }
+                                }
+                            }
+                            emit(&t,&s,item);
+                        }
                     }
+                }
+            }
+        })
+        .on_event_for(&[EventKind::ChatPresence, EventKind::Presence, EventKind::ContactUpdate], move |event, client| {
+            let t=pt_tx_ev.clone(); let s=pt_s_ev.clone(); let contacts=ev_contacts.clone();
+            async move {
+                if s.load(Ordering::Acquire) {return;}
+                match event.as_ref() {
+                    Event::ChatPresence(cp) => {
+                        let dialog=if cp.source.is_group {Some(cp.source.chat.to_non_ad_string())}
+                            else {direct_dialog(&client, &cp.source.chat).await};
+                        if let Some(dialog)=dialog {
+                            let state_str=match cp.state {
+                                wacore::types::presence::ChatActivity::Typing => "composing",
+                                wacore::types::presence::ChatActivity::RecordingAudio => "recording",
+                                _ => "paused",
+                            };
+                            emit(&t, &s, json!({"kind":"chat_presence","dialog":dialog,"state":state_str}));
+                        }
+                    }
+                    Event::Presence(pr) => {
+                        if let Some(dialog)=direct_dialog(&client, &pr.from).await {
+                            let st=match pr.status {
+                                crate::features::PresenceStatus::Available => "available",
+                                crate::features::PresenceStatus::Unavailable | _ => "unavailable",
+                            };
+                            emit(&t, &s, json!({"kind":"contact_presence","dialog":dialog,"status":st}));
+                        }
+                    }
+                    Event::ContactUpdate(cu) => {
+                        if let Some(dialog)=direct_dialog(&client, &cu.jid).await {
+                            let name=cu.action.full_name.as_deref().or(cu.action.first_name.as_deref());
+                            if let Some(clean)=name.and_then(safe_push_name) {
+                                if let Ok(mut dir)=contacts.lock() {
+                                    let _=dir.upsert(&dialog, None, Some(clean), None);
+                                }
+                                emit(&t, &s, json!({"kind":"contact_saved","dialog":dialog,"name":clean}));
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .on_event_for(&[
+            EventKind::IncomingCall,
+            EventKind::MissedCall,
+            EventKind::CallEndedElsewhere,
+            EventKind::CallLogSync,
+            EventKind::CallLogHistory,
+        ], move |event, client| {
+            let t = ev_voip_tx.clone();
+            let s = ev_voip_s.clone();
+            let q = ev_voip_q.clone();
+            let inc_slot = ev_incoming.clone();
+            let contacts = ev_voip_contacts.clone();
+            async move {
+                if s.load(Ordering::Acquire) { return; }
+                match event.as_ref() {
+                    Event::IncomingCall(inc) => {
+                        use wacore::types::call::CallAction;
+                        let call_id = inc.action.call_id().to_owned();
+                        match &inc.action {
+                            CallAction::Offer { is_video, .. } => {
+                                let peer = if let Some(ref grp) = inc.group {
+                                    grp.group_jid.as_ref().map(|j| j.to_non_ad_string()).unwrap_or_else(|| inc.from.to_non_ad_string())
+                                } else {
+                                    direct_dialog(&client, &inc.from).await.unwrap_or_else(|| inc.from.to_non_ad_string())
+                                };
+                                let caller_name = inc.notify.clone()
+                                    .or_else(|| contacts.lock().ok().and_then(|d| d.display_name(&peer).map(str::to_owned)))
+                                    .unwrap_or_else(|| peer.clone());
+                                let busy = q.state_code.load(Ordering::Acquire) != VOIP_STATE_IDLE;
+                                if !busy {
+                                    if let Ok(mut slot) = inc_slot.lock() {
+                                        *slot = Some((**inc).clone());
+                                    }
+                                    q.state_code.store(VOIP_STATE_RINGING, Ordering::Release);
+                                    if let Ok(mut cid) = q.active_call_id.lock() { *cid = Some(call_id.clone()); }
+                                    if let Ok(mut cp) = q.active_peer.lock() { *cp = Some(peer.clone()); }
+                                    q.video_enabled.store(*is_video, Ordering::Release);
+                                }
+                                let ts = inc.timestamp.map(|d| d.as_secs()).unwrap_or(0);
+                                emit(&t, &s, json!({
+                                    "kind": if busy { "call_busy_offer" } else { "incoming_call" },
+                                    "call_id": call_id,
+                                    "from": peer,
+                                    "caller_name": caller_name,
+                                    "is_video": is_video,
+                                    "is_group": inc.group.is_some(),
+                                    "timestamp": ts,
+                                }));
+                            }
+                            CallAction::Terminate { reason, duration, .. } => {
+                                let matched = inc_slot.lock().ok().is_some_and(|mut slot| {
+                                    if slot.as_ref().is_some_and(|i| i.action.call_id() == call_id) {
+                                        *slot = None;
+                                        true
+                                    } else { false }
+                                });
+                                if matched && q.state_code.load(Ordering::Acquire) == VOIP_STATE_RINGING {
+                                    q.reset_idle();
+                                }
+                                let entry = json!({
+                                    "call_id": call_id,
+                                    "peer": inc.from.to_non_ad_string(),
+                                    "direction": "incoming",
+                                    "status": reason.as_deref().unwrap_or("ended"),
+                                    "duration": duration.unwrap_or(0),
+                                    "timestamp": inc.timestamp.map(|d| d.as_secs()).unwrap_or(0),
+                                });
+                                q.record_history(entry);
+                                emit(&t, &s, json!({"kind":"call_ended","call_id":call_id,"reason":reason,"duration":duration}));
+                            }
+                            CallAction::Reject { reason, .. } => {
+                                if let Ok(mut slot) = inc_slot.lock() {
+                                    if slot.as_ref().is_some_and(|i| i.action.call_id() == call_id) {
+                                        *slot = None;
+                                    }
+                                }
+                                if q.state_code.load(Ordering::Acquire) == VOIP_STATE_DIALING {
+                                    q.reset_idle();
+                                }
+                                emit(&t, &s, json!({"kind":"call_ended","call_id":call_id,"reason":reason.as_deref().unwrap_or("rejected")}));
+                            }
+                            _ => {}
+                        }
+                    }
+                    Event::MissedCall(mc) => {
+                        let peer = direct_dialog(&client, &mc.from).await.unwrap_or_else(|| mc.from.to_non_ad_string());
+                        let ts = mc.timestamp.as_secs();
+                        q.record_history(json!({
+                            "call_id": mc.call_id,
+                            "peer": peer,
+                            "direction": "incoming",
+                            "status": "missed",
+                            "duration": 0,
+                            "timestamp": ts,
+                        }));
+                        emit(&t, &s, json!({"kind":"missed_call","call_id":mc.call_id,"from":peer,"timestamp":ts}));
+                    }
+                    Event::CallEndedElsewhere(ce) => {
+                        if let Ok(mut slot) = inc_slot.lock() {
+                            if slot.as_ref().is_some_and(|i| i.action.call_id() == ce.call_id) {
+                                *slot = None;
+                            }
+                        }
+                        if q.state_code.load(Ordering::Acquire) == VOIP_STATE_RINGING {
+                            q.reset_idle();
+                        }
+                        emit(&t, &s, json!({"kind":"call_ended","call_id":ce.call_id,"reason":"ended_elsewhere"}));
+                    }
+                    Event::CallLogSync(cls) => {
+                        let entry = json!({
+                            "call_id": cls.call_id,
+                            "peer": cls.call_creator_jid.to_non_ad_string(),
+                            "direction": if cls.from_me { "outgoing" } else { "incoming" },
+                            "status": format!("{:?}", cls.record.call_result),
+                            "is_video": cls.record.is_video.unwrap_or(false),
+                            "duration": cls.record.duration.unwrap_or(0),
+                            "timestamp": cls.record.start_time.unwrap_or_else(|| cls.timestamp.as_secs()),
+                        });
+                        q.record_history(entry.clone());
+                        emit(&t, &s, json!({"kind":"call_log_entry","entry":entry}));
+                    }
+                    Event::CallLogHistory(clh) => {
+                        let cid = clh.record.call_id.clone().unwrap_or_default();
+                        let peer = clh.call_creator_jid.as_ref().map(|j| j.to_non_ad_string()).unwrap_or_default();
+                        let entry = json!({
+                            "call_id": cid,
+                            "peer": peer,
+                            "direction": match clh.from_me { Some(true) => "outgoing", Some(false) => "incoming", None => "unknown" },
+                            "status": format!("{:?}", clh.record.call_result),
+                            "is_video": clh.record.is_video.unwrap_or(false),
+                            "duration": clh.record.duration.unwrap_or(0),
+                            "timestamp": clh.record.start_time.unwrap_or(0),
+                        });
+                        q.record_history(entry.clone());
+                        emit(&t, &s, json!({"kind":"call_log_entry","entry":entry}));
+                    }
+                    _ => {}
                 }
             }
         })
@@ -2501,6 +3095,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 client.chat_actions().save_contact(&jid, Some(clean.clone()), None, true),
                             ).await.is_ok_and(|r| r.is_ok());
                             if ok {
+                                if let Ok(mut dir) = act_contacts.lock() {
+                                    let _ = dir.upsert(&dialog, None, Some(&clean), None);
+                                }
                                 emit(&tx, &stop, json!({"kind":"contact_saved","dialog":dialog,"name":clean}));
                             } else {
                                 emit(&tx, &stop, json!({"kind":"action_refused","reason":"save_contact"}));
@@ -2747,7 +3344,490 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"rollback":true}));
                         }
                     }
+                    ChatActionCommand::VotePoll { dialog, poll_msg_id, options } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        let cached = act_polls.lock().ok().and_then(|pc| {
+                            pc.get(&dialog, &poll_msg_id).map(|(c, s)| (c.to_owned(), *s))
+                        });
+                        match (dest.and_then(|r| r.parse::<crate::Jid>().ok()), cached) {
+                            (Some(chat_jid), Some((creator_str, secret))) => {
+                                if let Ok(creator_jid) = creator_str.parse::<crate::Jid>() {
+                                    match tokio::time::timeout(
+                                        Duration::from_secs(15),
+                                        client.polls().vote_raw(chat_jid, &poll_msg_id, &creator_jid, &secret, &options),
+                                    ).await {
+                                        Ok(Ok(_)) => emit(&tx, &stop, json!({"kind":"poll_voted","dialog":dialog,"id":poll_msg_id,"options":options})),
+                                        _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"vote_poll"})),
+                                    }
+                                } else {
+                                    emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                                }
+                            }
+                            (None, _) => emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"})),
+                            (_, None) => emit(&tx, &stop, json!({"kind":"action_refused","reason":"poll_secret_missing"})),
+                        }
+                    }
+                    ChatActionCommand::ForwardText { dialog, text, ephemeral } => {
+                        let dest = if dialog == "self" {
+                            snapshot.pn.as_ref().and_then(pn_dialog)
+                        } else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref() == Some(dialog.as_str()) {
+                            None
+                        } else {
+                            Some(dialog.clone())
+                        };
+                        let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        };
+                        let raw_msg = waproto::whatsapp::Message::text(text.clone());
+                        let Some(fwd_msg) = prepare_forward_message(&raw_msg, ephemeral) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"forward_protected"}));
+                            continue;
+                        };
+                        let participant = if canonical_group(&dialog) {
+                            let Some(p) = group_send_participant(&client, &jid).await else {
+                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                continue;
+                            };
+                            Some(p)
+                        } else { None };
+                        let id = client.generate_message_id();
+                        let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
+                        if !registered {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            continue;
+                        }
+                        let request = crate::SendRequest::new(&jid, fwd_msg)
+                            .with_options(crate::SendOptions::default().with_message_id(id.clone()));
+                        match tokio::time::timeout(Duration::from_secs(30), client.send(request)).await {
+                            Ok(Ok(sent)) if sent.message_id == id => {
+                                let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                let eligible = matches!(ephemeral, EphemeralPolicy::Disabled)
+                                    && stamp.is_some()
+                                    && send_timers.lock().ok().is_some_and(|rows| rows.archive_allowed(&dialog))
+                                    && participant.is_none();
+                                let mut ev = json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),"text":text,"timestamp":stamp,"archive_eligible":eligible,"forwarded":true});
+                                if let Some(p) = participant { ev["participant"] = json!(p); }
+                                emit(&tx, &stop, ev);
+                            }
+                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                        }
+                    }
+                    ChatActionCommand::SendDiskContext { dialog, disk, context, ephemeral } => {
+                        if media_task.is_some() {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_busy"}));
+                            continue;
+                        }
+                        let dest = if dialog == "self" {
+                            snapshot.pn.as_ref().and_then(pn_dialog)
+                        } else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref() == Some(dialog.as_str()) {
+                            None
+                        } else {
+                            Some(dialog.clone())
+                        };
+                        let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        };
+                        let participant = if canonical_group(&dialog) {
+                            let Some(p) = group_send_participant(&client, &jid).await else {
+                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                continue;
+                            };
+                            Some(p)
+                        } else { None };
+                        let DiskAttachment { format, filename, input, spool, len, meta } = disk;
+                        let media_type = format.media_type();
+                        let cancel = stop.clone();
+                        let staged = tokio::task::spawn_blocking(move || stage_file_upload(&input, spool, len, media_type, cancel)).await;
+                        let Ok(Ok((source, info))) = staged else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_upload"}));
+                            continue;
+                        };
+                        let Ok(upload) = client.upload_stream(source, info, media_type).await else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_upload"}));
+                            continue;
+                        };
+                        if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        }
+                        let Some(msg) = disk_message_with_context(format, &filename, upload, &meta, Some(&context), ephemeral) else {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"context_invalid"}));
+                            continue;
+                        };
+                        let media = media_with_reference(&msg);
+                        let id = client.generate_message_id();
+                        let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
+                        if !registered {
+                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            continue;
+                        }
+                        let request = crate::SendRequest::new(&jid, msg)
+                            .with_options(crate::SendOptions::default().with_message_id(id.clone()));
+                        match tokio::time::timeout(Duration::from_secs(30), client.send(request)).await {
+                            Ok(Ok(sent)) if sent.message_id == id => {
+                                let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                let eligible = matches!(ephemeral, EphemeralPolicy::Disabled)
+                                    && stamp.is_some()
+                                    && send_timers.lock().ok().is_some_and(|rows| rows.archive_allowed(&dialog))
+                                    && participant.is_none();
+                                let mut ev = json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),"text":"","timestamp":stamp,"archive_eligible":eligible && participant.is_none()});
+                                if let Some(mut m) = media {
+                                    if !eligible || participant.is_some() {
+                                        if let Some(o) = m.as_object_mut() { o.remove("download"); }
+                                    }
+                                    ev["media"] = m;
+                                }
+                                if let Some(p) = participant { ev["participant"] = json!(p); }
+                                emit(&tx, &stop, ev);
+                            }
+                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                        }
+                    }
+                    ChatActionCommand::SetPresencePrefs { foreground, local_alerts, redacted_preview, typing_indicators, advertise_online } => {
+                        act_fg.store(foreground, Ordering::Release);
+                        let (eff, push_apns) = if let Ok(mut pf) = act_prefs.lock() {
+                            pf.local_alerts_enabled = local_alerts;
+                            pf.privacy_redacted_preview = redacted_preview;
+                            pf.send_typing_indicators = typing_indicators;
+                            pf.advertise_online_presence = advertise_online;
+                            (PresencePolicyGate::effective_presence(&pf, foreground), pf.push_apns_supported)
+                        } else {
+                            ("unavailable", false)
+                        };
+                        let status = if eff == "available" {
+                            crate::features::PresenceStatus::Available
+                        } else {
+                            crate::features::PresenceStatus::Unavailable
+                        };
+                        let sent_ok = tokio::time::timeout(
+                            Duration::from_secs(10),
+                            client.presence().set(status),
+                        ).await.is_ok_and(|r| r.is_ok());
+                        emit(&tx, &stop, json!({"kind":"presence_updated","status":eff,"sent":sent_ok,"foreground":foreground,"push_apns_supported":push_apns}));
+                    }
+                    ChatActionCommand::SendChatstate { dialog, state } => {
+                        let fg_now = act_fg.load(Ordering::Acquire);
+                        let prepared = act_prefs.lock().ok().and_then(|pf| {
+                            PresencePolicyGate::prepare_chatstate(&pf, fg_now, &dialog, state)
+                        });
+                        if let Some((tag, target_jid)) = prepared {
+                            if let Ok(jid) = target_jid.parse::<crate::Jid>() {
+                                let activity = match tag {
+                                    "composing" => wacore::types::presence::ChatActivity::Typing,
+                                    "recording" => wacore::types::presence::ChatActivity::RecordingAudio,
+                                    _ => wacore::types::presence::ChatActivity::Idle,
+                                };
+                                let _ = tokio::time::timeout(
+                                    Duration::from_secs(5),
+                                    client.chatstate().send(&jid, activity),
+                                ).await;
+                            }
+                        }
+                    }
+                    ChatActionCommand::AccountControl { op_code, text, device_id, confirmed } => {
+                        let act = match op_code {
+                            1 => AccountControlAction::UpdateDisplayName(text.clone().unwrap_or_default()),
+                            2 => AccountControlAction::InspectLinkedDevices,
+                            3 => AccountControlAction::SetProxySafe(text.clone()),
+                            4 => AccountControlAction::UnlinkDevice { device_id, confirmed },
+                            5 => AccountControlAction::DeleteAccountData { chat_id: text.clone().unwrap_or_default(), confirmed },
+                            _ => AccountControlAction::InspectLinkedDevices,
+                        };
+                        let plan_res = account_plan.lock().ok().map(|mut p| {
+                            (
+                                p.apply(act),
+                                p.display_name.clone(),
+                                p.proxy_url.clone(),
+                                (p.desktop_shell_supported, p.system_tray_supported, p.auto_updater_supported),
+                            )
+                        });
+                        match plan_res {
+                            Some((Ok(status_tag), disp, proxy_url, (d_shell, s_tray, a_upd))) => {
+                                let wire_ok = match op_code {
+                                    1 => tokio::time::timeout(
+                                        Duration::from_secs(15),
+                                        client.profile().set_push_name(&disp),
+                                    ).await.is_ok_and(|r| r.is_ok()),
+                                    4 if confirmed && device_id == 1 => {
+                                        let _ = tokio::time::timeout(Duration::from_secs(10), client.logout()).await;
+                                        true
+                                    }
+                                    _ => true,
+                                };
+                                let pn_str = snapshot.pn.as_ref().and_then(pn_dialog);
+                                let lid_str = snapshot.lid.as_ref().map(|l| l.to_non_ad_string());
+                                emit(&tx, &stop, json!({
+                                    "kind":"account_control_result",
+                                    "ok":wire_ok,
+                                    "status":status_tag,
+                                    "display_name":disp,
+                                    "proxy_url":proxy_url,
+                                    "pn":pn_str,
+                                    "lid":lid_str,
+                                    "capabilities":{
+                                        "desktop_shell":d_shell,
+                                        "system_tray":s_tray,
+                                        "auto_updater":a_upd,
+                                    },
+                                }));
+                            }
+                            Some((Err(err_reason), _, _, _)) => {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":err_reason}));
+                            }
+                            None => emit(&tx, &stop, json!({"kind":"action_refused","reason":"internal"})),
+                        }
+                    }
                 }
+            }
+        }
+        #[cfg(feature = "voip-runtime")]
+        {
+            if let Some(task) = call_events_task.as_ref() {
+                if task.is_finished() {
+                    if let Some(t) = call_events_task.take() { let _ = t.await; }
+                    active_call = None;
+                    voip_queues.reset_idle();
+                }
+            }
+            if let Some(task) = call_setup_task.as_ref() {
+                if task.is_finished() {
+                    if let Some(t) = call_setup_task.take() {
+                        match t.await {
+                            Ok(Ok((peer, cid, handle))) => {
+                                if let Ok(mut cid_lock) = voip_queues.active_call_id.lock() { *cid_lock = Some(cid.clone()); }
+                                if let Ok(mut peer_lock) = voip_queues.active_peer.lock() { *peer_lock = Some(peer.clone()); }
+                                if voip_queues.state_code.load(Ordering::Acquire) != VOIP_STATE_ACTIVE {
+                                    voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                }
+                                emit(&tx, &stop, json!({"kind":"call_setup_ready","call_id":cid,"peer":peer}));
+                                if let Some(mut cevents) = handle.take_events() {
+                                    let q_ev = voip_queues.clone();
+                                    let t_ev = tx.clone();
+                                    let s_ev = stop.clone();
+                                    call_events_task = Some(tokio::spawn(async move {
+                                        use wacore::voip_control::{CallEvent, MediaAudioCodec};
+                                        while let Ok(ev) = cevents.recv().await {
+                                            if s_ev.load(Ordering::Acquire) { break; }
+                                            match ev {
+                                                CallEvent::MediaConnected => {
+                                                    q_ev.state_code.store(VOIP_STATE_ACTIVE, Ordering::Release);
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_connected"}));
+                                                }
+                                                CallEvent::ForeignAudio(bytes) => {
+                                                    let frame = wacore::voip_control::MediaEncodedFrame::builder()
+                                                        .format(crate::voip::AudioFormat::OPUS_16KHZ_60MS)
+                                                        .codec(MediaAudioCodec::Opus)
+                                                        .data(bytes)
+                                                        .payload_type(111)
+                                                        .sequence_number(0)
+                                                        .timestamp(0)
+                                                        .marker(false)
+                                                        .build();
+                                                    let _ = q_ev.spk_opus_tx.try_send(frame);
+                                                }
+                                                CallEvent::PeerVideoStateChanged { state, orientation, upgrade_token, .. } => {
+                                                    emit(&t_ev, &s_ev, json!({
+                                                        "kind":"call_video_state",
+                                                        "state":format!("{state:?}"),
+                                                        "orientation":orientation,
+                                                        "has_upgrade_token":upgrade_token.is_some(),
+                                                    }));
+                                                }
+                                                CallEvent::VideoKeyframeNeeded => {
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_keyframe_needed"}));
+                                                }
+                                                CallEvent::Closed(reason) => {
+                                                    q_ev.reset_idle();
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_ended","reason":format!("{reason:?}")}));
+                                                    break;
+                                                }
+                                                _ => {}
+                                            }
+                                        }
+                                    }));
+                                }
+                                active_call = Some(handle);
+                            }
+                            Ok(Err(err_msg)) => {
+                                voip_queues.reset_idle();
+                                emit(&tx, &stop, json!({"kind":"call_failed","reason":err_msg}));
+                            }
+                            Err(_) => {
+                                voip_queues.reset_idle();
+                                emit(&tx, &stop, json!({"kind":"call_failed","reason":"setup_aborted"}));
+                            }
+                        }
+                    }
+                }
+            }
+            if let Ok(vcmd) = voip_cmds.try_recv() {
+                if !allow_direct || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
+                    emit(&tx, &stop, json!({"kind":"call_failed","reason":"policy_or_state"}));
+                } else {
+                    match vcmd {
+                        VoipCommand::StartCall { dialog, is_video, use_opus } => {
+                            if active_call.is_some() || call_setup_task.is_some() || voip_queues.state_code.load(Ordering::Acquire) != VOIP_STATE_IDLE {
+                                emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
+                            } else if let Ok(jid) = dialog.parse::<crate::Jid>() {
+                                voip_queues.drain_media();
+                                voip_queues.state_code.store(VOIP_STATE_DIALING, Ordering::Release);
+                                voip_queues.video_enabled.store(is_video, Ordering::Release);
+                                if let Ok(mut p) = voip_queues.active_peer.lock() { *p = Some(dialog.clone()); }
+                                let c = client.clone();
+                                let q = voip_queues.clone();
+                                let dial_peer = dialog.clone();
+                                let is_grp = canonical_group(&dialog);
+                                call_setup_task = Some(tokio::spawn(async move {
+                                    let voip = c.voip();
+                                    let res = if is_grp {
+                                        let b = voip.group_call_by_id(&jid);
+                                        let b = if use_opus {
+                                            b.encoded_audio(crate::voip::AudioFormat::OPUS_16KHZ_60MS, q.mic_opus_rx.clone(), q.spk_opus_tx.clone())
+                                        } else {
+                                            b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
+                                        };
+                                        let b = if is_video { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                        tokio::time::timeout(Duration::from_secs(25), b.start()).await
+                                    } else {
+                                        let b = voip.call(&jid);
+                                        let b = if use_opus {
+                                            b.encoded_audio(crate::voip::AudioFormat::OPUS_16KHZ_60MS, q.mic_opus_rx.clone(), q.spk_opus_tx.clone())
+                                        } else {
+                                            b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
+                                        };
+                                        let b = if is_video { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                        tokio::time::timeout(Duration::from_secs(25), b.start()).await
+                                    };
+                                    match res {
+                                        Ok(Ok(handle)) => {
+                                            let cid = handle.call_id().to_owned();
+                                            q.record_history(json!({
+                                                "call_id": cid,
+                                                "peer": dial_peer,
+                                                "direction": "outgoing",
+                                                "status": "placed",
+                                                "is_video": is_video,
+                                                "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
+                                            }));
+                                            Ok((dial_peer, cid, handle))
+                                        }
+                                        Ok(Err(e)) => Err(e.to_string()),
+                                        Err(_) => Err("dial_timeout".into()),
+                                    }
+                                }));
+                                emit(&tx, &stop, json!({"kind":"call_dialing","peer":dialog,"is_video":is_video}));
+                            } else {
+                                emit(&tx, &stop, json!({"kind":"call_failed","reason":"route"}));
+                            }
+                        }
+                        VoipCommand::Action { op_code, call_id, flag } => {
+                            match op_code {
+                                1 | 2 => { // Accept audio (1) or video (2)
+                                    let use_opus = flag;
+                                    let is_vid = op_code == 2;
+                                    let inc_opt = pending_incoming.lock().ok().and_then(|mut s| s.take());
+                                    if let Some(inc) = inc_opt {
+                                        if !call_id.is_empty() && inc.action.call_id() != call_id {
+                                            if let Ok(mut s) = pending_incoming.lock() { *s = Some(inc); }
+                                            emit(&tx, &stop, json!({"kind":"call_failed","reason":"call_id_mismatch"}));
+                                        } else if active_call.is_some() || call_setup_task.is_some() {
+                                            emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
+                                        } else {
+                                            voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                            voip_queues.video_enabled.store(is_vid, Ordering::Release);
+                                            let c = client.clone();
+                                            let q = voip_queues.clone();
+                                            call_setup_task = Some(tokio::spawn(async move {
+                                                let peer = inc.from.to_non_ad_string();
+                                                let voip = c.voip();
+                                                let b = voip.accept(&inc);
+                                                let b = if use_opus {
+                                                    b.encoded_audio(crate::voip::AudioFormat::OPUS_16KHZ_60MS, q.mic_opus_rx.clone(), q.spk_opus_tx.clone())
+                                                } else {
+                                                    b.audio(q.mic_pcm_rx.clone(), q.spk_pcm_tx.clone())
+                                                };
+                                                let b = if is_vid { b.video(q.vid_out_rx.clone(), q.vid_in_tx.clone()) } else { b };
+                                                match tokio::time::timeout(Duration::from_secs(20), b.start()).await {
+                                                    Ok(Ok(handle)) => {
+                                                        let cid = handle.call_id().to_owned();
+                                                        Ok((peer, cid, handle))
+                                                    }
+                                                    Ok(Err(e)) => Err(e.to_string()),
+                                                    Err(_) => Err("accept_timeout".into()),
+                                                }
+                                            }));
+                                        }
+                                    } else {
+                                        emit(&tx, &stop, json!({"kind":"call_failed","reason":"no_incoming_call"}));
+                                    }
+                                }
+                                3 => { // Reject incoming
+                                    let inc_opt = pending_incoming.lock().ok().and_then(|mut s| s.take());
+                                    if let Some(inc) = inc_opt {
+                                        let cid = inc.action.call_id().to_owned();
+                                        let peer = inc.from.to_non_ad_string();
+                                        let _ = tokio::time::timeout(Duration::from_secs(10), client.voip().reject(&inc)).await;
+                                        voip_queues.record_history(json!({
+                                            "call_id": cid,
+                                            "peer": peer,
+                                            "direction": "incoming",
+                                            "status": "declined",
+                                            "duration": 0,
+                                            "timestamp": std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0),
+                                        }));
+                                        voip_queues.reset_idle();
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":"declined"}));
+                                    }
+                                }
+                                4 => { // Hangup active or dialing call
+                                    if let Some(t) = call_setup_task.take() { t.abort(); let _ = t.await; }
+                                    if let Some(t) = call_events_task.take() { t.abort(); let _ = t.await; }
+                                    if let Some(handle) = active_call.take() {
+                                        let cid = handle.call_id().to_owned();
+                                        let term = tokio::time::timeout(Duration::from_secs(10), handle.terminate()).await;
+                                        voip_queues.reset_idle();
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":if term.is_ok() {"hangup"} else {"hangup_timeout"}}));
+                                    } else if let Some(inc) = pending_incoming.lock().ok().and_then(|mut s| s.take()) {
+                                        let cid = inc.action.call_id().to_owned();
+                                        let _ = tokio::time::timeout(Duration::from_secs(8), client.voip().reject(&inc)).await;
+                                        voip_queues.reset_idle();
+                                        emit(&tx, &stop, json!({"kind":"call_ended","call_id":cid,"reason":"declined"}));
+                                    } else {
+                                        voip_queues.reset_idle();
+                                        emit(&tx, &stop, json!({"kind":"call_ended","reason":"cancelled"}));
+                                    }
+                                }
+                                5 => { // Set muted
+                                    if let Some(handle) = active_call.as_ref() {
+                                        let ok = handle.set_muted(flag).await.is_ok();
+                                        if ok { voip_queues.muted.store(flag, Ordering::Release); }
+                                        emit(&tx, &stop, json!({"kind":"call_mute_updated","muted":voip_queues.muted.load(Ordering::Acquire),"ok":ok}));
+                                    }
+                                }
+                                6 => { // Toggle video
+                                    if let Some(handle) = active_call.as_ref() {
+                                        let ok = if flag {
+                                            handle.start_video(voip_queues.vid_out_rx.clone(), voip_queues.vid_in_tx.clone()).await.is_ok()
+                                        } else {
+                                            handle.stop_video().await.is_ok()
+                                        };
+                                        if ok { voip_queues.video_enabled.store(flag, Ordering::Release); }
+                                        emit(&tx, &stop, json!({"kind":"call_video_updated","enabled":voip_queues.video_enabled.load(Ordering::Acquire),"ok":ok}));
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        #[cfg(not(feature = "voip-runtime"))]
+        {
+            while voip_cmds.try_recv().is_ok() {
+                emit(&tx, &stop, json!({"kind":"call_failed","reason":"voip_disabled"}));
             }
         }
         // Metadata is lower priority than live sends and receipts; retain
@@ -2764,6 +3844,13 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         tokio::time::sleep(Duration::from_millis(30)).await;
     }
     ready.store(false,Ordering::Release);
+    #[cfg(feature = "voip-runtime")]
+    {
+        if let Some(t) = call_setup_task.take() { t.abort(); let _ = t.await; }
+        if let Some(t) = call_events_task.take() { t.abort(); let _ = t.await; }
+        if let Some(h) = active_call.take() { h.hangup_local().await; }
+        voip_queues.reset_idle();
+    }
     if let Some(task)=names_task.take(){task.abort();let _=task.await;}
     if let Some(task)=media_task.take(){task.abort();let _=task.await;}
     let released=client.store_release();
@@ -2802,7 +3889,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     } else if !std::fs::symlink_metadata(p).is_ok_and(|x|x.file_type().is_file()){return -2;}
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
-    let (at,ar)=async_channel::bounded(8);
+    let (at,ar)=async_channel::bounded(16);
+    let (vt,vr)=async_channel::bounded(8);
+    let vq=Arc::new(VoipMediaQueues::new());
+    let vq_worker=vq.clone();
     let (ot,orx)=async_channel::bounded(1);
     let (media_tx,media_rx)=async_channel::bounded(1);
     let (et,er)=async_channel::bounded(64);
@@ -2813,10 +3903,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
     let s=stop.clone();let r=ready.clone();
     let Ok(worker)=thread::Builder::new().name("zfl-live".into()).spawn(move||{
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
-            rt.block_on(session(path,phone,allow_direct==1,cr,ar,orx,media_rx,et,ht,hp,s,r));
+            rt.block_on(session(path,phone,allow_direct==1,cr,ar,vr,vq_worker,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,action_tx:at,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
+    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,action_tx:at,voip_tx:vt,voip_queues:vq,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
     0
 }
 
@@ -2914,11 +4004,12 @@ pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
         let (tx,cmds)=async_channel::bounded(1);
         let (media_tx,_media_rx)=async_channel::bounded(1);
         let (action_tx,_action_rx)=async_channel::bounded(1);
+        let (voip_tx,_voip_rx)=async_channel::bounded(1);
         let (older_tx,_older_rx)=async_channel::bounded(1);
         let (_events,rx)=async_channel::bounded(1);
         let (_history,history_rx)=async_channel::bounded(1);
         let stop=Arc::new(AtomicBool::new(false));
-        let mut live=Live{tx,action_tx,media_tx,older_tx,allow_direct:false,rx,history_rx,
+        let mut live=Live{tx,action_tx,voip_tx,voip_queues:Arc::new(VoipMediaQueues::new()),media_tx,older_tx,allow_direct:false,rx,history_rx,
             history_partial:Arc::new(AtomicBool::new(false)),history_pending:None,
             stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:None,pending:None};
         let call=|h:&mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
@@ -3800,6 +4891,8 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
     let mut slot: *mut Live = Box::into_raw(Box::new(Live {
         tx,
         action_tx,
+        voip_tx: async_channel::bounded(1).0,
+        voip_queues: Arc::new(VoipMediaQueues::new()),
         media_tx,
         older_tx,
         allow_direct: false,
@@ -4198,6 +5291,39 @@ enum ChatActionCommand {
         label_id: Option<String>,
         confirmed: bool,
     },
+    VotePoll {
+        dialog: String,
+        poll_msg_id: String,
+        options: Vec<String>,
+    },
+    ForwardText {
+        dialog: String,
+        text: String,
+        ephemeral: EphemeralPolicy,
+    },
+    SendDiskContext {
+        dialog: String,
+        disk: DiskAttachment,
+        context: MessageContextSpec,
+        ephemeral: EphemeralPolicy,
+    },
+    SetPresencePrefs {
+        foreground: bool,
+        local_alerts: bool,
+        redacted_preview: bool,
+        typing_indicators: bool,
+        advertise_online: bool,
+    },
+    SendChatstate {
+        dialog: String,
+        state: TypingState,
+    },
+    AccountControl {
+        op_code: u32,
+        text: Option<String>,
+        device_id: u32,
+        confirmed: bool,
+    },
 }
 
 impl ChatActionCommand {
@@ -4262,6 +5388,32 @@ impl ChatActionCommand {
                         AppStateAction::ArchiveChat | AppStateAction::PinChat | AppStateAction::MuteChat | AppStateAction::LockChat => true,
                     }
             }
+            Self::VotePoll { dialog, poll_msg_id, options } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && !poll_msg_id.is_empty()
+                    && poll_msg_id.len() <= 256
+                    && !options.is_empty()
+                    && options.len() <= 12
+                    && options.iter().all(|o| safe_push_name(o).is_some())
+            }
+            Self::ForwardText { dialog, text, ephemeral } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && !text.trim().is_empty()
+                    && text.len() <= MAX_TEXT
+                    && ephemeral.is_supported()
+            }
+            Self::SendDiskContext { dialog, disk, context, ephemeral } => {
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && valid_upload_name(&disk.filename)
+                    && disk.len > 0
+                    && context.valid()
+                    && ephemeral.is_supported()
+            }
+            Self::SetPresencePrefs { .. } => true,
+            Self::SendChatstate { dialog, .. } => {
+                direct && (canonical_account(dialog) || canonical_group(dialog))
+            }
+            Self::AccountControl { op_code, .. } => (1..=5).contains(op_code),
         }
     }
 }
@@ -7321,6 +8473,1321 @@ pub(crate) fn offline_export_account_controls_contract(root: &std::path::Path) -
             })
             .is_ok()
 }
+
+// ---------------------------------------------------------------------------
+// Integrated Functional C ABI Bridge (Milestone A)
+// ---------------------------------------------------------------------------
+
+static GLOBAL_MEDIA_CACHE: std::sync::OnceLock<std::sync::Mutex<MediaCacheBudget>> = std::sync::OnceLock::new();
+static GLOBAL_RECONNECT_GUARD: std::sync::OnceLock<std::sync::Mutex<ReconnectGenerationGuard>> = std::sync::OnceLock::new();
+
+fn media_cache_lock() -> &'static std::sync::Mutex<MediaCacheBudget> {
+    GLOBAL_MEDIA_CACHE.get_or_init(|| std::sync::Mutex::new(MediaCacheBudget::new_preview_default()))
+}
+
+fn reconnect_guard_lock() -> &'static std::sync::Mutex<ReconnectGenerationGuard> {
+    GLOBAL_RECONNECT_GUARD.get_or_init(|| std::sync::Mutex::new(ReconnectGenerationGuard::new()))
+}
+
+fn copy_json_out(bytes: &[u8], out: *mut u8, cap: u32, n: *mut u32) -> i32 {
+    if out.is_null() || n.is_null() {
+        return -1;
+    }
+    unsafe { *n = bytes.len() as u32; }
+    if (cap as usize) < bytes.len() {
+        return 2;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len()); }
+    0
+}
+
+fn account_store_filename(prefix: &str, account: &str) -> Option<String> {
+    if account != "self" && !canonical_account(account) {
+        return None;
+    }
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(account.as_bytes());
+    let mut hex = String::with_capacity(16);
+    for b in &digest[..8] {
+        use std::fmt::Write;
+        let _ = write!(hex, "{b:02x}");
+    }
+    Some(format!("{prefix}-{hex}.json"))
+}
+
+fn write_private_atomic(dir: &Path, name: &str, bytes: &[u8]) -> bool {
+    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+    if !dir.is_absolute() || dir.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return false;
+    }
+    if std::fs::symlink_metadata(dir).is_err() {
+        return false;
+    }
+    let stage = dir.join(format!("{name}.part"));
+    let dest = dir.join(name);
+    let Ok(mut f) = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&stage) else {
+        return false;
+    };
+    if f.write_all(bytes).is_err() || f.sync_all().is_err() {
+        let _ = cleanup_interrupted_temp(&stage);
+        return false;
+    }
+    std::fs::rename(&stage, &dest).is_ok()
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_vote_poll(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    poll_msg_id: *const u8,
+    id_len: u32,
+    options_csv: *const u8,
+    opt_len: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || poll_msg_id.is_null() || options_csv.is_null()
+        || m == 0 || m > 256 || id_len == 0 || id_len > 256 || opt_len == 0 || opt_len > 2048
+    {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let Ok(poll_msg_id) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(poll_msg_id, id_len as usize) }) else { return -1; };
+    let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(options_csv, opt_len as usize) }) else { return -1; };
+    let options: Vec<String> = csv.split('\n').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+    let cmd = ChatActionCommand::VotePoll {
+        dialog: dialog.into(),
+        poll_msg_id: poll_msg_id.into(),
+        options,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_forward_text(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    text: *const u8,
+    n: u32,
+    ephemeral_secs: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || text.is_null() || m == 0 || m > 256 || n == 0 || n as usize > MAX_TEXT {
+        return -1;
+    }
+    let ephemeral = if ephemeral_secs == 0 {
+        EphemeralPolicy::Disabled
+    } else if EphemeralPolicy::valid_seconds(ephemeral_secs) {
+        EphemeralPolicy::VerifiedTimer(ephemeral_secs)
+    } else {
+        return -1;
+    };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let Ok(text) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, n as usize) }) else { return -1; };
+    let cmd = ChatActionCommand::ForwardText { dialog: dialog.into(), text: text.into(), ephemeral };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_file_with_context(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    mode: u32,
+    filename: *const u8,
+    f: u32,
+    input_fd: i32,
+    spool_fd: i32,
+    metadata: *const u8,
+    n: u32,
+    reply_id: *const u8,
+    r_len: u32,
+    mentions_csv: *const u8,
+    mc_len: u32,
+    ephemeral_secs: u32,
+) -> i32 {
+    use std::os::fd::FromRawFd;
+    unsafe extern "C" { fn dup(fd: i32) -> i32; }
+    let duplicate = |fd: i32| -> Option<std::fs::File> {
+        let fd = unsafe { dup(fd) };
+        if fd < 0 { return None; }
+        let file = unsafe { std::fs::File::from_raw_fd(fd) };
+        file.try_clone().ok()
+    };
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || filename.is_null() || metadata.is_null()
+        || m == 0 || m > 256 || f == 0 || f > 128 || n == 0 || n as usize > MAX_EVENT
+        || r_len > 256 || mc_len > 2048 || input_fd < 0 || spool_fd < 0 || input_fd == spool_fd
+    {
+        return -1;
+    }
+    if (r_len > 0 && reply_id.is_null()) || (mc_len > 0 && mentions_csv.is_null()) {
+        return -1;
+    }
+    let ephemeral = if ephemeral_secs == 0 {
+        EphemeralPolicy::Disabled
+    } else if EphemeralPolicy::valid_seconds(ephemeral_secs) {
+        EphemeralPolicy::VerifiedTimer(ephemeral_secs)
+    } else {
+        return -1;
+    };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let Ok(filename) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filename, f as usize) }) else { return -1; };
+    let Ok(meta) = serde_json::from_slice::<Value>(unsafe { std::slice::from_raw_parts(metadata, n as usize) }) else { return -1; };
+    let reply_to_id = if r_len > 0 {
+        let Ok(rid) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(reply_id, r_len as usize) }) else { return -1; };
+        Some(rid.to_owned())
+    } else {
+        None
+    };
+    let mentions = if mc_len > 0 {
+        let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(mentions_csv, mc_len as usize) }) else { return -1; };
+        let raw: Vec<String> = csv.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+        validate_mentions(&raw)
+    } else {
+        Vec::new()
+    };
+    let Some(input) = duplicate(input_fd) else { return -1; };
+    let Some(spool) = duplicate(spool_fd) else { return -1; };
+    let Some(disk) = disk_attachment(filename, mode, input, spool, meta) else { return -1; };
+    let context = MessageContextSpec { reply_to_id, reply_participant: None, quoted_text: None, mentions };
+    let cmd = ChatActionCommand::SendDiskContext { dialog: dialog.into(), disk, context, ephemeral };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_set_presence_prefs(
+    h: *mut Live,
+    foreground: u32,
+    local_alerts: u32,
+    redacted_preview: u32,
+    typing_indicators: u32,
+    advertise_online: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if foreground > 1 || local_alerts > 1 || redacted_preview > 1 || typing_indicators > 1 || advertise_online > 1 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let cmd = ChatActionCommand::SetPresencePrefs {
+        foreground: foreground == 1,
+        local_alerts: local_alerts == 1,
+        redacted_preview: redacted_preview == 1,
+        typing_indicators: typing_indicators == 1,
+        advertise_online: advertise_online == 1,
+    };
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_send_chatstate(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    state_code: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 {
+        return -1;
+    }
+    let state = match state_code {
+        0 => TypingState::Paused,
+        1 => TypingState::Composing,
+        2 => TypingState::RecordingVoice,
+        _ => return -1,
+    };
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let cmd = ChatActionCommand::SendChatstate { dialog: dialog.into(), state };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_account_control(
+    h: *mut Live,
+    op_code: u32,
+    text: *const u8,
+    n: u32,
+    device_id: u32,
+    confirmed: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if !(1..=5).contains(&op_code) || n > 512 || confirmed > 1 {
+        return -1;
+    }
+    if n > 0 && text.is_null() {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let txt = if n > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, n as usize) }) else { return -1; };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let cmd = ChatActionCommand::AccountControl {
+        op_code,
+        text: txt,
+        device_id,
+        confirmed: confirmed == 1,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_draft_set(
+    state_dir: *const u8,
+    dir_len: u32,
+    account: *const u8,
+    a_len: u32,
+    dialog: *const u8,
+    d_len: u32,
+    text: *const u8,
+    t_len: u32,
+) -> i32 {
+    if state_dir.is_null() || account.is_null() || dialog.is_null()
+        || dir_len == 0 || dir_len > 1024 || a_len == 0 || a_len > 256 || d_len == 0 || d_len > 256
+        || t_len as usize > MAX_TEXT || (t_len > 0 && text.is_null())
+    {
+        return -1;
+    }
+    let Ok(dir_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(state_dir, dir_len as usize) }) else { return -1; };
+    let Ok(account) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(account, a_len as usize) }) else { return -1; };
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, d_len as usize) }) else { return -1; };
+    let draft_text = if t_len == 0 {
+        ""
+    } else {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, t_len as usize) }) else { return -1; };
+        s
+    };
+    let Some(file_name) = account_store_filename("drafts", account) else { return -1; };
+    let dir = Path::new(dir_str);
+    let path = dir.join(&file_name);
+    let mut store = DraftStore::default();
+    if let Ok(raw) = std::fs::read(&path) {
+        if let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) {
+            for (k, v) in map {
+                let _ = store.save(account, &k, &v);
+            }
+        }
+    }
+    let ok = if draft_text.trim().is_empty() {
+        let _ = store.clear(account, dialog);
+        true
+    } else {
+        store.save(account, dialog, draft_text)
+    };
+    if !ok {
+        return -1;
+    }
+    let mut persisted = std::collections::BTreeMap::new();
+    for ((acc, dlg), val) in store.rows {
+        if acc == account {
+            persisted.insert(dlg, val);
+        }
+    }
+    let Ok(bytes) = serde_json::to_vec(&persisted) else { return -2; };
+    if write_private_atomic(dir, &file_name, &bytes) { 0 } else { -2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_draft_get(
+    state_dir: *const u8,
+    dir_len: u32,
+    account: *const u8,
+    a_len: u32,
+    dialog: *const u8,
+    d_len: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if state_dir.is_null() || account.is_null() || dialog.is_null() || out.is_null() || n.is_null()
+        || dir_len == 0 || dir_len > 1024 || a_len == 0 || a_len > 256 || d_len == 0 || d_len > 256
+    {
+        return -1;
+    }
+    let Ok(dir_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(state_dir, dir_len as usize) }) else { return -1; };
+    let Ok(account) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(account, a_len as usize) }) else { return -1; };
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, d_len as usize) }) else { return -1; };
+    let Some(file_name) = account_store_filename("drafts", account) else { return -1; };
+    let path = Path::new(dir_str).join(&file_name);
+    let mut store = DraftStore::default();
+    if let Ok(raw) = std::fs::read(&path) {
+        if let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) {
+            for (k, v) in map {
+                let _ = store.save(account, &k, &v);
+            }
+        }
+    }
+    if let Some(txt) = store.load(account, dialog) {
+        copy_json_out(txt.as_bytes(), out, cap, n)
+    } else {
+        unsafe { *n = 0; }
+        1
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_search(
+    h: *mut PersonalArchive,
+    dialog: *const u8,
+    dm: u32,
+    query: *const u8,
+    qm: u32,
+    locked_csv: *const u8,
+    lm: u32,
+    before_timestamp: i64,
+    limit: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if query.is_null() || out.is_null() || n.is_null() || qm == 0 || qm > 128 || dm > 256 || lm > 4096 {
+        return -1;
+    }
+    if (dm > 0 && dialog.is_null()) || (lm > 0 && locked_csv.is_null()) {
+        return -1;
+    }
+    let dialog_opt = if dm == 0 {
+        None
+    } else {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, dm as usize) }) else { return -1; };
+        Some(s.to_owned())
+    };
+    let Ok(query_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(query, qm as usize) }) else { return -1; };
+    let mut locked = std::collections::BTreeSet::new();
+    if lm > 0 {
+        let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(locked_csv, lm as usize) }) else { return -1; };
+        for item in csv.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            locked.insert(item.to_owned());
+        }
+    }
+    let req = LocalSearchQuery {
+        query: query_str.to_owned(),
+        dialog: dialog_opt.clone(),
+        include_locked: false,
+        before_timestamp: if before_timestamp <= 0 { i64::MAX } else { before_timestamp },
+        limit: (limit as usize).clamp(1, 32),
+    };
+    if !req.valid() {
+        return -1;
+    }
+    let mut collected = Vec::new();
+    let mut before = (i64::MAX, i64::MAX);
+    let mut pages = 0;
+    let wm = match h.db.watermark() {
+        Ok(w) => w,
+        Err(()) => return -2,
+    };
+    while pages < 8 && collected.len() < req.limit {
+        pages += 1;
+        let Some(page_bytes) = h.page(dialog_opt.as_deref(), wm, before) else {
+            return -2;
+        };
+        let Ok(page_val) = serde_json::from_slice::<Value>(&page_bytes) else {
+            return -2;
+        };
+        let rows = page_val.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+        if rows.is_empty() {
+            break;
+        }
+        if let Some(matches) = search_archive_rows(&rows, &locked, &req) {
+            for r in matches {
+                collected.push(r.clone());
+                if collected.len() >= req.limit {
+                    break;
+                }
+            }
+        }
+        if page_val.get("more").and_then(Value::as_bool) != Some(true) {
+            break;
+        }
+        let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
+        let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
+        if (bts, bseq) >= before {
+            break;
+        }
+        before = (bts, bseq);
+    }
+    let Ok(bytes) = serde_json::to_vec(&json!({"rows": collected, "count": collected.len()})) else {
+        return -2;
+    };
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_classify_image_route(
+    filename: *const u8,
+    f_len: u32,
+    as_document: u32,
+    compat_jpeg: u32,
+    head: *const u8,
+    h_len: u32,
+    tail: *const u8,
+    t_len: u32,
+    width: u32,
+    height: u32,
+    has_thumb: u32,
+    exif_rotated: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if filename.is_null() || head.is_null() || out.is_null() || n.is_null()
+        || f_len == 0 || f_len > 128 || h_len == 0 || h_len > 512 || t_len > 16
+        || as_document > 1 || compat_jpeg > 1 || has_thumb > 1 || exif_rotated > 1
+    {
+        return -1;
+    }
+    if t_len > 0 && tail.is_null() {
+        return -1;
+    }
+    let Ok(name) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filename, f_len as usize) }) else { return -1; };
+    let head_b = unsafe { std::slice::from_raw_parts(head, h_len as usize) };
+    let tail_b = if t_len > 0 { unsafe { std::slice::from_raw_parts(tail, t_len as usize) } } else { b"" };
+    let w_opt = (width > 0).then_some(width);
+    let h_opt = (height > 0).then_some(height);
+    let Some(route) = classify_image_route(
+        name,
+        as_document == 1,
+        compat_jpeg == 1,
+        head_b,
+        tail_b,
+        w_opt,
+        h_opt,
+        has_thumb == 1,
+        exif_rotated == 1,
+    ) else {
+        return -2;
+    };
+    let payload = match route {
+        ImageDispatchRoute::OriginalPhoto { exif_warning, has_thumbnail } => json!({
+            "route": "original_photo",
+            "mode": 0,
+            "exif_warning": exif_warning,
+            "has_thumbnail": has_thumbnail,
+            "viewer_status": inline_image_viewer_status("image/jpeg"),
+        }),
+        ImageDispatchRoute::CompatibleJpeg { quality, max_edge } => json!({
+            "route": "compatible_jpeg",
+            "mode": 0,
+            "quality": quality,
+            "max_edge": max_edge,
+            "viewer_status": inline_image_viewer_status("image/jpeg"),
+        }),
+        ImageDispatchRoute::OriginalDocument { mime } => json!({
+            "route": "original_document",
+            "mode": 1,
+            "mime": mime,
+            "viewer_status": inline_image_viewer_status(&mime),
+        }),
+    };
+    let Ok(bytes) = serde_json::to_vec(&payload) else { return -2; };
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_pcm16_waveform(
+    samples: *const i16,
+    count: u32,
+    bars: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if samples.is_null() || out.is_null() || n.is_null() || count == 0 || count > 4_800_000 {
+        return -1;
+    }
+    let slice = unsafe { std::slice::from_raw_parts(samples, count as usize) };
+    let Some(wave) = compute_pcm16_waveform(slice, bars as usize) else {
+        return -1;
+    };
+    copy_json_out(&wave, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_sticker_collection_op(
+    state_dir: *const u8,
+    dir_len: u32,
+    account: *const u8,
+    a_len: u32,
+    op_code: u32,
+    filehash: *const u8,
+    h_len: u32,
+    webp_head: *const u8,
+    wh_len: u32,
+    byte_len: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if state_dir.is_null() || account.is_null() || out.is_null() || n.is_null()
+        || dir_len == 0 || dir_len > 1024 || a_len == 0 || a_len > 256 || h_len > 128 || wh_len > 512
+    {
+        return -1;
+    }
+    if (h_len > 0 && filehash.is_null()) || (wh_len > 0 && webp_head.is_null()) {
+        return -1;
+    }
+    let Ok(dir_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(state_dir, dir_len as usize) }) else { return -1; };
+    let Ok(account) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(account, a_len as usize) }) else { return -1; };
+    let Some(file_name) = account_store_filename("stickers", account) else { return -1; };
+    let dir = Path::new(dir_str);
+    let path = dir.join(&file_name);
+    let mut state = StickerCollectionState::default();
+    if let Ok(raw) = std::fs::read(&path) {
+        if let Ok(v) = serde_json::from_slice::<Value>(&raw) {
+            if let Some(favs) = v.get("favorites").and_then(Value::as_array) {
+                for f in favs.iter().filter_map(Value::as_str) {
+                    let _ = state.set_favorite(f, true);
+                }
+            }
+            if let Some(recs) = v.get("recents").and_then(Value::as_array) {
+                for r in recs.iter().rev().filter_map(Value::as_str) {
+                    let _ = state.record_recent(r);
+                }
+            }
+        }
+    }
+    let hash_str = if h_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filehash, h_len as usize) }) else { return -1; };
+        s
+    } else {
+        ""
+    };
+    let mut maker_info = Value::Null;
+    let changed = match op_code {
+        0 => false, // list only
+        1 => state.record_recent(hash_str),
+        2 => state.set_favorite(hash_str, true),
+        3 => state.set_favorite(hash_str, false),
+        4 => state.remove_recent(hash_str),
+        5 => {
+            if wh_len == 0 { return -1; }
+            let head_b = unsafe { std::slice::from_raw_parts(webp_head, wh_len as usize) };
+            let Some((w, h, animated)) = prepare_maker_sticker(head_b, byte_len as usize) else {
+                return -2;
+            };
+            let route = sticker_render_route(false, Some("image/webp"), animated);
+            let item = StickerPackItem {
+                filehash: hash_str.to_owned(),
+                mime: "image/webp".into(),
+                width: w,
+                height: h,
+                animated,
+                byte_len: byte_len as usize,
+            };
+            let manifest = StickerPackManifest {
+                pack_id: "local-maker".into(),
+                name: "ZapFast Maker".into(),
+                publisher: account.to_owned(),
+                items: vec![item],
+            };
+            if !manifest.valid() {
+                return -2;
+            }
+            maker_info = json!({"width": w, "height": h, "animated": animated, "render_route": route});
+            state.record_recent(hash_str)
+        }
+        _ => return -1,
+    };
+    if changed {
+        let persisted = json!({
+            "favorites": state.favorites.iter().collect::<Vec<_>>(),
+            "recents": state.recents.iter().collect::<Vec<_>>(),
+        });
+        if let Ok(bytes) = serde_json::to_vec(&persisted) {
+            if !write_private_atomic(dir, &file_name, &bytes) {
+                return -2;
+            }
+        }
+    }
+    let resp = json!({
+        "favorites": state.favorites.iter().collect::<Vec<_>>(),
+        "recents": state.recents.iter().collect::<Vec<_>>(),
+        "maker": maker_info,
+    });
+    let Ok(bytes) = serde_json::to_vec(&resp) else { return -2; };
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_batch_send_preflight(
+    dialog: *const u8,
+    dm: u32,
+    allow_direct: u32,
+    filenames_csv: *const u8,
+    fm: u32,
+    caption: *const u8,
+    cm: u32,
+    reply_id: *const u8,
+    rm: u32,
+    mentions_csv: *const u8,
+    mm: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if dialog.is_null() || filenames_csv.is_null() || out.is_null() || n.is_null()
+        || dm == 0 || dm > 256 || fm == 0 || fm > 4096 || allow_direct > 1
+        || cm > 1024 || rm > 256 || mm > 2048
+    {
+        return -1;
+    }
+    if (cm > 0 && caption.is_null()) || (rm > 0 && reply_id.is_null()) || (mm > 0 && mentions_csv.is_null()) {
+        return -1;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, dm as usize) }) else { return -1; };
+    let Ok(files_raw) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filenames_csv, fm as usize) }) else { return -1; };
+    let filenames: Vec<&str> = files_raw.split('\n').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let caption_opt = if cm > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(caption, cm as usize) }) else { return -1; };
+        Some(s)
+    } else { None };
+    let reply_to_id = if rm > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(reply_id, rm as usize) }) else { return -1; };
+        Some(s.to_owned())
+    } else { None };
+    let mentions = if mm > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(mentions_csv, mm as usize) }) else { return -1; };
+        validate_mentions(&s.split(',').map(str::trim).filter(|x| !x.is_empty()).map(str::to_owned).collect::<Vec<_>>())
+    } else { Vec::new() };
+    let ctx = MessageContextSpec { reply_to_id, reply_participant: None, quoted_text: None, mentions };
+    let Some(batch) = MultiFileSendBatch::new(dialog, &filenames, caption_opt, ctx, allow_direct == 1) else {
+        return -2;
+    };
+    let items: Vec<Value> = batch.items.iter().map(|it| json!({
+        "index": it.index,
+        "filename": it.filename,
+        "caption": it.caption,
+        "apply_context": it.apply_context,
+    })).collect();
+    let Ok(bytes) = serde_json::to_vec(&json!({
+        "dialog": batch.dialog,
+        "first_caption": batch.first_caption,
+        "mentions_count": batch.context.mentions.len(),
+        "items": items,
+    })) else { return -2; };
+    if let Ok(mut slot) = send_batch_lock().lock() {
+        *slot = Some(batch);
+    }
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_media_cache_op(
+    op: u32,
+    key: *const u8,
+    k_len: u32,
+    cost_bytes: u32,
+    expanded_bytes: u64,
+    avail_disk_bytes: u64,
+    out_reserved: *mut u64,
+) -> i32 {
+    if k_len > 256 || (k_len > 0 && key.is_null()) {
+        return -1;
+    }
+    let key_str = if k_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(key, k_len as usize) }) else { return -1; };
+        s
+    } else {
+        ""
+    };
+    let Ok(mut cache) = media_cache_lock().lock() else { return -2; };
+    match op {
+        1 => { // insert
+            if !cache.insert(key_str, cost_bytes as usize) { return -2; }
+            if !out_reserved.is_null() { unsafe { *out_reserved = cache.total_cost() as u64; } }
+            0
+        }
+        2 => { // contains
+            if cache.contains(key_str) { 0 } else { 1 }
+        }
+        3 => { // evict_all (memory warning)
+            cache.evict_all();
+            if !out_reserved.is_null() { unsafe { *out_reserved = 0; } }
+            0
+        }
+        4 => { // reserve_expanded_output + MediaReceivePolicy check
+            let pol = MediaReceivePolicy::with_available_disk(avail_disk_bytes);
+            if !pol.admit_length(expanded_bytes) {
+                return -2;
+            }
+            let Some(res) = cache.reserve_expanded_output(expanded_bytes, avail_disk_bytes) else {
+                return -2;
+            };
+            if !out_reserved.is_null() { unsafe { *out_reserved = res; } }
+            0
+        }
+        5 => { // release_expanded_output
+            cache.release_expanded_output(expanded_bytes);
+            if !out_reserved.is_null() { unsafe { *out_reserved = cache.reserved_expanded_bytes; } }
+            0
+        }
+        6 => { // item_count
+            if !out_reserved.is_null() { unsafe { *out_reserved = cache.item_count() as u64; } }
+            0
+        }
+        _ => -1,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_cleanup_temp(path: *const u8, n: u32) -> i32 {
+    if path.is_null() || n == 0 || n > 1024 {
+        return -1;
+    }
+    let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(path, n as usize) }) else { return -1; };
+    if s.contains('\0') { return -1; }
+    if cleanup_interrupted_temp(Path::new(s)) { 0 } else { -2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_export_chat(
+    h: *mut PersonalArchive,
+    dialog: *const u8,
+    dm: u32,
+    dest_dir: *const u8,
+    ddm: u32,
+    filename: *const u8,
+    fm: u32,
+    is_locked: u32,
+    cancelled: u32,
+    out_path: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || dest_dir.is_null() || filename.is_null() || out_path.is_null() || n.is_null()
+        || dm == 0 || dm > 256 || ddm == 0 || ddm > 1024 || fm == 0 || fm > 128
+        || is_locked > 1 || cancelled > 1
+    {
+        return -1;
+    }
+    if is_locked == 1 {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, dm as usize) }) else { return -1; };
+    let Ok(dest_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dest_dir, ddm as usize) }) else { return -1; };
+    let Ok(fname) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filename, fm as usize) }) else { return -1; };
+    let Some(mut job) = ChatExportJob::new(dialog, fname) else { return -1; };
+    if cancelled == 1 {
+        job.cancel();
+    }
+    let Ok(wm) = h.db.watermark() else { return -2; };
+    let mut rows = Vec::new();
+    let mut before = (i64::MAX, i64::MAX);
+    let mut pages = 0;
+    while pages < 16 {
+        pages += 1;
+        let Some(page_bytes) = h.page(Some(dialog), wm, before) else { return -2; };
+        let Ok(page_val) = serde_json::from_slice::<Value>(&page_bytes) else { return -2; };
+        let page_rows = page_val.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
+        if page_rows.is_empty() { break; }
+        for r in &page_rows {
+            let msg_id = r.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+            let text = r.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
+            let media_hint = r.get("media").and_then(|m| m.get("type")).and_then(Value::as_str);
+            let body = if text.is_empty() {
+                media_hint.map(|t| format!("[{t}]")).unwrap_or_default()
+            } else {
+                text
+            };
+            rows.push(SafeExportItem {
+                chat_id: dialog.to_owned(),
+                message_id: msg_id,
+                body,
+                view_once: r.get("unsupported").and_then(Value::as_bool) == Some(true),
+                protected_content: false,
+            });
+        }
+        if page_val.get("more").and_then(Value::as_bool) != Some(true) { break; }
+        let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
+        let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
+        if (bts, bseq) >= before { break; }
+        before = (bts, bseq);
+    }
+    let Ok(written_path) = export_chat_bundle(&job, Path::new(dest_str), &rows) else {
+        return -2;
+    };
+    copy_json_out(written_path.to_string_lossy().as_bytes(), out_path, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_reconnect_gate(
+    op: u32,
+    gen_arg: u64,
+    opt_in: u32,
+    has_saved_session: u32,
+    out_gen: *mut u64,
+) -> i32 {
+    if opt_in > 1 || has_saved_session > 1 {
+        return -1;
+    }
+    let Ok(mut guard) = reconnect_guard_lock().lock() else { return -2; };
+    match op {
+        1 => { // begin_generation
+            let Some(g) = guard.begin_generation(opt_in == 1, has_saved_session == 1) else {
+                return -2;
+            };
+            if !out_gen.is_null() { unsafe { *out_gen = g; } }
+            0
+        }
+        2 => { // on_clean_teardown
+            if guard.on_clean_teardown(gen_arg) { 0 } else { -2 }
+        }
+        3 => { // request_network_recovery
+            match guard.request_network_recovery(gen_arg) {
+                ReconnectOutcome::SingleRetryAllowed => 0,
+                ReconnectOutcome::BlockedNeedsCleanTeardown => 1,
+                ReconnectOutcome::BlockedBudgetExhausted => 2,
+                ReconnectOutcome::BlockedStaleGeneration => 3,
+                ReconnectOutcome::BlockedNoSavedSession => 4,
+            }
+        }
+        4 => { // accept_worker_result
+            if !guard.auto_resend_on_reconnect && !guard.auto_repair_on_reconnect && guard.accept_worker_result(gen_arg) {
+                0
+            } else {
+                -2
+            }
+        }
+        _ => -1,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// VoIP Signaling, State, History, Audio PCM/Opus, and H.264 Video C ABI (T23)
+// ---------------------------------------------------------------------------
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_call_start(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    is_video: u32,
+    use_opus: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || is_video > 1 || use_opus > 1 {
+        return -1;
+    }
+    if !h.allow_direct {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    if !canonical_account(dialog) && !canonical_group(dialog) && !valid_verified_lid(dialog) {
+        return -1;
+    }
+    let cmd = VoipCommand::StartCall {
+        dialog: dialog.to_owned(),
+        is_video: is_video == 1,
+        use_opus: use_opus == 1,
+    };
+    if h.voip_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_call_action(
+    h: *mut Live,
+    op_code: u32,
+    call_id: *const u8,
+    id_len: u32,
+    flag: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if !(1..=6).contains(&op_code) || id_len > 128 || flag > 1 {
+        return -1;
+    }
+    if id_len > 0 && call_id.is_null() {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let cid = if id_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(call_id, id_len as usize) }) else { return -1; };
+        s.to_owned()
+    } else {
+        String::new()
+    };
+    let cmd = VoipCommand::Action {
+        op_code,
+        call_id: cid,
+        flag: flag == 1,
+    };
+    if h.voip_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_call_state(
+    h: *mut Live,
+    out_state: *mut u32,
+    out_muted: *mut u32,
+    out_video: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if !out_state.is_null() {
+        unsafe { *out_state = h.voip_queues.state_code.load(Ordering::Acquire); }
+    }
+    if !out_muted.is_null() {
+        unsafe { *out_muted = u32::from(h.voip_queues.muted.load(Ordering::Acquire)); }
+    }
+    if !out_video.is_null() {
+        unsafe { *out_video = u32::from(h.voip_queues.video_enabled.load(Ordering::Acquire)); }
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_call_history(
+    h: *mut Live,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if out.is_null() || n.is_null() {
+        return -1;
+    }
+    let Ok(hist) = h.voip_queues.history.lock() else { return -2; };
+    let rows: Vec<Value> = hist.iter().cloned().collect();
+    let Ok(bytes) = serde_json::to_vec(&json!({"calls": rows})) else { return -2; };
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_push_pcm(
+    h: *mut Live,
+    samples: *const i16,
+    count: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if samples.is_null() || count != 960 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) {
+        return -2;
+    }
+    let pcm = unsafe { std::slice::from_raw_parts(samples, 960) }.to_vec();
+    if h.voip_queues.mic_pcm_tx.try_send(pcm).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_pull_pcm(
+    h: *mut Live,
+    out_samples: *mut i16,
+    cap_samples: u32,
+    out_count: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if out_samples.is_null() || out_count.is_null() || cap_samples < 960 {
+        return -1;
+    }
+    match h.voip_queues.spk_pcm_rx.try_recv() {
+        Ok(frame) => {
+            let n = frame.len().min(cap_samples as usize);
+            unsafe {
+                std::ptr::copy_nonoverlapping(frame.as_ptr(), out_samples, n);
+                *out_count = n as u32;
+            }
+            0
+        }
+        Err(async_channel::TryRecvError::Empty) => {
+            unsafe { *out_count = 0; }
+            1
+        }
+        Err(async_channel::TryRecvError::Closed) => -2,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_push_opus(
+    h: *mut Live,
+    data: *const u8,
+    len: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if data.is_null() || len == 0 || len > 4096 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) {
+        return -2;
+    }
+    let pkt = bytes::Bytes::copy_from_slice(unsafe { std::slice::from_raw_parts(data, len as usize) });
+    if h.voip_queues.mic_opus_tx.try_send(pkt).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_pull_opus(
+    h: *mut Live,
+    out: *mut u8,
+    cap: u32,
+    out_len: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if out.is_null() || out_len.is_null() {
+        return -1;
+    }
+    #[cfg(feature = "voip-control")]
+    {
+        match h.voip_queues.spk_opus_rx.try_recv() {
+            Ok(frame) => {
+                unsafe { *out_len = frame.data.len() as u32; }
+                if (cap as usize) < frame.data.len() {
+                    return 2;
+                }
+                unsafe { std::ptr::copy_nonoverlapping(frame.data.as_ptr(), out, frame.data.len()); }
+                0
+            }
+            Err(async_channel::TryRecvError::Empty) => {
+                unsafe { *out_len = 0; }
+                1
+            }
+            Err(async_channel::TryRecvError::Closed) => -2,
+        }
+    }
+    #[cfg(not(feature = "voip-control"))]
+    {
+        let _ = cap;
+        unsafe { *out_len = 0; }
+        -3
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_push_video(
+    h: *mut Live,
+    annexb: *const u8,
+    len: u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if annexb.is_null() || len < 4 || len > 512 * 1024 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) {
+        return -2;
+    }
+    let slice = unsafe { std::slice::from_raw_parts(annexb, len as usize) };
+    if h.voip_queues.vid_out_tx.try_send(slice.to_vec()).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voip_pull_video(
+    h: *mut Live,
+    out: *mut u8,
+    cap: u32,
+    out_len: *mut u32,
+    out_flags: *mut u32,
+) -> i32 {
+    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    if out.is_null() || out_len.is_null() {
+        return -1;
+    }
+    #[cfg(feature = "voip-control")]
+    {
+        match h.voip_queues.vid_in_rx.try_recv() {
+            Ok(frame) => {
+                unsafe { *out_len = frame.data.len() as u32; }
+                if !out_flags.is_null() {
+                    let flags = u32::from(frame.keyframe) | ((u32::from(frame.orientation) & 0x3) << 1);
+                    unsafe { *out_flags = flags; }
+                }
+                if (cap as usize) < frame.data.len() {
+                    return 2;
+                }
+                unsafe { std::ptr::copy_nonoverlapping(frame.data.as_ptr(), out, frame.data.len()); }
+                0
+            }
+            Err(async_channel::TryRecvError::Empty) => {
+                unsafe { *out_len = 0; }
+                1
+            }
+            Err(async_channel::TryRecvError::Closed) => -2,
+        }
+    }
+    #[cfg(not(feature = "voip-control"))]
+    {
+        let _ = (cap, out_flags);
+        unsafe { *out_len = 0; }
+        -3
+    }
+}
+
+static GLOBAL_VOICE_RECORDER: std::sync::OnceLock<std::sync::Mutex<Option<VoiceRecorderSession>>> = std::sync::OnceLock::new();
+static GLOBAL_SEND_BATCH: std::sync::OnceLock<std::sync::Mutex<Option<MultiFileSendBatch>>> = std::sync::OnceLock::new();
+
+fn voice_recorder_lock() -> &'static std::sync::Mutex<Option<VoiceRecorderSession>> {
+    GLOBAL_VOICE_RECORDER.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+fn send_batch_lock() -> &'static std::sync::Mutex<Option<MultiFileSendBatch>> {
+    GLOBAL_SEND_BATCH.get_or_init(|| std::sync::Mutex::new(None))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_voice_recorder_op(
+    op_code: u32,
+    mic_authorized: u32,
+    duration_seconds: u32,
+    samples: *const i16,
+    sample_count: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if mic_authorized > 1 || (sample_count > 0 && samples.is_null()) || sample_count > 4_800_000 {
+        return -1;
+    }
+    let Ok(mut slot) = voice_recorder_lock().lock() else { return -2; };
+    match op_code {
+        1 => { // start recording
+            let mut rec = VoiceRecorderSession::new(mic_authorized == 1);
+            if !rec.start() {
+                return -2;
+            }
+            *slot = Some(rec);
+            0
+        }
+        2 => { // finish recording with real PCM samples -> compute waveform & send_metadata
+            let Some(rec) = slot.as_mut() else { return -2; };
+            if samples.is_null() || sample_count == 0 {
+                return -1;
+            }
+            let slice = unsafe { std::slice::from_raw_parts(samples, sample_count as usize) };
+            if !rec.finish(duration_seconds, slice) {
+                return -2;
+            }
+            let Some(meta) = rec.send_metadata() else { return -2; };
+            let Ok(bytes) = serde_json::to_vec(&meta) else { return -2; };
+            copy_json_out(&bytes, out, cap, n)
+        }
+        3 => { // cancel recording
+            let Some(rec) = slot.as_mut() else { return -2; };
+            if rec.cancel() {
+                *slot = None;
+                0
+            } else {
+                -2
+            }
+        }
+        _ => -1,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_batch_state_op(
+    op_code: u32,
+    index: u32,
+    arg: *const u8,
+    arg_len: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if arg_len > 256 || (arg_len > 0 && arg.is_null()) {
+        return -1;
+    }
+    let arg_str = if arg_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(arg, arg_len as usize) }) else { return -1; };
+        s
+    } else {
+        ""
+    };
+    let Ok(mut slot) = send_batch_lock().lock() else { return -2; };
+    let Some(batch) = slot.as_mut() else { return -2; };
+    let ok = match op_code {
+        1 => true, // next_pending_index query
+        2 => batch.cancel_item(index as usize),
+        3 => batch.mark_submitted(index as usize, arg_str),
+        4 => batch.mark_failed(index as usize, arg_str),
+        _ => return -1,
+    };
+    if !ok {
+        return -2;
+    }
+    let next_idx = batch.next_pending_index().map(|i| i as i64).unwrap_or(-1);
+    let states: Vec<Value> = batch.items.iter().map(|it| match &it.state {
+        BatchItemState::Pending => json!({"index": it.index, "state": "pending"}),
+        BatchItemState::Cancelled => json!({"index": it.index, "state": "cancelled"}),
+        BatchItemState::Submitted { msg_id } => json!({"index": it.index, "state": "submitted", "msg_id": msg_id}),
+        BatchItemState::Failed { reason } => json!({"index": it.index, "state": "failed", "reason": reason}),
+    }).collect();
+    let Ok(bytes) = serde_json::to_vec(&json!({"next_index": next_idx, "items": states})) else { return -2; };
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_motion_photo_route(
+    still_id: *const u8,
+    s_len: u32,
+    clip_id: *const u8,
+    c_len: u32,
+    verified_link: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if still_id.is_null() || out.is_null() || n.is_null() || s_len == 0 || s_len > 256 || c_len > 256 || verified_link > 1 {
+        return -1;
+    }
+    if c_len > 0 && clip_id.is_null() {
+        return -1;
+    }
+    let Ok(still) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(still_id, s_len as usize) }) else { return -1; };
+    let clip = if c_len > 0 {
+        let Ok(c) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(clip_id, c_len as usize) }) else { return -1; };
+        Some(c.to_owned())
+    } else {
+        None
+    };
+    let pair = MotionPhotoPair {
+        still_id: still.to_owned(),
+        motion_clip_id: clip,
+        verified_parent_link: verified_link == 1,
+    };
+    let route = pair.resolve_route();
+    copy_json_out(route.as_bytes(), out, cap, n)
+}
+
+
+
 
 
 

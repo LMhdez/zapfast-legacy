@@ -12,7 +12,7 @@ cp native/archive/identity-v2.sql "$storage/zfl-identity-v2.sql"
 python3 scripts/test-archive-sql.py
 (
 cd upstream
-cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
+cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_archive_identity -- --test-threads=1
 )
 set -euo pipefail
 cp native/abi/zfl_live.rs upstream/src/zfl_live.rs
@@ -140,4 +140,4 @@ fn run(name:&str){
 #[test] fn export_account_controls(){run("export_account_controls");}
 RUST
 cd upstream
-cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
+cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_personal_history

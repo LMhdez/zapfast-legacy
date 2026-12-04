@@ -1560,7 +1560,7 @@ jobs:
           # readiness and use a nonblocking pipe for cross-thread wakeups.
           # Scope RUSTFLAGS to the explicit ARMv7 target build, not host tools.
           printf '%s\n' '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-rustflags.txt
-          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
           grep -- '--crate-name mio ' ../out/build.log | grep -- '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-build-evidence.txt
           lib=target/armv7-apple-ios/release/libwhatsapp_rust.a
           test -s "$lib"
@@ -1975,7 +1975,7 @@ jobs:
           TOOL_NAME := ZapFastPreview
           ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
           ZapFastPreview_CFLAGS := -DZFL_SSH_QUALIFICATION=$(ZFL_SSH_QUALIFICATION) -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
-          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia Security CoreFoundation ImageIO Photos
+          ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia Security CoreFoundation ImageIO Photos AudioToolbox VideoToolbox
           ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE

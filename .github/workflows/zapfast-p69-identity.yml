@@ -55,7 +55,7 @@ jobs:
       - name: Exercise read-only identity authentication and non-destructive failure
         working-directory: upstream
         run: |
-          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_archive_identity -- --test-threads=1
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_archive_identity -- --test-threads=1
 
       - name: Exercise every existing offline adapter contract on Linux
         shell: bash
@@ -186,7 +186,7 @@ jobs:
           #[test] fn export_account_controls(){run("export_account_controls");}
           RUST
           cd upstream
-          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled --test zfl_personal_history
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_personal_history
 
 
   upstream-media:
