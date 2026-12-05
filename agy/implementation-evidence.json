@@ -108,12 +108,14 @@
       "native/media/zfl_codecs.c: added VoIP Opus encode/decode/PLC, PTT Ogg/Opus mux, and H.264 Annex-B <-> AVCC parameter-set/NAL parsers"
     ],
     "local_verification_passed": {
-      "fast_host_regression_scripts": 35,
+      "fast_host_regression_scripts": 38,
       "integration_wiring_tests": true,
       "workflow_equivalence": true,
       "codecs_c_suite": true,
-      "zfl_archive_identity_tests": 17,
+      "zfl_archive_identity_tests": 25,
       "zfl_personal_history_tests": 44,
+      "agy_fix_01_tests": 8,
+      "agy_fix_01_db_tests": 1,
       "donor_patch_apply": true
     },
     "unverified_physical_or_live_items": [
