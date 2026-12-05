@@ -71,7 +71,7 @@
     },
     "SMOKE-05": {
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError subscriptions left UI hung.",
+      "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError/LoggedOut subscriptions & allowlisted rejections left UI hung.",
       "fix_files": [
         "native/abi/zfl_live.rs",
         "native/ui/ZFLLiveBackend.m"
@@ -254,6 +254,261 @@
       "verification": [
         "scripts/test-p7-security-packaging.py::test_macho_deep_codedirectory_and_ipa_bundle_verifier",
         "scripts/preview-recovery-package.py --self-test"
+      ]
+    },
+    "ZFL-A06-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "zfl_live_voip_pull_video_ex returned upstream registration.generation instead of local call_generation and did not filter downgraded upstream video generations.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "CallTerminate, CallReject, CallEndedElsewhere, and voipNote did not strictly correlate (call_id, generation), risking false termination of unrelated active calls.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "VoipCommand::Action and zfl_live_call_action lacked generation validation, dial cancellation could race setup completion, and decline/hangup dismissed on enqueue failure.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A06-004": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "call_audio_codec_switched/fixed only matched 'pcm' substring and could misroute Opus vs MLOW/PCM audio mode labels.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-005": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Single shared Opus decoder corrupted stateful group call audio streams across participants.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-006": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "AudioQueue output buffers allocated only 960 samples instead of ZFL_OPUS_MAX_FRAME_SAMPLES (1920 samples / 3840 bytes).",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
+      ]
+    },
+    "ZFL-A06-007": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "ZFLVoipVTEncodeCB ignored lengthAtOffset from CMBlockBufferGetDataPointer on non-contiguous H.264 encoder output.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-008": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Implementation evidence claimed VoiceChat AEC via AudioQueue even though AudioQueue does not use VoiceProcessingIO.",
+      "fix_files": [
+        "agy/implementation-evidence.json"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-009": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "acceptCall omitted recordPermission check, startAudioIfNeeded/startVideoCaptureIfNeeded set started state without checking OSStatus/NSError, and toggleSpeaker flipped UI before port override succeeded.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-010": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "incoming_call omitted generation ID so _currentCallGen remained 0 for accepted incoming calls.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-011": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Decode callback packed (pid<<2)|ori into pointer cast causing pid aliasing in group calls; replaced with 64-bit stream_key selection and heap ZFLVoipDecodeFrameTag.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-012": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Late decode error callback invoked zfl_voip_decoder_pool_select (which could allocate or evict active LRU slots); replaced with non-mutating zfl_voip_decoder_pool_lookup_epoch.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
+      ]
+    },
+    "ZFL-A06-013": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Video/Opus pull discarded frames on small buffer cap and push failures did not request IDR keyframe; fixed with pending stash/needs_idr+PLI recovery and _forceKeyframe on TX failure.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-014": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "AVAudioSessionInterruptionTypeEnded restarted AudioQueues without checking _audioStarted, _audioPaused, and AVAudioSessionInterruptionOptionShouldResume.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-015": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "cleanupCall cleared bridge asymmetrically while decodeQ/videoQ callbacks could still touch _engine or decoder pool; fixed with atomic engine/alive clear and deadlock-safe queue drain before releasing _bridge.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-016": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Call history appended duplicate entries per call_id across offer/accept/end/sync and ignored busy offers.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "background/disconnected pre-marked clean teardown and consumed retry budget before joined zfl_live_destroy; fixed single authority on joined teardown, op=4 disarm on stop, and tryForegroundResume budget consumption.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a03_001_reconnect_gate_invalidate_disarms_and_requires_new_generation",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "_actionQueue blocks read unlocked _engine pointers across tick teardown; guarded with _engineLock, _engineGen generation check, and _inFlightActions tracking.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "local_notice presented un-gated duplicate alerts bypassing zfl_notification_accept and dedup; routed through unified observeLocalNotice with (id, timestamp, muted, locked, redacted) gating.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-004": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Presence updates dropped on stop without flush and ObjC ignored return/sent status; fixed graceful stop SetPresencePrefs flush and rc/sent status tracking.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-presence-notifications.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-005": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "AccountControl unlink returned ok=true regardless of client.logout() or device_id!=1; fixed DeregistrationOutcome::Confirmed verification and ObjC logged_out boolean guard.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-export-account-controls.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-006": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Per-account transient state dicts/sets persisted in memory across session quarantine/account switch; added resetPerAccountTransientState without disturbing on-disk archives or Keychain.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A03-007": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Withdrawn pair_code_refresh (force_manual=false) kept stale _code/_codeExpiry until TTL, pairing_error/terminal_fault omitted _terminal=YES allowing late code/connected resurrection, clean=true on stopped masked existing terminal faults, and AuthSignal channel had bounded(8) without draining trailing Failed after Connected.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a03_007_and_smoke_auth_signal_drain_rejects_late_failure_after_connected",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
       ]
     }
   }

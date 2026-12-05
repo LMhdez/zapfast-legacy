@@ -33,7 +33,7 @@
     "T22"
   ],
   "partial_offline_and_compile_time_tasks": {
-    "T23": "Full VoIP H.264 decode & render pipeline (zfl_h264_annexb_to_avcc/zfl_avcc_to_annexb, CMVideoFormatDescription, VTDecompressionSession, 90kHz CMSampleBuffer timing, IDR recovery/PLI op 8, resolution changes, generation guards, TimedVideoFrame VideoSource, camera switch front/rear, orientation op 9, AVAudioSessionModeVoiceChat AEC, Speaker toggle, interruption recovery, Opus PLC, and Call Links via zfl_live_call_link_op) implemented & verified offline and compile-time; live end-to-end call media/hardware verification blocked without physical iPad 2 / iOS 9.3.5 device and active WhatsApp session"
+    "T23": "Full VoIP H.264 decode & render pipeline (zfl_h264_annexb_to_avcc/zfl_avcc_to_annexb, CMVideoFormatDescription, VTDecompressionSession, 90kHz CMSampleBuffer timing, IDR recovery/PLI op 8, resolution changes, generation guards, TimedVideoFrame VideoSource, camera switch front/rear, orientation op 9, AVAudioSessionModeVoiceChat audio-session routing, Speaker toggle, interruption recovery, Opus PLC, and Call Links via zfl_live_call_link_op) implemented & verified offline and compile-time; live end-to-end call media/hardware verification blocked without physical iPad 2 / iOS 9.3.5 device and active WhatsApp session"
   },
   "blocked_tasks": {
     "T02": "Physical iOS device permission dialogs and runtime permission enforcement are blocked in code-ci-only scope"
@@ -80,6 +80,7 @@
       "zfl_live_voice_recorder_op",
       "zfl_live_call_start",
       "zfl_live_call_action",
+      "zfl_live_call_action_ex",
       "zfl_live_call_link_op",
       "zfl_live_call_state",
       "zfl_live_call_history",
@@ -87,13 +88,15 @@
       "zfl_live_voip_pull_pcm",
       "zfl_live_voip_push_opus",
       "zfl_live_voip_pull_opus",
+      "zfl_live_voip_pull_opus_ex",
       "zfl_live_voip_push_video",
       "zfl_live_voip_push_video_ex",
       "zfl_live_voip_pull_video",
-      "zfl_live_voip_pull_video_ex"
+      "zfl_live_voip_pull_video_ex",
+      "zfl_live_voip_pull_video_v2"
     ],
     "defects_fixed": [
-      "ZFLLiveBackend.m: replaced while(zfl_live_voip_pull_video(...)) discard loop with real serial VTDecompressionSession H.264 decoder/renderer, front/rear camera switching, orientation updates, PLI keyframe recovery, AVAudioSessionModeVoiceChat AEC, speaker toggle, interruption recovery, and Opus PLC",
+      "ZFLLiveBackend.m: replaced while(zfl_live_voip_pull_video(...)) discard loop with real serial VTDecompressionSession H.264 decoder/renderer, front/rear camera switching, orientation updates, PLI keyframe recovery, AVAudioSessionModeVoiceChat audio-session routing, speaker toggle, interruption recovery, and Opus PLC",
       "ZFLLiveBackend.m: fixed zfl_live_set_presence_prefs scrambled arg order at 4 sites, fixed zfl_live_send_file_with_context & zfl_live_send_with_context stanza reply_id/context args, aligned AppState op codes (Archive=1, Pin=2, Mute=3, Lock=4, Star=5, Block=7) and rollback strings",
       "ZFLLiveBackend.m: fixed ZFLControlsViewController Set Proxy vs Inspect Linked Devices, added Call Link create/join UI, added voice cancellation, completed Group Admin actions, fixed ZFLBatchComposerController serial queue & cache reservation, fixed ZFLStickerViewController validation & tap-to-send",
       "zfl_live.rs: added ZflVideoSource TimedVideoFrame support, PeerVideoStateChanged upgrade token & op 7/8/9, ForeignGroupAudio & codec/silence events, call duration tracking, zfl_live_call_link_op, zfl_live_voip_push/pull_video_ex, flexible vote_poll/app_state/context FFI parsers",

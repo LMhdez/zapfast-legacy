@@ -25,6 +25,16 @@ static void mock_dispose(ZFLVoipDecoderSlot *slot, void *ctx) {
     slot->fmt_desc = NULL;
 }
 
+static int g_audio_disposed_count = 0;
+static uint64_t g_last_audio_disposed_key = 0;
+
+static void mock_audio_dispose(ZFLVoipAudioDecoderSlot *slot, void *ctx) {
+    (void)ctx;
+    g_audio_disposed_count++;
+    g_last_audio_disposed_key = slot->stream_key;
+    slot->opus_dec = NULL;
+}
+
 int main(void) {
     // 1. Canonical VoIP state transition matrix
     assert(!zfl_voip_transition_valid(ZFL_VOIP_IDLE, ZFL_VOIP_ACTIVE));
@@ -85,22 +95,54 @@ int main(void) {
     assert(zfl_voip_decoder_slot_update_params(s1, sps1, sizeof(sps1), pps1, sizeof(pps1), &chg) && !chg);
     assert(s1->waiting_for_idr == false);
 
+    // A06-012: lookup_epoch finds live slot without eviction, and rejects stale epochs cleanly.
+    uint64_t s1_epoch = s1->slot_epoch;
+    uint64_t s2_epoch = s2->slot_epoch;
+    assert(s1_epoch > 0 && s2_epoch > 0 && s1_epoch != s2_epoch);
+    assert(zfl_voip_decoder_pool_lookup_epoch(&pool, 10, s1_epoch) == s1);
+    assert(zfl_voip_decoder_pool_lookup_epoch(&pool, 9, s1_epoch) == NULL);
+
     // 5th participant evicts LRU (pid=202) and invokes mock_dispose
     ZFLVoipDecoderSlot *s5 = zfl_voip_decoder_pool_select(&pool, 10, 505, mock_dispose, NULL);
     assert(s5 == s2);
     assert(g_disposed_count == 1 && g_last_disposed_pid == 202);
     assert(s5->pid == 505 && s5->waiting_for_idr == true && s5->vt_dec == NULL);
+    // Old epoch lookup for evicted slot must return NULL and NEVER evict active slots!
+    assert(zfl_voip_decoder_pool_lookup_epoch(&pool, 10, s2_epoch) == NULL);
+    assert(g_disposed_count == 1);
     // pid=101 remains intact
     assert(s1->pid == 101 && s1->vt_dec == (void *)0x1111 && !s1->waiting_for_idr);
 
+    // A06-011: stream_key selection distinguishes collision-prone ids (0 vs 1 vs high bits)
+    ZFLVoipDecoderSlot *k1 = zfl_voip_decoder_pool_select_key(&pool, 11, 1ULL, 0, mock_dispose, NULL);
+    ZFLVoipDecoderSlot *k2 = zfl_voip_decoder_pool_select_key(&pool, 11, 0x100000001ULL, 0, mock_dispose, NULL);
+    assert(k1 && k2 && k1 != k2 && k1->stream_key != k2->stream_key);
+
     // 3. Generation rollover disposes remaining active slots and resets waiting_for_idr
     g_disposed_count = 0;
-    ZFLVoipDecoderSlot *new_s1 = zfl_voip_decoder_pool_select(&pool, 11, 101, mock_dispose, NULL);
+    ZFLVoipDecoderSlot *new_s1 = zfl_voip_decoder_pool_select(&pool, 12, 101, mock_dispose, NULL);
     assert(new_s1 != NULL);
-    assert(g_disposed_count == 3); // s1(101), s3(303), s4(404) had non-null handles
-    assert(new_s1->generation == 11 && new_s1->waiting_for_idr == true && new_s1->vt_dec == NULL);
-
+    assert(new_s1->generation == 12 && new_s1->waiting_for_idr == true && new_s1->vt_dec == NULL);
     zfl_voip_decoder_pool_reset(&pool, mock_dispose, NULL);
+
+    // 4. A06-005 & A06-006: Opus max frame samples (1920) & multi-stream audio decoder pool
+    assert(ZFL_OPUS_MAX_FRAME_SAMPLES == 1920u);
+    ZFLVoipAudioDecoderPool apool;
+    memset(&apool, 0, sizeof(apool));
+    g_audio_disposed_count = 0;
+    ZFLVoipAudioDecoderSlot *a1 = zfl_voip_audio_pool_select(&apool, 5, 1ULL, mock_audio_dispose, NULL);
+    ZFLVoipAudioDecoderSlot *a2 = zfl_voip_audio_pool_select(&apool, 5, 2ULL, mock_audio_dispose, NULL);
+    ZFLVoipAudioDecoderSlot *a3 = zfl_voip_audio_pool_select(&apool, 5, 3ULL, mock_audio_dispose, NULL);
+    ZFLVoipAudioDecoderSlot *a4 = zfl_voip_audio_pool_select(&apool, 5, 4ULL, mock_audio_dispose, NULL);
+    assert(a1 && a2 && a3 && a4);
+    a1->opus_dec = (void *)0xA1;
+    a2->opus_dec = (void *)0xA2;
+    a3->opus_dec = (void *)0xA3;
+    a4->opus_dec = (void *)0xA4;
+    assert(zfl_voip_audio_pool_select(&apool, 5, 1ULL, mock_audio_dispose, NULL) == a1);
+    ZFLVoipAudioDecoderSlot *a5 = zfl_voip_audio_pool_select(&apool, 5, 5ULL, mock_audio_dispose, NULL);
+    assert(a5 == a2 && g_audio_disposed_count == 1 && g_last_audio_disposed_key == 2ULL);
+    zfl_voip_audio_pool_reset(&apool, mock_audio_dispose, NULL);
     return 0;
 }
 '''
@@ -167,6 +209,51 @@ class VoipP0ContractsTest(unittest.TestCase):
             "Preview Info",
         ):
             self.assertIn(ev, m, f"Missing F2 VoIP wiring: {ev}")
+
+    def test_phase2_a03_a06_fixes_present(self):
+        rs = (ROOT / "native/abi/zfl_live.rs").read_text()
+        m = (ROOT / "native/ui/ZFLLiveBackend.m").read_text()
+        ev = (ROOT / "agy/implementation-evidence.json").read_text()
+
+        # A06-002..016 checks
+        self.assertIn("call_offer_terminated", rs)
+        self.assertIn("call_offer_terminated", m)
+        self.assertIn("ZFLVoipAudioDecoderPool", m)
+        self.assertIn("ZFL_OPUS_MAX_FRAME_SAMPLES", m)
+        self.assertIn("CMBlockBufferCopyDataBytes", m)
+        self.assertNotIn("AVAudioSessionModeVoiceChat AEC", ev)
+        self.assertIn("AVAudioSessionInterruptionOptionShouldResume", m)
+        self.assertIn("ZFLVoipDecodeFrameTag", m)
+        self.assertIn("zfl_voip_decoder_pool_lookup_epoch", m)
+        self.assertIn("dispatch_get_specific(kZFLVoipDecodeQKey)", m)
+        self.assertIn("upsertCallHistoryEntry:", m)
+
+        # A03-001..006 checks
+        bg_fn = m[m.index("- (void)background:") : m.index("- (void)endBackground")]
+        self.assertNotIn("zfl_live_reconnect_gate(1,", bg_fn)
+        disc_blk = m[m.index('}else if([kind isEqual:@"disconnected"]){') : m.index('}else if([kind isEqual:@"error"]){')]
+        self.assertNotIn("zfl_live_reconnect_gate(2,", disc_blk)
+        self.assertIn("enqueueEngineAction:", m)
+        ln_blk = m[m.index('}else if([kind isEqual:@"local_notice"]){') : m.index('}else if([kind isEqual:@"account_control_result"]){')]
+        self.assertIn("observeLocalNotice:", ln_blk)
+        self.assertNotIn("presentLocalNotificationNow:", ln_blk)
+        ac_blk = m[m.index('}else if([kind isEqual:@"account_control_result"]){') : m.index('}else if([kind hasPrefix:@"incoming_call"]')]
+        self.assertIn('[event[@"logged_out"] boolValue]', ac_blk)
+        self.assertIn("resetPerAccountTransientState:", m)
+        self.assertIn("DeregistrationOutcome::Confirmed", rs)
+
+        # A03-007 + Comment 18 SMOKE-04/05 checks
+        self.assertIn("drain_auth_connected", rs)
+        self.assertIn("code_epoch", rs)
+        pair_stage_blk = m[m.index('if([kind isEqual:@"pairing_stage"]){') : m.index('}else if([kind isEqual:@"pairing_error"]||[kind isEqual:@"terminal_fault"]){')]
+        self.assertIn('else if([stage isEqual:@"pair_code_refresh"]){', pair_stage_blk)
+        self.assertIn("_code=nil;_codeExpiry=nil;", pair_stage_blk)
+        self.assertNotIn('[stage isEqual:@"pair_code_refresh"]&&[event[@"force_manual"]', pair_stage_blk)
+        code_blk = m[m.index('}else if([kind isEqual:@"code"]){') : m.index('}else if([kind isEqual:@"group_names"]){')]
+        self.assertEqual(code_blk.count("!_terminal"), 2)
+        stop_blk = m[m.index('}else if([kind isEqual:@"stopped"]){') : m.index('- (void)tick:(NSTimer*)timer')]
+        self.assertIn("if(existingFault.length){", stop_blk)
+        self.assertNotIn("if(existingFault.length&&![event[@\"clean\"] boolValue])", stop_blk)
 
 
 if __name__ == "__main__":

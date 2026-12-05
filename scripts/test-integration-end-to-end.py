@@ -45,22 +45,32 @@ class IntegrationWiringTests(unittest.TestCase):
             "zfl_live_reconnect_gate",
             "zfl_live_voice_recorder_op",
             "zfl_live_call_start",
-            "zfl_live_call_action",
+            "zfl_live_call_action_ex",
             "zfl_live_call_link_op",
             "zfl_live_call_state",
             "zfl_live_call_history",
             "zfl_live_voip_push_pcm",
             "zfl_live_voip_pull_pcm",
             "zfl_live_voip_push_opus",
-            "zfl_live_voip_pull_opus",
+            "zfl_live_voip_pull_opus_ex",
             "zfl_live_voip_push_video",
             "zfl_live_voip_push_video_ex",
-            "zfl_live_voip_pull_video_ex",
+            "zfl_live_voip_pull_video_v2",
         ]
         for sym in expected_ffi:
             self.assertIn(f"fn {sym}(", rust, sym)
             self.assertGreaterEqual(objc.count(sym), 2, f"{sym} not called in ZFLLiveBackend.m")
             self.assertIn(sym, p43, f"{sym} not audited in zapfast-p43.yml")
+
+        for compat_sym in (
+            "zfl_live_call_action",
+            "zfl_live_voip_pull_opus",
+            "zfl_live_voip_pull_video",
+            "zfl_live_voip_pull_video_ex",
+        ):
+            self.assertIn(f"fn {compat_sym}(", rust, compat_sym)
+            self.assertIn(compat_sym, objc, f"{compat_sym} missing extern in ZFLLiveBackend.m")
+            self.assertIn(compat_sym, p43, f"{compat_sym} not audited in zapfast-p43.yml")
 
         for csym in (
             "zfl_voip_opus_encoder_create",

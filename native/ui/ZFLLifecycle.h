@@ -112,11 +112,15 @@ static inline const char *zfl_voip_state_label_c(uint32_t state, bool is_incomin
 }
 
 #define ZFL_VOIP_MAX_DECODER_STREAMS 4u
+#define ZFL_VOIP_MAX_AUDIO_STREAMS 4u
+#define ZFL_OPUS_MAX_FRAME_SAMPLES 1920u
 
 typedef struct {
     bool in_use;
     uint32_t pid;
+    uint64_t stream_key;
     uint64_t generation;
+    uint64_t slot_epoch;
     uint64_t last_used_seq;
     uint8_t sps[256];
     size_t sps_len;
@@ -132,8 +136,33 @@ typedef void (*ZFLVoipDecoderSlotDisposeFn)(ZFLVoipDecoderSlot *slot, void *ctx)
 typedef struct {
     uint64_t active_generation;
     uint64_t use_seq;
+    uint64_t next_slot_epoch;
     ZFLVoipDecoderSlot slots[ZFL_VOIP_MAX_DECODER_STREAMS];
 } ZFLVoipDecoderPool;
+
+typedef struct {
+    uint64_t generation;
+    uint64_t slot_epoch;
+    uint32_t orientation;
+} ZFLVoipDecodeFrameTag;
+
+typedef struct {
+    bool in_use;
+    uint64_t stream_key;
+    uint64_t generation;
+    uint64_t last_used_seq;
+    bool has_rx_audio;
+    uint32_t plc_streak;
+    void *opus_dec;
+} ZFLVoipAudioDecoderSlot;
+
+typedef void (*ZFLVoipAudioSlotDisposeFn)(ZFLVoipAudioDecoderSlot *slot, void *ctx);
+
+typedef struct {
+    uint64_t active_generation;
+    uint64_t use_seq;
+    ZFLVoipAudioDecoderSlot slots[ZFL_VOIP_MAX_AUDIO_STREAMS];
+} ZFLVoipAudioDecoderPool;
 
 static inline void zfl_voip_slot_clear(ZFLVoipDecoderSlot *slot, ZFLVoipDecoderSlotDisposeFn dispose_fn, void *ctx) {
     if (!slot) return;
@@ -152,14 +181,30 @@ static inline void zfl_voip_decoder_pool_reset(ZFLVoipDecoderPool *pool, ZFLVoip
     pool->active_generation = 0;
 }
 
-static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select(
+static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_lookup_epoch(
     ZFLVoipDecoderPool *pool,
     uint64_t generation,
+    uint64_t slot_epoch
+) {
+    if (!pool || generation == 0 || slot_epoch == 0 || pool->active_generation != generation) return NULL;
+    for (size_t i = 0; i < ZFL_VOIP_MAX_DECODER_STREAMS; i++) {
+        ZFLVoipDecoderSlot *s = &pool->slots[i];
+        if (s->in_use && s->generation == generation && s->slot_epoch == slot_epoch) {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select_key(
+    ZFLVoipDecoderPool *pool,
+    uint64_t generation,
+    uint64_t stream_key,
     uint32_t pid,
     ZFLVoipDecoderSlotDisposeFn dispose_fn,
     void *ctx
 ) {
-    if (!pool || generation == 0) return NULL;
+    if (!pool || generation == 0 || stream_key == 0) return NULL;
     if (pool->active_generation != generation) {
         zfl_voip_decoder_pool_reset(pool, dispose_fn, ctx);
         pool->active_generation = generation;
@@ -170,7 +215,8 @@ static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select(
     for (size_t i = 0; i < ZFL_VOIP_MAX_DECODER_STREAMS; i++) {
         ZFLVoipDecoderSlot *s = &pool->slots[i];
         if (s->in_use) {
-            if (s->pid == pid && s->generation == generation) {
+            if (s->stream_key == stream_key && s->generation == generation) {
+                s->pid = pid;
                 s->last_used_seq = ++pool->use_seq;
                 return s;
             }
@@ -187,9 +233,77 @@ static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select(
     zfl_voip_slot_clear(target, dispose_fn, ctx);
     target->in_use = true;
     target->pid = pid;
+    target->stream_key = stream_key;
     target->generation = generation;
+    target->slot_epoch = ++pool->next_slot_epoch;
     target->last_used_seq = ++pool->use_seq;
     target->waiting_for_idr = true;
+    return target;
+}
+
+static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select(
+    ZFLVoipDecoderPool *pool,
+    uint64_t generation,
+    uint32_t pid,
+    ZFLVoipDecoderSlotDisposeFn dispose_fn,
+    void *ctx
+) {
+    return zfl_voip_decoder_pool_select_key(pool, generation, ((uint64_t)pid) + 1u, pid, dispose_fn, ctx);
+}
+
+static inline void zfl_voip_audio_slot_clear(ZFLVoipAudioDecoderSlot *slot, ZFLVoipAudioSlotDisposeFn dispose_fn, void *ctx) {
+    if (!slot) return;
+    if (dispose_fn && slot->opus_dec) {
+        dispose_fn(slot, ctx);
+    }
+    memset(slot, 0, sizeof(*slot));
+}
+
+static inline void zfl_voip_audio_pool_reset(ZFLVoipAudioDecoderPool *pool, ZFLVoipAudioSlotDisposeFn dispose_fn, void *ctx) {
+    if (!pool) return;
+    for (size_t i = 0; i < ZFL_VOIP_MAX_AUDIO_STREAMS; i++) {
+        zfl_voip_audio_slot_clear(&pool->slots[i], dispose_fn, ctx);
+    }
+    pool->active_generation = 0;
+}
+
+static inline ZFLVoipAudioDecoderSlot *zfl_voip_audio_pool_select(
+    ZFLVoipAudioDecoderPool *pool,
+    uint64_t generation,
+    uint64_t stream_key,
+    ZFLVoipAudioSlotDisposeFn dispose_fn,
+    void *ctx
+) {
+    if (!pool || generation == 0 || stream_key == 0) return NULL;
+    if (pool->active_generation != generation) {
+        zfl_voip_audio_pool_reset(pool, dispose_fn, ctx);
+        pool->active_generation = generation;
+    }
+    size_t empty_idx = ZFL_VOIP_MAX_AUDIO_STREAMS;
+    size_t lru_idx = 0;
+    uint64_t min_seq = UINT64_MAX;
+    for (size_t i = 0; i < ZFL_VOIP_MAX_AUDIO_STREAMS; i++) {
+        ZFLVoipAudioDecoderSlot *s = &pool->slots[i];
+        if (s->in_use) {
+            if (s->stream_key == stream_key && s->generation == generation) {
+                s->last_used_seq = ++pool->use_seq;
+                return s;
+            }
+            if (s->last_used_seq < min_seq) {
+                min_seq = s->last_used_seq;
+                lru_idx = i;
+            }
+        } else if (empty_idx == ZFL_VOIP_MAX_AUDIO_STREAMS) {
+            empty_idx = i;
+        }
+    }
+    size_t chosen = (empty_idx < ZFL_VOIP_MAX_AUDIO_STREAMS) ? empty_idx : lru_idx;
+    ZFLVoipAudioDecoderSlot *target = &pool->slots[chosen];
+    zfl_voip_audio_slot_clear(target, dispose_fn, ctx);
+    target->in_use = true;
+    target->stream_key = stream_key;
+    target->generation = generation;
+    target->last_used_seq = ++pool->use_seq;
     return target;
 }
 
