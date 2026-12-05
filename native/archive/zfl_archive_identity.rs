@@ -701,28 +701,6 @@ pub mod hardening {
             .map_err(|_| HardeningError::AuthenticationFailed)
     }
 
-    pub fn explicit_migration_tag(
-        master: &[u8; 32],
-        id: &[u8; 32],
-        account: &[u8],
-    ) -> Result<[u8; 32], HardeningError> {
-        if account.is_empty() || account.len() > 256 {
-            return Err(HardeningError::InvalidInput);
-        }
-        let k = derive_subkey(master, id, b"zapfast-legacy/archive/v4/explicit-migration")?;
-        RustCryptoProvider
-            .hmac_sha256(
-                &*k,
-                &[
-                    b"zfl/archive/explicit-migration/v4\0",
-                    id,
-                    &(account.len() as u16).to_be_bytes(),
-                    account,
-                ],
-            )
-            .map_err(|_| HardeningError::AuthenticationFailed)
-    }
-
     pub fn logical_burned_nonce_step(
         master: &[u8; 32],
         id: &[u8; 32],

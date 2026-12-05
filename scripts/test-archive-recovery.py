@@ -41,6 +41,15 @@ class ArchiveRecoveryTests(unittest.TestCase):
             text = path.read_text()
             self.assertIn("offline_archive_recovery_contract(root)", text, label)
             self.assertIn("archive_recovery", text, label)
+        objc = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+        for snippet in (
+            "openPersonalArchiveReadOnly:",
+            "archiveReadOnly",
+            "ZFLPersonalOpenArchiveReadOnly",
+            ",2,&archive)",
+            "if(!_archiveAccepting||_archiveReadOnly||",
+        ):
+            self.assertIn(snippet, objc, f"Missing ObjC read-only interface guard: {snippet}")
         subprocess.run(
             ["python3", "scripts/host-regression.py", "verify-equivalence"],
             cwd=ROOT,

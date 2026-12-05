@@ -4602,25 +4602,6 @@ impl PersonalArchiveInner {
     fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
         Self::open_mode(path,master,id,account,if create{1}else{0})
     }
-    fn seed_chain_streaming(db:&mut FixtureArchive,master:&[u8;32],id:&[u8;32],account:&[u8])->Option<(u64,u64,[u8;32])>{
-        use crate::zfl_archive_identity::hardening;
-        let (max_seq,max_slot,_)=db.watermarks_and_tail().ok()?;
-        let mut chain=hardening::logical_chain_seed(master,id,account).ok()?;
-        let mut cursor=0i64;
-        loop{
-            let batch=db.stream_rows_after(cursor,64).ok()?;
-            if batch.is_empty(){break;}
-            for r in batch{
-                let route:[u8;32]=r.route_token.as_slice().try_into().ok()?;
-                let msg:[u8;32]=r.message_token.as_slice().try_into().ok()?;
-                let nonce:[u8;12]=r.sealed.get(1..13)?.try_into().ok()?;
-                let sh=hardening::sha256_bytes(&r.sealed);
-                chain=hardening::logical_commit_step(master,id,&chain,&nonce,&route,&msg,r.timestamp,&sh,r.seq as u64,0).ok()?;
-                cursor=r.seq;
-            }
-        }
-        Some((max_seq as u64,max_slot as u64,chain))
-    }
     fn reconcile_anchor(
         db:&mut FixtureArchive,
         keys:&ArchiveKeys,
@@ -4708,40 +4689,6 @@ impl PersonalArchiveInner {
             return Some(sealed);
         }
         None
-    }
-    fn adopt_pre_hardening_explicit(
-        path:&Path,master:&[u8;32],id:&[u8;32],account:&str,auth_tag:&[u8;32],
-    )->Option<crate::zfl_archive_identity::hardening::ProductionAnchor>{
-        use std::os::unix::fs::DirBuilderExt;
-        use subtle::ConstantTimeEq;
-        use crate::zfl_archive_identity::hardening::{self,PENDING_PHASE_CLEAN};
-        if !canonical_account(account){return None;}
-        let expected_auth=hardening::explicit_migration_tag(master,id,account.as_bytes()).ok()?;
-        if !bool::from(expected_auth.ct_eq(auth_tag)){return None;}
-        let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
-        let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
-            bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()));
-        let parent=path.parent()?;
-        for suffix in ["archive.sqlite-journal","archive.sqlite-wal","archive.sqlite-shm"]{
-            if parent.join(suffix).symlink_metadata().is_ok(){return None;}
-        }
-        let anchor_dir=hardening::resolve_anchor_dir(path)?;
-        let anchor_path=hardening::anchor_file_for_id(&anchor_dir,id);
-        if anchor_dir.symlink_metadata().is_ok() || anchor_path.symlink_metadata().is_ok(){
-            return None;
-        }
-        let mut db=FixtureArchive::reopen_personal(path,verify).ok()?;
-        let (max_seq,max_slot,chain)=Self::seed_chain_streaming(&mut db,master,id,account.as_bytes())?;
-        drop(db);
-        std::fs::DirBuilder::new().mode(0o700).create(&anchor_dir).ok()?;
-        hardening::verify_private_dir(&anchor_dir).ok()?;
-        let _lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
-        // Start explicit post-adoption writes in nonce_epoch >= 2 to prevent nonce overlap with epoch 1.
-        let initial=hardening::ProductionAnchor::seal_new(
-            master,id,account.as_bytes(),1,2,0,0,max_seq,max_slot,chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
-        ).ok()?;
-        hardening::save_production_anchor_monotonic(&anchor_path,&initial,master,id,account.as_bytes()).ok()?;
-        Some(initial)
     }
     fn open_mode(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,mode:u32)->Option<Self>{
         use std::os::unix::fs::DirBuilderExt;
@@ -4997,19 +4944,6 @@ pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*
     let Some(h)=PersonalArchiveInner::open_mode(Path::new(path),&master,id,account,create)else{return -2;};
     let Some(ptr)=archive_register(h)else{return -2;};
     unsafe{*out=ptr;}0
-}
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn zfl_personal_archive_adopt_pre_hardening(path:*const u8,n:u32,master:*const u8,id:*const u8,
-    account:*const u8,m:u32,auth_tag:*const u8)->i32{
-    if path.is_null()||master.is_null()||id.is_null()||account.is_null()||auth_tag.is_null()||
-        n==0||n>1024||m==0||m>256{return -1;}
-    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)})else{return -1;};
-    let Ok(account)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(account,m as usize)})else{return -1;};
-    if path.contains('\0'){return -1;}
-    let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
-    let id=unsafe{&*id.cast::<[u8;32]>()};
-    let auth=unsafe{&*auth_tag.cast::<[u8;32]>()};
-    if PersonalArchiveInner::adopt_pre_hardening_explicit(Path::new(path),&master,id,account,auth).is_some(){0}else{-2}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
@@ -5823,8 +5757,9 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
         return false;
     }
 
-    // Regression 3: Deleting .zfl-archive-anchor-v3 directory MUST fail closed on mode=0 (never silent rw reinit),
-    // while mode=2 remains read-only; only explicit HMAC-authenticated adoption succeeds and starts at nonce_epoch >= 2.
+    // Regression 3: Deleting .zfl-archive-anchor-v3 directory MUST fail closed permanently on mode=0 under the same key.
+    // Un-anchored archives open strictly read-only via mode=2 (page works, append blocked, no anchor recreated);
+    // continuing writes requires cryptographic key rotation (mode=1 with fresh archive_id/master).
     let Some(lost_db) = copy_archive_dir(&large_parent, "lost_anchor_dir") else { return false; };
     let Some(lost_str) = lost_db.to_str() else { return false; };
     let Some(lost_anchor_dir) = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&lost_db) else { return false; };
@@ -5832,28 +5767,47 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
     if open(lost_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
         return false;
     }
+    if lost_anchor_dir.symlink_metadata().is_ok() {
+        return false;
+    }
     if open(lost_str, &large_master, &large_id, account, 2, &mut handle) != 0 || handle.is_null() {
         return false;
     }
+    let mut ro_pg = vec![0u8; 65536];
+    let mut ro_pg_len: u32 = 0;
+    let ro_pg_rc = unsafe {
+        zfl_personal_archive_page(handle, b"self".as_ptr(), 4, -1, 4_102_444_801, i64::MAX, ro_pg.as_mut_ptr(), ro_pg.len() as u32, &mut ro_pg_len)
+    };
+    let ro_blocked = br#"{"kind":"message","dialog":"self","id":"lost-anchor-ro","timestamp":1700001001,"outgoing":true,"text":"ro-only","archive_eligible":true}"#;
+    let ro_app_rc = unsafe { zfl_personal_archive_append(handle, ro_blocked.as_ptr(), ro_blocked.len() as u32, [0x7au8; 12].as_ptr()) };
+    if ro_pg_rc != 0
+        || !std::str::from_utf8(&ro_pg[..ro_pg_len as usize]).is_ok_and(|s| s.contains("big-after-reopen"))
+        || ro_app_rc != -2
+        || lost_anchor_dir.symlink_metadata().is_ok()
+    {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
     if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }
-    let bad_mig_tag = [0x11u8; 32];
-    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, bad_mig_tag.as_ptr()) } != -2 {
+    if open(lost_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
         return false;
     }
-    let Ok(good_mig_tag) = crate::zfl_archive_identity::hardening::explicit_migration_tag(&large_master, &large_id, account.as_bytes()) else { return false; };
-    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, good_mig_tag.as_ptr()) } != 0 {
+    let rot_parent = root.join("rotated_after_anchor_loss");
+    let rot_dir = rot_parent.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&rot_parent).is_err()
+        || std::fs::DirBuilder::new().mode(0o700).create(&rot_dir).is_err()
+    {
         return false;
     }
-    // Second adoption must fail closed once anchor directory already exists.
-    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, good_mig_tag.as_ptr()) } != -2 {
+    let rot_db = rot_dir.join("archive.sqlite");
+    let Some(rot_str) = rot_db.to_str() else { return false; };
+    let rot_master = [0x81u8; 32];
+    let rot_id = [0x82u8; 32];
+    if open(rot_str, &rot_master, &rot_id, account, 1, &mut handle) != 0 || handle.is_null() {
         return false;
     }
-    let adopted_anchor = crate::zfl_archive_identity::hardening::anchor_file_for_id(&lost_anchor_dir, &large_id);
-    let Ok(adopted_rec) = crate::zfl_archive_identity::hardening::load_production_anchor(&adopted_anchor, &large_master, &large_id, account.as_bytes()) else { return false; };
-    if adopted_rec.nonce_epoch < 2 {
-        return false;
-    }
-    if open(lost_str, &large_master, &large_id, account, 0, &mut handle) != 0 || handle.is_null() {
+    if unsafe { zfl_personal_archive_append(handle, ro_blocked.as_ptr(), ro_blocked.len() as u32, [0x7bu8; 12].as_ptr()) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
         return false;
     }
     if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }

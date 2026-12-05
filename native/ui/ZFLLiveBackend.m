@@ -101,7 +101,7 @@ extern int32_t zfl_personal_archive_close(zfl_personal_archive**);
 extern int32_t zfl_personal_archive_dialogs(zfl_personal_archive*,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_personal_archive_search(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,int64_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_export_chat(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
-static zfl_personal_archive *ZFLPersonalOpen(NSString *account);
+static zfl_personal_archive *ZFLPersonalOpen(NSString *account,BOOL forceReadOnly,BOOL *openedReadOnly);
 static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
 static NSDictionary *ZFLPersonalPage(zfl_personal_archive *archive,NSString *dialog,int64_t watermark,int64_t stamp,int64_t seq);
 
@@ -984,6 +984,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 @property(nonatomic,readonly) BOOL active;
 @property(nonatomic,readonly) BOOL connected;
 @property(nonatomic,readonly) BOOL hasSession;
+@property(nonatomic,readonly) BOOL archiveReadOnly;
 + (instancetype)shared;
 - (void)start:(NSString *)phone direct:(BOOL)direct;
 - (void)start:(NSString *)phone direct:(BOOL)direct foregroundReconnect:(BOOL)reconnect;
@@ -1040,6 +1041,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (NSArray<NSString*>*)activeDialogIdentifiers;
 - (NSString*)supportDirectoryPath;
 - (NSString*)archiveAccountKey;
+- (void)openPersonalArchive:(id)account;
+- (void)openPersonalArchiveReadOnly:(id)account;
 - (zfl_live*)liveEngine;
 @end
 
@@ -1097,6 +1100,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSUInteger _archiveGeneration;
     NSUInteger _archivePending;
     BOOL _archiveAccepting;
+    BOOL _archiveReadOnly;
     uint64_t _reconnectGen;
     BOOL _privacyShowAlerts;
     BOOL _privacyRedactedAlerts;
@@ -1219,6 +1223,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (BOOL)connected{return _connected;}
 - (BOOL)active{return _engine!=NULL;}
 - (BOOL)hasSession{return _session && [[NSFileManager defaultManager] fileExistsAtPath:_session];}
+- (BOOL)archiveReadOnly{return _archiveReadOnly;}
 - (zfl_live*)liveEngine{return _engine;}
 - (NSString*)supportDirectoryPath{return [_session stringByDeletingLastPathComponent];}
 - (NSString*)archiveAccountKey{return _archiveAccount.length?_archiveAccount:@"default-account";}
@@ -1405,6 +1410,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)closePersonalArchive {
     _archiveAccepting=NO;
+    _archiveReadOnly=NO;
     dispatch_async(_archiveQueue,^{
         if(self->_archive)zfl_personal_archive_close(&self->_archive);
     });
@@ -1466,11 +1472,19 @@ NSString *ZFLDisplayText(NGMessage *message) {
     });
 }
 - (void)openPersonalArchive:(id)account {
-    if(_archiveAccepting||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||ValidGroup(account)||[account isEqual:DialogID]){
-        [self setStatus:@"Connected — local history unavailable"];
+    [self openPersonalArchive:account readOnly:NO];
+}
+- (void)openPersonalArchiveReadOnly:(id)account {
+    [self openPersonalArchive:account readOnly:YES];
+}
+- (void)openPersonalArchive:(id)account readOnly:(BOOL)forceReadOnly {
+    if((_archiveAccepting&&!forceReadOnly)||![account isKindOfClass:[NSString class]]||!ValidDialog(account)||ValidGroup(account)||[account isEqual:DialogID]){
+        [self setStatus:forceReadOnly?@"Saved history unavailable in read-only mode":@"Connected — local history unavailable"];
         return;
     }
+    if(forceReadOnly)_archiveGeneration++;
     _archiveAccepting=YES;
+    _archiveReadOnly=forceReadOnly;
     _archiveAccount=[account copy];
     NSUInteger generation=_archiveGeneration;
     NSString *owner=[account copy];
@@ -1478,15 +1492,27 @@ NSString *ZFLDisplayText(NGMessage *message) {
     dispatch_async(_archiveQueue,^{
         @autoreleasepool {
             if(self->_archive)zfl_personal_archive_close(&self->_archive);
-            self->_archive=ZFLPersonalOpen(owner);
+            BOOL openedReadOnly=forceReadOnly;
+            self->_archive=ZFLPersonalOpen(owner,forceReadOnly,&openedReadOnly);
             NSArray *recent=self->_archive?ZFLPersonalRecent(self->_archive,dialog):nil;
             if(!recent&&self->_archive)zfl_personal_archive_close(&self->_archive);
             dispatch_async(dispatch_get_main_queue(),^{
                 if(self->_archiveGeneration!=generation)return;
                 if(!recent){
                     self->_archiveAccepting=NO;
-                    if(self->_connected)[self setStatus:@"Connected — local history unavailable; existing files preserved"];
+                    self->_archiveReadOnly=NO;
+                    if(forceReadOnly){
+                        [self setStatus:@"Saved history unavailable in read-only mode; existing files preserved"];
+                    }else if(self->_connected){
+                        [self setStatus:@"Connected — local history unavailable; existing files preserved"];
+                    }
                     return;
+                }
+                self->_archiveReadOnly=openedReadOnly;
+                if(openedReadOnly){
+                    [self setStatus:self->_connected
+                        ?@"Connected — saved history opened read-only; new messages will not be saved to old archive"
+                        :@"Saved history opened read-only"];
                 }
                 // Restore only the bounded initial window. Archived rows
                 // pass through the same message/media presentation path.
@@ -1505,7 +1531,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self archiveMessage:event historical:NO];
 }
 - (void)archiveMessage:(NSDictionary*)event historical:(BOOL)historical {
-    if(!_archiveAccepting||![event[@"archive_eligible"] isEqual:@YES])return;
+    if(!_archiveAccepting||_archiveReadOnly||![event[@"archive_eligible"] isEqual:@YES])return;
     if(_archivePending>=32){
         [self setStatus:@"Connected — local history busy; a message was not saved"];
         return;
@@ -2128,7 +2154,7 @@ static BOOL ZFLValidSenderName(id name){
     }
     // Dedicated history lane, only when authorized and storage has space.
     // Live sends/receipts above always take priority over bulk history.
-    if(_connected&&_allowDirect&&_archiveAccepting&&!_stopping){
+    if(_connected&&_allowDirect&&_archiveAccepting&&!_archiveReadOnly&&!_stopping){
         for(unsigned i=0;i<4&&_archivePending<16;i++){
             uint32_t n=0;
             int32_t status=zfl_live_poll_history(_engine,buffer,sizeof(buffer),&n);
@@ -3579,7 +3605,8 @@ static BOOL ZFLFlushDirectory(NSString *path){
 // Real personal archive, distinct from all diagnostic fixtures and the
 // engine session. Existing partial/mismatched archives are never replaced.
 // Called exclusively by the history queue after authenticated connection.
-static zfl_personal_archive *ZFLPersonalOpen(NSString *account){
+static zfl_personal_archive *ZFLPersonalOpen(NSString *account,BOOL forceReadOnly,BOOL *openedReadOnly){
+    if(openedReadOnly)*openedReadOnly=NO;
     NSString *support=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
     if(!support)return NULL;
     NSString *root=[support stringByAppendingPathComponent:@"ZapFastArchiveV1"];
@@ -3589,6 +3616,7 @@ static zfl_personal_archive *ZFLPersonalOpen(NSString *account){
     zfl_personal_archive *archive=NULL;
     do{
         BOOL create=ZFLAbsentPath(root);
+        if(forceReadOnly&&create)break;
         if(create){
             if(mkdir(root.fileSystemRepresentation,0700)!=0||!ZFLPrivateDirectory(root)||
                !ZFLSystemRandom(idBytes,32))break;
@@ -3609,7 +3637,24 @@ static zfl_personal_archive *ZFLPersonalOpen(NSString *account){
         NSData *p=[db dataUsingEncoding:NSUTF8StringEncoding];
         NSData *a=[account dataUsingEncoding:NSUTF8StringEncoding];
         if(p.length==0||p.length>1024||a.length==0||a.length>256)break;
-        if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,create?1:0,&archive)!=0)break;
+        if(forceReadOnly){
+            if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,2,&archive)==0){
+                if(openedReadOnly)*openedReadOnly=YES;
+            }else{
+                archive=NULL;
+            }
+        }else if(create){
+            if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,1,&archive)!=0)archive=NULL;
+        }else{
+            if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,0,&archive)==0){
+                if(openedReadOnly)*openedReadOnly=NO;
+            }else if(zfl_personal_archive_open(p.bytes,(uint32_t)p.length,key,idBytes,a.bytes,(uint32_t)a.length,2,&archive)==0){
+                // Un-anchored legacy archives or restored backups fail mode=0 closed and open read-only via mode=2.
+                if(openedReadOnly)*openedReadOnly=YES;
+            }else{
+                archive=NULL;
+            }
+        }
     }while(0);
     ZFLWipe(idBytes,32);ZFLWipe(key,32);
     return archive;
@@ -4350,7 +4395,7 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 }
 - (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)s {
     if(s==0)return 5;
-    if(s==1)return 6;
+    if(s==1)return 7;
     if(s==2)return 3;
     return _calls.count?_calls.count:1;
 }
@@ -4373,13 +4418,14 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
         cell.accessoryView=sw;
     }else if(ip.section==1){
         NSDictionary *info=[self.backend accountProfileInfo];
-        NSArray *titles=@[@"Set Profile Display Name",@"Inspect Linked Device Identity",@"Configure Network Proxy",@"Evict Media Cache",@"Unlink This Device",@"Wipe Local Session"];
+        NSArray *titles=@[@"Set Profile Display Name",@"Inspect Linked Device Identity",@"Configure Network Proxy",@"Evict Media Cache",@"Open Old Archive Read-Only",@"Unlink This Device",@"Wipe Local Session"];
         cell.textLabel.text=titles[ip.row];
         if(ip.row==0&&[info[@"display_name"] isKindOfClass:[NSString class]])cell.detailTextLabel.text=info[@"display_name"];
         else if(ip.row==1&&([info[@"pn"] isKindOfClass:[NSString class]]||[info[@"lid"] isKindOfClass:[NSString class]])){
             cell.detailTextLabel.text=[NSString stringWithFormat:@"PN: %@ · LID: %@",info[@"pn"]?:@"-",info[@"lid"]?:@"-"];
         }else if(ip.row==2&&[info[@"proxy_url"] isKindOfClass:[NSString class]])cell.detailTextLabel.text=info[@"proxy_url"];
-        if(ip.row>=4)cell.textLabel.textColor=[UIColor colorWithRed:0.85 green:0.15 blue:0.15 alpha:1];
+        else if(ip.row==4&&self.backend.archiveReadOnly)cell.detailTextLabel.text=@"Active (read-only mode)";
+        if(ip.row>=5)cell.textLabel.textColor=[UIColor colorWithRed:0.85 green:0.15 blue:0.15 alpha:1];
     }else if(ip.section==2){
         NSArray *titles=@[@"Create Audio Call Link",@"Create Video Call Link",@"Join Call Link…"];
         cell.textLabel.text=titles[ip.row];
@@ -4432,9 +4478,24 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
         UIAlertController *ok=[UIAlertController alertControllerWithTitle:@"Cache Evicted" message:@"Bounded media cache cleared." preferredStyle:UIAlertControllerStyleAlert];
         [ok addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:ok animated:YES completion:nil];
-    }else if(ip.row==4||ip.row==5){
-        uint32_t op=ip.row==4?4:5;
-        UIAlertController *cf=[UIAlertController alertControllerWithTitle:ip.row==4?@"Unlink Device?":@"Wipe Local Data?"
+    }else if(ip.row==4){
+        NSString *acct=[self.backend archiveAccountKey];
+        if(acct.length&&![acct isEqual:@"default-account"]){
+            [self.backend openPersonalArchiveReadOnly:acct];
+            [self reloadControls];
+        }else{
+            UIAlertController *in=[UIAlertController alertControllerWithTitle:@"Open Old Archive Read-Only" message:@"Enter owner account JID (e.g. 15550000001@s.whatsapp.net)" preferredStyle:UIAlertControllerStyleAlert];
+            [in addTextFieldWithConfigurationHandler:^(UITextField *t){t.placeholder=@"15550000001@s.whatsapp.net";}];
+            [in addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            [in addAction:[UIAlertAction actionWithTitle:@"Open Read-Only" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
+                [self.backend openPersonalArchiveReadOnly:in.textFields.firstObject.text];
+                [self reloadControls];
+            }]];
+            [self presentViewController:in animated:YES completion:nil];
+        }
+    }else if(ip.row==5||ip.row==6){
+        uint32_t op=ip.row==5?4:5;
+        UIAlertController *cf=[UIAlertController alertControllerWithTitle:ip.row==5?@"Unlink Device?":@"Wipe Local Data?"
             message:@"This action requires explicit confirmation and cannot be undone." preferredStyle:UIAlertControllerStyleAlert];
         [cf addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
         [cf addAction:[UIAlertAction actionWithTitle:@"Confirm" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a){
@@ -5203,6 +5264,7 @@ void ZFLPersonalSaveDraft(id backend,NSString *text,NSString *dialog){if(ZFLPers
 void ZFLPersonalTypingChanged(id backend,NSString *dialog,BOOL composing){if(ZFLPersonalIsBackend(backend))[backend sendChatState:composing?1:2 forDialog:dialog];}
 void ZFLPersonalOpenSearch(id backend,UIViewController *presenter,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend presentSearchFrom:presenter dialog:dialog];}
 void ZFLPersonalOpenControls(id backend,UIViewController *presenter){if(ZFLPersonalIsBackend(backend))[backend presentControlsFrom:presenter];}
+void ZFLPersonalOpenArchiveReadOnly(id backend,NSString *account){if(ZFLPersonalIsBackend(backend))[backend openPersonalArchiveReadOnly:account];}
 void ZFLPersonalNotificationVisible(id backend,NSString *dialog,BOOL visible){if(ZFLPersonalIsBackend(backend))[backend notificationVisible:dialog visible:visible];}
 void ZFLPersonalHistoryOpen(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend openHistory:dialog];}
 void ZFLPersonalHistoryClose(id backend,NSString *dialog){if(ZFLPersonalIsBackend(backend))[backend closeHistory:dialog];}

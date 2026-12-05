@@ -1,7 +1,7 @@
 {
   "schema": 1,
-  "evidence_revision": 4,
-  "program": "AGY-FINAL-01 rev4",
+  "evidence_revision": 5,
+  "program": "AGY-FINAL-01 rev5",
   "repository": "LMhdez/zapfast-legacy",
   "branch": "implementation/agy-final-offline",
   "starting_commit": "e7396ed4e42990160b162a6fb5653e859724ca24",
@@ -11,6 +11,7 @@
   "f1_f2_commit": "1410c3e5b6a84c1b25e0b33aadeb9902b44d6f05",
   "f3_commit": "12e524d99c58055abf03d4719ac9a3a6d4a07101",
   "rev3_baseline_commit": "61dd9a4272980b3a18c02776fad895f33cfaeeff",
+  "rev4_commit": "1828f017ad668a0cfd112a5a64e057a23e75f706",
   "scope": "offline-engineering-and-ci-only",
   "target_state": "READY_FOR_PHYSICAL",
   "final_implementation_accepted": false,
@@ -57,11 +58,11 @@
     "Preview Info button (callLinkOp:2) in ZFLControlsViewController"
   ],
   "f3_hardening_and_deliverables": {
-    "h01_production_anchor": "ProductionAnchor (ZFLANC4\\0, 173 bytes) integrated into PersonalArchiveInner (native/abi/zfl_live.rs) with O(1) incremental append updates and bounded 64-row streaming chain verification at trust boundaries (open_mode, stage_recovery_copy, promote_recovery_copy) rejecting interior deletion/substitution, sibling .zfl-archive-anchor-v3 store, fail-closed missing anchor/dir on mode=0, and explicit HMAC-authenticated pre-hardening adoption at nonce_epoch >= 2",
+    "h01_production_anchor": "ProductionAnchor (ZFLANC4\\0, 173 bytes) integrated into PersonalArchiveInner (native/abi/zfl_live.rs) with O(1) incremental append updates and bounded 64-row streaming chain verification at trust boundaries (open_mode, stage_recovery_copy, promote_recovery_copy) rejecting interior deletion/substitution, sibling .zfl-archive-anchor-v3 store, fail-closed missing anchor/dir on mode=0 with zero same-key re-adoption (RFC 8439 nonce-uniqueness), and Objective-C mode=2 read-only opening (openPersonalArchiveReadOnly: / ZFLPersonalOpen fallback in ZFLLiveBackend.m) plus mode=1 key rotation for new writes",
     "h02_flock_epochs_and_crash_windows": "True POSIX flock(LOCK_EX|LOCK_NB) WriterLease (released automatically by kernel on SIGKILL/abort), epoch-monotonic [epoch||counter] nonces ignoring repeated caller nonce bytes, 2-phase PENDING_COMMIT -> CLEAN reconciliation resolving Crash Windows A/B/C/D, and ANCHOR_FLAG_RESTORED_READONLY enforcement",
     "h03_streaming_recovery_and_truthful_rollback": "Unified H03 recovery operating natively on ProductionAnchor (ZFLANC4\\0) with 64 KiB streaming SHA-256/HMAC digests & atomic copies (no 1 MiB cap), 172-byte ZFLREC4\\0 RecoveryManifest binding chain state, isolated DB/identity/chain verification, shared WriterLease + zero-sidecar checks, PromotionFaultPoint::AfterDbReplaceBeforeAnchor + DuringRollbackRestore, recoverable promotion.journal, and truthful PromotionRolledBack vs RollbackFailedPreservedInBackup",
     "h04_multi_device_coordination_adr": "docs/adr/0008-multi-device-coordination-h04.md for P8-FINAL-04 optional multi-device/writer coordination (owner_decision: pending); ADR 0007 + ZFL_ENABLE_SYNTHETIC_BG_TEST=0 separated as UI notification gating note",
-    "h05_executable_gate": "22 Rust tests in zfl_archive_identity (--test-threads=1, incl. ZFLANC4 production stage/promote & >1 MiB recovery & subprocess abort flock release), 44 tests in zfl_personal_history (incl. archive_recovery >1 MiB, interior delete/substitute tamper, deleted anchor dir fail-closed, explicit epoch>=2 adoption, Windows B/C/D, and C-FFI ZFLANC4 stage/promote/recover), plus executable SQLite triggers/SIGKILL flock/C99/runbook suite in scripts/test-archive-hardening-h05.py",
+    "h05_executable_gate": "22 Rust tests in zfl_archive_identity (--test-threads=1, incl. ZFLANC4 production stage/promote & >1 MiB recovery & subprocess abort flock release), 44 tests in zfl_personal_history (incl. archive_recovery >1 MiB, interior delete/substitute tamper, deleted anchor dir fail-closed + read-only mode=2 + fresh-key mode=1 rotation, Windows B/C/D, and C-FFI ZFLANC4 stage/promote/recover), plus executable SQLite triggers/SIGKILL flock/C99/runbook/ObjC-ro suite in scripts/test-archive-hardening-h05.py",
     "t24_synthetic": {
       "status": "synthetic_only_pending_physical_t26",
       "c_voip_pool_10k_iterations_ms": 2.669,
@@ -79,7 +80,7 @@
   },
   "local_verification_summary": {
     "fast_host_regression_scripts": 37,
-    "test_archive_hardening_h05": "passed (executable SQLite triggers, SIGKILL flock release, H04 ADR-0008, runbook safety/no-overlay checks, C99 probe)",
+    "test_archive_hardening_h05": "passed (executable SQLite triggers, SIGKILL flock release, H04 ADR-0008, runbook safety/no-overlay checks, C99 probe, ObjC read-only & zero same-key adoption checks)",
     "test_voip_p0_contracts": "2 passed",
     "test_integration_end_to_end": "passed",
     "workflow_equivalence": "passed",

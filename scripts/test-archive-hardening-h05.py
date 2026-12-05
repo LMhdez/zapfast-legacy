@@ -138,11 +138,25 @@ class HardeningH05ExecutableTests(unittest.TestCase):
         self.assertIn("zfl-ssh-qualification-request.plist", runbook)
         self.assertIn("zfl-ssh-qualification-response.plist", runbook)
 
-        # Verify zfl_live.rs does not silently reinitialize missing .zfl-archive-anchor-v3 on mode=0.
+        # Verify zfl_live.rs / zfl_archive_identity.rs forbid silent reinit or same-key epoch=2 adoption,
+        # and Objective-C ZFLLiveBackend.m exposes and wires read-only mode=2 opening.
         live_rs = (ROOT / "native/abi/zfl_live.rs").read_text()
+        id_rs = (ROOT / "native/archive/zfl_archive_identity.rs").read_text()
+        objc_m = (ROOT / "native/ui/ZFLLiveBackend.m").read_text()
         self.assertNotIn("}else if !dir_existed{", live_rs)
+        self.assertNotIn("zfl_personal_archive_adopt_pre_hardening", live_rs)
+        self.assertNotIn("adopt_pre_hardening_explicit", live_rs)
+        self.assertNotIn("explicit_migration_tag", id_rs)
         self.assertIn("verify_db_commit_chain_streaming", live_rs)
-        self.assertIn("zfl_personal_archive_adopt_pre_hardening", live_rs)
+        for ro_sym in (
+            "openPersonalArchiveReadOnly:",
+            "ZFLPersonalOpenArchiveReadOnly",
+            "@property(nonatomic,readonly) BOOL archiveReadOnly;",
+            "BOOL _archiveReadOnly;",
+            "Open Old Archive Read-Only",
+            ",2,&archive)",
+        ):
+            self.assertIn(ro_sym, objc_m, f"Missing Objective-C read-only archive symbol: {ro_sym}")
 
         # Compile & execute C99 disabled-by-default notification probe gate (0 default, 1 explicit test).
         with tempfile.TemporaryDirectory(prefix="zfl-h04-c99-") as td:
