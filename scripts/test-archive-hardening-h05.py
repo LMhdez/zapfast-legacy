@@ -126,10 +126,23 @@ class HardeningH05ExecutableTests(unittest.TestCase):
         self.assertIn("Separate from `P8-FINAL-04`", adr7)
         self.assertIn("ZFL_ENABLE_SYNTHETIC_BG_TEST", adr7)
 
-        # Verify runbook has no placeholder brackets or local machine file:// URLs.
+        # Verify runbook has no placeholder brackets, local paths, or unsafe DB+anchor write-resumption instructions.
         runbook = (ROOT / "docs/ssh-acceptance-runbook.md").read_text()
         self.assertNotIn("file:///home/", runbook)
         self.assertEqual(re.findall(r"<(?:artifact_id|sha256|rollback\.ipa)>", runbook), [])
+        self.assertIn("StrictHostKeyChecking=yes", runbook)
+        self.assertNotIn("StrictHostKeyChecking=no", runbook)
+        self.assertIn("archive.sqlite-wal", runbook)
+        self.assertIn("ANCHOR_FLAG_RESTORED_READONLY", runbook)
+        self.assertIn("mode=2", runbook)
+        self.assertIn("zfl-ssh-qualification-request.plist", runbook)
+        self.assertIn("zfl-ssh-qualification-response.plist", runbook)
+
+        # Verify zfl_live.rs does not silently reinitialize missing .zfl-archive-anchor-v3 on mode=0.
+        live_rs = (ROOT / "native/abi/zfl_live.rs").read_text()
+        self.assertNotIn("}else if !dir_existed{", live_rs)
+        self.assertIn("verify_db_commit_chain_streaming", live_rs)
+        self.assertIn("zfl_personal_archive_adopt_pre_hardening", live_rs)
 
         # Compile & execute C99 disabled-by-default notification probe gate (0 default, 1 explicit test).
         with tempfile.TemporaryDirectory(prefix="zfl-h04-c99-") as td:

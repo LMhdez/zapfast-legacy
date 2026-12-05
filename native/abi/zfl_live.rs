@@ -4615,7 +4615,7 @@ impl PersonalArchiveInner {
                 let msg:[u8;32]=r.message_token.as_slice().try_into().ok()?;
                 let nonce:[u8;12]=r.sealed.get(1..13)?.try_into().ok()?;
                 let sh=hardening::sha256_bytes(&r.sealed);
-                chain=hardening::logical_commit_step(master,id,&chain,&nonce,&route,&msg,r.timestamp,&sh,r.seq as u64,r.seq as u64).ok()?;
+                chain=hardening::logical_commit_step(master,id,&chain,&nonce,&route,&msg,r.timestamp,&sh,r.seq as u64,0).ok()?;
                 cursor=r.seq;
             }
         }
@@ -4639,6 +4639,7 @@ impl PersonalArchiveInner {
             if cur_seq!=anchor.committed_seq || cur_slot!=anchor.committed_nonce_slot{
                 return None;
             }
+            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
             if cur_seq>0{
                 let t=tail?;
                 let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
@@ -4652,6 +4653,7 @@ impl PersonalArchiveInner {
         if anchor.pending_phase!=PENDING_PHASE_COMMIT{return None;}
         // Crash Window B: aborted before SQLite reserve committed. Keep nonce counter burned.
         if cur_seq==anchor.committed_seq && cur_slot==anchor.committed_nonce_slot{
+            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
             anchor.generation=anchor.generation.checked_add(1)?;
             anchor.pending_phase=PENDING_PHASE_CLEAN;
             anchor.pending_nonce=[0u8;12];
@@ -4668,17 +4670,20 @@ impl PersonalArchiveInner {
         }
         // Crash Window C: SQLite reserve() committed, insert aborted/failed before commit.
         if cur_seq==anchor.committed_seq && cur_slot==anchor.pending_nonce_slot && db.has_nonce(&anchor.pending_nonce)==Ok(true){
-            let next_chain=hardening::logical_burned_nonce_step(master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot).ok()?;
+            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
             let sealed=hardening::ProductionAnchor::seal_new(
                 master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
-                anchor.flags,anchor.committed_seq,anchor.pending_nonce_slot,next_chain,
+                anchor.flags,anchor.committed_seq,anchor.pending_nonce_slot,anchor.committed_chain,
                 PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
             ).ok()?;
             hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
             return Some(sealed);
         }
-        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify & finalize.
+        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify prefix chain & tail, then finalize.
         if cur_seq==anchor.pending_seq && cur_slot==anchor.pending_nonce_slot{
+            hardening::verify_db_prefix_commit_chain_streaming(
+                db,master,id,account,anchor.committed_seq,&anchor.committed_chain,anchor.pending_seq,
+            ).ok()?;
             let t=tail?;
             let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
             let msg:[u8;32]=t.message_token.as_slice().try_into().ok()?;
@@ -4692,7 +4697,7 @@ impl PersonalArchiveInner {
             if expected_meta!=anchor.pending_meta_tag{return None;}
             let next_chain=hardening::logical_commit_step(
                 master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,
-                &hardening::sha256_bytes(&t.sealed),anchor.pending_seq,anchor.pending_nonce_slot,
+                &hardening::sha256_bytes(&t.sealed),anchor.pending_seq,0,
             ).ok()?;
             let sealed=hardening::ProductionAnchor::seal_new(
                 master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
@@ -4704,10 +4709,44 @@ impl PersonalArchiveInner {
         }
         None
     }
+    fn adopt_pre_hardening_explicit(
+        path:&Path,master:&[u8;32],id:&[u8;32],account:&str,auth_tag:&[u8;32],
+    )->Option<crate::zfl_archive_identity::hardening::ProductionAnchor>{
+        use std::os::unix::fs::DirBuilderExt;
+        use subtle::ConstantTimeEq;
+        use crate::zfl_archive_identity::hardening::{self,PENDING_PHASE_CLEAN};
+        if !canonical_account(account){return None;}
+        let expected_auth=hardening::explicit_migration_tag(master,id,account.as_bytes()).ok()?;
+        if !bool::from(expected_auth.ct_eq(auth_tag)){return None;}
+        let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
+        let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
+            bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()));
+        let parent=path.parent()?;
+        for suffix in ["archive.sqlite-journal","archive.sqlite-wal","archive.sqlite-shm"]{
+            if parent.join(suffix).symlink_metadata().is_ok(){return None;}
+        }
+        let anchor_dir=hardening::resolve_anchor_dir(path)?;
+        let anchor_path=hardening::anchor_file_for_id(&anchor_dir,id);
+        if anchor_dir.symlink_metadata().is_ok() || anchor_path.symlink_metadata().is_ok(){
+            return None;
+        }
+        let mut db=FixtureArchive::reopen_personal(path,verify).ok()?;
+        let (max_seq,max_slot,chain)=Self::seed_chain_streaming(&mut db,master,id,account.as_bytes())?;
+        drop(db);
+        std::fs::DirBuilder::new().mode(0o700).create(&anchor_dir).ok()?;
+        hardening::verify_private_dir(&anchor_dir).ok()?;
+        let _lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
+        // Start explicit post-adoption writes in nonce_epoch >= 2 to prevent nonce overlap with epoch 1.
+        let initial=hardening::ProductionAnchor::seal_new(
+            master,id,account.as_bytes(),1,2,0,0,max_seq,max_slot,chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+        ).ok()?;
+        hardening::save_production_anchor_monotonic(&anchor_path,&initial,master,id,account.as_bytes()).ok()?;
+        Some(initial)
+    }
     fn open_mode(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,mode:u32)->Option<Self>{
         use std::os::unix::fs::DirBuilderExt;
         use subtle::ConstantTimeEq;
-        use crate::zfl_archive_identity::hardening::{self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN};
+        use crate::zfl_archive_identity::hardening::{self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT};
         if !canonical_account(account)||mode>2{return None;}
         let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
         let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
@@ -4735,28 +4774,16 @@ impl PersonalArchiveInner {
                 })
             }
             0=>{
-                let dir_existed=anchor_dir.symlink_metadata().is_ok();
-                if !dir_existed{
-                    std::fs::DirBuilder::new().mode(0o700).create(&anchor_dir).ok()?;
+                // Fail closed whenever the independent anchor directory or anchor file is missing.
+                if anchor_dir.symlink_metadata().is_err() || anchor_path.symlink_metadata().is_err(){
+                    return None;
                 }
                 hardening::verify_private_dir(&anchor_dir).ok()?;
                 let lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
                 let mut db=FixtureArchive::reopen_personal(path,verify).ok()?;
-                let anchor=if anchor_path.symlink_metadata().is_ok(){
-                    let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
-                    if (loaded.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0{return None;}
-                    Self::reconcile_anchor(&mut db,&keys,&anchor_path,loaded,master,id,account.as_bytes())?
-                }else if !dir_existed{
-                    let (max_seq,max_slot,chain)=Self::seed_chain_streaming(&mut db,master,id,account.as_bytes())?;
-                    let initial=hardening::ProductionAnchor::seal_new(
-                        master,id,account.as_bytes(),1,1,max_slot,0,max_seq,max_slot,chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
-                    ).ok()?;
-                    hardening::save_production_anchor_monotonic(&anchor_path,&initial,master,id,account.as_bytes()).ok()?;
-                    initial
-                }else{
-                    // Hardening directory existed without this archive's anchor -> fail closed against deletion.
-                    return None;
-                };
+                let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
+                if (loaded.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0{return None;}
+                let anchor=Self::reconcile_anchor(&mut db,&keys,&anchor_path,loaded,master,id,account.as_bytes())?;
                 Some(Self{
                     db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
                     _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
@@ -4767,8 +4794,27 @@ impl PersonalArchiveInner {
                 let anchor=if anchor_path.symlink_metadata().is_ok(){
                     let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
                     let (cur_seq,cur_slot,_)=db.watermarks_and_tail().ok()?;
-                    if loaded.pending_phase==PENDING_PHASE_CLEAN &&
-                       (u64::try_from(cur_seq).ok()!=Some(loaded.committed_seq) || u64::try_from(cur_slot).ok()!=Some(loaded.committed_nonce_slot)){
+                    let (cur_seq,cur_slot)=(u64::try_from(cur_seq).ok()?,u64::try_from(cur_slot).ok()?);
+                    if loaded.pending_phase==PENDING_PHASE_CLEAN{
+                        if cur_seq!=loaded.committed_seq || cur_slot!=loaded.committed_nonce_slot{
+                            return None;
+                        }
+                        hardening::verify_db_commit_chain_streaming(
+                            &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,
+                        ).ok()?;
+                    }else if loaded.pending_phase==PENDING_PHASE_COMMIT{
+                        if cur_seq==loaded.committed_seq{
+                            hardening::verify_db_commit_chain_streaming(
+                                &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,
+                            ).ok()?;
+                        }else if cur_seq==loaded.pending_seq{
+                            hardening::verify_db_prefix_commit_chain_streaming(
+                                &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,loaded.pending_seq,
+                            ).ok()?;
+                        }else{
+                            return None;
+                        }
+                    }else{
                         return None;
                     }
                     Some(loaded)
@@ -4951,6 +4997,19 @@ pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*
     let Some(h)=PersonalArchiveInner::open_mode(Path::new(path),&master,id,account,create)else{return -2;};
     let Some(ptr)=archive_register(h)else{return -2;};
     unsafe{*out=ptr;}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_adopt_pre_hardening(path:*const u8,n:u32,master:*const u8,id:*const u8,
+    account:*const u8,m:u32,auth_tag:*const u8)->i32{
+    if path.is_null()||master.is_null()||id.is_null()||account.is_null()||auth_tag.is_null()||
+        n==0||n>1024||m==0||m>256{return -1;}
+    let Ok(path)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(path,n as usize)})else{return -1;};
+    let Ok(account)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(account,m as usize)})else{return -1;};
+    if path.contains('\0'){return -1;}
+    let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
+    let id=unsafe{&*id.cast::<[u8;32]>()};
+    let auth=unsafe{&*auth_tag.cast::<[u8;32]>()};
+    if PersonalArchiveInner::adopt_pre_hardening_explicit(Path::new(path),&master,id,account,auth).is_some(){0}else{-2}
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
@@ -5712,7 +5771,137 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
     };
     let close_final = unsafe { zfl_personal_archive_close(&mut handle) };
     let _ = newer_db_bytes;
-    pg_rc == 0 && close_final == 0 && handle.is_null() && std::str::from_utf8(&pg[..pg_len as usize]).is_ok_and(|s| s.contains("big-after-reopen"))
+    if !(pg_rc == 0 && close_final == 0 && handle.is_null() && std::str::from_utf8(&pg[..pg_len as usize]).is_ok_and(|s| s.contains("big-after-reopen"))) {
+        return false;
+    }
+
+    // Regression 1: Interior row deletion with intact MAX(seq)/MAX(slot)/tail MUST fail closed on mode=0.
+    let copy_archive_dir = |src_parent: &Path, dst_name: &str| -> Option<std::path::PathBuf> {
+        let dst_parent = root.join(dst_name);
+        let dst_dir = dst_parent.join("ZapFastArchiveV1");
+        let src_anchor_dir = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&src_parent.join("ZapFastArchiveV1").join("archive.sqlite"))?;
+        let dst_anchor_dir = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&dst_dir.join("archive.sqlite"))?;
+        std::fs::DirBuilder::new().mode(0o700).create(&dst_parent).ok()?;
+        std::fs::DirBuilder::new().mode(0o700).create(&dst_dir).ok()?;
+        std::fs::copy(src_parent.join("ZapFastArchiveV1").join("archive.sqlite"), dst_dir.join("archive.sqlite")).ok()?;
+        std::fs::DirBuilder::new().mode(0o700).create(&dst_anchor_dir).ok()?;
+        for ent in std::fs::read_dir(&src_anchor_dir).ok()?.flatten() {
+            if ent.file_name() == "archive.v3.lock" { continue; }
+            std::fs::copy(ent.path(), dst_anchor_dir.join(ent.file_name())).ok()?;
+        }
+        Some(dst_dir.join("archive.sqlite"))
+    };
+
+    let Some(del_db) = copy_archive_dir(&large_parent, "tamper_interior_delete") else { return false; };
+    let Some(del_str) = del_db.to_str() else { return false; };
+    {
+        let Ok(mut raw) = FixtureArchive::reopen(&del_db) else { return false; };
+        if raw.delete_row_fixture(2).is_err() { return false; }
+    }
+    if open(del_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+
+    // Regression 2: Interior row substitution with valid AEAD payload & intact count/MAX(seq)/MAX(slot)/tail MUST fail closed on mode=0.
+    let Some(sub_db) = copy_archive_dir(&large_parent, "tamper_interior_sub") else { return false; };
+    let Some(sub_str) = sub_db.to_str() else { return false; };
+    {
+        let Ok(mut raw) = FixtureArchive::reopen(&sub_db) else { return false; };
+        let Ok(rows) = raw.stream_rows_after(1, 2) else { return false; };
+        if rows.len() < 2 { return false; }
+        let row2 = &rows[0];
+        let mut nonce2 = [0u8; 12];
+        nonce2.copy_from_slice(&row2.sealed[1..13]);
+        let mut route2 = [0u8; 32];
+        route2.copy_from_slice(&row2.route_token);
+        let forged_msg = [0x99u8; 32];
+        let Some(keys) = ArchiveKeys::derive(&large_master, &large_id) else { return false; };
+        let Some(forged_sealed) = keys.seal_fixture(&nonce2, &route2, &forged_msg, row2.timestamp + 1, b"{\"kind\":\"message\",\"id\":\"forged\"}") else { return false; };
+        if raw.substitute_row_fixture(2, &forged_msg, row2.timestamp + 1, &forged_sealed).is_err() { return false; };
+    }
+    if open(sub_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+
+    // Regression 3: Deleting .zfl-archive-anchor-v3 directory MUST fail closed on mode=0 (never silent rw reinit),
+    // while mode=2 remains read-only; only explicit HMAC-authenticated adoption succeeds and starts at nonce_epoch >= 2.
+    let Some(lost_db) = copy_archive_dir(&large_parent, "lost_anchor_dir") else { return false; };
+    let Some(lost_str) = lost_db.to_str() else { return false; };
+    let Some(lost_anchor_dir) = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&lost_db) else { return false; };
+    if std::fs::remove_dir_all(&lost_anchor_dir).is_err() { return false; };
+    if open(lost_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+    if open(lost_str, &large_master, &large_id, account, 2, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }
+    let bad_mig_tag = [0x11u8; 32];
+    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, bad_mig_tag.as_ptr()) } != -2 {
+        return false;
+    }
+    let Ok(good_mig_tag) = crate::zfl_archive_identity::hardening::explicit_migration_tag(&large_master, &large_id, account.as_bytes()) else { return false; };
+    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, good_mig_tag.as_ptr()) } != 0 {
+        return false;
+    }
+    // Second adoption must fail closed once anchor directory already exists.
+    if unsafe { zfl_personal_archive_adopt_pre_hardening(lost_str.as_ptr(), lost_str.len() as u32, large_master.as_ptr(), large_id.as_ptr(), account.as_ptr(), account.len() as u32, good_mig_tag.as_ptr()) } != -2 {
+        return false;
+    }
+    let adopted_anchor = crate::zfl_archive_identity::hardening::anchor_file_for_id(&lost_anchor_dir, &large_id);
+    let Ok(adopted_rec) = crate::zfl_archive_identity::hardening::load_production_anchor(&adopted_anchor, &large_master, &large_id, account.as_bytes()) else { return false; };
+    if adopted_rec.nonce_epoch < 2 {
+        return false;
+    }
+    if open(lost_str, &large_master, &large_id, account, 0, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }
+
+    // Regression 4: H03 stage_recovery_copy + promote_recovery_copy + recover_interrupted_promotion on real C-FFI ZFLANC4 archive.
+    let Some(h03_db) = copy_archive_dir(&large_parent, "h03_prod_ffi") else { return false; };
+    let Some(h03_str) = h03_db.to_str() else { return false; };
+    let Some(h03_anchor_dir) = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&h03_db) else { return false; };
+    let h03_anchor = crate::zfl_archive_identity::hardening::anchor_file_for_id(&h03_anchor_dir, &large_id);
+    let h03_stage = root.join("h03_prod_stage");
+    let h03_backup = root.join("h03_prod_backup");
+    let Ok((staged_db, staged_manifest)) = crate::zfl_archive_identity::hardening::stage_recovery_copy(
+        &h03_db, &h03_anchor, &h03_stage, &large_master, &large_id, account.as_bytes(), 64 * 1024 * 1024,
+    ) else { return false; };
+    if crate::zfl_archive_identity::hardening::promote_recovery_copy(
+        &h03_db, &h03_anchor, &staged_db, &staged_manifest, &h03_backup,
+        &large_master, &large_id, account.as_bytes(), 64 * 1024 * 1024,
+        crate::zfl_archive_identity::hardening::PromotionFaultPoint::DuringRollbackRestore,
+    ) != Err(crate::zfl_archive_identity::hardening::HardeningError::RollbackFailedPreservedInBackup) {
+        return false;
+    }
+    if crate::zfl_archive_identity::hardening::recover_interrupted_promotion(
+        &h03_db, &h03_anchor, &h03_backup, &large_master, &large_id, account.as_bytes(),
+    ) != Ok(true) {
+        return false;
+    }
+    let Ok(promoted) = crate::zfl_archive_identity::hardening::promote_recovery_copy(
+        &h03_db, &h03_anchor, &staged_db, &staged_manifest, &h03_backup,
+        &large_master, &large_id, account.as_bytes(), 64 * 1024 * 1024,
+        crate::zfl_archive_identity::hardening::PromotionFaultPoint::None,
+    ) else { return false; };
+    if (promoted.flags & crate::zfl_archive_identity::hardening::ANCHOR_FLAG_RESTORED_READONLY) == 0 {
+        return false;
+    }
+    if open(h03_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+    if open(h03_str, &large_master, &large_id, account, 2, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let ro_append = br#"{"kind":"message","dialog":"self","id":"ro-blocked","timestamp":1700001111,"outgoing":true,"text":"must fail","archive_eligible":true}"#;
+    if unsafe { zfl_personal_archive_append(handle, ro_append.as_ptr(), ro_append.len() as u32, [0x79u8; 12].as_ptr()) } != -2 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }
+
+    true
 }
 
 pub(crate) fn offline_live_lifecycle_contract() -> bool {

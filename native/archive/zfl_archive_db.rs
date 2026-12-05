@@ -244,6 +244,22 @@ impl FixtureArchive {
             .bind::<BigInt,_>(seq).execute(&mut self.db).map_err(|_|())?;
         if n!=1{return Err(());} Ok(())
     }
+    pub fn delete_row_fixture(&mut self,seq:i64)->Result<(),()>{
+        if self.read_only { return Err(()); }
+        let n=diesel::sql_query("DELETE FROM zfl_archive_v1 WHERE seq=?")
+            .bind::<BigInt,_>(seq).execute(&mut self.db).map_err(|_|())?;
+        if n!=1{return Err(());} Ok(())
+    }
+    pub fn substitute_row_fixture(&mut self,seq:i64,message:&[u8;32],timestamp:i64,sealed:&[u8])->Result<(),()>{
+        if self.read_only { return Err(()); }
+        let n=diesel::sql_query("UPDATE zfl_archive_v1 SET message_token=?,timestamp=?,sealed=? WHERE seq=?")
+            .bind::<Binary,_>(message.as_slice())
+            .bind::<BigInt,_>(timestamp)
+            .bind::<Binary,_>(sealed)
+            .bind::<BigInt,_>(seq)
+            .execute(&mut self.db).map_err(|_|())?;
+        if n!=1{return Err(());} Ok(())
+    }
     pub fn counts(&mut self)->Result<(i64,i64),()>{
         let rows=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_archive_v1").get_result::<Count>(&mut self.db).map_err(|_|())?;
         let nonces=diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_nonce_v1").get_result::<Count>(&mut self.db).map_err(|_|())?;
