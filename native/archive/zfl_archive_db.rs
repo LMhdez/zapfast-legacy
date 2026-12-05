@@ -163,6 +163,28 @@ impl FixtureArchive {
         let ro=Self::open_personal_ro_verified(path,check)?;
         Ok(Self{db:ro,read_only:true})
     }
+    pub fn verify_personal_or_lab_readonly(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
+        use std::os::unix::fs::MetadataExt;
+        if !path.is_absolute()||path.components().any(|c|matches!(c,std::path::Component::ParentDir))||
+            path.file_name().and_then(|n|n.to_str())!=Some("archive.sqlite"){return Err(());}
+        let parent=path.parent().ok_or(())?;
+        let pname=parent.file_name().and_then(|n|n.to_str());
+        if !matches!(pname,Some("ZapFastArchiveV1")|Some("ZFLArchiveIdentityLabV1")){return Err(());}
+        let dir=parent.symlink_metadata().map_err(|_|())?;
+        if !dir.is_dir()||dir.mode()&0o7777!=0o700{return Err(());}
+        let file=path.symlink_metadata().map_err(|_|())?;
+        if !file.is_file()||file.mode()&0o7777!=0o600||file.nlink()!=1||file.uid()!=dir.uid()||file.len()==0{return Err(());}
+        for side in ["archive.sqlite-journal","archive.sqlite-wal","archive.sqlite-shm"]{
+            if !matches!(path.with_file_name(side).symlink_metadata(),Err(e) if e.kind()==std::io::ErrorKind::NotFound){return Err(());}
+        }
+        let mut ro=SqliteConnection::establish(&identity_uri(path)?).map_err(|_|())?;
+        ro.batch_execute("PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; PRAGMA cache_size=-512;").map_err(|_|())?;
+        let row=personal_identity(&mut ro)?;
+        if !check(&row){return Err(());}
+        let integ=diesel::sql_query("PRAGMA integrity_check(1)").load::<IntegrityRow>(&mut ro).map_err(|_|())?;
+        if integ.len()!=1||integ[0].integrity_check!="ok"{return Err(());}
+        Ok(Self{db:ro,read_only:true})
+    }
     // No implicit creation. Verify account-bound header on a read-only
     // connection first. Unknown or interrupted state is left untouched.
     pub fn reopen_personal(path:&Path,check:impl FnOnce(&IdentityRecord)->bool)->Result<Self,()>{
@@ -175,6 +197,34 @@ impl FixtureArchive {
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
             .get_result::<Count>(&mut self.db).map(|row|row.n).map_err(|_|())
+    }
+    pub fn nonce_watermark(&mut self)->Result<i64,()>{
+        diesel::sql_query("SELECT COALESCE(MAX(slot),0) AS n FROM zfl_nonce_v1")
+            .get_result::<Count>(&mut self.db).map(|row|row.n).map_err(|_|())
+    }
+    pub fn has_nonce(&mut self,nonce:&[u8])->Result<bool,()>{
+        if nonce.len()!=12 { return Err(()); }
+        let c = diesel::sql_query("SELECT COUNT(*) AS n FROM zfl_nonce_v1 WHERE nonce=?")
+            .bind::<Binary,_>(nonce)
+            .get_result::<Count>(&mut self.db).map_err(|_|())?;
+        Ok(c.n==1)
+    }
+    pub fn watermarks_and_tail(&mut self)->Result<(i64,i64,Option<RecentArchiveRow>),()>{
+        let max_seq=self.watermark()?;
+        let max_slot=self.nonce_watermark()?;
+        let tail=if max_seq>0{
+            diesel::sql_query("SELECT seq,timestamp,route_token,message_token,sealed FROM zfl_archive_v1 WHERE seq=? LIMIT 1")
+                .bind::<BigInt,_>(max_seq)
+                .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())?
+                .pop()
+        }else{None};
+        Ok((max_seq,max_slot,tail))
+    }
+    pub fn stream_rows_after(&mut self,after_seq:i64,limit:u32)->Result<Vec<RecentArchiveRow>,()>{
+        if after_seq<0 || !(1..=64).contains(&limit){ return Err(()); }
+        diesel::sql_query("SELECT seq,timestamp,route_token,message_token,sealed FROM zfl_archive_v1 WHERE seq>? ORDER BY seq ASC LIMIT ?")
+            .bind::<BigInt,_>(after_seq).bind::<BigInt,_>(i64::from(limit))
+            .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
     }
     // One scoped page from the same insertion watermark; not a durable
     // snapshot of deletes or edits. No OFFSET and no second connection.

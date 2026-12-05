@@ -55,15 +55,15 @@
     "Preview Info button (callLinkOp:2) in ZFLControlsViewController"
   ],
   "f3_hardening_and_deliverables": {
-    "h01_anchor": "104-byte HMAC-SHA256 AnchorRecord and save_anchor_monotonic downgrade rejection in native/archive/zfl_archive_identity.rs::hardening",
-    "h02_epochs": "External parent-dir WriterLease exclusive flock + EpochWriter durable pre-reserved 96-bit [epoch||counter] nonces + ANCHOR_FLAG_RESTORED_READONLY write gating",
-    "h03_recovery": "RecoveryManifest atomic staging, pre-promotion backup, and fail-closed rollback",
-    "h04_notifications_adr": "docs/adr/0007-background-notifications-and-transport.md (owner decision pending); ZFL_ENABLE_SYNTHETIC_BG_TEST defaults to 0 in native/ui/ZFLLifecycle.h",
-    "h05_gate": "20 Rust tests in zfl_archive_identity (--test-threads=1) + scripts/test-archive-hardening-h05.py",
+    "h01_production_anchor": "ProductionAnchor (ZFLANC4\\0, 173 bytes) integrated into PersonalArchiveInner (native/abi/zfl_live.rs) with O(1) running HMAC commit chain, sibling .zfl-archive-anchor-v3 store, partial DB rollback rejection, and anchor deletion fail-closed",
+    "h02_flock_epochs_and_crash_windows": "True POSIX flock(LOCK_EX|LOCK_NB) WriterLease (released automatically by kernel on SIGKILL/abort), epoch-monotonic [epoch||counter] nonces ignoring repeated caller nonce bytes, 2-phase PENDING_COMMIT -> CLEAN reconciliation resolving Crash Windows A/B/C/D, and ANCHOR_FLAG_RESTORED_READONLY enforcement",
+    "h03_streaming_recovery_and_truthful_rollback": "64 KiB streaming SHA-256/HMAC digests & atomic copies (no 1 MiB production limit; verified on >1 MiB archives), PromotionFaultPoint::AfterDbReplaceBeforeAnchor + DuringRollbackRestore, recoverable promotion.journal, truthful PromotionRolledBack vs RollbackFailedPreservedInBackup",
+    "h04_multi_device_coordination_adr": "docs/adr/0008-multi-device-coordination-h04.md for P8-FINAL-04 optional multi-device/writer coordination (owner_decision: pending); ADR 0007 + ZFL_ENABLE_SYNTHETIC_BG_TEST=0 separated as UI notification gating note",
+    "h05_executable_gate": "21 Rust tests in zfl_archive_identity (--test-threads=1, incl. >1 MiB recovery & subprocess abort flock release), 44 tests in zfl_personal_history (incl. archive_recovery >1 MiB + Windows B/C/D), plus executable SQLite triggers/SIGKILL flock/C99/runbook suite in scripts/test-archive-hardening-h05.py",
     "t24_synthetic": {
       "status": "synthetic_only_pending_physical_t26",
-      "c_voip_pool_10k_iterations_ms": 2.765,
-      "child_max_rss_kib": 154688,
+      "c_voip_pool_10k_iterations_ms": 2.669,
+      "child_max_rss_kib": 18304,
       "ipad2_a5_physical_metrics": "pending_physical_t26"
     },
     "t25_and_f5_docs": [
@@ -71,18 +71,19 @@
       "docs/feature-inventory.md",
       "docs/sbom-and-licenses.md",
       "docs/ssh-acceptance-runbook.md",
-      "docs/branch-lifecycle-and-consolidation.md"
+      "docs/branch-lifecycle-and-consolidation.md",
+      "docs/adr/0008-multi-device-coordination-h04.md"
     ]
   },
   "local_verification_summary": {
     "fast_host_regression_scripts": 37,
+    "test_archive_hardening_h05": "passed (executable SQLite triggers, SIGKILL flock release, H04 ADR-0008, runbook hygiene, C99 probe)",
     "test_voip_p0_contracts": "2 passed",
-    "test_archive_hardening_h05": "passed",
     "test_integration_end_to_end": "passed",
     "workflow_equivalence": "passed",
     "test_ci_global": "13 passed",
     "codecs_sh": "passed",
-    "zfl_archive_identity_tests": "20 passed (0 failed)",
+    "zfl_archive_identity_tests": "21 passed (0 failed)",
     "zfl_personal_history_tests": "44 passed (0 failed)",
     "ci_qualification_record": "Recorded separately after final push without altering audited commit SHA"
   },
@@ -134,7 +135,7 @@
       ],
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "T05": {
@@ -404,7 +405,7 @@
       ],
       "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
       "offline_execution": "verified_synthetic_host_only",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26_a5_metrics"
     },
     "T25": {
@@ -415,7 +416,7 @@
       ],
       "source_implementation": "implemented_docs_security_sbom_feature_inventory_runbook_consolidation",
       "offline_execution": "verified_rehearsal_gate_script_and_docs",
-      "ci_target_qualification": "pending_final_sha_dual_ipa_and_license_verification",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "T26": {
@@ -426,7 +427,7 @@
       ],
       "source_implementation": "offline_ssh_acceptance_runbook_prepared",
       "offline_execution": "not_run_no_physical_ipad2",
-      "ci_target_qualification": "pending_final_sha_ssh_ipa_build",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "H01": {
@@ -435,9 +436,9 @@
       "trace_rows": [
         "P8-FINAL-01"
       ],
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_production_anchor_and_o1_commit_chain",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "H02": {
@@ -446,9 +447,9 @@
       "trace_rows": [
         "P8-FINAL-02"
       ],
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_flock_lease_epoch_nonces_and_crash_window_reconciliation",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "H03": {
@@ -457,9 +458,9 @@
       "trace_rows": [
         "P8-FINAL-03"
       ],
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_streaming_recovery_over_1mib_and_truthful_rollback",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "H04": {
@@ -468,9 +469,9 @@
       "trace_rows": [
         "P8-FINAL-04"
       ],
-      "source_implementation": "implemented_adr_0007_and_compile_time_synthetic_gate_0",
-      "offline_execution": "verified_compile_time_default_0_and_adr",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "source_implementation": "implemented_adr_0008_multi_device_coordination_scope_aligned",
+      "offline_execution": "verified_adr_0008_and_separate_ui_bg_probe_0",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "owner_decision_pending"
     },
     "H05": {
@@ -479,9 +480,9 @@
       "trace_rows": [
         "P8-FINAL-05"
       ],
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_executable_rust_ffi_subprocess_and_python_sql_flock_gates",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     }
   },
@@ -523,7 +524,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P1-03": {
@@ -547,7 +548,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P1-06": {
@@ -555,7 +556,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
       "offline_execution": "verified_synthetic_host_only",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26_a5_metrics"
     },
     "P1-07": {
@@ -579,7 +580,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
       "offline_execution": "verified_synthetic_host_only",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26_a5_metrics"
     },
     "P3-01": {
@@ -643,7 +644,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P5-03": {
@@ -651,7 +652,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P5-04": {
@@ -715,7 +716,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
       "offline_execution": "verified_synthetic_host_only",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26_a5_metrics"
     },
     "P7-01": {
@@ -739,7 +740,7 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "implemented_docs_security_sbom_feature_inventory_runbook_consolidation",
       "offline_execution": "verified_rehearsal_gate_script_and_docs",
-      "ci_target_qualification": "pending_final_sha_dual_ipa_and_license_verification",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P8-02": {
@@ -747,47 +748,47 @@
       "source": "docs/agy-g11-acceptance.md",
       "source_implementation": "offline_ssh_acceptance_runbook_prepared",
       "offline_execution": "not_run_no_physical_ipad2",
-      "ci_target_qualification": "pending_final_sha_ssh_ipa_build",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P8-FINAL-01": {
       "task": "H01",
       "source": "docs/agy-g11-acceptance.md",
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_production_anchor_and_o1_commit_chain",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P8-FINAL-02": {
       "task": "H02",
       "source": "docs/agy-g11-acceptance.md",
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_flock_lease_epoch_nonces_and_crash_window_reconciliation",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P8-FINAL-03": {
       "task": "H03",
       "source": "docs/agy-g11-acceptance.md",
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_streaming_recovery_over_1mib_and_truthful_rollback",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "P8-FINAL-04": {
       "task": "H04",
       "source": "docs/agy-g11-acceptance.md",
-      "source_implementation": "implemented_adr_0007_and_compile_time_synthetic_gate_0",
-      "offline_execution": "verified_compile_time_default_0_and_adr",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "source_implementation": "implemented_adr_0008_multi_device_coordination_scope_aligned",
+      "offline_execution": "verified_adr_0008_and_separate_ui_bg_probe_0",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "owner_decision_pending"
     },
     "P8-FINAL-05": {
       "task": "H05",
       "source": "docs/agy-g11-acceptance.md",
-      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
-      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
-      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "source_implementation": "implemented_executable_rust_ffi_subprocess_and_python_sql_flock_gates",
+      "offline_execution": "verified_21_zfl_archive_identity_44_zfl_personal_history_and_h05_suite",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "MSG-01": {
@@ -843,7 +844,7 @@
       "source": "docs/agy-g12-upstream-parity.md",
       "source_implementation": "implemented_offline",
       "offline_execution": "verified_offline_unit_and_contract",
-      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26"
     },
     "MSG-08": {
@@ -1091,7 +1092,7 @@
       "source": "docs/agy-g12-upstream-parity.md",
       "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
       "offline_execution": "verified_synthetic_host_only",
-      "ci_target_qualification": "pending_final_sha_ci",
+      "ci_target_qualification": "pending_final_sha_ci_rerun",
       "formal_acceptance": "pending_physical_t26_a5_metrics"
     },
     "EXTRA-01": {
@@ -1191,6 +1192,28 @@
       "formal_acceptance": "pending_physical_t26"
     }
   },
-  "evidence_revision": 2,
-  "p43_objc_forward_decl_fix": "Declared presentRemoteImage:orientation: in @interface ZFLCallViewController () before ZFLVoipRenderPixelBuffer caller"
+  "evidence_revision": 3,
+  "p43_objc_forward_decl_fix": "Declared presentRemoteImage:orientation: in @interface ZFLCallViewController () before ZFLVoipRenderPixelBuffer caller",
+  "previous_baseline_commit": "75c95ae77ca063ceccf265d4ad00a3f07657c564",
+  "baseline_ci_runs_at_75c95ae7": {
+    "agy_global_evidence": {
+      "run_id": 47485898898,
+      "artifact_id": 15918314552,
+      "conclusion": "success"
+    },
+    "p69a_archive_identity": {
+      "run_id": 47485898905,
+      "conclusion": "success"
+    },
+    "p43_normal": {
+      "run_id": 47485898902,
+      "artifact_id": 15919035212,
+      "conclusion": "success"
+    },
+    "p43_ssh_qualification": {
+      "run_id": 47485911689,
+      "artifact_id": 15918654803,
+      "conclusion": "success"
+    }
+  }
 }

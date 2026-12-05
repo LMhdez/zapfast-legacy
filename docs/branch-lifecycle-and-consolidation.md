@@ -1,35 +1,33 @@
 # Branch Lifecycle & Consolidation Manifest
 
-> Status as of AGY-FINAL-01 rev2 (`implementation/agy-final-offline`): **No remote merges or branch deletions have been executed automatically.** This manifest documents the exact verified repository state and proposed clean integration steps.
+> Status: **No remote merges into `main` and no branch/PR deletions have been executed.** Integration into `main` is strictly deferred until after physical T26 acceptance on iPad 2 (`iPad2,4`, iOS 9.3.5).
 
-## 1. Branch Topology & Verified Relationships
+## 1. Exact Branch Topology & Divergent `main` Reconciliation
 
-| Branch / Ref | Head Commit | Merge-Base vs `main` | Relationship & Status |
+| Branch / PR | Head Commit | Merge-Base vs `main` | Verified Divergence & Status |
 |---|---|---|---|
-| `main` (`origin/main`) | `55984f88cdd13e3c74d23958f16881311e80d94e` | — | Protected baseline (`51009561..55984f88` added docs history on `docs/development-roadmap.md`). |
-| `qualification/p69-archive-identity` (PR #3, OPEN) | `86e7a1be104fea11a251d71dcae1945852b11db6` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Contains P6.9A/C1/D/E + P7 Q1–Q3 SSH qualification (`54aff28e..86e7a1be`), superseded in source code by `implementation/agy-oneshot` and `implementation/agy-final-offline`. |
-| `implementation/agy-oneshot` | `a42411c72f895325813e924b4b87e8ff4f392e47` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Prior oneshot baseline (`e7396ed4` branched offline engineering trigger fixes atop it). Untouched. |
-| `implementation/agy-final-offline` | Active branch (this session) | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Complete AGY-FINAL-01 engineering branch (`e7396ed4` + F1 P0 fixes + F2 VoIP parity + F3 H01–H05 hardening + F4 dual ARMv7 CI). Target candidate to merge into `main`. |
+| `main` (`origin/main`) | `55984f88cdd13e3c74d23958f16881311e80d94e` | — | **Diverged cleanly** after `51009561562522b14ba1f0ed98eb3ae54ee2c0cb`: commits `06fbe5f..55984f88` added `149` lines solely to `docs/development-roadmap.md` (recording P6.9D/E codec & conversation list notes). Zero code divergence vs `51009561`. |
+| `implementation/agy-final-offline` | Active candidate (`HEAD`) | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Contains the complete consolidated AGY/P7/F1–F5 source tree, including `docs/agy-main-roadmap-history.md` which already archives verbatim 100% of `06fbe5f..55984f88` from `origin/main:docs/development-roadmap.md`. **Not fast-forwardable into `main`** because `main` carries commits `06fbe5f..55984f88`. |
+| `implementation/agy-oneshot` | `a42411c72f895325813e924b4b87e8ff4f392e47` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Historical oneshot baseline (`be3fc695`, `ba9873b9`, `4e43e2c8` GO lineage). Preserved read-only. |
+| `qualification/p69-archive-identity` (PR #3, OPEN) | `86e7a1be104fea11a251d71dcae1945852b11db6` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Diverged from `54aff28e0df428d7c4518a3c36244f10dd5db307` (`P6.9A/C1/D/E` + `P7 Q1–Q3` SSH qualification). Source changes are superseded and cleanly preserved inside `implementation/agy-final-offline`. |
+| `prep/agy-oneshot` | `4e43e2c8bd084735f2a98434a434bedcc13f71be` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Preserved GO/readiness reference commit. |
+| `diagnostic/agy-g53-cloud` | `cd248797b0774bc42690ca76e9b92018457ba1e2` | `51009561562522b14ba1f0ed98eb3ae54ee2c0cb` | Preserved G5.3 write qualification probe branch. |
 
-## 2. Exact Reconciliation of Divergent Paths vs PR #3 (`86e7a1be`) & `main` (`55984f88`)
+## 2. Exact Reconciliation Against `origin/main` (`55984f88`) & PR #3 (`86e7a1be`)
 
-1. **`docs/development-roadmap.md`** (`origin/main` `55984f88`):
-   - `implementation/agy-final-offline` already contains the full roadmap lineage (`54aff28e` + AGY roadmap history + offline ADR).
-   - No code loss occurs if `implementation/agy-final-offline` fast-forwards or squash/merge-commits into `main` keeping `docs/development-roadmap.md` + `docs/feature-inventory.md` + `docs/security.md` + `docs/sbom-and-licenses.md` + `docs/ssh-acceptance-runbook.md`.
-2. **`.github/workflows/zapfast-p43.yml` (PR #3 divergent file #1)**:
-   - PR #3 (`86e7a1be`) uses an earlier P7 Q3 workflow copy; `implementation/agy-final-offline` carries all P7 SSH qualification rules (`ZFL_SSH_QUALIFICATION`), cumulative `scripts/test-*.py` host gates, AND triggers `implementation/agy-final-offline` + `agy/offline-engineering-evidence.json`. **Resolution**: keep `implementation/agy-final-offline` version cleanly.
-3. **`native/abi/zfl_live.rs` (PR #3 divergent file #2)**:
-   - `implementation/agy-final-offline` includes all PR #3 P7 SSH / live archive functions PLUS all T02–T23 messaging/group/VoIP FFI exports PLUS F1 P0-1/P0-3 opaque zero-aliasing handle registries & canonical VoIP state machine. **Resolution**: keep `implementation/agy-final-offline` version cleanly.
-4. **`native/ui/ZFLLiveBackend.m` (PR #3 divergent file #3)**:
-   - `implementation/agy-final-offline` preserves all PR #3 P7/SSH/archive UI hooks PLUS F1 P0-2 `ZFLVoipMediaBridge`, 4-slot participant-isolated H.264 decoder pool, zero-KVC RT callbacks, and full F2 VoIP diagnostic event wiring. **Resolution**: keep `implementation/agy-final-offline` version cleanly.
-5. **`native/ui/patch-live-donor.py` (PR #3 divergent file #4)**:
-   - `implementation/agy-final-offline` includes PR #3 donor hooks (`ZFLPersonalNotificationVisible`, etc.) PLUS full UIKit hooks (`ZFLPersonalOpenMedia`, `ZFLPersonalLongPressMessage`, `ZFLPersonalDialogMenu`, `ZFLPersonalChatsMenu`, voice PTT, stickers, drafts, search, controls). **Resolution**: keep `implementation/agy-final-offline` version cleanly.
+1. **`docs/development-roadmap.md` (`origin/main` `51009561..55984f88`)**:
+   - Exact diff (`git diff 51009561562522b14ba1f0ed98eb3ae54ee2c0cb..55984f88cdd13e3c74d23958f16881311e80d94e --stat`) is `1 file changed, 149 insertions(+)` strictly in `docs/development-roadmap.md`.
+   - `implementation/agy-final-offline` preserves all sections of `51009561..55984f88` verbatim inside `docs/agy-main-roadmap-history.md`, plus the AGY/P7 history in `docs/development-roadmap.md`.
+   - When integrating after physical acceptance, resolve the single expected 3-way conflict in `docs/development-roadmap.md` by retaining BOTH sections cleanly so zero roadmap history from either `main` or `implementation/agy-final-offline` is lost.
+2. **PR #3 Divergent Paths (`.github/workflows/zapfast-p43.yml`, `native/abi/zfl_live.rs`, `native/ui/ZFLLiveBackend.m`, `native/ui/patch-live-donor.py`)**:
+   - `implementation/agy-final-offline` carries all PR #3 P6.9A/C1/D/E and P7 Q1–Q3 SSH qualification paths PLUS all T01–T25 messaging/media/VoIP fixes, F1 P0-1..P0-3 fixes, and F3 H01–H05 hardening. No code from PR #3 is dropped.
 
-## 3. Proposed Integration & Branch Cleanup Action Table (Owner Execution)
+## 3. Post-Acceptance Consolidation Policy (No Pre-Acceptance Merge)
 
-| Branch / PR | Current Role | Proposed Post-Acceptance Action |
-|---|---|---|
-| `implementation/agy-final-offline` | Final qualified engineering candidate | Open PR -> review -> merge to `main` after physical T26 pass (or merge offline-verified candidate) |
-| PR #3 (`qualification/p69-archive-identity`) | Superseded P6.9/P7 SSH branch | Close PR #3 as superseded by `implementation/agy-final-offline`; delete branch after merge |
-| `implementation/agy-oneshot` | Historical oneshot evidence baseline | Retain read-only tag or archive, or delete after merging `implementation/agy-final-offline` to `main` |
-| `prep/agy-oneshot`, `diagnostic/agy-g53-cloud` | Historical readiness / diagnostic probe branches | Delete once historical CI artifacts are archived |
+1. **Before Physical T26 Acceptance**:
+   - Keep `main` (`55984f88`), `implementation/agy-oneshot` (`a42411c7`), PR #3 (`86e7a1be`), and GO/diagnostic branches completely untouched and reachable.
+   - Do **not** merge an offline-only candidate into `main`.
+2. **After Physical T26 Acceptance & Owner H04 Sign-Off**:
+   - Perform an explicit **non-fast-forward 3-way merge (`git merge --no-ff`)** via pull request from `implementation/agy-final-offline` into `main`, resolving only `docs/development-roadmap.md`.
+   - **Mandatory Post-Merge Requalification**: If the merge commit modifies any file relative to the qualified commit tree, re-run `AGY global evidence`, `P6.9A`, and dual `ZapFast Legacy P4.3` workflows on the resulting `main` merge commit before declaring release closure.
+   - Close PR #3 as superseded and prune historical working/diagnostic branches only after `main` merge CI succeeds and artifacts are archived.

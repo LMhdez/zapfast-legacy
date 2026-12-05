@@ -4487,13 +4487,32 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
 }
 
 
-// Personal history adapter: one connection and existing AEAD/nonce writer.
+// Personal history adapter: one connection, kernel flock WriterLease,
+// ProductionAnchor (O(1) logical commit chain + 2-phase crash reconciliation),
+// epoch-scoped nonce derivation, and existing AEAD/nonce SQLite writer.
 // UI supplies the private path, Keychain master and archive ID; account
 // comes from the authenticated engine snapshot, never pairing input.
 const PERSONAL_PAGE:u32=8;
 const PERSONAL_PAGE_MAX:usize=PERSONAL_PAGE as usize*ARCHIVE_ENVELOPE_MAX+2048;
 pub struct PersonalArchive { _opaque: [u8; 0] }
-struct PersonalArchiveInner { db: FixtureArchive, keys: ArchiveKeys, read_only: bool }
+#[derive(Clone,Copy,Debug,PartialEq,Eq)]
+enum AppendFault {
+    BeforeSqliteReserve,
+    DuringSealAfterReserve,
+    AfterSqliteInsertBeforePostAnchor,
+}
+struct PersonalArchiveInner {
+    db: FixtureArchive,
+    keys: ArchiveKeys,
+    read_only: bool,
+    db_path: std::path::PathBuf,
+    anchor_path: std::path::PathBuf,
+    _lease: Option<crate::zfl_archive_identity::hardening::WriterLease>,
+    anchor: Option<crate::zfl_archive_identity::hardening::ProductionAnchor>,
+    master: Zeroizing<[u8; 32]>,
+    id: [u8; 32],
+    account: String,
+}
 
 const ARCHIVE_REGISTRY_SLOTS: usize = 32;
 struct ArchiveRegistrySlot {
@@ -4583,22 +4602,196 @@ impl PersonalArchiveInner {
     fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
         Self::open_mode(path,master,id,account,if create{1}else{0})
     }
+    fn seed_chain_streaming(db:&mut FixtureArchive,master:&[u8;32],id:&[u8;32],account:&[u8])->Option<(u64,u64,[u8;32])>{
+        use crate::zfl_archive_identity::hardening;
+        let (max_seq,max_slot,_)=db.watermarks_and_tail().ok()?;
+        let mut chain=hardening::logical_chain_seed(master,id,account).ok()?;
+        let mut cursor=0i64;
+        loop{
+            let batch=db.stream_rows_after(cursor,64).ok()?;
+            if batch.is_empty(){break;}
+            for r in batch{
+                let route:[u8;32]=r.route_token.as_slice().try_into().ok()?;
+                let msg:[u8;32]=r.message_token.as_slice().try_into().ok()?;
+                let nonce:[u8;12]=r.sealed.get(1..13)?.try_into().ok()?;
+                let sh=hardening::sha256_bytes(&r.sealed);
+                chain=hardening::logical_commit_step(master,id,&chain,&nonce,&route,&msg,r.timestamp,&sh,r.seq as u64,r.seq as u64).ok()?;
+                cursor=r.seq;
+            }
+        }
+        Some((max_seq as u64,max_slot as u64,chain))
+    }
+    fn reconcile_anchor(
+        db:&mut FixtureArchive,
+        keys:&ArchiveKeys,
+        anchor_path:&Path,
+        mut anchor:crate::zfl_archive_identity::hardening::ProductionAnchor,
+        master:&[u8;32],
+        id:&[u8;32],
+        account:&[u8],
+    )->Option<crate::zfl_archive_identity::hardening::ProductionAnchor>{
+        use crate::zfl_archive_identity::hardening::{
+            self,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
+        };
+        let (cur_seq,cur_slot,tail)=db.watermarks_and_tail().ok()?;
+        let (cur_seq,cur_slot)=(u64::try_from(cur_seq).ok()?,u64::try_from(cur_slot).ok()?);
+        if anchor.pending_phase==PENDING_PHASE_CLEAN{
+            if cur_seq!=anchor.committed_seq || cur_slot!=anchor.committed_nonce_slot{
+                return None;
+            }
+            if cur_seq>0{
+                let t=tail?;
+                let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
+                let msg:[u8;32]=t.message_token.as_slice().try_into().ok()?;
+                if t.seq as u64!=cur_seq || keys.open(&route,&msg,t.timestamp,&t.sealed).is_none(){
+                    return None;
+                }
+            }
+            return Some(anchor);
+        }
+        if anchor.pending_phase!=PENDING_PHASE_COMMIT{return None;}
+        // Crash Window B: aborted before SQLite reserve committed. Keep nonce counter burned.
+        if cur_seq==anchor.committed_seq && cur_slot==anchor.committed_nonce_slot{
+            anchor.generation=anchor.generation.checked_add(1)?;
+            anchor.pending_phase=PENDING_PHASE_CLEAN;
+            anchor.pending_nonce=[0u8;12];
+            anchor.pending_seq=0;
+            anchor.pending_nonce_slot=0;
+            anchor.pending_meta_tag=[0u8;32];
+            let sealed=hardening::ProductionAnchor::seal_new(
+                master,id,account,anchor.generation,anchor.nonce_epoch,anchor.reserved_counter,
+                anchor.flags,anchor.committed_seq,anchor.committed_nonce_slot,anchor.committed_chain,
+                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            ).ok()?;
+            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
+            return Some(sealed);
+        }
+        // Crash Window C: SQLite reserve() committed, insert aborted/failed before commit.
+        if cur_seq==anchor.committed_seq && cur_slot==anchor.pending_nonce_slot && db.has_nonce(&anchor.pending_nonce)==Ok(true){
+            let next_chain=hardening::logical_burned_nonce_step(master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot).ok()?;
+            let sealed=hardening::ProductionAnchor::seal_new(
+                master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
+                anchor.flags,anchor.committed_seq,anchor.pending_nonce_slot,next_chain,
+                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            ).ok()?;
+            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
+            return Some(sealed);
+        }
+        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify & finalize.
+        if cur_seq==anchor.pending_seq && cur_slot==anchor.pending_nonce_slot{
+            let t=tail?;
+            let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
+            let msg:[u8;32]=t.message_token.as_slice().try_into().ok()?;
+            if t.seq as u64!=anchor.pending_seq || t.sealed.get(1..13)!=Some(anchor.pending_nonce.as_slice()){
+                return None;
+            }
+            let plain=keys.open(&route,&msg,t.timestamp,&t.sealed)?;
+            let expected_meta=hardening::logical_pending_meta_tag(
+                master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,&hardening::sha256_bytes(&plain),
+            ).ok()?;
+            if expected_meta!=anchor.pending_meta_tag{return None;}
+            let next_chain=hardening::logical_commit_step(
+                master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,
+                &hardening::sha256_bytes(&t.sealed),anchor.pending_seq,anchor.pending_nonce_slot,
+            ).ok()?;
+            let sealed=hardening::ProductionAnchor::seal_new(
+                master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
+                anchor.flags,anchor.pending_seq,anchor.pending_nonce_slot,next_chain,
+                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            ).ok()?;
+            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
+            return Some(sealed);
+        }
+        None
+    }
     fn open_mode(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,mode:u32)->Option<Self>{
+        use std::os::unix::fs::DirBuilderExt;
         use subtle::ConstantTimeEq;
+        use crate::zfl_archive_identity::hardening::{self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN};
         if !canonical_account(account)||mode>2{return None;}
         let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
         let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
             bool::from(row.archive_id.as_slice().ct_eq(id.as_slice()) & row.tag.as_slice().ct_eq(tag.as_slice()));
-        let db=match mode{
-            1=>FixtureArchive::create_personal(path,id,&tag).ok()?,
-            0=>FixtureArchive::reopen_personal(path,verify).ok()?,
-            2=>FixtureArchive::reopen_personal_readonly(path,verify).ok()?,
-            _=>return None,
-        };
-        Some(Self{db,keys:ArchiveKeys::derive(master,id)?,read_only:mode==2})
+        let keys=ArchiveKeys::derive(master,id)?;
+        let anchor_dir=hardening::resolve_anchor_dir(path)?;
+        let anchor_path=hardening::anchor_file_for_id(&anchor_dir,id);
+        match mode{
+            1=>{
+                if anchor_dir.symlink_metadata().is_err(){
+                    std::fs::DirBuilder::new().mode(0o700).create(&anchor_dir).ok()?;
+                }
+                hardening::verify_private_dir(&anchor_dir).ok()?;
+                if anchor_path.symlink_metadata().is_ok(){return None;}
+                let lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
+                let db=FixtureArchive::create_personal(path,id,&tag).ok()?;
+                let seed=hardening::logical_chain_seed(master,id,account.as_bytes()).ok()?;
+                let anchor=hardening::ProductionAnchor::seal_new(
+                    master,id,account.as_bytes(),1,1,0,0,0,0,seed,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+                ).ok()?;
+                hardening::save_production_anchor_monotonic(&anchor_path,&anchor,master,id,account.as_bytes()).ok()?;
+                Some(Self{
+                    db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
+                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                })
+            }
+            0=>{
+                let dir_existed=anchor_dir.symlink_metadata().is_ok();
+                if !dir_existed{
+                    std::fs::DirBuilder::new().mode(0o700).create(&anchor_dir).ok()?;
+                }
+                hardening::verify_private_dir(&anchor_dir).ok()?;
+                let lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
+                let mut db=FixtureArchive::reopen_personal(path,verify).ok()?;
+                let anchor=if anchor_path.symlink_metadata().is_ok(){
+                    let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
+                    if (loaded.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0{return None;}
+                    Self::reconcile_anchor(&mut db,&keys,&anchor_path,loaded,master,id,account.as_bytes())?
+                }else if !dir_existed{
+                    let (max_seq,max_slot,chain)=Self::seed_chain_streaming(&mut db,master,id,account.as_bytes())?;
+                    let initial=hardening::ProductionAnchor::seal_new(
+                        master,id,account.as_bytes(),1,1,max_slot,0,max_seq,max_slot,chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+                    ).ok()?;
+                    hardening::save_production_anchor_monotonic(&anchor_path,&initial,master,id,account.as_bytes()).ok()?;
+                    initial
+                }else{
+                    // Hardening directory existed without this archive's anchor -> fail closed against deletion.
+                    return None;
+                };
+                Some(Self{
+                    db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
+                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                })
+            }
+            2=>{
+                let mut db=FixtureArchive::reopen_personal_readonly(path,verify).ok()?;
+                let anchor=if anchor_path.symlink_metadata().is_ok(){
+                    let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
+                    let (cur_seq,cur_slot,_)=db.watermarks_and_tail().ok()?;
+                    if loaded.pending_phase==PENDING_PHASE_CLEAN &&
+                       (u64::try_from(cur_seq).ok()!=Some(loaded.committed_seq) || u64::try_from(cur_slot).ok()!=Some(loaded.committed_nonce_slot)){
+                        return None;
+                    }
+                    Some(loaded)
+                }else{None};
+                Some(Self{
+                    db,keys,read_only:true,db_path:path.to_path_buf(),anchor_path,
+                    _lease:None,anchor,master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                })
+            }
+            _=>None,
+        }
     }
-    fn append(&mut self,mut event:Value,nonce:&[u8;12])->FixtureWrite{
+    fn append(&mut self,event:Value,nonce:&[u8;12])->FixtureWrite{
+        self.append_with_fault(event,nonce,None)
+    }
+    fn append_with_fault(&mut self,mut event:Value,_caller_nonce:&[u8;12],fault:Option<AppendFault>)->FixtureWrite{
+        use crate::zfl_archive_identity::hardening::{
+            self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
+        };
         if self.read_only{return FixtureWrite::Rejected;}
+        if self.anchor.as_ref().is_none_or(|a|(a.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0 || a.pending_phase!=PENDING_PHASE_CLEAN){
+            return FixtureWrite::Rejected;
+        }
         if event.as_object_mut().and_then(|m|m.remove("archive_eligible"))!=Some(Value::Bool(true)){
             return FixtureWrite::Rejected;
         }
@@ -4612,8 +4805,8 @@ impl PersonalArchiveInner {
         }
         let Some((dialog,id,timestamp))=archive_message(&event)else{return FixtureWrite::Rejected;};
         let Some(storage_id)=archive_storage_id(&event,dialog,id)else{return FixtureWrite::Rejected;};
+        let Some((route,message))=self.keys.tokens(dialog,&storage_id)else{return FixtureWrite::Rejected;};
         if event.get("outgoing").and_then(Value::as_bool)==Some(true)&&event.get("media").is_none(){
-            let Some((route,message))=self.keys.tokens(dialog,&storage_id)else{return FixtureWrite::Rejected;};
             match self.db.lookup(&route,&message){
                 Ok(Some(row))=>{
                     let Some(plain)=self.keys.open(&route,&message,row.timestamp,&row.sealed)else{return FixtureWrite::Rejected;};
@@ -4627,7 +4820,81 @@ impl PersonalArchiveInner {
             }
         }
         let Ok(body)=serde_json::to_vec(&event)else{return FixtureWrite::Rejected;};
-        fixture_archive_write(&mut self.db,&self.keys,dialog,&storage_id,timestamp,&body,nonce)
+        if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD || ArchiveKeys::aad(&route,&message,timestamp).is_none(){
+            return FixtureWrite::Rejected;
+        }
+        match self.db.lookup(&route,&message){
+            Ok(Some(old))=>{
+                if old.timestamp==timestamp&&self.keys.open(&route,&message,old.timestamp,&old.sealed)
+                    .is_some_and(|plain|plain.as_slice()==body.as_slice()){return FixtureWrite::Duplicate;}
+                return FixtureWrite::Rejected;
+            }
+            Ok(None)=>{}
+            Err(())=>return FixtureWrite::Rejected,
+        }
+        let Some(cur_anchor)=self.anchor.clone()else{return FixtureWrite::Rejected;};
+        let Some(next_counter)=cur_anchor.reserved_counter.checked_add(1)else{return FixtureWrite::Rejected;};
+        let Some(next_gen_pre)=cur_anchor.generation.checked_add(1)else{return FixtureWrite::Rejected;};
+        let Some(pending_seq)=cur_anchor.committed_seq.checked_add(1)else{return FixtureWrite::Rejected;};
+        let Some(pending_slot)=cur_anchor.committed_nonce_slot.checked_add(1)else{return FixtureWrite::Rejected;};
+
+        let mut epoch_nonce=[0u8;12];
+        epoch_nonce[0..4].copy_from_slice(&cur_anchor.nonce_epoch.to_be_bytes());
+        epoch_nonce[4..12].copy_from_slice(&next_counter.to_be_bytes());
+
+        let body_sha=hardening::sha256_bytes(&body);
+        let Ok(meta_tag)=hardening::logical_pending_meta_tag(
+            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,&route,&message,timestamp,&body_sha,
+        )else{return FixtureWrite::Rejected;};
+        let Ok(pre_anchor)=hardening::ProductionAnchor::seal_new(
+            &self.master,&self.id,self.account.as_bytes(),
+            next_gen_pre,cur_anchor.nonce_epoch,next_counter,cur_anchor.flags,
+            cur_anchor.committed_seq,cur_anchor.committed_nonce_slot,cur_anchor.committed_chain,
+            PENDING_PHASE_COMMIT,epoch_nonce,pending_seq,pending_slot,meta_tag,
+        )else{return FixtureWrite::Rejected;};
+        if hardening::save_production_anchor_monotonic(&self.anchor_path,&pre_anchor,&self.master,&self.id,self.account.as_bytes()).is_err(){
+            return FixtureWrite::Rejected;
+        }
+        self.anchor=Some(pre_anchor.clone());
+
+        if fault==Some(AppendFault::BeforeSqliteReserve){
+            return FixtureWrite::Rejected;
+        }
+
+        let mut sealed_sha_opt: Option<[u8;32]> = None;
+        let write_res=self.db.write_once(&epoch_nonce,&route,&message,timestamp,|reserved|{
+            if fault==Some(AppendFault::DuringSealAfterReserve){return None;}
+            let s=self.keys.seal_fixture(reserved,&route,&message,timestamp,&body)?;
+            sealed_sha_opt=Some(hardening::sha256_bytes(&s));
+            Some(s)
+        });
+        if write_res.is_err(){
+            let _=Self::reconcile_anchor(&mut self.db,&self.keys,&self.anchor_path,pre_anchor,&self.master,&self.id,self.account.as_bytes())
+                .map(|updated|{self.anchor=Some(updated);});
+            return FixtureWrite::Rejected;
+        }
+        if fault==Some(AppendFault::AfterSqliteInsertBeforePostAnchor){
+            return FixtureWrite::Rejected;
+        }
+        let Some(sealed_sha)=sealed_sha_opt else{return FixtureWrite::Rejected;};
+        let Ok((cur_seq,cur_slot,_))=self.db.watermarks_and_tail()else{return FixtureWrite::Rejected;};
+        if cur_seq as u64!=pending_seq || cur_slot as u64!=pending_slot{
+            return FixtureWrite::Rejected;
+        }
+        let Ok(next_chain)=hardening::logical_commit_step(
+            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,&route,&message,timestamp,&sealed_sha,pending_seq,pending_slot,
+        )else{return FixtureWrite::Rejected;};
+        let Some(next_gen_post)=pre_anchor.generation.checked_add(1)else{return FixtureWrite::Rejected;};
+        let Ok(post_anchor)=hardening::ProductionAnchor::seal_new(
+            &self.master,&self.id,self.account.as_bytes(),
+            next_gen_post,cur_anchor.nonce_epoch,next_counter,cur_anchor.flags,
+            pending_seq,pending_slot,next_chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+        )else{return FixtureWrite::Rejected;};
+        if hardening::save_production_anchor_monotonic(&self.anchor_path,&post_anchor,&self.master,&self.id,self.account.as_bytes()).is_err(){
+            return FixtureWrite::Rejected;
+        }
+        self.anchor=Some(post_anchor);
+        FixtureWrite::Inserted
     }
     // One bounded, authenticated page; no partially decrypted rows on error.
     // The global window reconstructs recent conversations; per-dialog pages
@@ -5266,8 +5533,186 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
         return false;
     }
     let append_rc = unsafe { zfl_personal_archive_append(handle, body2.as_ptr(), body2.len() as u32, nonce2.as_ptr()) };
-    let close_rc = unsafe { zfl_personal_archive_close(&mut handle) };
-    append_rc == 0 && close_rc == 0 && handle.is_null()
+    if append_rc != 0 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+
+    // Concurrent writer exclusion via kernel flock: second rw open must fail while first holds handle.
+    let mut handle_dup: *mut PersonalArchive = std::ptr::null_mut();
+    if open(fresh_str, &new_master, &new_id, account, 0, &mut handle_dup) != -2 || !handle_dup.is_null() {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+
+    // Repeated caller nonce bytes must still insert cleanly without AES-GCM nonce reuse (epoch counters advance monotonically).
+    let body3 = br#"{"kind":"message","dialog":"self","id":"rec-3","timestamp":502,"outgoing":true,"text":"epoch nonce safety","archive_eligible":true}"#;
+    if unsafe { zfl_personal_archive_append(handle, body3.as_ptr(), body3.len() as u32, nonce2.as_ptr()) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 || !handle.is_null() {
+        return false;
+    }
+
+    // Partial DB rollback (restoring 1-row DB against newer 2-row anchor) must fail closed on mode=0.
+    let fresh_snap = std::fs::read(&fresh_path).ok();
+    let Some(mut inner) = PersonalArchiveInner::open(&fresh_path, &new_master, &new_id, account, false) else {
+        return false;
+    };
+    let body4 = br#"{"kind":"message","dialog":"self","id":"rec-4","timestamp":503,"outgoing":true,"text":"post snap","archive_eligible":true}"#;
+    if inner.append(serde_json::from_slice(body4).unwrap(), &[0x44; 12]) != FixtureWrite::Inserted {
+        return false;
+    }
+    drop(inner);
+    let Ok(newer_db_bytes) = std::fs::read(&fresh_path) else { return false; };
+    if let Some(ref older) = fresh_snap {
+        if std::fs::write(&path, &before_bytes).is_err() {} // leave path aside
+        let _ = older;
+    }
+    // Overwrite original path with 1-row backup (`before_bytes`), while `root/.zfl-archive-anchor-v3` still matches rec-1.. (anchor exists -> wait: `path` had 1 row `rec-1`, let's overwrite `fresh_path` with `before_bytes`? No, different IDs! Use a copy of `fresh_path` before rec-4!).
+    // Write `before_bytes` vs `newer_db_bytes`: use `path` (`id=[0x52;32]`), write a 2nd row to `path`, then replace `path` with `before_bytes`!
+    {
+        let mut h1: *mut PersonalArchive = std::ptr::null_mut();
+        if open(path_str, &master, &id, account, 0, &mut h1) != 0 { return false; }
+        let b2 = br#"{"kind":"message","dialog":"self","id":"rec-2b","timestamp":505,"outgoing":true,"text":"newer row","archive_eligible":true}"#;
+        if unsafe { zfl_personal_archive_append(h1, b2.as_ptr(), b2.len() as u32, [0x55u8; 12].as_ptr()) } != 0 {
+            unsafe { zfl_personal_archive_close(&mut h1) };
+            return false;
+        }
+        unsafe { zfl_personal_archive_close(&mut h1) };
+    }
+    let Ok(path_newer_bytes) = std::fs::read(&path) else { return false; };
+    if std::fs::write(&path, &before_bytes).is_err() { return false; }
+    if open(path_str, &master, &id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+    if std::fs::write(&path, &path_newer_bytes).is_err() { return false; }
+
+    // Deleting ONLY the anchor file while hardening dir exists must fail closed on mode=0.
+    let anchor_dir = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&path).unwrap();
+    let anchor_file = crate::zfl_archive_identity::hardening::anchor_file_for_id(&anchor_dir, &id);
+    let Ok(saved_anchor_bytes) = std::fs::read(&anchor_file) else { return false; };
+    if std::fs::remove_file(&anchor_file).is_err() { return false; }
+    if open(path_str, &master, &id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        return false;
+    }
+    if std::fs::write(&anchor_file, &saved_anchor_bytes).is_err() { return false; }
+
+    // Crash Windows B, C, and D via real PersonalArchiveInner fault boundaries + fresh reopen recovery.
+    {
+        let mut a = PersonalArchiveInner::open(&fresh_path, &new_master, &new_id, account, false).unwrap();
+        let wb = json!({"kind":"message","dialog":"self","id":"win-b","timestamp":510,"outgoing":true,"text":"window b","archive_eligible":true});
+        if a.append_with_fault(wb, &[0x61; 12], Some(AppendFault::BeforeSqliteReserve)) != FixtureWrite::Rejected {
+            return false;
+        }
+        drop(a);
+        let mut a = PersonalArchiveInner::open(&fresh_path, &new_master, &new_id, account, false).unwrap();
+        let wc = json!({"kind":"message","dialog":"self","id":"win-c","timestamp":511,"outgoing":true,"text":"window c burned nonce","archive_eligible":true});
+        if a.append_with_fault(wc, &[0x62; 12], Some(AppendFault::DuringSealAfterReserve)) != FixtureWrite::Rejected {
+            return false;
+        }
+        drop(a);
+        let mut a = PersonalArchiveInner::open(&fresh_path, &new_master, &new_id, account, false).unwrap();
+        let wd = json!({"kind":"message","dialog":"self","id":"win-d","timestamp":512,"outgoing":true,"text":"window d committed before post anchor","archive_eligible":true});
+        if a.append_with_fault(wd, &[0x63; 12], Some(AppendFault::AfterSqliteInsertBeforePostAnchor)) != FixtureWrite::Rejected {
+            return false;
+        }
+        drop(a);
+    }
+    // Reopen via C FFI: Window D committed row MUST survive cleanly and be readable via zfl_personal_archive_page!
+    if open(fresh_str, &new_master, &new_id, account, 0, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let mut wd_buf = vec![0u8; 8192];
+    let mut wd_len: u32 = 0;
+    let wd_rc = unsafe {
+        zfl_personal_archive_page(handle, b"self".as_ptr(), 4, -1, 4_102_444_801, i64::MAX, wd_buf.as_mut_ptr(), wd_buf.len() as u32, &mut wd_len)
+    };
+    if wd_rc != 0 || !std::str::from_utf8(&wd_buf[..wd_len as usize]).is_ok_and(|s| s.contains("win-d") && !s.contains("win-c")) {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    unsafe { zfl_personal_archive_close(&mut handle) };
+
+    // Anchor with ANCHOR_FLAG_RESTORED_READONLY blocks mode=0 rw open and allows mode=2 read-only!
+    {
+        let fresh_anchor_dir = crate::zfl_archive_identity::hardening::resolve_anchor_dir(&fresh_path).unwrap();
+        let fresh_anchor_file = crate::zfl_archive_identity::hardening::anchor_file_for_id(&fresh_anchor_dir, &new_id);
+        let cur = crate::zfl_archive_identity::hardening::load_production_anchor(&fresh_anchor_file, &new_master, &new_id, account.as_bytes()).unwrap();
+        let ro = crate::zfl_archive_identity::hardening::ProductionAnchor::seal_new(
+            &new_master, &new_id, account.as_bytes(),
+            cur.generation + 1, cur.nonce_epoch + 1, 0,
+            crate::zfl_archive_identity::hardening::ANCHOR_FLAG_RESTORED_READONLY,
+            cur.committed_seq, cur.committed_nonce_slot, cur.committed_chain,
+            0, [0u8; 12], 0, 0, [0u8; 32],
+        ).unwrap();
+        crate::zfl_archive_identity::hardening::save_production_anchor_monotonic(&fresh_anchor_file, &ro, &new_master, &new_id, account.as_bytes()).unwrap();
+        if open(fresh_str, &new_master, &new_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+            return false;
+        }
+        if open(fresh_str, &new_master, &new_id, account, 2, &mut handle) != 0 || handle.is_null() {
+            return false;
+        }
+        unsafe { zfl_personal_archive_close(&mut handle) };
+    }
+
+    // Scale / resource check: real >1 MiB archive through FFI open -> append -> close -> reopen -> append -> page -> ro.
+    let large_parent = root.join("large_archive");
+    let large_dir = large_parent.join("ZapFastArchiveV1");
+    if std::fs::DirBuilder::new().mode(0o700).create(&large_parent).is_err()
+        || std::fs::DirBuilder::new().mode(0o700).create(&large_dir).is_err()
+    {
+        return false;
+    }
+    let large_path = large_dir.join("archive.sqlite");
+    let Some(large_str) = large_path.to_str() else { return false; };
+    let large_master = [0x71u8; 32];
+    let large_id = [0x72u8; 32];
+    if open(large_str, &large_master, &large_id, account, 1, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let filler = "Z".repeat(3800);
+    for idx in 0..360u32 {
+        let msg = json!({
+            "kind": "message",
+            "dialog": "self",
+            "id": format!("big-{idx}"),
+            "timestamp": 1_700_000_000i64 + i64::from(idx),
+            "outgoing": true,
+            "text": filler,
+            "archive_eligible": true
+        });
+        let b = serde_json::to_vec(&msg).unwrap();
+        let rc = unsafe { zfl_personal_archive_append(handle, b.as_ptr(), b.len() as u32, [0x77u8; 12].as_ptr()) };
+        if rc != 0 {
+            unsafe { zfl_personal_archive_close(&mut handle) };
+            return false;
+        }
+    }
+    if unsafe { zfl_personal_archive_close(&mut handle) } != 0 {
+        return false;
+    }
+    let Ok(large_meta) = std::fs::metadata(&large_path) else { return false; };
+    if large_meta.len() <= 1_048_576 {
+        return false;
+    }
+    if open(large_str, &large_master, &large_id, account, 0, &mut handle) != 0 || handle.is_null() {
+        return false;
+    }
+    let post_big = br#"{"kind":"message","dialog":"self","id":"big-after-reopen","timestamp":1700000999,"outgoing":true,"text":"after 1MiB reopen","archive_eligible":true}"#;
+    if unsafe { zfl_personal_archive_append(handle, post_big.as_ptr(), post_big.len() as u32, [0x78u8; 12].as_ptr()) } != 0 {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    let mut pg = vec![0u8; 65536];
+    let mut pg_len: u32 = 0;
+    let pg_rc = unsafe {
+        zfl_personal_archive_page(handle, b"self".as_ptr(), 4, -1, 4_102_444_801, i64::MAX, pg.as_mut_ptr(), pg.len() as u32, &mut pg_len)
+    };
+    let close_final = unsafe { zfl_personal_archive_close(&mut handle) };
+    let _ = newer_db_bytes;
+    pg_rc == 0 && close_final == 0 && handle.is_null() && std::str::from_utf8(&pg[..pg_len as usize]).is_ok_and(|s| s.contains("big-after-reopen"))
 }
 
 pub(crate) fn offline_live_lifecycle_contract() -> bool {
