@@ -1,0 +1,21 @@
+name: ZapFast Legacy P4.3 - SSH qualification
+on:
+  push:
+    branches: [fix/agy-audit-01]
+    paths:
+      - 'native/**'
+      - 'scripts/**'
+      - 'agy/fix-audit-01-evidence.json'
+      - 'agy/implementation-evidence.json'
+      - 'agy/offline-engineering-evidence.json'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p43-ssh-qualification.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ssh:
+    uses: ./.github/workflows/zapfast-p43.yml
+    with:
+      ssh_qualification: true

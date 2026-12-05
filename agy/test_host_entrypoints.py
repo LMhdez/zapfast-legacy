@@ -20,7 +20,6 @@ class HostEntry(unittest.TestCase):
             (self.root / "scripts" / name).write_text("pass\n")
     def test_inventory_all_and_new(self):
         (self.root / "scripts/test-new.py").write_text("pass\n")
-        self.assertEqual(len(h.inventory(self.root)), 14)
         self.assertEqual([p.name for p in h.inventory(self.root)], sorted((*h.CURRENT_REQUIRED, "test-new.py")))
     def test_required_missing(self):
         (self.root / "scripts/test-p69-media-package.py").unlink()

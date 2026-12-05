@@ -1,5 +1,11 @@
 name: ZapFast Legacy P4.3 - offline lab and self-chat preview
 on:
+  workflow_call:
+    inputs:
+      ssh_qualification:
+        description: Build the isolated SSH qualification profile
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       ssh_qualification:
@@ -13,6 +19,7 @@ on:
       - 'scripts/**'
       - 'agy/implementation-evidence.json'
       - 'agy/offline-engineering-evidence.json'
+      - 'agy/fix-audit-01-evidence.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
@@ -62,10 +69,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for test in scripts/test-*.py; do
-            echo "=== $test ==="
-            python3 "$test"
-          done
+          python3 scripts/host-regression.py fast
       - name: Require both exact prerequisite runs to succeed
         id: check
         shell: bash
@@ -95,7 +99,7 @@ jobs:
       RUSTC_BOOTSTRAP: '1'
       IPHONEOS_DEPLOYMENT_TARGET: '9.0'
       CARGO_BUILD_JOBS: '2'
-      ZFL_SSH_QUALIFICATION: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && '1' || '0' }}
+      ZFL_SSH_QUALIFICATION: ${{ inputs.ssh_qualification && '1' || '0' }}
     steps:
       - name: Checkout pinned repository source for diagnostics
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -1592,7 +1596,9 @@ jobs:
           # readiness and use a nonblocking pipe for cross-thread wakeups.
           # Scope RUSTFLAGS to the explicit ARMv7 target build, not host tools.
           printf '%s\n' '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-rustflags.txt
-          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --target "$target" --lib --crate-type staticlib 2>&1 | tee ../out/build.log
+          features=mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native
+          printf '%s\n' "$features" > ../out/cargo-preview-features.txt
+          RUSTFLAGS="--cfg mio_unsupported_force_waker_pipe" cargo +1.100.0 rustc -vv "${extra[@]}" -Z build-std=std,panic_abort --locked --release -p whatsapp-rust --no-default-features --features "$features" --target "$target" --lib --crate-type staticlib --message-format=json-render-diagnostics 2>&1 | tee ../out/build.log
           grep -- '--crate-name mio ' ../out/build.log | grep -- '--cfg mio_unsupported_force_waker_pipe' > ../out/mio-waker-build-evidence.txt
           lib=target/armv7-apple-ios/release/libwhatsapp_rust.a
           test -s "$lib"
@@ -2008,7 +2014,7 @@ jobs:
           ZapFastPreview_FILES := $(shell find App Backends Core UI -name '*.m' | sort) ZFLLiveBackend.m ZFLProbeSupport.m zfl_codecs.c
           ZapFastPreview_CFLAGS := -DZFL_SSH_QUALIFICATION=$(ZFL_SSH_QUALIFICATION) -fobjc-arc -fblocks -O2 -Werror=unguarded-availability $(addprefix -I,$(shell find App Backends Core UI -type d)) -I$(THEOS)/../codecs/include -I$(THEOS)/../codecs/include/opus
           ZapFastPreview_FRAMEWORKS := Foundation UIKit CoreGraphics QuartzCore AVFoundation CoreMedia CoreVideo Security CoreFoundation ImageIO Photos AudioToolbox VideoToolbox
-          ZapFastPreview_LDFLAGS := $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
+          ZapFastPreview_LDFLAGS := -Wl,-map,$(THEOS)/../out/preview-link-map.txt $(THEOS)/../engine.a $(addprefix $(THEOS)/../codecs/lib/lib,$(addsuffix .a,webpdemux webp sharpyuv opusfile opus ogg))
           include $(THEOS_MAKE_PATH)/tool.mk
           MAKE
           cp Makefile ../out/Preview-Theos-Makefile
@@ -2089,14 +2095,29 @@ jobs:
           install -m755 "$bin" "$dest/ZapFastPreview"
           cp LICENSE "$dest/Ninegram-LICENSE.txt"
           cp "$RUNNER_TEMP/p0/upstream/LICENSE" "$dest/whatsapp-rust-LICENSE.txt"
+          cp "$dest/whatsapp-rust-LICENSE.txt" ../out/
           cp -a ../codecs/licenses "$dest/Codec-Licenses"
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/assets"/*.png "$dest/"
+          profile=normal
+          if [ "$ZFL_SSH_QUALIFICATION" = 1 ]; then profile=ssh; fi
           python3 "$GITHUB_WORKSPACE/ui-source/scripts/generate-sbom.py" \
-            --manifest-path "$RUNNER_TEMP/p0/upstream/Cargo.toml" \
-            --out-sbom ../out/SBOM.spdx.json \
-            --out-notices ../out/Rust-THIRD-PARTY-NOTICES.txt
-          cp ../out/SBOM.spdx.json "$dest/SBOM.spdx.json"
-          cp ../out/Rust-THIRD-PARTY-NOTICES.txt "$dest/Rust-THIRD-PARTY-NOTICES.txt"
+            --bundle "$dest" --out ../out --build-log ../out/build.log \
+            --target-spec ../armv7-apple-ios.json --target-release ../upstream/target/armv7-apple-ios/release \
+            --link-map ../out/preview-link-map.txt --codec-lib ../codecs/lib --engine ../engine.a \
+            --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            --profile "$profile" --features "$(cat ../out/cargo-preview-features.txt)"
+          python3 -m venv "$RUNNER_TEMP/p0/spdx-venv"
+          "$RUNNER_TEMP/p0/spdx-venv/bin/python" -m pip install --disable-pip-version-check 'spdx-tools==0.8.3'
+          "$RUNNER_TEMP/p0/spdx-venv/bin/python" - ../out/SBOM.spdx.json <<'PYSPDX'
+          import sys
+          from spdx_tools.spdx.parser.parse_anything import parse_file
+          from spdx_tools.spdx.validation.document_validator import validate_full_spdx_document
+          errors = validate_full_spdx_document(parse_file(sys.argv[1]))
+          if errors:
+              raise SystemExit("\n".join(str(error) for error in errors))
+          print("PASS: independent SPDX 2.3 validation")
+          PYSPDX
+          cp ../out/{SBOM.spdx.json,Rust-THIRD-PARTY-NOTICES.txt,Rust-License-Texts.zip,Build-Inventory.json} "$dest/"
           python3 - "$dest" <<'PY'
           import pathlib,plistlib,struct,sys
           root=pathlib.Path(sys.argv[1])
@@ -2142,12 +2163,12 @@ jobs:
               for p in sorted(root.rglob("*")):
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
-          python3 - <<'PY'
-          import importlib.util, os, pathlib
+          PYTHONPATH="$GITHUB_WORKSPACE/ui-source/scripts" python3 - "$profile" <<'PY'
+          import importlib.util, os, pathlib, sys
           spec=importlib.util.spec_from_file_location("verify_macho_ipa", pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"ui-source/scripts/verify_macho_ipa.py")
           vm=importlib.util.module_from_spec(spec)
           spec.loader.exec_module(vm)
-          res=vm.verify_ipa_bundle_deep(pathlib.Path("../out/ZapFastPreview.ipa").read_bytes(), "ZapFastPreview")
+          res=vm.verify_ipa_bundle_deep(pathlib.Path("../out/ZapFastPreview.ipa").read_bytes(), "ZapFastPreview", inventory_profile=sys.argv[1])
           print("PASS: deep Mach-O/CodeDirectory/SBOM/assets:", res)
           PY
           (cd ../out && sha256sum ZapFastPreview.ipa > PREVIEW-SHA256SUMS)
@@ -2156,7 +2177,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ${{ github.event_name == 'workflow_dispatch' && inputs.ssh_qualification && 'zapfast-p43-ssh-qualification-evidence' || 'zapfast-p43-evidence' }}
+          name: ${{ inputs.ssh_qualification && 'zapfast-p43-ssh-qualification-evidence' || 'zapfast-p43-evidence' }}
           path: ${{ runner.temp }}/p0/out/
           retention-days: 30
           if-no-files-found: warn

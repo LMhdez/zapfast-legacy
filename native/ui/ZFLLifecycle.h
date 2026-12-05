@@ -14,6 +14,45 @@ static inline bool zfl_notification_fresh(double timestamp,double now){
 }
 static inline bool zfl_notification_unread(bool foreground,bool visible){return !foreground||!visible;}
 static inline bool zfl_notification_alert(bool foreground,bool allowed){return !foreground&&allowed;}
+
+// Host-testable policies used at the live backend's asynchronous boundaries.
+struct zfl_personal_archive;
+typedef int32_t (*ZFLArchiveMutationFn)(struct zfl_personal_archive *, const uint8_t *, uint32_t, const uint8_t *);
+typedef bool (*ZFLArchiveNonceFn)(uint8_t *, size_t);
+static inline void zfl_archive_persist_prepared_mutation(
+    struct zfl_personal_archive *archive, const uint8_t *body, size_t length,
+    uint8_t nonce[12], ZFLArchiveNonceFn random, ZFLArchiveMutationFn persist
+) {
+    if (length > 0 && length <= 32768 && random(nonce, 12)) persist(archive, body, (uint32_t)length, nonce);
+}
+
+static inline double zfl_voice_record_duration_seconds(void) { return 300.0; }
+static inline bool zfl_voice_record_current(
+    size_t archive_generation, size_t capture_generation, size_t expected_archive,
+    size_t expected_capture, bool cancelled
+) {
+    return archive_generation == expected_archive && capture_generation == expected_capture && !cancelled;
+}
+
+static inline bool zfl_presence_expired(double now, double observed) {
+    double age = now - observed;
+    return age < 0 || age > 120.0;
+}
+static inline bool zfl_presence_evict_candidate(bool visible, bool have_oldest, double observed, double oldest) {
+    return !visible && (!have_oldest || observed < oldest);
+}
+
+typedef int32_t (*ZFLBatchStateFn)(uint32_t, uint32_t, const uint8_t *, uint32_t, uint8_t *, uint32_t, uint32_t *);
+static inline void zfl_cancel_batch_job(uint32_t job, ZFLBatchStateFn update) {
+    uint8_t reply[1024];
+    uint32_t length = 0;
+    update(2, job, NULL, 0, reply, sizeof(reply), &length);
+}
+
+static inline bool zfl_media_menu_owner(const void *controller, const void *current) {
+    return controller == current;
+}
+
 // Main-thread policy only. The caller owns the engine and authorization.
 typedef struct {
     bool active, running, stopping, authenticated, permitted, pending, clean, direct;

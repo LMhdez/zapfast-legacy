@@ -23,6 +23,10 @@ CURRENT_REQUIRED = REQUIRED + (
     "test-p7-ssh-qualification.py",
     "test-p7-ssh-status.py",
     "test-p7-ssh-launch-backups.py",
+    "test-p7-security-packaging.py",
+    "test-t24-synthetic-benchmark.py",
+    "test-ui-residual-contracts.py",
+    "test-voip-p0-contracts.py",
 )
 WORKFLOW = ".github/workflows/zapfast-p69-identity.yml"
 NAMES = (
@@ -84,6 +88,8 @@ def fast(source, baseline=False):
         run(["bash", "-n", "scripts/checkpoint-batch.sh"], source, env)
         for test in tests:
             run([sys.executable, test], source, env)
+        if not baseline:
+            run([sys.executable, "-B", "agy/qualify_residual.py"], source, env)
     print(f"PASS: {'historical baseline audit' if baseline else 'current fast host'} ({len(tests)} scripts)", flush=True)
 
 def block(text, name):

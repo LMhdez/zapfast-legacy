@@ -16,13 +16,21 @@ C_TEST = r'''
 
 static int g_disposed_count = 0;
 static uint32_t g_last_disposed_pid = 0;
+static uintptr_t g_disposed_handles[8];
 
 static void mock_dispose(ZFLVoipDecoderSlot *slot, void *ctx) {
     (void)ctx;
-    g_disposed_count++;
+    assert(slot->vt_dec && g_disposed_count < 8);
+    g_disposed_handles[g_disposed_count++] = (uintptr_t)slot->vt_dec;
     g_last_disposed_pid = slot->pid;
     slot->vt_dec = NULL;
     slot->fmt_desc = NULL;
+}
+
+static void assert_disposed(int begin, int end, uintptr_t handle) {
+    int occurrences = 0;
+    for (int i = begin; i < end; i++) occurrences += g_disposed_handles[i] == handle;
+    assert(occurrences == 1);
 }
 
 static int g_audio_disposed_count = 0;
@@ -115,15 +123,25 @@ int main(void) {
 
     // A06-011: stream_key selection distinguishes collision-prone ids (0 vs 1 vs high bits)
     ZFLVoipDecoderSlot *k1 = zfl_voip_decoder_pool_select_key(&pool, 11, 1ULL, 0, mock_dispose, NULL);
+    assert(g_disposed_count == 4);
+    assert_disposed(0, 1, 0x2221);
+    assert_disposed(1, 4, 0x1111);
+    assert_disposed(1, 4, 0x3331);
+    assert_disposed(1, 4, 0x4441);
     ZFLVoipDecoderSlot *k2 = zfl_voip_decoder_pool_select_key(&pool, 11, 0x100000001ULL, 0, mock_dispose, NULL);
     assert(k1 && k2 && k1 != k2 && k1->stream_key != k2->stream_key);
+    k1->vt_dec = (void *)0x111B;
+    k2->vt_dec = (void *)0x222B;
 
     // 3. Generation rollover disposes remaining active slots and resets waiting_for_idr
-    g_disposed_count = 0;
     ZFLVoipDecoderSlot *new_s1 = zfl_voip_decoder_pool_select(&pool, 12, 101, mock_dispose, NULL);
     assert(new_s1 != NULL);
     assert(new_s1->generation == 12 && new_s1->waiting_for_idr == true && new_s1->vt_dec == NULL);
+    assert(g_disposed_count == 6);
+    assert_disposed(4, 6, 0x111B);
+    assert_disposed(4, 6, 0x222B);
     zfl_voip_decoder_pool_reset(&pool, mock_dispose, NULL);
+    assert(g_disposed_count == 6);
 
     // 4. A06-005 & A06-006: Opus max frame samples (1920) & multi-stream audio decoder pool
     assert(ZFL_OPUS_MAX_FRAME_SAMPLES == 1920u);
@@ -142,18 +160,23 @@ int main(void) {
     assert(zfl_voip_audio_pool_select(&apool, 5, 1ULL, mock_audio_dispose, NULL) == a1);
     ZFLVoipAudioDecoderSlot *a5 = zfl_voip_audio_pool_select(&apool, 5, 5ULL, mock_audio_dispose, NULL);
     assert(a5 == a2 && g_audio_disposed_count == 1 && g_last_audio_disposed_key == 2ULL);
+    assert(zfl_voip_audio_pool_select(&apool, 6, 6ULL, mock_audio_dispose, NULL));
+    assert(g_audio_disposed_count == 4);
     zfl_voip_audio_pool_reset(&apool, mock_audio_dispose, NULL);
+    assert(g_audio_disposed_count == 4);
     return 0;
 }
 '''
 
 
 class VoipP0ContractsTest(unittest.TestCase):
-    def test_c99_voip_state_and_decoder_pool(self):
+    def run_decoder_contract(self, header=None):
         with tempfile.TemporaryDirectory(prefix="zfl-voip-p0-") as td:
             c_file = Path(td) / "test_voip.c"
             exe = Path(td) / "test_voip"
             c_file.write_text(C_TEST)
+            if header is not None:
+                (Path(td) / "ZFLLifecycle.h").write_text(header)
             subprocess.run(
                 [
                     "cc",
@@ -169,7 +192,24 @@ class VoipP0ContractsTest(unittest.TestCase):
                 ],
                 check=True,
             )
-            subprocess.run([str(exe)], check=True)
+            return subprocess.run([str(exe)], cwd=td, capture_output=True, text=True)
+
+    def test_c99_voip_state_and_decoder_pool(self):
+        run = self.run_decoder_contract()
+        self.assertEqual(run.returncode, 0, run.stderr)
+
+    def test_generation_disposal_mutations_fail_at_ownership_assertions(self):
+        header = (ROOT / "native/ui/ZFLLifecycle.h").read_text()
+        for original, replacement, assertion in (
+            ("zfl_voip_slot_clear(&pool->slots[i], dispose_fn, ctx);",
+             "(void)dispose_fn; zfl_voip_slot_clear(&pool->slots[i], NULL, ctx);", "g_disposed_count == 4"),
+            ("dispose_fn(slot, ctx);", "dispose_fn(slot, ctx); dispose_fn(slot, ctx);", "slot->vt_dec"),
+        ):
+            with self.subTest(assertion=assertion):
+                self.assertIn(original, header)
+                run = self.run_decoder_contract(header.replace(original, replacement, 1))
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn(assertion, run.stderr)
 
     def test_p01_p02_p03_source_invariants(self):
         rs = (ROOT / "native/abi/zfl_live.rs").read_text()
@@ -304,13 +344,13 @@ class VoipP0ContractsTest(unittest.TestCase):
         # A05-007..008: Voice WAV chunk parser, duration limit, interruption/background cancel, waveform tail
         self.assertIn("ZFLParseWavPcm16", m)
         self.assertIn("cancelActiveVoiceCapture", m)
-        self.assertIn("recordForDuration:300.0", m)
+        self.assertIn("recordForDuration:zfl_voice_record_duration_seconds()", m)
         self.assertIn("AVAudioSessionInterruptionNotification", m)
         self.assertNotIn("wavData.bytes+44", m)
 
         # A05-009..012: Batch op_id correlation + valid cancel op 2, SHA-256 per-account stickers, Open-In cleanup, link_preview desc/thumb
         self.assertIn("ZFLBatchUploadTerminalNotification", m)
-        self.assertIn("zfl_live_batch_state_op(2,", m)
+        self.assertIn("zfl_cancel_batch_job((uint32_t)k,zfl_live_batch_state_op)", m)
         self.assertNotIn("zfl_live_batch_state_op(5,", m)
         self.assertIn("ZFLSha256HexBytes", m)
         self.assertIn("documentInteractionControllerDidDismissOpenInMenu:", m)
@@ -335,7 +375,7 @@ class VoipP0ContractsTest(unittest.TestCase):
         # A07-002 / A07-005: scoped changedDialog notifications, donor filtering, O(M+S) fetchDialogsWithCompletion, bounded TTL/cap _presenceByDialog
         self.assertIn("changedDialog:", m)
         self.assertIn("latestByDialog", m)
-        self.assertIn("age>120.0", m)
+        self.assertIn("zfl_presence_expired(nowUptime,", m)
         self.assertIn("_presenceByDialog.count>=64", m)
         self.assertIn('![changedDlg isEqual:self.dialog.identifier]', patch)
         self.assertIn('[ck isEqual:@"presence"]', patch)
@@ -345,8 +385,8 @@ class VoipP0ContractsTest(unittest.TestCase):
         self.assertIn("flushDiagnostics", m)
         self.assertIn("_diagFlushScheduled", m)
 
-        # A07-004: isolated RUSAGE_SELF + repeated samples in T24 benchmark
-        self.assertIn("RUSAGE_SELF", bench)
+        # A07-004: post-exec Linux VmHWM + repeated samples in T24 benchmark
+        self.assertIn("/proc/self/status:VmHWM", bench)
         self.assertIn("baseline_max_rss", bench)
 
     def test_phase6_a09_runbook_fixes_present(self):

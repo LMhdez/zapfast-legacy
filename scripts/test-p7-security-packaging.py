@@ -8,9 +8,13 @@ from pathlib import Path
 import plistlib
 import re
 import struct
+import subprocess
+from types import SimpleNamespace
 import tempfile
 import unittest
 import zipfile
+
+import sbom_policy as policy
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -203,35 +207,123 @@ class P7SecurityPackagingTests(unittest.TestCase):
 
     def test_generate_sbom_and_notices_complete(self):
         with tempfile.TemporaryDirectory() as td:
-            d = Path(td)
-            meta = {
-                "packages": [
-                    {
-                        "id": "whatsapp-rust 0.8.0",
-                        "name": "whatsapp-rust",
-                        "version": "0.8.0",
-                        "license": "MIT",
-                        "repository": "https://github.com/oxidezap/whatsapp-rust",
-                    },
-                    {
-                        "id": "ring 0.17.8",
-                        "name": "ring",
-                        "version": "0.17.8",
-                        "license": "ISC AND MIT",
-                        "authors": ["Brian Smith"],
-                    },
-                ],
-                "resolve": {"nodes": [{"id": "whatsapp-rust 0.8.0"}, {"id": "ring 0.17.8"}]},
-            }
-            sbom_path = d / "SBOM.spdx.json"
-            notices_path = d / "Rust-THIRD-PARTY-NOTICES.txt"
-            sbom = g_sbom.generate_sbom_and_notices(meta, sbom_path, notices_path)
-            self.assertEqual(sbom["spdxVersion"], "SPDX-2.3")
-            names = {p["name"] for p in sbom["packages"]}
-            self.assertTrue({"ZapFastPreview", "ninegram", "whatsapp-rust", "libopus", "libwebp", "ring"}.issubset(names))
-            notices = notices_path.read_text()
-            self.assertIn("ring 0.17.8 | License: ISC AND MIT", notices)
-            self.assertIn("whatsapp-rust", notices)
+            root = Path(td)
+            bundle, out, codec_lib = (root / name for name in ("bundle", "out", "lib"))
+            release = root / "armv7-apple-ios/release"
+            for directory in (bundle, codec_lib, release):
+                directory.mkdir(parents=True)
+            executable = b"synthetic executable bytes"
+            (bundle / "ZapFastPreview").write_bytes(executable)
+            mit = b"MIT License\nPermission is hereby granted\nTHE SOFTWARE IS PROVIDED\n"
+            for name in ("Ninegram-LICENSE.txt", "whatsapp-rust-LICENSE.txt"):
+                (bundle / name).write_bytes(mit)
+            archives = []
+            for name, (version, _, files) in policy.CODECS.items():
+                notice = bundle / "Codec-Licenses" / f"{name}-{version}" / "COPYING"
+                notice.parent.mkdir(parents=True)
+                notice.write_text(f"{name} source license fixture")
+                for archive in files:
+                    (codec_lib / archive).write_text(f"fixture archive {archive}")
+                archives.append((files[0], f"{name}.o"))
+
+            artifacts = []
+            for crate, license, suffix, member, features in (
+                ("whatsapp-rust", "MIT", ".a", "whatsapp_rust.engine.o", ["mobile-core"]),
+                ("ring", "MIT/Apache-2.0", ".rlib", "ring.compiled.o", []),
+                ("host-only", "", ".so", "build-plugin.o", []),
+            ):
+                source = root / crate
+                source.mkdir()
+                manifest = source / "Cargo.toml"
+                manifest.write_text(f'[package]\nname="{crate}"\nversion="1.0.0"\nlicense="{license}"\n')
+                (source / "LICENSE").write_bytes(mit)
+                obj = source / member
+                obj.write_text("synthetic archive member")
+                compiled = (root if suffix == ".so" else release) / f"lib{crate}{suffix}"
+                subprocess.run(["ar", "rcs", compiled, obj], check=True)
+                artifacts.append(dict(reason="compiler-artifact", package_id=crate, manifest_path=str(manifest),
+                                      target=dict(name=crate, kind=["proc-macro" if suffix==".so" else "lib"]),
+                                      filenames=[str(compiled)], profile=dict(test=False), features=features))
+            engine = release / "libwhatsapp-rust.a"
+            build_log = root / "build.log"
+            build_log.write_text("\n".join(json.dumps(artifact) for artifact in artifacts))
+            target_spec = root / "armv7-apple-ios.json"
+            target_spec.write_text('{"arch":"arm"}')
+            link_map = root / "link-map.txt"
+            objects = [("engine.a", "whatsapp_rust.engine.o"), ("engine.a", "ring.compiled.o"), *archives]
+            link_map.write_text(
+                "# Object files:\n"
+                + "".join(f"[ {i}] /link/{archive}({member})\n" for i, (archive, member) in enumerate(objects, 1))
+                + "# Sections:\n# Symbols:\n"
+                + "".join(f"0x{i:04x} 0x0004 [ {i}] _linked_{i}\n" for i in range(1, len(objects) + 1))
+            )
+            args = SimpleNamespace(bundle=bundle, out=out, target_spec=target_spec, target_release=release,
+                                   link_map=link_map, codec_lib=codec_lib, engine=engine, build_log=build_log,
+                                   features="mobile-core", commit="a" * 40, run="10-1", profile="normal")
+            inventory = g_sbom.generate(args)
+            document = json.loads((out / policy.SBOM).read_text())
+            self.assertEqual(document["spdxVersion"], "SPDX-2.3")
+            names = {package["name"] for package in document["packages"]}
+            self.assertEqual(names, {"ZapFastPreview", "ninegram", "whatsapp-rust", "opus",
+                                     "opusfile", "libogg", "libwebp", "ring"})
+            self.assertEqual(inventory["host_or_build_units"], [("host-only", "proc-macro")])
+            ring = next(row for row in inventory["packages"] if row["name"] == "ring")
+            self.assertEqual(ring["license"], "MIT OR Apache-2.0")
+            self.assertEqual(ring["link_members"], ["ring.compiled.o"])
+            self.assertIn("ring 1.0.0 | MIT OR Apache-2.0", (out / policy.NOTICES).read_text())
+            files = {path: ((out if (out / path).is_file() else bundle) / path).read_bytes()
+                     for path in inventory["distribution_sha256"]}
+            verify = lambda data, doc, members: policy.verify_inventory(data, doc, members.__getitem__, members,
+                                                                       executable=executable, profile="normal")
+            self.assertEqual(verify(inventory, document, files), len(names))
+            for mutation, error in (
+                ("slash", "invalid SPDX license expression"),
+                ("phantom", "missing or unexpected linked codec"),
+                ("missing", "missing or unexpected linked codec"),
+                ("version", "codec pin mismatch"),
+                ("notice", "distribution digest mismatch"),
+                ("manifest", "SPDX package does not match inventory"),
+            ):
+                with self.subTest(mutation=mutation):
+                    inv = json.loads(json.dumps(inventory))
+                    doc = json.loads(json.dumps(document))
+                    packaged = dict(files)
+                    idx = next(i for i, row in enumerate(inv["packages"]) if row["name"] == "libwebp")
+                    id = inv["packages"][idx]["spdx_id"]
+                    spdx = next(row for row in doc["packages"] if row["SPDXID"] == id)
+                    if mutation == "slash":
+                        spdx["licenseDeclared"] = "MIT/Apache-2.0"
+                    elif mutation == "phantom":
+                        inv["packages"][idx]["name"] = "libvpx"
+                    elif mutation == "missing":
+                        inv["packages"].pop(idx)
+                        doc["packages"].remove(spdx)
+                    elif mutation == "version":
+                        inv["packages"][idx]["version"] = "0.0"
+                    elif mutation == "notice":
+                        packaged[policy.NOTICES] = b""
+                    else:
+                        spdx["downloadLocation"] = "NOASSERTION"
+                    with self.assertRaisesRegex(RuntimeError, error):
+                        verify(inv, doc, packaged)
+            args.profile = "ssh"
+            args.run = "12-1"
+            ssh = g_sbom.generate(args)
+            self.assertNotEqual(ssh["document_namespace"], inventory["document_namespace"])
+
+    def test_codedirectory_covers_entire_executable_and_both_entitlements(self):
+        valid = build_synthetic_signed_arm_macho()
+        signature_offset, _ = v_macho.parse_macho_deep(valid)["sig_range"]
+        directory_offset = signature_offset + struct.unpack_from(">I", valid, signature_offset + 16)[0]
+        for field, value, message in (
+            (32, signature_offset - 1, "codeLimit must equal"),
+            (24, 6, "missing special slot for DER entitlements"),
+        ):
+            with self.subTest(field=field):
+                malformed = bytearray(valid)
+                struct.pack_into(">I", malformed, directory_offset + field, value)
+                with self.assertRaisesRegex(RuntimeError, message):
+                    v_macho.parse_macho_deep(malformed)
 
     def test_macho_deep_codedirectory_and_ipa_bundle_verifier(self):
         good_bin = build_synthetic_signed_arm_macho()

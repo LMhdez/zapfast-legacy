@@ -21,6 +21,9 @@ MARKERS=(b"ZFL_SSH_QUALIFICATION_STATUS_V1",b"zfl-ssh-qualification-request.plis
          b"zfl-ssh-qualification-response.plist",b"zfl-ssh-qualification-ledger")
 ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
 FIX_AUDIT_EXTRA_FILES={"SBOM.spdx.json","Rust-THIRD-PARTY-NOTICES.txt","whatsapp-rust-LICENSE.txt",*vm.EXPECTED_ASSETS}
+RESIDUAL_BASELINE="4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+INVENTORY_FILES={"Build-Inventory.json","SBOM.spdx.json","Rust-THIRD-PARTY-NOTICES.txt","Rust-License-Texts.zip"}
+UPLOADED_NOTICE_FILES=INVENTORY_FILES | {"whatsapp-rust-LICENSE.txt","Ninegram-LICENSE.txt"}
 def verify_mode(info,binary,mode):
     v.require(mode in ("0","1"),"invalid qualification mode")
     lab=mode=="1"
@@ -56,6 +59,24 @@ def main(argv):
         v.require(0<z.getinfo(filename).file_size<=v.LIMIT,"invalid IPA size")
         ipa=z.read(filename)
         v.require(z.read("PREVIEW-SHA256SUMS").decode().split()==[v.sha(ipa),filename],"IPA checksum mismatch")
+        has_inventory="Build-Inventory.json" in z.namelist()
+        if branch=="fix/agy-audit-01" and head!=RESIDUAL_BASELINE:
+            v.require(has_inventory,"missing uploaded build inventory")
+        if has_inventory:
+            bundled_evidence={name:z.read(name) for name in UPLOADED_NOTICE_FILES}
+            inventory=json.loads(bundled_evidence["Build-Inventory.json"])
+            v.require(inventory["commit"]==head and inventory["build"].partition("-")[0]==str(run),
+                      "build inventory provenance mismatch")
+            v.require(inventory["link_map_sha256"]==v.sha(z.read("preview-link-map.txt")),
+                      "uploaded link map differs from build inventory")
+            v.require(inventory["target_spec_sha256"]==v.sha(z.read("armv7-apple-ios.json"))
+                      and inventory["engine_sha256"]==z.read("engine.sha256").decode().split()[0],
+                      "ARMv7 target or engine input differs from build inventory")
+            archive_digests={}
+            for line in z.read("codec-static.sha256").decode().splitlines():
+                checksum,archive=line.split()
+                archive_digests[Path(archive).name]=checksum
+            v.require(inventory["codec_build_archives"]==archive_digests,"uploaded codec archive digests differ")
         for name in ("preview-requested-entitlements.plist","preview-signed-entitlements.plist"):
             v.require(plistlib.loads(z.read(name))==v.ENTITLEMENTS,"CI entitlement evidence mismatch")
         imports=z.read("preview-imports.txt").decode()
@@ -63,9 +84,14 @@ def main(argv):
         v.require("libsqlite3" not in z.read("preview-dylibs.txt").decode(),"unexpected system SQLite")
         v.require(re.fullmatch(r"IPHONEOS_DEPLOYMENT_TARGET=9\.0(?:\.0)?",z.read("deployment-target.txt").decode().strip()),"Rust deployment mismatch")
     base=f"Payload/{v.APP}.app/"
-    extra_files=FIX_AUDIT_EXTRA_FILES if branch=="fix/agy-audit-01" else ()
+    extra_files=FIX_AUDIT_EXTRA_FILES if branch=="fix/agy-audit-01" or has_inventory else set()
+    if has_inventory:
+        extra_files=extra_files | INVENTORY_FILES
     with zipfile.ZipFile(io.BytesIO(ipa)) as z:
         v.verify_ipa_members(z,licenses,extra_files=extra_files)
+        if has_inventory:
+            v.require(all(z.read(base+name)==data for name,data in bundled_evidence.items()),
+                      "uploaded inventory or notice bytes differ from IPA")
         info=plistlib.loads(z.read(base+"Info.plist"))
         v.require(info["CFBundleIdentifier"]==v.BID and info["CFBundleExecutable"]==v.APP
                   and info["CFBundleVersion"]=="1" and info["MinimumOSVersion"]=="9.3"
@@ -78,8 +104,11 @@ def main(argv):
     v.check_macho(binary)
     macho_deep=vm.parse_macho_deep(binary)
     deep_summary={}
-    if branch=="fix/agy-audit-01":
-        deep_summary=vm.verify_ipa_bundle_deep(ipa,app_name=v.APP)
+    if branch=="fix/agy-audit-01" or has_inventory:
+        if has_inventory:
+            sys.path.insert(0,str(ROOT/"scripts"))
+        profile=("ssh" if lab else "normal") if has_inventory else None
+        deep_summary=vm.verify_ipa_bundle_deep(ipa,app_name=v.APP,inventory_profile=profile)
     v.require(v.signed_entitlements(binary)==v.ENTITLEMENTS,"embedded entitlement mismatch")
     print(json.dumps(dict(run=run,head=head,artifact=artifact_id,artifact_digest="sha256:"+digest,
           ipa_sha256=v.sha(ipa),executable_sha256=v.sha(binary),executable_bytes=len(binary),

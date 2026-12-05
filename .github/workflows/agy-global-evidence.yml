@@ -7,6 +7,10 @@ on:
       - 'agy/offline-engineering-evidence.json'
       - 'agy/ci_global.py'
       - 'agy/test_ci_global.py'
+      - 'agy/qualify_residual.py'
+      - 'agy/test_qualify_residual.py'
+      - 'agy/test_fix_audit_evidence.py'
+      - 'agy/fix-audit-01-evidence.json'
       - '.github/workflows/agy-global-evidence.yml'
 permissions:
   contents: read

@@ -1,205 +1,247 @@
 #!/usr/bin/env python3
-"""Generate SPDX 2.3 SBOM and third-party license notices for ARMv7 target dependencies (ZFL-A01-003)."""
+"""Build a Preview SPDX document from the actual Cargo artifacts and Mach-O link map."""
 import argparse
 import datetime
 import json
 from pathlib import Path
 import re
 import subprocess
-import sys
+import tomllib
+import zipfile
+
+from sbom_policy import CODECS, INVENTORY, NOTICES, RUST_TEXTS, SBOM, cargo_expression, require, sha
+
+UPSTREAM = "c0d5bac823da23e23d0b749de947241fb5e67000"
+DONOR = "336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
+REPO = "https://github.com/LMhdez/zapfast-legacy"
 
 
-def safe_spdx_id(raw: str) -> str:
-    return "SPDXRef-" + re.sub(r"[^A-Za-z0-9.-]", "-", raw)
+def package_id(*parts):
+    return "SPDXRef-" + "-".join(re.sub(r"[^A-Za-z0-9.-]", "-", part) for part in parts)
 
 
-def generate_sbom_and_notices(
-    metadata: dict,
-    out_sbom: Path,
-    out_notices: Path,
-    upstream_rev: str = "c0d5bac823da23e23d0b749de947241fb5e67000",
-    donor_rev: str = "336fe613098e4cba5f14de50a2d422b3ce1f8f5e",
-) -> dict:
-    packages_by_id = {pkg["id"]: pkg for pkg in metadata.get("packages", [])}
-    resolve_nodes = metadata.get("resolve", {}).get("nodes", [])
-    resolved_ids = [n["id"] for n in resolve_nodes] if resolve_nodes else list(packages_by_id.keys())
+def row(kind, name, version, source, license, *, identity=None, **details):
+    parts = (kind, name, version) if identity is None else (kind, name, version, sha(identity.encode())[:12])
+    return dict(spdx_id=package_id(*parts), kind=kind, name=name, version=version,
+                source=source, license=license, **details)
 
-    spdx_packages = [
-        {
-            "SPDXID": "SPDXRef-Root-ZapFastPreview",
-            "name": "ZapFastPreview",
-            "versionInfo": "2.0",
-            "downloadLocation": "https://github.com/LMhdez/zapfast-legacy",
-            "filesAnalyzed": False,
-            "licenseConcluded": "NOASSERTION",
-            "licenseDeclared": "NOASSERTION",
-            "supplier": "Organization: ZapFast Legacy",
-        },
-        {
-            "SPDXID": "SPDXRef-Donor-Ninegram",
-            "name": "ninegram",
-            "versionInfo": donor_rev,
-            "downloadLocation": f"https://github.com/IlyaBOT/ninegram/tree/{donor_rev}",
-            "filesAnalyzed": False,
-            "licenseConcluded": "MIT",
-            "licenseDeclared": "MIT",
-            "copyrightText": "Ninegram contributors (MIT License)",
-        },
-        {
-            "SPDXID": "SPDXRef-Upstream-whatsapp-rust",
-            "name": "whatsapp-rust",
-            "versionInfo": upstream_rev,
-            "downloadLocation": f"https://github.com/oxidezap/whatsapp-rust/tree/{upstream_rev}",
-            "filesAnalyzed": False,
-            "licenseConcluded": "MIT",
-            "licenseDeclared": "MIT",
-        },
-    ]
 
-    for codec_name, codec_lic in (
-        ("libopus", "BSD-3-Clause"),
-        ("opusfile", "BSD-3-Clause"),
-        ("libogg", "BSD-3-Clause"),
-        ("libwebp", "BSD-3-Clause"),
-        ("libvpx", "BSD-3-Clause"),
-    ):
-        spdx_packages.append(
-            {
-                "SPDXID": safe_spdx_id(f"codec-{codec_name}"),
-                "name": codec_name,
-                "versionInfo": "pinned-static-armv7",
-                "downloadLocation": "NOASSERTION",
-                "filesAnalyzed": False,
-                "licenseConcluded": codec_lic,
-                "licenseDeclared": codec_lic,
-            }
-        )
-
-    notice_rows = []
-    seen_crate_keys = set()
-    for pid in resolved_ids:
-        pkg = packages_by_id.get(pid)
-        if not pkg:
+def linker_objects(link_map):
+    objects = {}
+    selected = set()
+    section = None
+    for line in link_map.splitlines():
+        if line.startswith("#"):
+            section = line
             continue
-        name = pkg["name"]
-        version = pkg["version"]
-        key = (name, version)
-        if key in seen_crate_keys:
+        if section == "# Object files:":
+            match = re.fullmatch(r"\[\s*(\d+)\]\s+(.+)", line)
+            if match:
+                objects[int(match[1])] = match[2]
+        elif section == "# Symbols:":
+            match = re.search(r"\[\s*(\d+)\]", line)
+            if match:
+                selected.add(int(match[1]))
+    require(objects and selected and selected <= objects.keys(), "missing linker map object/symbol inventory")
+    by_archive = {}
+    for index in sorted(selected):
+        match = re.fullmatch(r".*/([^/]+\.a)\((.+)\)", objects[index])
+        if match:
+            by_archive.setdefault(match[1], []).append(match[2])
+    require(by_archive.get("engine.a"), "link map has no surviving engine.a members")
+    return by_archive
+
+
+def crate_manifest(path):
+    data = tomllib.loads(path.read_text())
+    fields = ("name", "version", "license", "license-file", "repository", "homepage")
+    package = {key: data["package"][key] for key in fields if key in data["package"]}
+    inherited = {key for key, value in package.items() if isinstance(value, dict) and value.get("workspace")}
+    for directory in path.parents:
+        if not inherited:
+            break
+        manifest = directory / "Cargo.toml"
+        if not manifest.is_file():
             continue
-        seen_crate_keys.add(key)
-        lic = pkg.get("license") or "NOASSERTION"
-        repo = pkg.get("repository") or pkg.get("homepage") or "NOASSERTION"
-        authors = ", ".join(pkg.get("authors") or [])
-        spdx_packages.append(
-            {
-                "SPDXID": safe_spdx_id(f"crate-{name}-{version}"),
-                "name": name,
-                "versionInfo": version,
-                "downloadLocation": repo if repo != "NOASSERTION" else "NOASSERTION",
-                "filesAnalyzed": False,
-                "licenseConcluded": lic,
-                "licenseDeclared": lic,
-            }
-        )
-        notice_rows.append((name, version, lic, repo, authors))
+        workspace = tomllib.loads(manifest.read_text()).get("workspace", {}).get("package", {})
+        for key in inherited & workspace.keys():
+            package[key] = (directory / workspace[key]) if key == "license-file" else workspace[key]
+        inherited -= workspace.keys()
+    require(not inherited, f"unresolved Cargo workspace package fields: {path.name}, {sorted(inherited)}")
+    return package
 
-    notice_rows.sort()
-    relationships = [
-        {
-            "spdxElementId": "SPDXRef-DOCUMENT",
-            "relationshipType": "DESCRIBES",
-            "relatedSpdxElement": "SPDXRef-Root-ZapFastPreview",
-        }
+
+def source_notices(manifest, package, id):
+    directory = manifest.parent
+    paths = {path for path in directory.iterdir() if path.is_file()
+             and re.match(r"^(LICENSE|LICENCE|COPYING|NOTICE|PATENTS|AUTHORS)(?:[-._].*)?$", path.name, re.I)}
+    if package.get("license-file"):
+        path = directory / package["license-file"]
+        require(path.is_file(), f"declared Rust license file is missing: {id}")
+        paths.add(path)
+    # Rust build-std manifests live under rust/library/<crate>.
+    if manifest.parents[1].name == "library":
+        paths.update(path for path in manifest.parents[2].glob("LICENSE-*") if path.is_file())
+    texts = {f"{id}/{path.name}": path.read_bytes() for path in sorted(paths)}
+    return {path: data for path, data in texts.items() if data.strip()}
+
+
+def cargo_artifacts(log, target_release):
+    for line in log.splitlines():
+        if not line.startswith("{"):
+            continue
+        event = json.loads(line)
+        if event.get("reason") != "compiler-artifact":
+            continue
+        paths = [Path(path).resolve() for path in event["filenames"]]
+        kinds = event["target"]["kind"]
+        target = any(path.is_relative_to(target_release) for path in paths)
+        if event["profile"]["test"] or "custom-build" in kinds or "proc-macro" in kinds or not target:
+            yield ("host-or-build", event, [])
+        else:
+            libraries = [path for path in paths if path.suffix in (".rlib", ".a") and path.is_relative_to(target_release)]
+            if libraries:
+                yield ("target", event, libraries)
+
+
+def rust_inventory(log, target_release, members, features, upstream_license):
+    rows = {}
+    texts = {}
+    support = set()
+    covered = set()
+    for scope, event, libraries in cargo_artifacts(log, target_release):
+        if scope == "host-or-build":
+            support.add((event["package_id"], ",".join(event["target"]["kind"])))
+            continue
+        manifest = Path(event.get("manifest_path") or event["target"]["src_path"])
+        if manifest.name != "Cargo.toml":
+            manifest = next((p / "Cargo.toml" for p in manifest.parents if (p / "Cargo.toml").is_file()))
+        package = crate_manifest(manifest)
+        name, version = package["name"], package["version"]
+        root = name == "whatsapp-rust" and any(path.suffix == ".a" for path in libraries)
+        if root:
+            require(set(features) <= set(event["features"]), "whatsapp-rust Cargo build features mismatch")
+        source = f"https://github.com/oxidezap/whatsapp-rust/tree/{UPSTREAM}" if root else (
+            package.get("repository") or package.get("homepage") or "NOASSERTION"
+        )
+        license = cargo_expression(package.get("license"))
+        raw_members = set()
+        for archive in libraries:
+            output = subprocess.check_output(["ar", "t", archive], text=True)
+            raw_members.update(output.splitlines())
+        if root:
+            # The root staticlib includes dependency objects, not just its own CGUs.
+            crate = event["target"]["name"].replace("-", "_")
+            raw_members = {name for name in raw_members if name.startswith((f"{crate}.", f"{crate}-"))}
+        matched = sorted(raw_members & members)
+        covered.update(matched)
+        # Match rlib members where the linker still identifies them. ThinLTO
+        # can inline crate code into a different compilation unit.
+        key = event["package_id"]
+        item = row("rust", name, version, source, license, identity=key, cargo_id=key, cargo_features=sorted(event["features"]),
+                   declared_license_source=package.get("license"), link_members=matched,
+                   linkage="link-map-members" if matched else "target-staticlib-input-unresolved",
+                   engine_root=root)
+        if root:
+            item["upstream_revision"] = UPSTREAM
+        notices = source_notices(manifest, package, item["spdx_id"])
+        if root:
+            notices[f"{item['spdx_id']}/LICENSE"] = upstream_license
+        item["license_texts"] = {path: sha(data) for path, data in notices.items()}
+        item["notice_gap"] = None if notices else "No license text located in the crate source package"
+        if key in rows:
+            require(rows[key] == item, f"ambiguous target crate {key}")
+        rows[key] = item
+        texts.update(notices)
+    require(sum(item["engine_root"] for item in rows.values()) == 1 and covered, "missing Cargo/link-map reconciliation")
+    require(len({item["spdx_id"] for item in rows.values()}) == len(rows), "duplicate Cargo SPDX identifier")
+    return sorted(rows.values(), key=lambda item: item["spdx_id"]), texts, sorted(support), sorted(members - covered)
+
+
+def generate(args):
+    bundle, out = args.bundle, args.out
+    exe = (bundle / "ZapFastPreview").read_bytes()
+    target_hash = sha(args.target_spec.read_bytes())
+    link_map = args.link_map.read_text()
+    linked = linker_objects(link_map)
+    packages = [
+        row("app", "ZapFastPreview", "2.0", REPO, "NOASSERTION"),
+        row("donor", "ninegram", DONOR, f"https://github.com/IlyaBOT/ninegram/tree/{DONOR}", "MIT"),
     ]
-    for pkg in spdx_packages[1:]:
-        relationships.append(
-            {
-                "spdxElementId": "SPDXRef-Root-ZapFastPreview",
-                "relationshipType": "DEPENDS_ON",
-                "relatedSpdxElement": pkg["SPDXID"],
-            }
-        )
+    archives = {path.name: sha(path.read_bytes()) for path in args.codec_lib.glob("*.a")}
+    require(archives.keys() == {name for _, _, files in CODECS.values() for name in files},
+            "unexpected or missing built native codec archive")
+    require(set(linked) <= {"engine.a", *archives}, "unexpected static archive in Preview link map")
+    for name, (version, source, inputs) in CODECS.items():
+        package_archives = {archive: dict(sha256=archives[archive], selected_members=linked.get(archive, []))
+                            for archive in inputs}
+        require(any(record["selected_members"] for record in package_archives.values()),
+                f"{name} has no members with surviving linker symbols")
+        packages.append(row("codec", name, version, source, "BSD-3-Clause", archives=package_archives))
 
-    sbom = {
-        "spdxVersion": "SPDX-2.3",
-        "dataLicense": "CC0-1.0",
-        "SPDXID": "SPDXRef-DOCUMENT",
-        "name": "ZapFastPreview-armv7-ios",
-        "documentNamespace": f"https://github.com/LMhdez/zapfast-legacy/sbom/{upstream_rev}",
+    upstream_license = (bundle / "whatsapp-rust-LICENSE.txt").read_bytes()
+    rust, texts, host, unmapped = rust_inventory(args.build_log.read_text(), args.target_release.resolve(),
+                                                  set(linked["engine.a"]), args.features.split(","), upstream_license)
+    packages.extend(rust)
+    snapshot = sha(exe)
+    namespace = f"{REPO}/sbom/{args.commit}/{args.run}/{args.profile}/{snapshot}"
+    root = packages[0]["spdx_id"]
+    document = {
+        "spdxVersion": "SPDX-2.3", "dataLicense": "CC0-1.0", "SPDXID": "SPDXRef-DOCUMENT",
+        "name": f"ZapFastPreview-armv7-ios-{args.profile}", "documentNamespace": namespace,
         "creationInfo": {
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "creators": ["Tool: zapfast-legacy/scripts/generate-sbom.py"],
         },
-        "packages": spdx_packages,
-        "relationships": relationships,
+        "packages": [
+            dict(SPDXID=item["spdx_id"], name=item["name"], versionInfo=item["version"],
+                 downloadLocation=item["source"], filesAnalyzed=False,
+                 licenseConcluded="NOASSERTION" if item["kind"] == "rust" else item["license"],
+                 licenseDeclared=item["license"], copyrightText="NOASSERTION")
+            for item in packages
+        ],
+        "relationships": [
+            dict(spdxElementId="SPDXRef-DOCUMENT", relationshipType="DESCRIBES", relatedSpdxElement=root),
+            *(dict(spdxElementId=root, relatedSpdxElement=item["spdx_id"],
+                   relationshipType="STATIC_LINK" if item["kind"] == "codec" else "DEPENDS_ON",
+                   comment=item.get("linkage", "Pinned application source"))
+              for item in packages[1:])
+        ],
     }
+    out.mkdir(parents=True, exist_ok=True)
+    (out / SBOM).write_text(json.dumps(document, indent=2) + "\n")
+    lines = ["ZapFast Preview Rust third-party notices", f"whatsapp-rust upstream: {UPSTREAM}",
+             "See Rust-License-Texts.zip for source notice files and Build-Inventory.json for unresolved attribution.", ""]
+    lines.extend(f"{item['spdx_id']} | {item['name']} {item['version']} | {item['license']} | {item['source']}" for item in rust)
+    (out / NOTICES).write_text("\n".join(lines) + "\n")
+    with zipfile.ZipFile(out / RUST_TEXTS, "w", zipfile.ZIP_DEFLATED) as archive:
+        for path, data in sorted(texts.items()):
+            archive.writestr(path, data)
+    distribution = {name: sha((out / name).read_bytes()) for name in (SBOM, NOTICES, RUST_TEXTS)}
+    license_paths = [bundle / "Ninegram-LICENSE.txt", bundle / "whatsapp-rust-LICENSE.txt",
+                     *(path for path in (bundle / "Codec-Licenses").rglob("*") if path.is_file())]
+    distribution.update({str(path.relative_to(bundle)): sha(path.read_bytes()) for path in license_paths})
+    inventory = dict(schema=1, profile=args.profile, commit=args.commit, build=args.run,
+                     executable_sha256=snapshot, document_namespace=namespace,
+                     cargo_package="whatsapp-rust", cargo_features=args.features.split(","), default_features=False,
+                     target=args.target_spec.stem, target_spec_sha256=target_hash, link_map_sha256=sha(link_map.encode()),
+                     engine_sha256=sha(args.engine.read_bytes()), codec_build_archives=archives,
+                     packages=packages, host_or_build_units=host, unmapped_engine_members=unmapped,
+                     distribution_sha256=distribution)
+    (out / INVENTORY).write_text(json.dumps(inventory, indent=2) + "\n")
+    return inventory
 
-    out_sbom.parent.mkdir(parents=True, exist_ok=True)
-    out_notices.parent.mkdir(parents=True, exist_ok=True)
-    out_sbom.write_text(json.dumps(sbom, indent=2) + "\n")
 
-    lines = [
-        "ZapFast Legacy — Third-Party Software Notices (Target: armv7-apple-ios)",
-        f"Upstream engine: oxidezap/whatsapp-rust @ {upstream_rev} (MIT)",
-        f"UI donor base: IlyaBOT/ninegram @ {donor_rev} (MIT)",
-        "Bundled static codecs: libopus, opusfile, libogg, libwebp, libvpx (BSD-3-Clause)",
-        "",
-        f"Resolved Rust Crates ({len(notice_rows)}):",
-    ]
-    for name, version, lic, repo, authors in notice_rows:
-        detail = f"- {name} {version} | License: {lic}"
-        if repo and repo != "NOASSERTION":
-            detail += f" | Source: {repo}"
-        if authors:
-            detail += f" | Authors: {authors}"
-        lines.append(detail)
-    out_notices.write_text("\n".join(lines) + "\n")
-    return sbom
-
-
-def main(argv=None) -> int:
+def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--manifest-path", type=Path)
-    parser.add_argument("--metadata-json", type=Path)
-    parser.add_argument("--out-sbom", type=Path, required=True)
-    parser.add_argument("--out-notices", type=Path, required=True)
-    parser.add_argument("--upstream-rev", default="c0d5bac823da23e23d0b749de947241fb5e67000")
-    parser.add_argument("--donor-rev", default="336fe613098e4cba5f14de50a2d422b3ce1f8f5e")
-    parser.add_argument("--filter-platform", default="armv7s-apple-ios")
-    args = parser.parse_args(argv)
-
-    if args.metadata_json:
-        meta = json.loads(args.metadata_json.read_text())
-    elif args.manifest_path:
-        raw = subprocess.check_output(
-            [
-                "cargo",
-                "metadata",
-                "--manifest-path",
-                str(args.manifest_path),
-                "--format-version",
-                "1",
-                "--filter-platform",
-                args.filter_platform,
-                "--locked",
-            ],
-            text=True,
-        )
-        meta = json.loads(raw)
-    else:
-        print("FAIL: either --manifest-path or --metadata-json is required", file=sys.stderr)
-        return 1
-
-    sbom = generate_sbom_and_notices(
-        meta,
-        args.out_sbom,
-        args.out_notices,
-        upstream_rev=args.upstream_rev,
-        donor_rev=args.donor_rev,
-    )
-    print(f"PASS: generated SBOM ({len(sbom['packages'])} packages) and notices")
-    return 0
+    for name in ("bundle", "out", "build-log", "target-spec", "target-release", "link-map", "codec-lib", "engine"):
+        parser.add_argument(f"--{name}", type=Path, required=True)
+    for name in ("commit", "run", "features"):
+        parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--profile", choices=("normal", "ssh"), required=True)
+    inventory = generate(parser.parse_args())
+    print(f"PASS: generated SBOM and distribution inventory ({len(inventory['packages'])} packages)")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

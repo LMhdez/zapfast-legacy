@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "program": "AGY-FIX-01",
   "audit_issue": "LMhdez/zapfast-legacy#5",
   "audit_order_ref": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438161108",
@@ -11,6 +11,10 @@
   "physical_acceptance": "PENDING_PHYSICAL",
   "findings": {
     "SMOKE-01": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437920583",
+      "severity": null,
+      "summary": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declaração AGY, não confirmação causal)",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist.",
       "fix_files": [
@@ -34,6 +38,10 @@
       ]
     },
     "SMOKE-02": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437920583",
+      "severity": null,
+      "summary": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declaração AGY, não confirmação causal)",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings.",
       "fix_files": [
@@ -46,6 +54,10 @@
       ]
     },
     "SMOKE-03": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437920583",
+      "severity": null,
+      "summary": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declaração AGY, não confirmação causal)",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view.",
       "fix_files": [
@@ -57,6 +69,10 @@
       ]
     },
     "SMOKE-04": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437967250",
+      "severity": null,
+      "summary": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declaração AGY, não confirmação causal)",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI.",
       "fix_files": [
@@ -70,6 +86,10 @@
       ]
     },
     "SMOKE-05": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438101112",
+      "severity": null,
+      "summary": "Reconexão pós-pairing 515, subscrições de eventos e estados bloqueados na UI (declaração AGY, não confirmação causal)",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError/LoggedOut subscriptions & allowlisted rejections left UI hung.",
       "fix_files": [
@@ -82,36 +102,62 @@
       ]
     },
     "ZFL-A00-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437383950",
+      "severity": "P3",
+      "summary": "Chave JSON evidence_revision duplicada",
+      "independent_baseline_disposition": "AGY-O; TRACE",
       "status": "FIXED_OFFLINE_CI",
-      "root_cause": "docs/ssh-acceptance-runbook.md passed nonexistent --require-exact-sha flag to 8-arg verify-rehearsal-package.py and referenced wrong process name / ignored SSH errors.",
+      "root_cause": "Duplicated evidence_revision key made the offline evidence revision ambiguous.",
       "fix_files": [
-        "docs/ssh-acceptance-runbook.md"
-      ],
-      "verification": [
-        "scripts/test-p7-security-packaging.py::test_ssh_runbook_uses_8_args_and_strict_ssh_checks"
-      ]
-    },
-    "ZFL-A00-002": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "No CI/unit regression test enforced strict duplicate-key rejection on agy/offline-engineering-evidence.json.",
-      "fix_files": [
+        "agy/offline-engineering-evidence.json",
         "agy/test_readiness.py"
       ],
       "verification": [
         "agy/test_readiness.py::Guard::test_repo_offline_engineering_evidence_has_no_duplicate_keys"
-      ]
+      ],
+      "defect": "duplicate-evidence-revision",
+      "criterion": "T26/P8-02",
+      "source_revision": "e5c280fdabad4f0d1143bf96d7f4dcaa61f44dd1"
     },
-    "ZFL-A00-003": {
+    "ZFL-A00-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437383950",
+      "severity": "P1",
+      "summary": "CLI inválido no verificador de pacote",
+      "independent_baseline_disposition": "AGY-O; TRACE",
       "status": "FIXED_OFFLINE_CI",
-      "root_cause": "Static FFI wiring test docstring did not clarify static vs behavioral scope.",
+      "root_cause": "The SSH acceptance runbook used an invalid flag and argument list for the eight-argument package verifier.",
       "fix_files": [
-        "scripts/test-integration-end-to-end.py"
+        "docs/ssh-acceptance-runbook.md"
       ],
       "verification": [
-        "scripts/test-integration-end-to-end.py"
-      ]
+        "scripts/test-p7-security-packaging.py::P7SecurityPackagingTests::test_ssh_runbook_uses_8_args_and_strict_ssh_checks"
+      ],
+      "defect": "invalid-package-verifier-cli",
+      "criterion": "T26/P8-02",
+      "source_revision": "e5c280fdabad4f0d1143bf96d7f4dcaa61f44dd1"
+    },
+    "ZFL-A00-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437383950",
+      "severity": "P1",
+      "summary": "Quiescência/processo incorreto no pré-flight",
+      "independent_baseline_disposition": "AGY-O; TRACE",
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "The SSH runbook checked ZapFast instead of ZapFastPreview and suppressed SSH quiescence failures.",
+      "fix_files": [
+        "docs/ssh-acceptance-runbook.md"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase6_a09_runbook_fixes_present"
+      ],
+      "defect": "wrong-preview-quiescence-process",
+      "criterion": "T26/P8-02/H03",
+      "source_revision": "e5c280fdabad4f0d1143bf96d7f4dcaa61f44dd1"
     },
     "ZFL-A01-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437600545",
+      "severity": "P2",
+      "summary": "Limite lógico do identificador de handle",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "Handle sequence wrapped via modulo instead of saturating non-wrapping bounds.",
       "fix_files": [
@@ -122,6 +168,10 @@
       ]
     },
     "ZFL-A01-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437600545",
+      "severity": "P2",
+      "summary": "Destroy/close de stale handle inconsistente",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "Double destroy/close on stale non-null handle returned 0 instead of clearing caller pointer and returning -1.",
       "fix_files": [
@@ -132,18 +182,32 @@
       ]
     },
     "ZFL-A01-003": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "IPA lacked SPDX 2.3 SBOM, Rust crate notices, and upstream whatsapp-rust LICENSE.",
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437902079",
+      "severity": "P1",
+      "summary": "SBOM/atribuição incompletos no IPA",
+      "independent_baseline_disposition": "AGY-O; RETEST_FAIL (CP02)",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "root_cause": "Packaged SBOM omitted concrete linkage and notice evidence, listed non-distributed dependencies and emitted invalid SPDX expressions.",
       "fix_files": [
         "scripts/generate-sbom.py",
-        ".github/workflows/zapfast-p43.yml",
-        "docs/sbom-and-licenses.md"
+        "scripts/verify_macho_ipa.py",
+        "docs/sbom-and-licenses.md",
+        ".github/workflows/zapfast-p43.yml"
       ],
       "verification": [
-        "scripts/test-p7-security-packaging.py::test_generate_sbom_and_notices_complete"
-      ]
+        "scripts/test-p7-security-packaging.py::P7SecurityPackagingTests::test_generate_sbom_and_notices_complete"
+      ],
+      "prior_executor_status": "FIXED_OFFLINE_CI",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443675734",
+      "defect": "preview-sbom-linkage-and-license-evidence",
+      "criterion": "D04/T26",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
     },
     "ZFL-A01-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437902079",
+      "severity": "P1",
+      "summary": "Digest toolchain não validado",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "iOSToolchain-x86_64.tar.xz recorded SHA-256 after download instead of fail-closed verification before tar extraction.",
       "fix_files": [
@@ -156,6 +220,10 @@
       ]
     },
     "ZFL-A01-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437902079",
+      "severity": "P2",
+      "summary": "Mutação antes de validar output FFI",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "zfl_live_export_chat, zfl_live_voice_recorder_op, and zfl_live_batch_state_op created files or mutated state before checking output buffer pointers and capacity.",
       "fix_files": [
@@ -166,6 +234,10 @@
       ]
     },
     "ZFL-A02-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437458373",
+      "severity": "P1",
+      "summary": "Ledger de nonces não autenticada integralmente",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "Chain omitted per-slot burned nonces and slot indices from zfl_nonce_v1.",
       "fix_files": [
@@ -178,6 +250,10 @@
       ]
     },
     "ZFL-A02-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437458373",
+      "severity": "P1",
+      "summary": "Validação RO de janelas pending incompleta",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "mode=2 anchored read-only open bypassed Window C/D, tail AEAD, and pending_meta_tag reconciliation checks.",
       "fix_files": [
@@ -188,6 +264,10 @@
       ]
     },
     "ZFL-A02-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437458373",
+      "severity": "P1",
+      "summary": "Journal de promoção sem autenticação/frescura suficiente",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "Promotion journal ZFLPRM1 lacked MAC/tx_id/pre+post state binding, active marker exclusion, and stale replay checks.",
       "fix_files": [
@@ -199,6 +279,10 @@
       ]
     },
     "ZFL-A02-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437547163",
+      "severity": "P1",
+      "summary": "Helper de epoch incompatível com nova identidade após restore",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "Obsolete bump_epoch_after_restore conflicted with permanent read-only restored archive invariant.",
       "fix_files": [
@@ -209,6 +293,10 @@
       ]
     },
     "ZFL-A02-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437547163",
+      "severity": "P2",
+      "summary": "Staging sem exclusão da origem",
+      "independent_baseline_disposition": "AGY-O",
       "status": "FIXED_OFFLINE_CI",
       "root_cause": "stage_recovery_copy did not acquire WriterLease or validate the copied staging DB before sealing staged.manifest.",
       "fix_files": [
@@ -218,221 +306,11 @@
         "zfl_archive_identity::hardening_fault_tests::a02_005_stage_recovery_acquires_lease_and_rejects_unauthenticated_non_v2"
       ]
     },
-    "ZFL-A10-001": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "Offline evidence validator did not guard against duplicate keys and global/package branch policies excluded fix/agy-audit-01.",
-      "fix_files": [
-        "agy/ci_global.py",
-        "agy/verify-rehearsal-package.py",
-        "agy/test_readiness.py",
-        "agy/test_ci_global.py"
-      ],
-      "verification": [
-        "agy/test_readiness.py",
-        "agy/test_ci_global.py"
-      ]
-    },
-    "ZFL-A10-002": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "H03 recovery contract needed end-to-end zfl_personal_archive_page decryption assertion and ciphertext-tamper rejection on promoted archives.",
-      "fix_files": [
-        "native/abi/zfl_live.rs"
-      ],
-      "verification": [
-        "zfl_personal_history::archive_recovery"
-      ]
-    },
-    "ZFL-A10-003": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "Package verifier did not inspect Mach-O segment bounds, entry point, symbol table, dylibs, CodeDirectory page hashes, or bundled SBOM/PNG assets.",
-      "fix_files": [
-        "scripts/verify_macho_ipa.py",
-        "scripts/preview-recovery-package.py",
-        "agy/verify-rehearsal-package.py",
-        "scripts/test-p7-security-packaging.py"
-      ],
-      "verification": [
-        "scripts/test-p7-security-packaging.py::test_macho_deep_codedirectory_and_ipa_bundle_verifier",
-        "scripts/preview-recovery-package.py --self-test"
-      ]
-    },
-    "ZFL-A06-001": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "zfl_live_voip_pull_video_ex returned upstream registration.generation instead of local call_generation and did not filter downgraded upstream video generations.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
-      ]
-    },
-    "ZFL-A06-002": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "CallTerminate, CallReject, CallEndedElsewhere, and voipNote did not strictly correlate (call_id, generation), risking false termination of unrelated active calls.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-003": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "VoipCommand::Action and zfl_live_call_action lacked generation validation, dial cancellation could race setup completion, and decline/hangup dismissed on enqueue failure.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
-        "scripts/test-integration-end-to-end.py"
-      ]
-    },
-    "ZFL-A06-004": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "call_audio_codec_switched/fixed only matched 'pcm' substring and could misroute Opus vs MLOW/PCM audio mode labels.",
-      "fix_files": [
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-005": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Single shared Opus decoder corrupted stateful group call audio streams across participants.",
-      "fix_files": [
-        "native/ui/ZFLLifecycle.h",
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
-      ]
-    },
-    "ZFL-A06-006": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "AudioQueue output buffers allocated only 960 samples instead of ZFL_OPUS_MAX_FRAME_SAMPLES (1920 samples / 3840 bytes).",
-      "fix_files": [
-        "native/ui/ZFLLifecycle.h",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
-      ]
-    },
-    "ZFL-A06-007": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "ZFLVoipVTEncodeCB ignored lengthAtOffset from CMBlockBufferGetDataPointer on non-contiguous H.264 encoder output.",
-      "fix_files": [
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-008": {
-      "status": "FIXED_OFFLINE_CI",
-      "root_cause": "Implementation evidence claimed VoiceChat AEC via AudioQueue even though AudioQueue does not use VoiceProcessingIO.",
-      "fix_files": [
-        "agy/implementation-evidence.json"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-009": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "acceptCall omitted recordPermission check, startAudioIfNeeded/startVideoCaptureIfNeeded set started state without checking OSStatus/NSError, and toggleSpeaker flipped UI before port override succeeded.",
-      "fix_files": [
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-010": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "incoming_call omitted generation ID so _currentCallGen remained 0 for accepted incoming calls.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-011": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Decode callback packed (pid<<2)|ori into pointer cast causing pid aliasing in group calls; replaced with 64-bit stream_key selection and heap ZFLVoipDecodeFrameTag.",
-      "fix_files": [
-        "native/ui/ZFLLifecycle.h",
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
-      ]
-    },
-    "ZFL-A06-012": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Late decode error callback invoked zfl_voip_decoder_pool_select (which could allocate or evict active LRU slots); replaced with non-mutating zfl_voip_decoder_pool_lookup_epoch.",
-      "fix_files": [
-        "native/ui/ZFLLifecycle.h",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
-      ]
-    },
-    "ZFL-A06-013": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Video/Opus pull discarded frames on small buffer cap and push failures did not request IDR keyframe; fixed with pending stash/needs_idr+PLI recovery and _forceKeyframe on TX failure.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
-      ]
-    },
-    "ZFL-A06-014": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "AVAudioSessionInterruptionTypeEnded restarted AudioQueues without checking _audioStarted, _audioPaused, and AVAudioSessionInterruptionOptionShouldResume.",
-      "fix_files": [
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-015": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "cleanupCall cleared bridge asymmetrically while decodeQ/videoQ callbacks could still touch _engine or decoder pool; fixed with atomic engine/alive clear and deadlock-safe queue drain before releasing _bridge.",
-      "fix_files": [
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
-    "ZFL-A06-016": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "Call history appended duplicate entries per call_id across offer/accept/end/sync and ignored busy offers.",
-      "fix_files": [
-        "native/abi/zfl_live.rs",
-        "native/ui/ZFLLiveBackend.m"
-      ],
-      "verification": [
-        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
-      ]
-    },
     "ZFL-A03-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "Guard Rust não governa reconexão real",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "background/disconnected pre-marked clean teardown and consumed retry budget before joined zfl_live_destroy; fixed single authority on joined teardown, op=4 disarm on stop, and tryForegroundResume budget consumption.",
       "fix_files": [
@@ -445,6 +323,10 @@
       ]
     },
     "ZFL-A03-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "ActionQueue não ligada à geração autorizada",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "_actionQueue blocks read unlocked _engine pointers across tick teardown; guarded with _engineLock, _engineGen generation check, and _inFlightActions tracking.",
       "fix_files": [
@@ -455,6 +337,10 @@
       ]
     },
     "ZFL-A03-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "local_notice contorna filtro",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "local_notice presented un-gated duplicate alerts bypassing zfl_notification_accept and dedup; routed through unified observeLocalNotice with (id, timestamp, muted, locked, redacted) gating.",
       "fix_files": [
@@ -466,6 +352,10 @@
       ]
     },
     "ZFL-A03-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "Preferências presença/privacidade sem confirmação",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Presence updates dropped on stop without flush and ObjC ignored return/sent status; fixed graceful stop SetPresencePrefs flush and rc/sent status tracking.",
       "fix_files": [
@@ -478,6 +368,10 @@
       ]
     },
     "ZFL-A03-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "Logout/unlink reporta sucesso falso",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "AccountControl unlink returned ok=true regardless of client.logout() or device_id!=1; fixed DeregistrationOutcome::Confirmed verification and ObjC logged_out boolean guard.",
       "fix_files": [
@@ -490,6 +384,10 @@
       ]
     },
     "ZFL-A03-006": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439366510",
+      "severity": "P1",
+      "summary": "Estado UI sem namespace/reset por conta",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Per-account transient state dicts/sets persisted in memory across session quarantine/account switch; added resetPerAccountTransientState without disturbing on-disk archives or Keychain.",
       "fix_files": [
@@ -500,6 +398,10 @@
       ]
     },
     "ZFL-A03-007": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7439642168",
+      "severity": "P1",
+      "summary": "Pairing code retirado não invalidado",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Withdrawn pair_code_refresh (force_manual=false) kept stale _code/_codeExpiry until TTL, pairing_error/terminal_fault omitted _terminal=YES allowing late code/connected resurrection, clean=true on stopped masked existing terminal faults, and AuthSignal channel had bounded(8) without draining trailing Failed after Connected.",
       "fix_files": [
@@ -512,6 +414,10 @@
       ]
     },
     "ZFL-A04-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Identidade participante perdida nas mutações",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Group message lookups selected first row by (dialog, rawId) ignoring participant, outbound edit/revoke omitted ownership validation, and MessageRef::new passed None for group participant blocking inbound group react/delete-for-me/star.",
       "fix_files": [
@@ -525,6 +431,10 @@
       ]
     },
     "ZFL-A04-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Sucesso falso na administração de grupos",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Group add/remove/promote/demote ignored per-target ParticipantChangeResponse status codes (e.g. 403 invite-required), and create_group discarded subject/metadata without updating local group summaries.",
       "fix_files": [
@@ -537,6 +447,10 @@
       ]
     },
     "ZFL-A04-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Mutações não persistidas",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Message mutations updated only RAM (_messages, omitting _olderRows) without appending to an authenticated mutation log; reopened archive pages, search, and export showed unedited/unrevoked/deleted rows.",
       "fix_files": [
@@ -550,6 +464,10 @@
       ]
     },
     "ZFL-A04-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Reações/votos incrementais sem reconciliação por autor",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Reactions and poll votes incremented counts monotonically without per-actor/voter reconciliation, copy properties dropped mutability, and inbound poll_update events were not decrypted via polls().decrypt_vote_raw.",
       "fix_files": [
@@ -562,6 +480,10 @@
       ]
     },
     "ZFL-A04-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "App-state/lock otimista sem rollback fiável",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Optimistic app-state toggles ignored enqueue failures, lacked op_id snapshot rollback on NACK, and omitted fail-closed handling when lock status timed out or remained uncertain.",
       "fix_files": [
@@ -575,6 +497,10 @@
       ]
     },
     "ZFL-A04-006": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Timer de destino ignorado em envio contextual",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "SendContext/ForwardText/SendDiskContext skipped pre/post-await send_timers policy parity, forward passed timer=0 ignoring destination chat setting, and UI allowed forwarding/replying to revoked or unsupported messages.",
       "fix_files": [
@@ -587,6 +513,10 @@
       ]
     },
     "ZFL-A04-007": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440016280",
+      "severity": "P1",
+      "summary": "Forward sem pending correlacionado",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "forwardMessage registered no operation ID or pending entry, allowing in-flight forward events to consume or clear normal sendText completions.",
       "fix_files": [
@@ -600,6 +530,10 @@
       ]
     },
     "ZFL-A04-008": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P1",
+      "summary": "Associação LID/PN incorreta",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Outgoing messages used sender_alt (own LID) instead of recipient_alt when populating ContactDirectory for the peer dialog, and allowed own PN/LID insertion.",
       "fix_files": [
@@ -611,6 +545,10 @@
       ]
     },
     "ZFL-A04-009": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P1",
+      "summary": "Eviction de timer reautoriza ações",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "TimerObservations evicted old restricted entries at cap=64, causing absent chats to pass archive_allowed/send verification without an explicit seconds=0 observation.",
       "fix_files": [
@@ -622,6 +560,10 @@
       ]
     },
     "ZFL-A04-010": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P2",
+      "summary": "Search/export truncados sem indicador",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Archive search used ASCII-only casefold, omitted cursor pagination and truncated/scanned metadata, surfaced failures as empty arrays, and export omitted completeness indicators.",
       "fix_files": [
@@ -635,6 +577,10 @@
       ]
     },
     "ZFL-A04-011": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P1",
+      "summary": "Draft perdido antes de confirmação ou em erro",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "zfl_live_draft_set/get ignored corrupt/unreadable JSON errors and overwrote the file, sendText cleared drafts before confirmed submission, and archiveAccountKey fell back to bogus default-account.",
       "fix_files": [
@@ -647,6 +593,10 @@
       ]
     },
     "ZFL-A04-012": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P2",
+      "summary": "Projeção live/import/reopen divergente",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "History import omitted context/rich/link-preview projection, submitted context events omitted context, archiveMessage allowlist dropped context/rich, and group view-once dropped outer participant.",
       "fix_files": [
@@ -659,6 +609,10 @@
       ]
     },
     "ZFL-A04-013": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7440236816",
+      "severity": "P2",
+      "summary": "Export plaintext temporário sem ownership seguro",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "export_chat_bundle staged with non-exclusive write without 0o600/sync_all/size cap or AtomicBool cancel, and UI wrote to predictable NSTemporaryDirectory without generation/lock recheck.",
       "fix_files": [
@@ -672,6 +626,10 @@
       ]
     },
     "ZFL-A05-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P1",
+      "summary": "Envelope multimédia incompatível",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "archive_message rejected ptv/gif types and inline_media keys (gif_playback, ptv, lottie, width, height, page_count, mime, render_route, export_plan), while archiveMessage and record:submitted:into: omitted PTV/GIF handling.",
       "fix_files": [
@@ -684,6 +642,10 @@
       ]
     },
     "ZFL-A05-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P1",
+      "summary": "Limite 32 MiB nos consumidores",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "archive_message validated download refs against MediaReceivePolicy::legacy_32mib() and openMedia: enforced a hardcoded 32 MiB ceiling.",
       "fix_files": [
@@ -696,6 +658,10 @@
       ]
     },
     "ZFL-A05-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P1",
+      "summary": "Budget de disco/expansão desligado do job",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "MediaReceivePolicy::from_path bypassed disk headroom (None) and UI released upload reservations immediately after enqueue instead of holding across in-flight transfer and media decode expansion.",
       "fix_files": [
@@ -708,6 +674,10 @@
       ]
     },
     "ZFL-A05-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P1",
+      "summary": "Metadados tardios não enriquecem mensagens",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Duplicate message hydration skipped media/rich updates and had no archive mutlog enrich op to upgrade incomplete archived rows across reopen.",
       "fix_files": [
@@ -720,6 +690,10 @@
       ]
     },
     "ZFL-A05-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P2",
+      "summary": "Fallback Lottie com identificadores incompatíveis",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "UI checked only lottie_fallback_placeholder while Rust sticker_render_route emitted unsupported_lottie_placeholder.",
       "fix_files": [
@@ -731,6 +705,10 @@
       ]
     },
     "ZFL-A05-006": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441364554",
+      "severity": "P2",
+      "summary": "Container WebP sem imagem aceite",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "disk_webp_meta accepted header-only 30-byte VP8X containers with no VP8/VP8L/ANMF image chunk.",
       "fix_files": [
@@ -742,6 +720,10 @@
       ]
     },
     "ZFL-A05-007": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P1",
+      "summary": "PTT sem limite de captura/ownership",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Voice PTT lacked audio session error checking, max duration guard, AVAudioRecorderDelegate error/interruption handling, background/stop cancellation, and generation checks around async Opus encode.",
       "fix_files": [
@@ -753,6 +735,10 @@
       ]
     },
     "ZFL-A05-008": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P2",
+      "summary": "WAV offset fixo/waveform perde picos",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "compute_pcm16_waveform truncated tail slices via .take(chunk) and UI voice WAV reader hardcoded header offset 44 instead of walking RIFF fmt/data chunks.",
       "fix_files": [
@@ -765,6 +751,10 @@
       ]
     },
     "ZFL-A05-009": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P1",
+      "summary": "Batch confunde enqueue com submission",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "SendDiskContext omitted op_id, ZFLBatchComposerController advanced blindly after 150ms marking queued without terminal confirmation, sent ephemeral 0, and called invalid batch cancel op 5.",
       "fix_files": [
@@ -777,6 +767,10 @@
       ]
     },
     "ZFL-A05-010": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P1",
+      "summary": "Colisão identidade sticker/storage",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "ZFLStickerViewController keyed local cache by filename+length in a shared ZFLStickers directory with non-atomic writes after indexing.",
       "fix_files": [
@@ -788,6 +782,10 @@
       ]
     },
     "ZFL-A05-011": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P1",
+      "summary": "Open-in sem terminal cleanup/filename",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "presentMediaAtPath did not apply sanitized exportPlan filename, Open-In dismiss/send delegates left temp dirs uncleaned, and exportChatDialog lacked busy guard/temp dir tracking.",
       "fix_files": [
@@ -799,6 +797,10 @@
       ]
     },
     "ZFL-A05-012": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441483273",
+      "severity": "P2",
+      "summary": "Link preview omite thumbnail/descrição",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "ZFLDisplayText omitted link_preview description and record:submitted:into: omitted bounded rich.thumb thumbnail decoding.",
       "fix_files": [
@@ -808,7 +810,251 @@
         "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
       ]
     },
+    "ZFL-A06-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Gerações incompatíveis no vídeo RX",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "zfl_live_voip_pull_video_ex returned upstream registration.generation instead of local call_generation and did not filter downgraded upstream video generations.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Evento terminal sem identidade de chamada",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "CallTerminate, CallReject, CallEndedElsewhere, and voipNote did not strictly correlate (call_id, generation), risking false termination of unrelated active calls.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Comandos sem identidade/resultado",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "VoipCommand::Action and zfl_live_call_action lacked generation validation, dial cancellation could race setup completion, and decline/hangup dismissed on enqueue failure.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A06-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Fallback codec não ligado",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "call_audio_codec_switched/fixed only matched 'pcm' substring and could misroute Opus vs MLOW/PCM audio mode labels.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Áudio de grupo perde identidade/decoder",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Single shared Opus decoder corrupted stateful group call audio streams across participants.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-006": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P2",
+      "summary": "Opus >60ms não decodificável",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "AudioQueue output buffers allocated only 960 samples instead of ZFL_OPUS_MAX_FRAME_SAMPLES (1920 samples / 3840 bytes).",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
+      ]
+    },
+    "ZFL-A06-007": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P1",
+      "summary": "Assunção de CMBlockBuffer contíguo",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "ZFLVoipVTEncodeCB ignored lengthAtOffset from CMBlockBufferGetDataPointer on non-contiguous H.264 encoder output.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-008": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438250629",
+      "severity": "P2",
+      "summary": "AEC alegado sem implementação explícita",
+      "independent_baseline_disposition": "AGY-O",
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Implementation evidence claimed VoiceChat AEC via AudioQueue even though AudioQueue does not use VoiceProcessingIO.",
+      "fix_files": [
+        "agy/implementation-evidence.json"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-009": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P1",
+      "summary": "Preparação AV/permissions falha silenciosamente",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "acceptCall omitted recordPermission check, startAudioIfNeeded/startVideoCaptureIfNeeded set started state without checking OSStatus/NSError, and toggleSpeaker flipped UI before port override succeeded.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-010": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P1",
+      "summary": "Bridge da chamada seguinte presa à geração",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "incoming_call omitted generation ID so _currentCallGen remained 0 for accepted incoming calls.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-011": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P1",
+      "summary": "Identidade de vídeo truncada/PID opcional",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Decode callback packed (pid<<2)|ori into pointer cast causing pid aliasing in group calls; replaced with 64-bit stream_key selection and heap ZFLVoipDecodeFrameTag.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-012": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P1",
+      "summary": "Callback tardio expulsa slot válido",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Late decode error callback invoked zfl_voip_decoder_pool_select (which could allocate or evict active LRU slots); replaced with non-mutating zfl_voip_decoder_pool_lookup_epoch.",
+      "fix_files": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_c99_voip_state_and_decoder_pool"
+      ]
+    },
+    "ZFL-A06-013": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P2",
+      "summary": "Limites AU divergentes sem recovery",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Video/Opus pull discarded frames on small buffer cap and push failures did not request IDR keyframe; fixed with pending stash/needs_idr+PLI recovery and _forceKeyframe on TX failure.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup"
+      ]
+    },
+    "ZFL-A06-014": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P2",
+      "summary": "Interruption/route reativa áudio fora de estado",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "AVAudioSessionInterruptionTypeEnded restarted AudioQueues without checking _audioStarted, _audioPaused, and AVAudioSessionInterruptionOptionShouldResume.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-015": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P1",
+      "summary": "Teardown/decodeQ sem sincronização de token",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "cleanupCall cleared bridge asymmetrically while decodeQ/videoQ callbacks could still touch _engine or decoder pool; fixed with atomic engine/alive clear and deadlock-safe queue drain before releasing _bridge.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
+    "ZFL-A06-016": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438573123",
+      "severity": "P2",
+      "summary": "Dois stores divergentes de call history",
+      "independent_baseline_disposition": "AGY-P",
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Call history appended duplicate entries per call_id across offer/accept/end/sync and ignored busy offers.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a06_001_003_005_011_013_016_voip_queues_generation_stream_key_cap_and_history_dedup",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
+      ]
+    },
     "ZFL-A07-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441602253",
+      "severity": "P2",
+      "summary": "Amplificação query diálogos",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "FixtureArchive::dialogs correlated scalar subquery re-evaluated per row when recent rows were skewed into one dominant chat.",
       "fix_files": [
@@ -820,6 +1066,10 @@
       ]
     },
     "ZFL-A07-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441602253",
+      "severity": "P2",
+      "summary": "Reload global e cache layout",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "ZFLLiveBackend changed posted unscoped notifications causing unrelated chat table reloads and layout invalidation, while fetchDialogsWithCompletion performed O(S*M) reverse scans.",
       "fix_files": [
@@ -831,6 +1081,10 @@
       ]
     },
     "ZFL-A07-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441602253",
+      "severity": "P2",
+      "summary": "Telemetria síncrona na main thread",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "saveDiagnostics wrote the diagnostics plist synchronously on the main thread on every counter increment.",
       "fix_files": [
@@ -841,17 +1095,29 @@
       ]
     },
     "ZFL-A07-004": {
-      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
-      "root_cause": "t24-synthetic-benchmark.py called RUSAGE_CHILDREN after running cc, polling compiler RSS and timing only one single run.",
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441602253",
+      "severity": "P2",
+      "summary": "RSS benchmark não isolado",
+      "independent_baseline_disposition": "AGY-P; RETEST-OPEN",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "root_cause": "RUSAGE_SELF high-water accounting included the launcher footprint and masked controlled resident allocations.",
       "fix_files": [
         "scripts/t24-synthetic-benchmark.py"
       ],
       "verification": [
-        "scripts/t24-synthetic-benchmark.py",
-        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
-      ]
+        "scripts/test-t24-synthetic-benchmark.py::SyntheticRSS::test_post_exec_measurement_and_allocation_control"
+      ],
+      "prior_executor_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+      "defect": "post-exec-rss-accounting",
+      "criterion": "T24/D11/D14",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
     },
     "ZFL-A07-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7441726505",
+      "severity": "P2",
+      "summary": "Presença retida sem TTL/cap",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "_presenceByDialog retained unbounded per-dialog entries across unavailable/paused transitions without TTL, cap, or reset clearing.",
       "fix_files": [
@@ -863,6 +1129,10 @@
       ]
     },
     "ZFL-A09-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7442022811",
+      "severity": "P1",
+      "summary": "Guard sidecar fail-open",
+      "independent_baseline_disposition": "AGY-P; HOST-L",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "docs/ssh-acceptance-runbook.md used if find ... | grep -q ., which masks non-zero find failures (missing path, unset DATA_DIR, permission error) even under set -eu / pipefail.",
       "fix_files": [
@@ -874,6 +1144,10 @@
       ]
     },
     "ZFL-A09-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7442022811",
+      "severity": "P1",
+      "summary": "Backup/rollback e isolamento insuficientes",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Runbook misidentified Documents/ZapFastArchiveV1, left container discovery placeholders, lacked Keychain WhenUnlockedThisDeviceOnly and ZapFastSession backup-exclusion notes, and prescribed uninstall rather than disposable-sandbox isolation and non-destructive upgrade/RECOVERY_BLOCKED rules.",
       "fix_files": [
@@ -885,6 +1159,10 @@
       ]
     },
     "ZFL-A09-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7442022811",
+      "severity": "P2",
+      "summary": "Probe fora da janela cold-start/correlação",
+      "independent_baseline_disposition": "AGY-P",
       "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "root_cause": "Runbook staged SSH status request after active foreground launch despite one-shot ZFLSSHQualificationStatus reading only once on activation, omitted scripts/p7-ssh-status.py prepare/verify, and conflated status response with RSS report.",
       "fix_files": [
@@ -895,6 +1173,141 @@
         "scripts/test-p7-ssh-status.py",
         "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase6_a09_runbook_fixes_present"
       ]
+    },
+    "ZFL-A10-001": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437383950",
+      "severity": "P3",
+      "summary": "Falso positivo de wiring textual",
+      "independent_baseline_disposition": "AGY-O; TRACE; MUTATION-OPEN",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "root_cause": "Textual symbol or selector counts could pass after removing the corresponding behavior.",
+      "fix_files": [
+        "scripts/test-integration-end-to-end.py",
+        "scripts/test-ui-residual-contracts.py",
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-ui-residual-contracts.py",
+        "scripts/test-integration-end-to-end.py",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen"
+      ],
+      "prior_executor_status": "FIXED_OFFLINE_CI",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+      "defect": "static-ffi-wiring-false-positive",
+      "criterion": "P4-01/D14",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+    },
+    "ZFL-A10-002": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437547163",
+      "severity": "P3",
+      "summary": "H03 sem readback/tamper de arquivo promovido",
+      "independent_baseline_disposition": "AGY-O; CI-L",
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "H03 recovery contract needed end-to-end zfl_personal_archive_page decryption assertion and ciphertext-tamper rejection on promoted archives.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "zfl_personal_history::archive_recovery"
+      ]
+    },
+    "ZFL-A10-003": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7437902079",
+      "severity": "P2",
+      "summary": "Verificação Mach-O/CodeDirectory insuficiente",
+      "independent_baseline_disposition": "AGY-O; COVERAGE_OPEN (CP02)",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "root_cause": "CodeDirectory validation allowed incomplete signed code coverage and skipped the DER entitlement hash when slot -7 was undeclared.",
+      "fix_files": [
+        "scripts/verify_macho_ipa.py",
+        "scripts/test-p7-security-packaging.py"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_macho_deep_codedirectory_and_ipa_bundle_verifier",
+        "scripts/preview-recovery-package.py --self-test",
+        "scripts/test-p7-security-packaging.py::P7SecurityPackagingTests::test_codedirectory_covers_entire_executable_and_both_entitlements"
+      ],
+      "prior_executor_status": "FIXED_OFFLINE_CI",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443675734",
+      "defect": "codedirectory-signed-range-and-entitlements",
+      "criterion": "D06/D10",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+    },
+    "ZFL-A10-004": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443093616",
+      "severity": "P3",
+      "summary": "IDs de defeitos/evidência trocados",
+      "independent_baseline_disposition": "NEW",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+      "defect": "audit-evidence-mapping",
+      "root_cause": "The evidence mapped duplicate JSON keys, invalid runbook CLI, incorrect quiescence process and textual FFI tests to the wrong IDs.",
+      "fix_files": [
+        "agy/fix-audit-01-evidence.json",
+        "agy/test_fix_audit_evidence.py"
+      ],
+      "verification": [
+        "agy/test_fix_audit_evidence.py"
+      ],
+      "criterion": "T25/T26/D14",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+    },
+    "ZFL-A10-005": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443093616",
+      "severity": "P2",
+      "summary": "Regressões agy ausentes da qualificação demonstrada",
+      "independent_baseline_disposition": "NEW",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+      "defect": "required-agy-tests-missing-from-qualification",
+      "root_cause": "The four qualification runs did not establish execution of the AGY duplicate-key and CI provenance regressions.",
+      "fix_files": [
+        "agy/qualify_residual.py",
+        "agy/ci_global.py",
+        "scripts/host-regression.py",
+        ".github/workflows/agy-global-evidence.yml",
+        ".github/workflows/zapfast-p43.yml",
+        ".github/workflows/zapfast-p69-identity.yml",
+        ".github/workflows/zapfast-p43-ssh-qualification.yml"
+      ],
+      "verification": [
+        "agy/test_qualify_residual.py",
+        "agy/test_ci_global.py"
+      ],
+      "criterion": "T26/D14",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+    },
+    "ZFL-A10-006": {
+      "source": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443405080",
+      "severity": "P2",
+      "summary": "Asserção de disposal removida",
+      "independent_baseline_disposition": "NEW",
+      "status": "RESIDUAL_CI_CHECKPOINT_REQUIRED",
+      "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+      "defect": "generation-rollover-disposal-assertions",
+      "root_cause": "The test moved the first generation rollover before the disposal assertion and lost proof of release for the three remaining handles.",
+      "fix_files": [
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_generation_disposal_mutations_fail_at_ownership_assertions"
+      ],
+      "criterion": "T23/T24/D07/D14",
+      "source_revision": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
     }
-  }
+  },
+  "residual_baseline_commit": "4c12ee84583f15aaec8ccb8250683f70a8a7c6cf",
+  "historical_audit_commit": "e5c280fdabad4f0d1143bf96d7f4dcaa61f44dd1",
+  "normative_backlog_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443575150",
+  "residual_checkpoint": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7443675734",
+  "residual_ids": [
+    "ZFL-A01-003",
+    "ZFL-A07-004",
+    "ZFL-A10-001",
+    "ZFL-A10-003",
+    "ZFL-A10-004",
+    "ZFL-A10-005",
+    "ZFL-A10-006"
+  ]
 }

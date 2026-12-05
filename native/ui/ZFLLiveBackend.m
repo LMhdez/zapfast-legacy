@@ -326,7 +326,7 @@ static void ZFLWipe(void *p,size_t n) {
     volatile uint8_t *b=(volatile uint8_t *)p;
     while(n--) *b++=0;
 }
-static BOOL ZFLSystemRandom(uint8_t *out,size_t n) {
+static bool ZFLSystemRandom(uint8_t *out,size_t n) {
     if(!out||!n||n>32)return NO;
     if(SecRandomCopyBytes(kSecRandomDefault,n,out)==0)return YES;
     ZFLWipe(out,n);return NO;
@@ -1711,7 +1711,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if(controller==_mediaPreview)[self clearMedia];
 }
 - (void)documentInteractionControllerDidDismissOpenInMenu:(UIDocumentInteractionController*)controller {
-    if(controller==_mediaPreview)[self clearMedia];
+    if(zfl_media_menu_owner((__bridge const void *)controller,(__bridge const void *)_mediaPreview))[self clearMedia];
 }
 - (void)documentInteractionController:(UIDocumentInteractionController*)controller didEndSendingToApplication:(NSString*)application {
     (void)application;
@@ -1938,9 +1938,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
             if(self->_archiveGeneration!=gen||!self->_archive)return;
             uint8_t nonce[12]={0};
             NSData *body=[NSJSONSerialization dataWithJSONObject:clean options:0 error:nil];
-            if(body.length>0&&body.length<=32768&&ZFLSystemRandom(nonce,sizeof(nonce))){
-                zfl_personal_archive_mutate(self->_archive,body.bytes,(uint32_t)body.length,nonce);
-            }
+            zfl_archive_persist_prepared_mutation(self->_archive,body.bytes,body.length,nonce,
+                                                  ZFLSystemRandom,zfl_personal_archive_mutate);
             ZFLWipe(nonce,sizeof(nonce));
         }
     });
@@ -2565,8 +2564,8 @@ static BOOL ZFLValidSenderName(id name){
         if(dlg){
             NSTimeInterval nowUptime=[NSProcessInfo processInfo].systemUptime;
             for(NSString *k in [_presenceByDialog.allKeys copy]){
-                double age=nowUptime-[_presenceByDialog[k][@"at"] doubleValue];
-                if(age<0||age>120.0)[_presenceByDialog removeObjectForKey:k];
+                if(zfl_presence_expired(nowUptime,[_presenceByDialog[k][@"at"] doubleValue]))
+                    [_presenceByDialog removeObjectForKey:k];
             }
             NSDictionary *prev=_presenceByDialog[dlg];
             NSMutableDictionary *st=[(prev?:@{}) mutableCopy];
@@ -2582,9 +2581,10 @@ static BOOL ZFLValidSenderName(id name){
                 if(!prev&&_presenceByDialog.count>=64){
                     NSString *oldestKey=nil;double oldestAt=DBL_MAX;
                     for(NSString *k in _presenceByDialog){
-                        if([k isEqual:_visibleDialog])continue;
                         double t=[_presenceByDialog[k][@"at"] doubleValue];
-                        if(!oldestKey||t<oldestAt){oldestAt=t;oldestKey=k;}
+                        if(zfl_presence_evict_candidate([k isEqual:_visibleDialog],oldestKey!=nil,t,oldestAt)){
+                            oldestAt=t;oldestKey=k;
+                        }
                     }
                     if(oldestKey)[_presenceByDialog removeObjectForKey:oldestKey];
                 }
@@ -4024,7 +4024,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
                     if(wav)unlink(wav.fileSystemRepresentation);
                     if(oggPath)unlink(oggPath.fileSystemRepresentation);
                     if(dir)rmdir(dir.fileSystemRepresentation);
-                    if(self->_archiveGeneration!=archGen||self->_voiceRecordGen!=recGen||self->_voiceCancelled){
+                    if(!zfl_voice_record_current(self->_archiveGeneration,self->_voiceRecordGen,archGen,recGen,self->_voiceCancelled)){
                         [self changed];
                         return;
                     }
@@ -4067,7 +4067,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
             NSError *err=nil;
             AVAudioRecorder *rec=[[AVAudioRecorder alloc]initWithURL:[NSURL fileURLWithPath:wav] settings:settings error:&err];
             if(rec)rec.delegate=self;
-            if(!rec||![rec recordForDuration:300.0]){
+            if(!rec||![rec recordForDuration:zfl_voice_record_duration_seconds()]){
                 zfl_live_voice_recorder_op(3,1,0,NULL,0,NULL,0,NULL);rmdir(dir.fileSystemRepresentation);
                 [self attachmentAlert:presenter text:@"Unable to start microphone capture."];return;
             }
@@ -5419,10 +5419,9 @@ static NSString *ZFLSha256HexBytes(const void *bytes, size_t len) {
 }
 - (void)close {
     _cancelled=YES;
-    uint8_t outBuf[1024];uint32_t bLen=0;
     if(_sending){
         for(NSUInteger k=_currentIdx;k<_urls.count;k++){
-            zfl_live_batch_state_op(2,(uint32_t)k,NULL,0,outBuf,sizeof(outBuf),&bLen);
+            zfl_cancel_batch_job((uint32_t)k,zfl_live_batch_state_op);
             if(k<_statuses.count&&([_statuses[k] isEqual:@"Ready"]||[_statuses[k] isEqual:@"Uploading…"]||[_statuses[k] isEqual:@"Sending…"]))
                 _statuses[k]=@"Cancelled";
         }

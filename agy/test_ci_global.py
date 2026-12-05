@@ -4,6 +4,7 @@ from pathlib import Path
 from unittest.mock import patch
 import ci_global as g
 import cloud_evidence as e
+from qualify_residual import MARKER as AGY_MARKER, REQUIRED
 
 class GlobalCI(unittest.TestCase):
     def setUp(self):
@@ -40,7 +41,27 @@ class GlobalCI(unittest.TestCase):
         self.m["branch"]=self.branch
         self.meta["run"]["head_branch"]=self.branch
         self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        self.commit=g.RESIDUAL_BASELINE
+        self.m["commit"]=self.commit
+        self.meta["run"]["head_sha"]=self.commit
+        self.meta["artifact"]["workflow_run"]["head_sha"]=self.commit
         self.assertEqual(self.verify()[0],self.log)
+    def test_residual_requires_exact_test_results(self):
+        self.branch="fix/agy-audit-01"
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        with self.assertRaisesRegex(ValueError,"CI manifest schema"):
+            self.verify()
+        self.m.update(schema=2,required_agy_tests=sorted(REQUIRED))
+        with self.assertRaisesRegex(ValueError,"global log missing exact AGY"):
+            self.verify()
+        self.log=AGY_MARKER+json.dumps(sorted(REQUIRED)).encode()+b"\n"+self.log
+        self.m["log_sha256"]=g.digest(self.log)
+        self.assertEqual(self.verify()[0],self.log)
+        self.m["required_agy_tests"].pop()
+        with self.assertRaisesRegex(ValueError,"required AGY test results mismatch"):
+            self.verify()
     def test_offline_branch_does_not_authorize_arbitrary_refs(self):
         self.branch="implementation/agy-final-offline-other"
         self.m["branch"]=self.branch

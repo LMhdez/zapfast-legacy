@@ -215,7 +215,8 @@ def verify_code_signature(binary, sig_off, sig_len):
 
     require(cd_magic == CSMAGIC_CODEDIRECTORY and cd_len == len(cd), "CodeDirectory header mismatch")
     require(ident_off < len(cd), "invalid CodeDirectory identOffset")
-    require(code_limit <= sig_off, f"CodeDirectory codeLimit {code_limit} exceeds sig_off {sig_off}")
+    require(code_limit == sig_off, f"CodeDirectory codeLimit must equal signature offset ({code_limit} != {sig_off})")
+    require(n_special >= 7, "CodeDirectory missing special slot for DER entitlements (-7)")
     require(page_shift >= 12 and page_shift <= 16, f"unexpected CodeDirectory pageSize shift {page_shift}")
     page_bytes = 1 << page_shift
 
@@ -230,7 +231,9 @@ def verify_code_signature(binary, sig_off, sig_len):
 
     expected_pages = (code_limit + page_bytes - 1) // page_bytes
     require(n_code == expected_pages and n_code > 0, f"CodeDirectory nCodeSlots {n_code} != {expected_pages}")
-    require(hash_off >= n_special * hash_size, "CodeDirectory hashOffset overlaps special slots")
+    special_start = hash_off - n_special * hash_size
+    require(44 <= ident_off < special_start and cd.find(b"\0", ident_off, special_start) > ident_off,
+            "CodeDirectory identifier overlaps hash table or is unterminated")
     require(hash_off + n_code * hash_size <= len(cd), "CodeDirectory code slot table out of bounds")
 
     for i in range(n_code):
@@ -241,21 +244,16 @@ def verify_code_signature(binary, sig_off, sig_len):
         recorded = cd[slot_pos : slot_pos + hash_size]
         require(actual == recorded, f"CodeDirectory hash mismatch on page {i}")
 
-    require(n_special >= 5, "CodeDirectory missing special slot for entitlements (-5)")
-    for s in (5, 7):
-        if s <= n_special and s in blobs:
-            slot_pos = hash_off - s * hash_size
-            recorded = cd[slot_pos : slot_pos + hash_size]
-            require(recorded != bytes(hash_size), f"CodeDirectory special slot -{s} hash is empty")
-            require(hasher(blobs[s][1]).digest() == recorded, f"CodeDirectory special slot -{s} hash mismatch")
-    if 2 in blobs and n_special >= 2:
-        slot_pos = hash_off - 2 * hash_size
+    if 2 in blobs:
+        require(blobs[2][0] == CSMAGIC_REQUIREMENTS, "invalid CS_Requirements (slot 2)")
+    for slot in ((2, 5, 7) if 2 in blobs else (5, 7)):
+        slot_pos = hash_off - slot * hash_size
         recorded = cd[slot_pos : slot_pos + hash_size]
-        if recorded != bytes(hash_size):
-            require(hasher(blobs[2][1]).digest() == recorded, "CodeDirectory special slot -2 requirements mismatch")
+        require(recorded != bytes(hash_size), f"CodeDirectory special slot -{slot} hash is empty")
+        require(hasher(blobs[slot][1]).digest() == recorded, f"CodeDirectory special slot -{slot} hash mismatch")
 
 
-def verify_ipa_bundle_deep(ipa_bytes, app_name="ZapFastPreview"):
+def verify_ipa_bundle_deep(ipa_bytes, app_name="ZapFastPreview", *, inventory_profile=None):
     base = f"Payload/{app_name}.app/"
     with zipfile.ZipFile(io_bytes := __import__("io").BytesIO(ipa_bytes)) as z:
         names = set(z.namelist())
@@ -286,5 +284,17 @@ def verify_ipa_bundle_deep(ipa_bytes, app_name="ZapFastPreview"):
         require(bool(icons) and bool(ipad_icons), "Info.plist missing CFBundleIcons metadata")
 
         binary = z.read(base + app_name)
+        if inventory_profile is not None:
+            import sbom_policy as policy
+
+            members = [name.removeprefix(base) for name in z.namelist() if name.startswith(base)]
+            require(len(set(members)) == len(members), "duplicate IPA member")
+
+            def read(name):
+                require(name in members, f"missing inventory/notice member: {name}")
+                return z.read(base + name)
+
+            policy.verify_inventory(policy.read_json(read(policy.INVENTORY)), policy.read_json(sbom_raw),
+                                    read, members, executable=binary, profile=inventory_profile)
     macho_info = parse_macho_deep(binary)
     return {"macho": macho_info, "sbom_packages": len(sbom.get("packages", [])), "assets_verified": len(EXPECTED_ASSETS)}
