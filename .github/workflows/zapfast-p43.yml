@@ -20,6 +20,7 @@ on:
       - 'agy/implementation-evidence.json'
       - 'agy/offline-engineering-evidence.json'
       - 'agy/fix-audit-01-evidence.json'
+      - 'qualification/preview-notice-sources.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
@@ -2102,6 +2103,7 @@ jobs:
           if [ "$ZFL_SSH_QUALIFICATION" = 1 ]; then profile=ssh; fi
           python3 "$GITHUB_WORKSPACE/ui-source/scripts/generate-sbom.py" \
             --bundle "$dest" --out ../out --build-log ../out/build.log \
+            --upstream-root "$RUNNER_TEMP/p0/upstream" \
             --target-spec ../armv7-apple-ios.json --target-release ../upstream/target/armv7-apple-ios/release \
             --link-map ../out/preview-link-map.txt --codec-lib ../codecs/lib --engine ../engine.a \
             --commit "$GITHUB_SHA" --run "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \

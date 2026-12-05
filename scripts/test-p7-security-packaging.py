@@ -12,6 +12,7 @@ import subprocess
 from types import SimpleNamespace
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 import sbom_policy as policy
@@ -184,6 +185,15 @@ def build_synthetic_signed_arm_macho(
 
 
 class P7SecurityPackagingTests(unittest.TestCase):
+    def test_supplemental_license_text_must_match_source_pin(self):
+        body = b"pinned license fixture"
+        entry = {"name": "LICENSE-MIT", "url": "https://example.test/notice", "sha256": policy.sha(body)}
+        with patch.object(g_sbom, "urlopen", return_value=io.BytesIO(body)):
+            self.assertEqual(g_sbom.pinned_notices([entry])["LICENSE-MIT"], (body, entry["url"], entry["sha256"]))
+        with patch.object(g_sbom, "urlopen", return_value=io.BytesIO(body + b"!")):
+            with self.assertRaisesRegex(RuntimeError, "pinned notice digest mismatch"):
+                g_sbom.pinned_notices([entry])
+
     def test_toolchain_archive_pin_verification(self):
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "toolchain.tar.xz"
@@ -262,7 +272,8 @@ class P7SecurityPackagingTests(unittest.TestCase):
             ).encode() + b"0x0001 0x0001 [ 1] _legacy_\xc0\n")
             args = SimpleNamespace(bundle=bundle, out=out, target_spec=target_spec, target_release=release,
                                    link_map=link_map, codec_lib=codec_lib, engine=engine, build_log=build_log,
-                                   features="mobile-core", commit="a" * 40, run="10-1", profile="normal")
+                                   features="mobile-core", commit="a" * 40, run="10-1", profile="normal",
+                                   upstream_root=None)
             inventory = g_sbom.generate(args)
             document = json.loads((out / policy.SBOM).read_text())
             self.assertEqual(document["spdxVersion"], "SPDX-2.3")

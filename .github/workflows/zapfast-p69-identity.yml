@@ -11,6 +11,7 @@ on:
       - 'agy/implementation-evidence.json'
       - 'agy/offline-engineering-evidence.json'
       - 'agy/fix-audit-01-evidence.json'
+      - 'qualification/preview-notice-sources.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
   pull_request:

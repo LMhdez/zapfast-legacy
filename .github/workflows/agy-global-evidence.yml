@@ -11,6 +11,7 @@ on:
       - 'agy/test_qualify_residual.py'
       - 'agy/test_fix_audit_evidence.py'
       - 'agy/fix-audit-01-evidence.json'
+      - 'qualification/preview-notice-sources.json'
       - 'native/**'
       - 'scripts/**'
       - '.github/workflows/zapfast-p43.yml'

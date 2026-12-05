@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import subprocess
 import tomllib
+from urllib.request import urlopen
 import zipfile
 
 from sbom_policy import CODECS, INVENTORY, NOTICES, RUST_TEXTS, SBOM, cargo_expression, require, sha
@@ -14,6 +15,8 @@ from sbom_policy import CODECS, INVENTORY, NOTICES, RUST_TEXTS, SBOM, cargo_expr
 UPSTREAM = "c0d5bac823da23e23d0b749de947241fb5e67000"
 DONOR = "336fe613098e4cba5f14de50a2d422b3ce1f8f5e"
 REPO = "https://github.com/LMhdez/zapfast-legacy"
+RUST_SOURCE = "https://github.com/rust-lang/rust/tree/0ef1bc386059596dada8fb65b50425aab2ea637a/library"
+NOTICE_CATALOG = Path(__file__).resolve().parents[1] / "qualification/preview-notice-sources.json"
 
 
 def package_id(*parts):
@@ -87,6 +90,47 @@ def source_notices(manifest, package, id):
     return {path: data for path, data in texts.items() if data.strip()}
 
 
+def pinned_notices(entries):
+    notices = {}
+    for entry in entries:
+        with urlopen(entry["url"], timeout=20) as response:
+            data = response.read(1024 * 1024 + 1)
+        require(0 < len(data) <= 1024 * 1024 and sha(data) == entry["sha256"],
+                f"pinned notice digest mismatch: {entry['name']}")
+        if entry.get("format") == "rust-doc-header":
+            data = data.partition(b"\n\n")[0] + b"\n"
+            require(data.startswith(b"//!") and b"Mark Adler" in data, "missing crc32c Zlib attribution")
+        notices[entry["name"]] = (data, entry["url"], entry["sha256"])
+    return notices
+
+
+def inherited_notices(manifest, package, upstream_root, catalog, cache):
+    name, version = package["name"], package["version"]
+    if upstream_root and manifest.is_relative_to(upstream_root):
+        names = [(upstream_root / "LICENSE", "LICENSE-OXIDEZAP-MIT")]
+        if name == "wacore-libsignal":
+            names.append((manifest.parent / "src/curve/LICENSE", "LICENSE-CURVE-BSD-3-Clause"))
+        if name == "waproto":
+            names.append((manifest.parent / "licenses/BUFFA-APACHE-2.0", "LICENSE-BUFFA-APACHE-2.0"))
+        records = {}
+        for path, label in names:
+            data = path.read_bytes()
+            source = f"https://github.com/oxidezap/whatsapp-rust/blob/{UPSTREAM}/{path.relative_to(upstream_root)}"
+            records[label] = (data, source, sha(data))
+        return records
+    if "rustlib/src/rust/library/" in manifest.as_posix():
+        group = "rust"
+    elif name.startswith("rtc-") and version == "0.21.1":
+        group = "rtc"
+    elif name == "crc32c" and version == "0.6.8":
+        group = "crc32c"
+    else:
+        return {}
+    if group not in cache:
+        cache[group] = pinned_notices(catalog[group])
+    return cache[group]
+
+
 def cargo_artifacts(log, target_release):
     for line in log.splitlines():
         if not line.startswith("{"):
@@ -105,7 +149,7 @@ def cargo_artifacts(log, target_release):
                 yield ("target", event, libraries)
 
 
-def rust_inventory(log, target_release, members, features, upstream_license):
+def rust_inventory(log, target_release, members, features, upstream_license, upstream_root=None):
     artifacts = list(cargo_artifacts(log, target_release))
     rlib_ids = {
         archive.stem.removeprefix("lib")
@@ -115,6 +159,8 @@ def rust_inventory(log, target_release, members, features, upstream_license):
     texts = {}
     support = set()
     covered = set()
+    catalog = json.loads(NOTICE_CATALOG.read_text())
+    cache = {}
     for scope, event, libraries in artifacts:
         if scope == "host-or-build":
             support.add((event["package_id"], ",".join(event["target"]["kind"])))
@@ -130,6 +176,8 @@ def rust_inventory(log, target_release, members, features, upstream_license):
         source = f"https://github.com/oxidezap/whatsapp-rust/tree/{UPSTREAM}" if root else (
             package.get("repository") or package.get("homepage") or "NOASSERTION"
         )
+        if "rustlib/src/rust/library/" in manifest.as_posix():
+            source = RUST_SOURCE
         license = cargo_expression(package.get("license"))
         raw_members = set()
         for archive in libraries:
@@ -161,6 +209,13 @@ def rust_inventory(log, target_release, members, features, upstream_license):
         notices = source_notices(manifest, package, item["spdx_id"])
         if root:
             notices[f"{item['spdx_id']}/LICENSE"] = upstream_license
+        supplements = inherited_notices(manifest, package, upstream_root, catalog, cache)
+        for name, (content, _, _) in supplements.items():
+            notices[f"{item['spdx_id']}/{name}"] = content
+        item["supplemental_notice_sources"] = {
+            f"{item['spdx_id']}/{name}": {"url": url, "source_sha256": digest}
+            for name, (_, url, digest) in supplements.items()
+        }
         item["license_texts"] = {path: sha(data) for path, data in notices.items()}
         item["notice_gap"] = None if notices else "No license text located in the crate source package"
         if key in rows:
@@ -202,8 +257,10 @@ def generate(args):
         packages.append(row("codec", name, version, source, "BSD-3-Clause", archives=package_archives))
 
     upstream_license = (bundle / "whatsapp-rust-LICENSE.txt").read_bytes()
-    rust, texts, host, unmapped = rust_inventory(args.build_log.read_text(errors="surrogateescape"), args.target_release.resolve(),
-                                                  set(linked["engine.a"]), args.features.split(","), upstream_license)
+    rust, texts, host, unmapped = rust_inventory(
+        args.build_log.read_text(errors="surrogateescape"), args.target_release.resolve(),
+        set(linked["engine.a"]), args.features.split(","), upstream_license, args.upstream_root,
+    )
     packages.extend(rust)
     snapshot = sha(exe)
     namespace = f"{REPO}/sbom/{args.commit}/{args.run}/{args.profile}/{snapshot}"
@@ -260,6 +317,7 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     for name in ("commit", "run", "features"):
         parser.add_argument(f"--{name}", required=True)
+    parser.add_argument("--upstream-root", type=Path, required=True)
     parser.add_argument("--profile", choices=("normal", "ssh"), required=True)
     inventory = generate(parser.parse_args())
     print(f"PASS: generated SBOM and distribution inventory ({len(inventory['packages'])} packages)")
