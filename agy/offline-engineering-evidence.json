@@ -1,0 +1,1194 @@
+{
+  "schema": 1,
+  "program": "AGY-FINAL-01 rev2",
+  "repository": "LMhdez/zapfast-legacy",
+  "branch": "implementation/agy-final-offline",
+  "starting_commit": "e7396ed4e42990160b162a6fb5653e859724ca24",
+  "baseline_oneshot_commit": "a42411c72f895325813e924b4b87e8ff4f392e47",
+  "pr3_superseded_commit": "86e7a1be104fea11a251d71dcae1945852b11db6",
+  "main_head_at_start": "55984f88cdd13e3c74d23958f16881311e80d94e",
+  "f1_f2_commit": "1410c3e5b6a84c1b25e0b33aadeb9902b44d6f05",
+  "f3_commit": "12e524d99c58055abf03d4719ac9a3a6d4a07101",
+  "scope": "offline-engineering-and-ci-only",
+  "target_state": "READY_FOR_PHYSICAL",
+  "final_implementation_accepted": false,
+  "h04_owner_decision": "pending",
+  "f1_p0_red_to_green": {
+    "p0_1_canonical_voip_fsm": {
+      "red": [
+        "ZFLLifecycle.h lacked canonical ZFLVoipState enum",
+        "ZFLLiveBackend.m treated st==3 (CONNECTING) as Connected and ignored st==4 (ZFL_VOIP_ACTIVE)"
+      ],
+      "green": [
+        "ZFLLifecycle.h defines ZFLVoipState (IDLE=0..ACTIVE=4), zfl_voip_transition_valid, zfl_voip_state_label_c",
+        "zfl_live.rs adds VoipMediaQueues atomic compare-exchange state generation guard",
+        "ZFLLiveBackend.m marks Connected only when st==ZFL_VOIP_ACTIVE and displays Connecting... at st==3"
+      ]
+    },
+    "p0_2_thread_safe_media_and_decoder_pool": {
+      "red": [
+        "ZFLLiveBackend.m passed raw (__bridge void*)self to AudioQueue/VideoToolbox callbacks",
+        "ZFLVoipOutCB executed ObjC KVC valueForKey on CoreAudio real-time thread",
+        "Single _vtDec decoder ignored participant pid in drainRemoteVideoOnDecodeQ"
+      ],
+      "green": [
+        "ZFLVoipMediaBridge refcounted C-callback holder with atomic alive/muted/usePCMOnly flags and zero KVC in ZFLVoipOutCB",
+        "ZFLVoipDecoderPool 4-slot participant-isolated H.264 decoder pool with synchronous WaitForAsynchronousFrames + Invalidate + CFRelease",
+        "_videoQ serialized VTCompressionSession lifecycle"
+      ]
+    },
+    "p0_3_zero_raw_pointer_aliasing": {
+      "red": [
+        "zfl_live.rs had 39 unsafe { h/ptr.as_mut() } concurrent &mut Live aliasing sites"
+      ],
+      "green": [
+        "Replaced all Live and PersonalArchive raw pointer dereferences with 64-slot LIVE_REGISTRY and 32-slot ARCHIVE_REGISTRY + Mutex interior mutability",
+        "0 unsafe { *.as_mut() } and 0 unsafe { *.as_ref() } remaining in zfl_live.rs; verified under 5-thread concurrent FFI/destroy stress test"
+      ]
+    }
+  },
+  "f2_voip_diagnostics_and_parity": [
+    "call_busy_offer notification handling",
+    "call_audio_codec_switched and call_audio_codec_fixed wiring toggling ZFLVoipMediaBridge PCM fallback",
+    "call_audio_stalled and call_audio_silent diagnostics",
+    "call_group_updated participant update refresh",
+    "Preview Info button (callLinkOp:2) in ZFLControlsViewController"
+  ],
+  "f3_hardening_and_deliverables": {
+    "h01_anchor": "104-byte HMAC-SHA256 AnchorRecord and save_anchor_monotonic downgrade rejection in native/archive/zfl_archive_identity.rs::hardening",
+    "h02_epochs": "External parent-dir WriterLease exclusive flock + EpochWriter durable pre-reserved 96-bit [epoch||counter] nonces + ANCHOR_FLAG_RESTORED_READONLY write gating",
+    "h03_recovery": "RecoveryManifest atomic staging, pre-promotion backup, and fail-closed rollback",
+    "h04_notifications_adr": "docs/adr/0007-background-notifications-and-transport.md (owner decision pending); ZFL_ENABLE_SYNTHETIC_BG_TEST defaults to 0 in native/ui/ZFLLifecycle.h",
+    "h05_gate": "20 Rust tests in zfl_archive_identity (--test-threads=1) + scripts/test-archive-hardening-h05.py",
+    "t24_synthetic": {
+      "status": "synthetic_only_pending_physical_t26",
+      "c_voip_pool_10k_iterations_ms": 2.765,
+      "child_max_rss_kib": 154688,
+      "ipad2_a5_physical_metrics": "pending_physical_t26"
+    },
+    "t25_and_f5_docs": [
+      "docs/security.md",
+      "docs/feature-inventory.md",
+      "docs/sbom-and-licenses.md",
+      "docs/ssh-acceptance-runbook.md",
+      "docs/branch-lifecycle-and-consolidation.md"
+    ]
+  },
+  "local_verification_summary": {
+    "fast_host_regression_scripts": 37,
+    "test_voip_p0_contracts": "2 passed",
+    "test_archive_hardening_h05": "passed",
+    "test_integration_end_to_end": "passed",
+    "workflow_equivalence": "passed",
+    "test_ci_global": "13 passed",
+    "codecs_sh": "passed",
+    "zfl_archive_identity_tests": "20 passed (0 failed)",
+    "zfl_personal_history_tests": "44 passed (0 failed)",
+    "ci_qualification_record": "Recorded separately after final push without altering audited commit SHA"
+  },
+  "tasks": {
+    "T01": {
+      "title": "Foundation and target ABI",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P0-01",
+        "P0-02",
+        "P2-01",
+        "P3-01"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T02": {
+      "title": "Early call feasibility",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [],
+      "source_implementation": "implemented_compile_time_ui_and_call_stubs",
+      "offline_execution": "blocked_requires_ios9_device_permissions_and_live_call",
+      "ci_target_qualification": "arm_v7_compile_only",
+      "formal_acceptance": "blocked_physical_t02"
+    },
+    "T03": {
+      "title": "Authenticated session and Signal",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P0-03",
+        "P1-01"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T04": {
+      "title": "Archive and ordinary recovery",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P5-02",
+        "P5-03",
+        "P1-02",
+        "P1-05",
+        "MSG-07"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T05": {
+      "title": "Backend lifecycle and UI shell",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P3-02",
+        "P4-01"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T06": {
+      "title": "History, archive-backed dialogs and classification",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P5-01",
+        "P5-04",
+        "MSG-06",
+        "EXTRA-09"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T07": {
+      "title": "Messaging, contacts and receipts",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P1-03",
+        "P4-02",
+        "P4-04",
+        "MSG-01",
+        "MSG-02",
+        "MSG-04",
+        "MSG-05"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T08": {
+      "title": "Group messaging and admin",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P1-07",
+        "MSG-03",
+        "MSG-17"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T09": {
+      "title": "Context and message operations",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "MSG-08",
+        "MSG-09",
+        "MSG-10",
+        "MSG-11",
+        "MSG-12",
+        "MSG-13",
+        "MSG-14"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T10": {
+      "title": "App state, drafts and search",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "MSG-15",
+        "MSG-16"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T11": {
+      "title": "File-backed media transport",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-01",
+        "MED-01",
+        "MED-02"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T12": {
+      "title": "Images and conversion",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-02",
+        "MED-03",
+        "MED-04",
+        "MED-05"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T13": {
+      "title": "Video, GIF and ordinary audio",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-03",
+        "MED-06",
+        "MED-07",
+        "MED-08",
+        "MED-09",
+        "MED-11",
+        "EXTRA-03"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T14": {
+      "title": "Voice recording and PTT",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "MED-10"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T15": {
+      "title": "Sticker support and creation",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-04",
+        "MED-12",
+        "MED-13",
+        "MED-14"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T16": {
+      "title": "Documents and export primitives",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-05",
+        "MED-15"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T17": {
+      "title": "Rich content and explicit fallbacks",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "EXTRA-01",
+        "EXTRA-02",
+        "EXTRA-04",
+        "EXTRA-05",
+        "EXTRA-06",
+        "EXTRA-07",
+        "EXTRA-08"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T18": {
+      "title": "Composer attachments and forwarding",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P6-06",
+        "MED-16",
+        "MED-17"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T19": {
+      "title": "Integrated media presentation and cache",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P4-03",
+        "MED-18",
+        "MED-19"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T20": {
+      "title": "Reconnect and lifecycle",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P1-04",
+        "P7-01"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T21": {
+      "title": "Presence and notifications",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P7-02",
+        "MSG-18"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T22": {
+      "title": "Safe export and account controls",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "EXTRA-12"
+      ],
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T23": {
+      "title": "Native call implementation",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "EXTRA-10",
+        "EXTRA-11"
+      ],
+      "source_implementation": "implemented_f1_f2_p0_bridge_decoder_pool_canonical_fsm",
+      "offline_execution": "verified_f1_f2_red_to_green_and_p0_c99_rust_contracts",
+      "ci_target_qualification": "arm_v7_compile_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26_live_voip"
+    },
+    "T24": {
+      "title": "Representative workloads and media qualification",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P1-06",
+        "P2-02",
+        "P6-07",
+        "MED-20"
+      ],
+      "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
+      "offline_execution": "verified_synthetic_host_only",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "pending_physical_t26_a5_metrics"
+    },
+    "T25": {
+      "title": "Normal release profile and package",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P8-01"
+      ],
+      "source_implementation": "implemented_docs_security_sbom_feature_inventory_runbook_consolidation",
+      "offline_execution": "verified_rehearsal_gate_script_and_docs",
+      "ci_target_qualification": "pending_final_sha_dual_ipa_and_license_verification",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "T26": {
+      "title": "FINAL-IMPLEMENTATION acceptance",
+      "phase": "FINAL-IMPLEMENTATION",
+      "trace_rows": [
+        "P8-02"
+      ],
+      "source_implementation": "offline_ssh_acceptance_runbook_prepared",
+      "offline_execution": "not_run_no_physical_ipad2",
+      "ci_target_qualification": "pending_final_sha_ssh_ipa_build",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "H01": {
+      "title": "Final anchor/generation",
+      "phase": "FINAL-HARDENING",
+      "trace_rows": [
+        "P8-FINAL-01"
+      ],
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "H02": {
+      "title": "Final nonce epochs and restore",
+      "phase": "FINAL-HARDENING",
+      "trace_rows": [
+        "P8-FINAL-02"
+      ],
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "H03": {
+      "title": "Final recovery pipeline",
+      "phase": "FINAL-HARDENING",
+      "trace_rows": [
+        "P8-FINAL-03"
+      ],
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "H04": {
+      "title": "Conditional coordination decision",
+      "phase": "FINAL-HARDENING",
+      "trace_rows": [
+        "P8-FINAL-04"
+      ],
+      "source_implementation": "implemented_adr_0007_and_compile_time_synthetic_gate_0",
+      "offline_execution": "verified_compile_time_default_0_and_adr",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "owner_decision_pending"
+    },
+    "H05": {
+      "title": "Final extended fault qualification",
+      "phase": "FINAL-HARDENING",
+      "trace_rows": [
+        "P8-FINAL-05"
+      ],
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    }
+  },
+  "rows": {
+    "P0-01": {
+      "task": "T01",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P0-02": {
+      "task": "T01",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P0-03": {
+      "task": "T03",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-01": {
+      "task": "T03",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-02": {
+      "task": "T04",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-03": {
+      "task": "T07",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-04": {
+      "task": "T20",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-05": {
+      "task": "T04",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P1-06": {
+      "task": "T24",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
+      "offline_execution": "verified_synthetic_host_only",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "pending_physical_t26_a5_metrics"
+    },
+    "P1-07": {
+      "task": "T08",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P2-01": {
+      "task": "T01",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P2-02": {
+      "task": "T24",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
+      "offline_execution": "verified_synthetic_host_only",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "pending_physical_t26_a5_metrics"
+    },
+    "P3-01": {
+      "task": "T01",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P3-02": {
+      "task": "T05",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P4-01": {
+      "task": "T05",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P4-02": {
+      "task": "T07",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P4-03": {
+      "task": "T19",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P4-04": {
+      "task": "T07",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P5-01": {
+      "task": "T06",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P5-02": {
+      "task": "T04",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P5-03": {
+      "task": "T04",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P5-04": {
+      "task": "T06",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-01": {
+      "task": "T11",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-02": {
+      "task": "T12",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-03": {
+      "task": "T13",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-04": {
+      "task": "T15",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-05": {
+      "task": "T16",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-06": {
+      "task": "T18",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P6-07": {
+      "task": "T24",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
+      "offline_execution": "verified_synthetic_host_only",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "pending_physical_t26_a5_metrics"
+    },
+    "P7-01": {
+      "task": "T20",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P7-02": {
+      "task": "T21",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-01": {
+      "task": "T25",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_docs_security_sbom_feature_inventory_runbook_consolidation",
+      "offline_execution": "verified_rehearsal_gate_script_and_docs",
+      "ci_target_qualification": "pending_final_sha_dual_ipa_and_license_verification",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-02": {
+      "task": "T26",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "offline_ssh_acceptance_runbook_prepared",
+      "offline_execution": "not_run_no_physical_ipad2",
+      "ci_target_qualification": "pending_final_sha_ssh_ipa_build",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-FINAL-01": {
+      "task": "H01",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-FINAL-02": {
+      "task": "H02",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-FINAL-03": {
+      "task": "H03",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "P8-FINAL-04": {
+      "task": "H04",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_adr_0007_and_compile_time_synthetic_gate_0",
+      "offline_execution": "verified_compile_time_default_0_and_adr",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "owner_decision_pending"
+    },
+    "P8-FINAL-05": {
+      "task": "H05",
+      "source": "docs/agy-g11-acceptance.md",
+      "source_implementation": "implemented_offline_hardening_module_and_fault_tests",
+      "offline_execution": "verified_20_of_20_zfl_archive_identity_and_h05_gate",
+      "ci_target_qualification": "pending_final_sha_p69a_and_global_ci",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-01": {
+      "task": "T07",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-02": {
+      "task": "T07",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-03": {
+      "task": "T08",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-04": {
+      "task": "T07",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-05": {
+      "task": "T07",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-06": {
+      "task": "T06",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-07": {
+      "task": "T04",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-08": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-09": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-10": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-11": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-12": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-13": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-14": {
+      "task": "T09",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-15": {
+      "task": "T10",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-16": {
+      "task": "T10",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-17": {
+      "task": "T08",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MSG-18": {
+      "task": "T21",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-01": {
+      "task": "T11",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-02": {
+      "task": "T11",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-03": {
+      "task": "T12",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-04": {
+      "task": "T12",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-05": {
+      "task": "T12",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-06": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-07": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-08": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-09": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-10": {
+      "task": "T14",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-11": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-12": {
+      "task": "T15",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-13": {
+      "task": "T15",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-14": {
+      "task": "T15",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-15": {
+      "task": "T16",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-16": {
+      "task": "T18",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-17": {
+      "task": "T18",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-18": {
+      "task": "T19",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-19": {
+      "task": "T19",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "MED-20": {
+      "task": "T24",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_synthetic_x86_64_benchmark_and_offline_media_gates",
+      "offline_execution": "verified_synthetic_host_only",
+      "ci_target_qualification": "pending_final_sha_ci",
+      "formal_acceptance": "pending_physical_t26_a5_metrics"
+    },
+    "EXTRA-01": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-02": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-03": {
+      "task": "T13",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-04": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-05": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-06": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-07": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-08": {
+      "task": "T17",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-09": {
+      "task": "T06",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    },
+    "EXTRA-10": {
+      "task": "T23",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_f1_f2_p0_bridge_decoder_pool_canonical_fsm",
+      "offline_execution": "verified_f1_f2_red_to_green_and_p0_c99_rust_contracts",
+      "ci_target_qualification": "arm_v7_compile_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26_live_voip"
+    },
+    "EXTRA-11": {
+      "task": "T23",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_f1_f2_p0_bridge_decoder_pool_canonical_fsm",
+      "offline_execution": "verified_f1_f2_red_to_green_and_p0_c99_rust_contracts",
+      "ci_target_qualification": "arm_v7_compile_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26_live_voip"
+    },
+    "EXTRA-12": {
+      "task": "T22",
+      "source": "docs/agy-g12-upstream-parity.md",
+      "source_implementation": "implemented_offline",
+      "offline_execution": "verified_offline_unit_and_contract",
+      "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
+      "formal_acceptance": "pending_physical_t26"
+    }
+  }
+}
