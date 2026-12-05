@@ -2,6 +2,8 @@
 #define ZFL_LIFECYCLE_H
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 // Notification eligibility is independent of transport recovery. No history replay.
 #define ZFL_NOTIFICATION_LIMIT 1024u
 static inline bool zfl_notification_accept(bool authenticated,bool incoming,bool fresh,bool duplicate,size_t seen){
@@ -68,5 +70,150 @@ static inline bool zfl_lifecycle_contract(void){
     if(!zfl_lifecycle_background(&s,true,true))return false;
     zfl_lifecycle_terminal(&s,true);zfl_lifecycle_destroyed(&s,true);
     zfl_lifecycle_foreground(&s);return !zfl_lifecycle_take_resume(&s,true);
+}
+
+// Canonical VoIP call states (shared across Rust FFI, Objective-C UI, and C host tests).
+typedef enum {
+    ZFL_VOIP_IDLE = 0,
+    ZFL_VOIP_RINGING = 1,
+    ZFL_VOIP_DIALING = 2,
+    ZFL_VOIP_CONNECTING = 3,
+    ZFL_VOIP_ACTIVE = 4
+} ZFLVoipState;
+
+static inline bool zfl_voip_transition_valid(uint32_t from_state, uint32_t to_state) {
+    if (to_state == ZFL_VOIP_IDLE) return true;
+    if (from_state == to_state) return true;
+    switch (from_state) {
+        case ZFL_VOIP_IDLE:
+            return to_state == ZFL_VOIP_RINGING || to_state == ZFL_VOIP_DIALING || to_state == ZFL_VOIP_CONNECTING;
+        case ZFL_VOIP_RINGING:
+            return to_state == ZFL_VOIP_CONNECTING;
+        case ZFL_VOIP_DIALING:
+            return to_state == ZFL_VOIP_RINGING || to_state == ZFL_VOIP_CONNECTING;
+        case ZFL_VOIP_CONNECTING:
+            return to_state == ZFL_VOIP_ACTIVE;
+        case ZFL_VOIP_ACTIVE:
+            return false;
+        default:
+            return false;
+    }
+}
+
+static inline const char *zfl_voip_state_label_c(uint32_t state, bool is_incoming) {
+    switch (state) {
+        case ZFL_VOIP_RINGING: return is_incoming ? "Incoming call..." : "Ringing...";
+        case ZFL_VOIP_DIALING: return "Dialing...";
+        case ZFL_VOIP_CONNECTING: return "Connecting...";
+        case ZFL_VOIP_ACTIVE: return "Connected";
+        case ZFL_VOIP_IDLE: return "Ended";
+        default: return "Ended";
+    }
+}
+
+#define ZFL_VOIP_MAX_DECODER_STREAMS 4u
+
+typedef struct {
+    bool in_use;
+    uint32_t pid;
+    uint64_t generation;
+    uint64_t last_used_seq;
+    uint8_t sps[256];
+    size_t sps_len;
+    uint8_t pps[256];
+    size_t pps_len;
+    bool waiting_for_idr;
+    void *vt_dec;
+    void *fmt_desc;
+} ZFLVoipDecoderSlot;
+
+typedef void (*ZFLVoipDecoderSlotDisposeFn)(ZFLVoipDecoderSlot *slot, void *ctx);
+
+typedef struct {
+    uint64_t active_generation;
+    uint64_t use_seq;
+    ZFLVoipDecoderSlot slots[ZFL_VOIP_MAX_DECODER_STREAMS];
+} ZFLVoipDecoderPool;
+
+static inline void zfl_voip_slot_clear(ZFLVoipDecoderSlot *slot, ZFLVoipDecoderSlotDisposeFn dispose_fn, void *ctx) {
+    if (!slot) return;
+    if (dispose_fn && (slot->vt_dec || slot->fmt_desc)) {
+        dispose_fn(slot, ctx);
+    }
+    memset(slot, 0, sizeof(*slot));
+    slot->waiting_for_idr = true;
+}
+
+static inline void zfl_voip_decoder_pool_reset(ZFLVoipDecoderPool *pool, ZFLVoipDecoderSlotDisposeFn dispose_fn, void *ctx) {
+    if (!pool) return;
+    for (size_t i = 0; i < ZFL_VOIP_MAX_DECODER_STREAMS; i++) {
+        zfl_voip_slot_clear(&pool->slots[i], dispose_fn, ctx);
+    }
+    pool->active_generation = 0;
+}
+
+static inline ZFLVoipDecoderSlot *zfl_voip_decoder_pool_select(
+    ZFLVoipDecoderPool *pool,
+    uint64_t generation,
+    uint32_t pid,
+    ZFLVoipDecoderSlotDisposeFn dispose_fn,
+    void *ctx
+) {
+    if (!pool || generation == 0) return NULL;
+    if (pool->active_generation != generation) {
+        zfl_voip_decoder_pool_reset(pool, dispose_fn, ctx);
+        pool->active_generation = generation;
+    }
+    size_t empty_idx = ZFL_VOIP_MAX_DECODER_STREAMS;
+    size_t lru_idx = 0;
+    uint64_t min_seq = UINT64_MAX;
+    for (size_t i = 0; i < ZFL_VOIP_MAX_DECODER_STREAMS; i++) {
+        ZFLVoipDecoderSlot *s = &pool->slots[i];
+        if (s->in_use) {
+            if (s->pid == pid && s->generation == generation) {
+                s->last_used_seq = ++pool->use_seq;
+                return s;
+            }
+            if (s->last_used_seq < min_seq) {
+                min_seq = s->last_used_seq;
+                lru_idx = i;
+            }
+        } else if (empty_idx == ZFL_VOIP_MAX_DECODER_STREAMS) {
+            empty_idx = i;
+        }
+    }
+    size_t chosen = (empty_idx < ZFL_VOIP_MAX_DECODER_STREAMS) ? empty_idx : lru_idx;
+    ZFLVoipDecoderSlot *target = &pool->slots[chosen];
+    zfl_voip_slot_clear(target, dispose_fn, ctx);
+    target->in_use = true;
+    target->pid = pid;
+    target->generation = generation;
+    target->last_used_seq = ++pool->use_seq;
+    target->waiting_for_idr = true;
+    return target;
+}
+
+static inline bool zfl_voip_decoder_slot_update_params(
+    ZFLVoipDecoderSlot *slot,
+    const uint8_t *sps,
+    size_t sps_len,
+    const uint8_t *pps,
+    size_t pps_len,
+    bool *out_changed
+) {
+    if (out_changed) *out_changed = false;
+    if (!slot || !sps || !pps || sps_len == 0 || pps_len == 0 || sps_len > sizeof(slot->sps) || pps_len > sizeof(slot->pps)) {
+        return false;
+    }
+    bool changed = (sps_len != slot->sps_len || pps_len != slot->pps_len ||
+                    memcmp(sps, slot->sps, sps_len) != 0 || memcmp(pps, slot->pps, pps_len) != 0);
+    if (changed) {
+        memcpy(slot->sps, sps, sps_len);
+        slot->sps_len = sps_len;
+        memcpy(slot->pps, pps, pps_len);
+        slot->pps_len = pps_len;
+    }
+    if (out_changed) *out_changed = changed;
+    return true;
 }
 #endif

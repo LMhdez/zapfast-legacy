@@ -2808,7 +2808,8 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     if([kind isEqual:@"incoming_call"]){
         _currentCallID=[event[@"call_id"] isKindOfClass:[NSString class]]?[event[@"call_id"] copy]:@"incoming";
         _currentCallPeer=[event[@"from"] isKindOfClass:[NSString class]]?[event[@"from"] copy]:@"Peer";
-        _currentCallState=1;_currentCallVideo=[event[@"is_video"] boolValue];
+        if(zfl_voip_transition_valid(_currentCallState,ZFL_VOIP_RINGING))_currentCallState=ZFL_VOIP_RINGING;
+        _currentCallVideo=[event[@"is_video"] boolValue];
         NSString *cname=[event[@"caller_name"] isKindOfClass:[NSString class]]?event[@"caller_name"]:_currentCallPeer;
         if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive){
             UILocalNotification *n=[[UILocalNotification alloc]init];
@@ -2820,7 +2821,9 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }else if([kind isEqual:@"call_dialing"]){
         _currentCallPeer=[event[@"peer"] isKindOfClass:[NSString class]]?[event[@"peer"] copy]:_currentCallPeer;
         if([event[@"generation"] isKindOfClass:[NSNumber class]])_currentCallGen=[event[@"generation"] unsignedLongLongValue];
-        _currentCallState=2;_currentCallVideo=[event[@"is_video"] boolValue];
+        uint32_t nextSt=[event[@"state"] isKindOfClass:[NSNumber class]]?[event[@"state"] unsignedIntValue]:ZFL_VOIP_DIALING;
+        if(zfl_voip_transition_valid(_currentCallState,nextSt))_currentCallState=nextSt;
+        _currentCallVideo=[event[@"is_video"] boolValue];
         if(_callLinkPresenter&&!_activeCallVC){
             [self presentCallUIWithPeer:_currentCallPeer?:@"Call Link" callId:_currentCallID video:_currentCallVideo incoming:NO presenter:_callLinkPresenter];
             _callLinkPresenter=nil;
@@ -2828,11 +2831,18 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }else if([kind isEqual:@"call_setup_ready"]){
         _currentCallID=[event[@"call_id"] isKindOfClass:[NSString class]]?[event[@"call_id"] copy]:_currentCallID;
         if([event[@"generation"] isKindOfClass:[NSNumber class]])_currentCallGen=[event[@"generation"] unsignedLongLongValue];
+        if(_currentCallState!=ZFL_VOIP_ACTIVE&&zfl_voip_transition_valid(_currentCallState,ZFL_VOIP_CONNECTING))_currentCallState=ZFL_VOIP_CONNECTING;
     }else if([kind isEqual:@"call_connected"]){
-        if([event[@"generation"] isKindOfClass:[NSNumber class]])_currentCallGen=[event[@"generation"] unsignedLongLongValue];
-        _currentCallState=3;
+        uint64_t evGen=[event[@"generation"] isKindOfClass:[NSNumber class]]?[event[@"generation"] unsignedLongLongValue]:0;
+        if(evGen==0||_currentCallGen==0||evGen==_currentCallGen){
+            if(evGen!=0)_currentCallGen=evGen;
+            if(zfl_voip_transition_valid(_currentCallState,ZFL_VOIP_ACTIVE))_currentCallState=ZFL_VOIP_ACTIVE;
+        }
     }else if([kind isEqual:@"call_ended"]||[kind isEqual:@"call_failed"]){
-        _currentCallState=0;_currentCallID=nil;_callLinkPresenter=nil;
+        uint64_t evGen=[event[@"generation"] isKindOfClass:[NSNumber class]]?[event[@"generation"] unsignedLongLongValue]:0;
+        if(evGen==0||_currentCallGen==0||evGen==_currentCallGen){
+            _currentCallState=ZFL_VOIP_IDLE;_currentCallID=nil;_callLinkPresenter=nil;
+        }
         if([kind isEqual:@"call_failed"])[self setStatus:[NSString stringWithFormat:@"Call failed: %@",event[@"reason"]?:@"error"]];
     }else if([kind isEqual:@"call_keyframe_needed"]){
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLVoipKeyframeNeeded" object:self userInfo:event];
@@ -2854,10 +2864,21 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }else if([kind isEqual:@"call_log_entry"]&&[event[@"entry"] isKindOfClass:[NSDictionary class]]){
         [_callHistory insertObject:event[@"entry"] atIndex:0];
         if(_callHistory.count>128)[_callHistory removeLastObject];
-    }else if([kind isEqual:@"missed_call"]){
-        NSDictionary *entry=@{@"call_id":event[@"call_id"]?:@"",@"peer":event[@"from"]?:@"",@"direction":@"incoming",@"status":@"missed",@"timestamp":event[@"timestamp"]?:@0};
+    }else if([kind isEqual:@"missed_call"]||[kind isEqual:@"call_busy_offer"]){
+        NSDictionary *entry=@{@"call_id":event[@"call_id"]?:@"",@"peer":event[@"from"]?:@"",@"direction":@"incoming",@"status":[kind isEqual:@"call_busy_offer"]?@"busy":@"missed",@"timestamp":event[@"timestamp"]?:@0};
         [_callHistory insertObject:entry atIndex:0];
         if(_callHistory.count>128)[_callHistory removeLastObject];
+        if([kind isEqual:@"call_busy_offer"])[self setStatus:[NSString stringWithFormat:@"Busy — missed call from %@",event[@"caller_name"]?:event[@"from"]?:@"peer"]];
+    }else if([kind isEqual:@"call_audio_codec_switched"]){
+        [self setStatus:[NSString stringWithFormat:@"Audio codec switched: %@ → %@",event[@"from"]?:@"?",event[@"to"]?:@"?"]];
+    }else if([kind isEqual:@"call_audio_codec_fixed"]){
+        [self setStatus:[NSString stringWithFormat:@"Audio codec fixed: %@ (peer: %@)",event[@"sending"]?:@"?",event[@"peer_expects"]?:@"?"]];
+    }else if([kind isEqual:@"call_audio_stalled"]){
+        [self setStatus:@"Call audio stalled — waiting for peer frames…"];
+    }else if([kind isEqual:@"call_audio_silent"]){
+        [self setStatus:[NSString stringWithFormat:@"Call audio quiet (%@)",event[@"reason"]?:@"silence"]];
+    }else if([kind isEqual:@"call_group_updated"]){
+        [self setStatus:[NSString stringWithFormat:@"Group call active (%u participants)",[event[@"participant_count"] unsignedIntValue]]];
     }
     [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLVoipStateChanged" object:self userInfo:event];
 }
@@ -3139,7 +3160,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         dispatch_async(dispatch_get_main_queue(),^{
             if(!audioGranted){[self mediaAlert:@"Microphone permission is required for calling." presenter:presenter];return;}
             if(zfl_live_call_start(self->_engine,[dialog dataUsingEncoding:NSUTF8StringEncoding].bytes,(uint32_t)[dialog lengthOfBytesUsingEncoding:NSUTF8StringEncoding],hasVideo?1:0,1)==0){
-                self->_currentCallPeer=[dialog copy];self->_currentCallState=2;self->_currentCallVideo=hasVideo;
+                self->_currentCallPeer=[dialog copy];self->_currentCallState=ZFL_VOIP_DIALING;self->_currentCallVideo=hasVideo;
                 NSString *cname=[self dialogFor:dialog].title?:dialog;
                 [self presentCallUIWithPeer:cname callId:@"" video:hasVideo incoming:NO presenter:presenter];
             }else{
@@ -4381,6 +4402,9 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
             UIAlertController *in=[UIAlertController alertControllerWithTitle:@"Join Call Link" message:@"Paste WhatsApp call link URL or token" preferredStyle:UIAlertControllerStyleAlert];
             [in addTextFieldWithConfigurationHandler:^(UITextField *t){t.placeholder=@"https://call.whatsapp.com/video/...";}];
             [in addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+            [in addAction:[UIAlertAction actionWithTitle:@"Preview Info" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
+                [self.backend callLinkOp:2 link:in.textFields.firstObject.text video:NO presenter:self];
+            }]];
             [in addAction:[UIAlertAction actionWithTitle:@"Audio Join" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
                 [self.backend callLinkOp:3 link:in.textFields.firstObject.text video:NO presenter:self];
             }]];
@@ -4421,57 +4445,116 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 }
 @end
 
+@class ZFLCallViewController;
+@interface ZFLVoipMediaBridge : NSObject {
+@public
+    int32_t _alive;
+    int32_t _muted;
+    int32_t _hasRxAudio;
+    int32_t _plcStreak;
+    int32_t _usePCMOnly;
+    BOOL _forceKeyframe;
+    BOOL _renderScheduled;
+    uint32_t _latestRemoteOri;
+    uint64_t _boundGen;
+    zfl_live *_engine;
+    void *_opusEnc;
+    void *_opusDec;
+    VTCompressionSessionRef _vtEnc;
+    uint8_t *_videoInBuf;
+    uint8_t *_avccBuf;
+    ZFLVoipDecoderPool _decoderPool;
+    CGImageRef _latestCGImage;
+    NSTimeInterval _lastPLIAt;
+}
+@property(nonatomic,weak) ZFLLiveBackend *backend;
+@property(nonatomic,weak) ZFLCallViewController *ownerVC;
+@property(nonatomic,strong) dispatch_queue_t videoQ;
+@property(nonatomic,strong) dispatch_queue_t decodeQ;
+@property(nonatomic,copy) NSString *callId;
+@end
+
+static void ZFLVoipDisposeSlot(ZFLVoipDecoderSlot *slot,void *ctx){
+    (void)ctx;
+    if(!slot)return;
+    if(slot->vt_dec){
+        VTDecompressionSessionRef dec=(VTDecompressionSessionRef)slot->vt_dec;
+        VTDecompressionSessionWaitForAsynchronousFrames(dec);
+        VTDecompressionSessionInvalidate(dec);
+        CFRelease(dec);
+        slot->vt_dec=NULL;
+    }
+    if(slot->fmt_desc){
+        CFRelease((CFTypeRef)slot->fmt_desc);
+        slot->fmt_desc=NULL;
+    }
+}
+
 @interface ZFLCallViewController () <AVCaptureVideoDataOutputSampleBufferDelegate>
-@property(nonatomic,assign) void *opusEnc;
-@property(nonatomic,assign) void *opusDec;
-- (void)handleDecodedPixelBuffer:(CVImageBufferRef)imageBuffer orientation:(uint32_t)ori status:(OSStatus)status;
+- (void)requestPeerKeyframeThrottledOnMain:(BOOL)immediate;
+@end
+
+@implementation ZFLVoipMediaBridge
+- (void)dealloc {
+    zfl_voip_decoder_pool_reset(&_decoderPool,ZFLVoipDisposeSlot,NULL);
+    if(_vtEnc){VTCompressionSessionInvalidate(_vtEnc);CFRelease(_vtEnc);_vtEnc=NULL;}
+    if(_videoInBuf){free(_videoInBuf);_videoInBuf=NULL;}
+    if(_avccBuf){free(_avccBuf);_avccBuf=NULL;}
+    if(_latestCGImage){CGImageRelease(_latestCGImage);_latestCGImage=NULL;}
+}
 @end
 
 static void ZFLVoipInCB(void *ctx,AudioQueueRef aq,AudioQueueBufferRef buf,const AudioTimeStamp *t,UInt32 numPkt,const AudioStreamPacketDescription *pd){
     (void)t;(void)numPkt;(void)pd;
-    ZFLCallViewController *vc=(__bridge ZFLCallViewController*)ctx;
-    zfl_live *eng=[vc.backend liveEngine];
+    ZFLVoipMediaBridge *b=(__bridge ZFLVoipMediaBridge*)ctx;
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+    zfl_live *eng=b->_engine;
     if(eng&&buf->mAudioDataByteSize==960*sizeof(int16_t)){
         int16_t zeros[960];
-        BOOL sendSilence=NO;
         const int16_t *pcm=(const int16_t*)buf->mAudioData;
-        uint32_t st=0,mt=0,vd=0;
-        (void)st;(void)vd;
-        [vc.backend queryCallState:&st muted:&mt video:&vd];
-        if(mt!=0){memset(zeros,0,sizeof(zeros));pcm=zeros;sendSilence=YES;}
+        if(__atomic_load_n(&b->_muted,__ATOMIC_ACQUIRE)!=0){
+            memset(zeros,0,sizeof(zeros));
+            pcm=zeros;
+        }
         uint8_t pkt[1024];
-        int32_t encLen=vc.opusEnc?zfl_voip_opus_encode(vc.opusEnc,pcm,960,pkt,sizeof(pkt)):-1;
+        void *enc=b->_opusEnc;
+        int32_t forcePCM=__atomic_load_n(&b->_usePCMOnly,__ATOMIC_ACQUIRE);
+        int32_t encLen=(!forcePCM&&enc)?zfl_voip_opus_encode(enc,pcm,960,pkt,sizeof(pkt)):-1;
         if(encLen>0){
             zfl_live_voip_push_opus(eng,pkt,(uint32_t)encLen);
-        }else if(!sendSilence){
-            zfl_live_voip_push_pcm(eng,pcm,960);
         }else{
-            zfl_live_voip_push_pcm(eng,zeros,960);
+            zfl_live_voip_push_pcm(eng,pcm,960);
         }
     }
-    AudioQueueEnqueueBuffer(aq,buf,0,NULL);
+    if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)!=0){
+        AudioQueueEnqueueBuffer(aq,buf,0,NULL);
+    }
 }
 static void ZFLVoipOutCB(void *ctx,AudioQueueRef aq,AudioQueueBufferRef buf){
-    ZFLCallViewController *vc=(__bridge ZFLCallViewController*)ctx;
-    zfl_live *eng=[vc.backend liveEngine];
+    ZFLVoipMediaBridge *b=(__bridge ZFLVoipMediaBridge*)ctx;
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0){
+        memset(buf->mAudioData,0,960*sizeof(int16_t));
+        buf->mAudioDataByteSize=960*sizeof(int16_t);
+        return;
+    }
+    zfl_live *eng=b->_engine;
+    void *dec=b->_opusDec;
     uint8_t pkt[2048];uint32_t got=0;
     BOOL decoded=NO;
-    if(eng&&vc.opusDec&&zfl_live_voip_pull_opus(eng,pkt,sizeof(pkt),&got)==0&&got>0){
-        int32_t samp=zfl_voip_opus_decode(vc.opusDec,pkt,(int32_t)got,(int16_t*)buf->mAudioData,960);
+    if(eng&&dec&&zfl_live_voip_pull_opus(eng,pkt,sizeof(pkt),&got)==0&&got>0){
+        int32_t samp=zfl_voip_opus_decode(dec,pkt,(int32_t)got,(int16_t*)buf->mAudioData,960);
         if(samp>0){buf->mAudioDataByteSize=(UInt32)samp*sizeof(int16_t);decoded=YES;}
     }else if(eng&&zfl_live_voip_pull_pcm(eng,(int16_t*)buf->mAudioData,960,&got)==0&&got>0){
         buf->mAudioDataByteSize=got*sizeof(int16_t);decoded=YES;
     }
     if(decoded){
-        [vc setValue:@YES forKey:@"hasRxAudio"];
-        [vc setValue:@0 forKey:@"plcStreak"];
+        b->_hasRxAudio=1;
+        b->_plcStreak=0;
     }else{
-        NSInteger streak=[[vc valueForKey:@"plcStreak"] integerValue];
-        BOOL hadAudio=[[vc valueForKey:@"hasRxAudio"] boolValue];
         int32_t plcSamples=-1;
-        if(hadAudio&&streak<5&&vc.opusDec){
-            plcSamples=zfl_voip_opus_decode(vc.opusDec,NULL,0,(int16_t*)buf->mAudioData,960);
-            [vc setValue:@(streak+1) forKey:@"plcStreak"];
+        if(b->_hasRxAudio&&b->_plcStreak<5&&dec){
+            plcSamples=zfl_voip_opus_decode(dec,NULL,0,(int16_t*)buf->mAudioData,960);
+            b->_plcStreak+=1;
         }
         if(plcSamples>0){
             buf->mAudioDataByteSize=(UInt32)plcSamples*sizeof(int16_t);
@@ -4480,13 +4563,16 @@ static void ZFLVoipOutCB(void *ctx,AudioQueueRef aq,AudioQueueBufferRef buf){
             buf->mAudioDataByteSize=960*sizeof(int16_t);
         }
     }
-    AudioQueueEnqueueBuffer(aq,buf,0,NULL);
+    if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)!=0){
+        AudioQueueEnqueueBuffer(aq,buf,0,NULL);
+    }
 }
 static void ZFLVoipVTEncodeCB(void *outputCallbackRefCon,void *sourceFrameRefCon,OSStatus status,VTEncodeInfoFlags infoFlags,CMSampleBufferRef sampleBuffer){
     (void)sourceFrameRefCon;(void)infoFlags;
     if(status!=noErr||!sampleBuffer)return;
-    ZFLCallViewController *vc=(__bridge ZFLCallViewController*)outputCallbackRefCon;
-    zfl_live *eng=[vc.backend liveEngine];
+    ZFLVoipMediaBridge *b=(__bridge ZFLVoipMediaBridge*)outputCallbackRefCon;
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+    zfl_live *eng=b->_engine;
     if(!eng)return;
     CMBlockBufferRef block=CMSampleBufferGetDataBuffer(sampleBuffer);
     if(!block)return;
@@ -4514,16 +4600,94 @@ static void ZFLVoipVTEncodeCB(void *outputCallbackRefCon,void *sourceFrameRefCon
         CMTime pts=CMSampleBufferGetPresentationTimeStamp(sampleBuffer);
         CMTime scaled=CMTimeConvertScale(pts,90000,kCMTimeRoundingMethod_Default);
         uint32_t ts90k=CMTIME_IS_VALID(scaled)?(uint32_t)(scaled.value&0xFFFFFFFFu):0;
-        uint64_t g=[vc.backend currentCallGeneration];
+        uint64_t g=0;
+        @synchronized(b){g=b->_boundGen;}
+        if(g==0){
+            ZFLLiveBackend *be=b.backend;
+            g=be?[be currentCallGeneration]:0;
+        }
         if(g>0) zfl_live_voip_push_video_ex(eng,(const uint8_t*)annexB.bytes,(uint32_t)outLen,ts90k,g);
         else zfl_live_voip_push_video(eng,(const uint8_t*)annexB.bytes,(uint32_t)outLen);
     }
 }
+static void ZFLVoipRenderPixelBuffer(ZFLVoipMediaBridge *b,CVImageBufferRef imageBuffer,uint32_t ori,uint32_t pid,OSStatus status){
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+    if(status!=noErr||!imageBuffer){
+        dispatch_queue_t dq=b.decodeQ;
+        if(dq){
+            dispatch_async(dq,^{
+                if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+                uint64_t activeGen=b->_decoderPool.active_generation;
+                if(activeGen>0){
+                    ZFLVoipDecoderSlot *slot=zfl_voip_decoder_pool_select(&b->_decoderPool,activeGen,pid,ZFLVoipDisposeSlot,NULL);
+                    if(slot){
+                        ZFLVoipDisposeSlot(slot,NULL);
+                        slot->waiting_for_idr=true;
+                    }
+                }
+                NSTimeInterval now=[NSProcessInfo processInfo].systemUptime;
+                if(now-b->_lastPLIAt>=0.5){
+                    b->_lastPLIAt=now;
+                    dispatch_async(dispatch_get_main_queue(),^{
+                        ZFLCallViewController *vc=b.ownerVC;
+                        if(vc)[vc requestPeerKeyframeThrottledOnMain:YES];
+                    });
+                }
+            });
+        }
+        return;
+    }
+    if(CVPixelBufferLockBaseAddress(imageBuffer,kCVPixelBufferLock_ReadOnly)!=kCVReturnSuccess)return;
+    size_t w=CVPixelBufferGetWidth(imageBuffer),h=CVPixelBufferGetHeight(imageBuffer),bpr=CVPixelBufferGetBytesPerRow(imageBuffer);
+    void *base=CVPixelBufferGetBaseAddress(imageBuffer);
+    CGImageRef cgImg=NULL;
+    if(base&&w>0&&h>0&&bpr>=w*4){
+        CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();
+        if(cs){
+            CGContextRef ctx=CGBitmapContextCreate(base,w,h,8,bpr,cs,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
+            if(ctx){cgImg=CGBitmapContextCreateImage(ctx);CGContextRelease(ctx);}
+            CGColorSpaceRelease(cs);
+        }
+    }
+    CVPixelBufferUnlockBaseAddress(imageBuffer,kCVPixelBufferLock_ReadOnly);
+    if(!cgImg)return;
+    BOOL schedule=NO;
+    @synchronized(b){
+        if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0){
+            CGImageRelease(cgImg);
+            return;
+        }
+        if(b->_latestCGImage)CGImageRelease(b->_latestCGImage);
+        b->_latestCGImage=cgImg;
+        b->_latestRemoteOri=ori&3u;
+        schedule=!b->_renderScheduled;
+        if(schedule)b->_renderScheduled=YES;
+    }
+    if(schedule){
+        dispatch_async(dispatch_get_main_queue(),^{
+            ZFLCallViewController *vc=b.ownerVC;
+            CGImageRef img=NULL;uint32_t rot=0;
+            @synchronized(b){
+                img=b->_latestCGImage;b->_latestCGImage=NULL;
+                rot=b->_latestRemoteOri;b->_renderScheduled=NO;
+            }
+            if(!img)return;
+            if(!vc||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0){
+                CGImageRelease(img);
+                return;
+            }
+            [vc presentRemoteImage:img orientation:rot];
+            CGImageRelease(img);
+        });
+    }
+}
 static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameRefCon,OSStatus status,VTDecodeInfoFlags infoFlags,CVImageBufferRef imageBuffer,CMTime pts,CMTime dur){
     (void)infoFlags;(void)pts;(void)dur;
-    ZFLCallViewController *vc=(__bridge ZFLCallViewController*)decompressionOutputRefCon;
-    uint32_t ori=(uint32_t)(uintptr_t)sourceFrameRefCon;
-    [vc handleDecodedPixelBuffer:imageBuffer orientation:ori status:status];
+    ZFLVoipMediaBridge *b=(__bridge ZFLVoipMediaBridge*)decompressionOutputRefCon;
+    uint32_t meta=(uint32_t)(uintptr_t)sourceFrameRefCon;
+    uint32_t ori=meta&3u;
+    uint32_t pid=meta>>2;
+    ZFLVoipRenderPixelBuffer(b,imageBuffer,ori,pid,status);
 }
 
 @implementation ZFLCallViewController {
@@ -4531,40 +4695,42 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     UILabel *_titleLbl,*_stateLbl;
     UIButton *_acceptBtn,*_declineBtn,*_muteBtn,*_videoBtn,*_flipBtn,*_speakerBtn,*_hangupBtn;
     NSTimer *_pollTimer;
-    BOOL _muted,_video,_audioStarted,_cleaned,_speakerOn,_audioPaused,_waitingForIDR,_forceKeyframe,_renderScheduled;
-    BOOL _hasRxAudio;
-    NSInteger _plcStreak;
+    NSString *_activeDetailNote;
+    BOOL _muted,_video,_audioStarted,_cleaned,_speakerOn,_audioPaused,_sawNonIdleState;
     AudioQueueRef _inQ,_outQ;
     AVCaptureSession *_camSession;
     AVCaptureDevicePosition _camPosition;
     AVCaptureVideoPreviewLayer *_previewLayer;
-    VTCompressionSessionRef _vtEnc;
-    VTDecompressionSessionRef _vtDec;
-    CMVideoFormatDescriptionRef _fmtDesc;
     dispatch_queue_t _videoQ,_decodeQ;
     dispatch_source_t _decodeTimer;
-    uint8_t *_videoInBuf,*_avccBuf;
-    uint8_t _cachedSPS[256],_cachedPPS[256];
-    size_t _cachedSPSLen,_cachedPPSLen;
-    uint64_t _lastRxGen;
-    NSTimeInterval _lastPLIAt;
+    ZFLVoipMediaBridge *_bridge;
     uint8_t _sentOrientation;
-    CGImageRef _latestCGImage;
-    uint32_t _latestRemoteOri;
 }
-- (BOOL)hasRxAudio{return _hasRxAudio;}
-- (void)setHasRxAudio:(BOOL)v{_hasRxAudio=v;}
-- (NSInteger)plcStreak{return _plcStreak;}
-- (void)setPlcStreak:(NSInteger)v{_plcStreak=v;}
+- (void)presentRemoteImage:(CGImageRef)img orientation:(uint32_t)rot {
+    if(_cleaned||!img)return;
+    _remoteVideoView.image=[UIImage imageWithCGImage:img];
+    _remoteVideoView.transform=CGAffineTransformMakeRotation((CGFloat)(rot*(M_PI/2.0)));
+}
+- (void)requestPeerKeyframeThrottledOnMain:(BOOL)immediate {
+    if(!_cleaned)[self.backend callAction:8 callId:self.callId flag:immediate];
+}
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor=[UIColor colorWithRed:0.06 green:0.12 blue:0.11 alpha:1];
     self.title=self.isVideoCall?@"Video Call":@"Voice Call";
     _camPosition=AVCaptureDevicePositionFront;
     _speakerOn=self.isVideoCall;
-    _waitingForIDR=YES;
     _videoQ=dispatch_queue_create("com.lmhdez.zapfast-legacy.voip.video",DISPATCH_QUEUE_SERIAL);
     _decodeQ=dispatch_queue_create("com.lmhdez.zapfast-legacy.voip.decode",DISPATCH_QUEUE_SERIAL);
+    _bridge=[[ZFLVoipMediaBridge alloc]init];
+    _bridge.backend=self.backend;
+    _bridge.ownerVC=self;
+    _bridge.videoQ=_videoQ;
+    _bridge.decodeQ=_decodeQ;
+    _bridge.callId=self.callId;
+    _bridge->_engine=[self.backend liveEngine];
+    _bridge->_boundGen=[self.backend currentCallGeneration];
+    __atomic_store_n(&_bridge->_alive,1,__ATOMIC_RELEASE);
     _remoteVideoView=[[UIImageView alloc]initWithFrame:self.view.bounds];
     _remoteVideoView.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     _remoteVideoView.contentMode=UIViewContentModeScaleAspectFit;
@@ -4578,7 +4744,7 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     _stateLbl=[[UILabel alloc]initWithFrame:CGRectMake(20,140,self.view.bounds.size.width-40,30)];
     _stateLbl.textColor=[UIColor lightGrayColor];_stateLbl.font=[UIFont systemFontOfSize:16];
     _stateLbl.textAlignment=NSTextAlignmentCenter;
-    _stateLbl.text=self.isIncoming?@"Incoming call…":@"Calling…";
+    _stateLbl.text=self.isIncoming?@"Incoming call…":@"Dialing…";
     _stateLbl.autoresizingMask=UIViewAutoresizingFlexibleWidth;[self.view addSubview:_stateLbl];
     _acceptBtn=[self btn:@"Accept" color:[UIColor colorWithRed:0.15 green:0.70 blue:0.35 alpha:1] sel:@selector(acceptCall)];
     _declineBtn=[self btn:@"Decline" color:[UIColor colorWithRed:0.85 green:0.20 blue:0.20 alpha:1] sel:@selector(declineCall)];
@@ -4653,127 +4819,81 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
 }
 - (void)keyframeNeeded:(NSNotification*)note {
     (void)note;
-    dispatch_async(_videoQ,^{self->_forceKeyframe=YES;});
+    ZFLVoipMediaBridge *b=_bridge;
+    if(!b||!_videoQ)return;
+    dispatch_async(_videoQ,^{if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)!=0)b->_forceKeyframe=YES;});
 }
-- (void)requestPeerKeyframeThrottled:(BOOL)immediate {
+- (void)requestPeerKeyframeOnDecodeQ:(ZFLVoipMediaBridge*)b immediate:(BOOL)immediate {
     NSTimeInterval now=[NSProcessInfo processInfo].systemUptime;
-    if(!immediate&&now-_lastPLIAt<1.5)return;
-    if(immediate&&now-_lastPLIAt<0.5)return;
-    _lastPLIAt=now;
-    __weak ZFLCallViewController *weakSelf=self;
+    if(!immediate&&now-b->_lastPLIAt<1.5)return;
+    if(immediate&&now-b->_lastPLIAt<0.5)return;
+    b->_lastPLIAt=now;
     dispatch_async(dispatch_get_main_queue(),^{
-        ZFLCallViewController *vc=weakSelf;
-        if(vc&&!vc->_cleaned)[vc.backend callAction:8 callId:vc.callId flag:immediate];
+        ZFLCallViewController *vc=b.ownerVC;
+        if(vc&&!vc->_cleaned)[vc requestPeerKeyframeThrottledOnMain:immediate];
     });
 }
-- (void)invalidateDecoderOnDecodeQ {
-    if(_vtDec){VTDecompressionSessionWaitForAsynchronousFrames(_vtDec);VTDecompressionSessionInvalidate(_vtDec);CFRelease(_vtDec);_vtDec=NULL;}
-    if(_fmtDesc){CFRelease(_fmtDesc);_fmtDesc=NULL;}
-}
-- (void)handleDecodedPixelBuffer:(CVImageBufferRef)imageBuffer orientation:(uint32_t)ori status:(OSStatus)status {
-    if(status!=noErr||!imageBuffer){
-        dispatch_async(_decodeQ,^{
-            if(self->_cleaned)return;
-            [self invalidateDecoderOnDecodeQ];
-            self->_waitingForIDR=YES;
-            [self requestPeerKeyframeThrottled:YES];
-        });
-        return;
-    }
-    if(CVPixelBufferLockBaseAddress(imageBuffer,kCVPixelBufferLock_ReadOnly)!=kCVReturnSuccess)return;
-    size_t w=CVPixelBufferGetWidth(imageBuffer),h=CVPixelBufferGetHeight(imageBuffer),bpr=CVPixelBufferGetBytesPerRow(imageBuffer);
-    void *base=CVPixelBufferGetBaseAddress(imageBuffer);
-    CGImageRef cgImg=NULL;
-    if(base&&w>0&&h>0&&bpr>=w*4){
-        CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();
-        if(cs){
-            CGContextRef ctx=CGBitmapContextCreate(base,w,h,8,bpr,cs,kCGBitmapByteOrder32Little|kCGImageAlphaPremultipliedFirst);
-            if(ctx){cgImg=CGBitmapContextCreateImage(ctx);CGContextRelease(ctx);}
-            CGColorSpaceRelease(cs);
-        }
-    }
-    CVPixelBufferUnlockBaseAddress(imageBuffer,kCVPixelBufferLock_ReadOnly);
-    if(!cgImg)return;
-    BOOL schedule=NO;
-    @synchronized(self){
-        if(_latestCGImage)CGImageRelease(_latestCGImage);
-        _latestCGImage=cgImg;
-        _latestRemoteOri=ori&3u;
-        schedule=!_renderScheduled;
-        if(schedule)_renderScheduled=YES;
-    }
-    if(schedule){
-        __weak ZFLCallViewController *weakSelf=self;
-        dispatch_async(dispatch_get_main_queue(),^{
-            ZFLCallViewController *vc=weakSelf;
-            if(!vc||vc->_cleaned)return;
-            CGImageRef img=NULL;uint32_t rot=0;
-            @synchronized(vc){
-                img=vc->_latestCGImage;vc->_latestCGImage=NULL;
-                rot=vc->_latestRemoteOri;vc->_renderScheduled=NO;
-            }
-            if(img){
-                vc->_remoteVideoView.image=[UIImage imageWithCGImage:img];
-                CGImageRelease(img);
-                vc->_remoteVideoView.transform=CGAffineTransformMakeRotation((CGFloat)(rot*(M_PI/2.0)));
-            }
-        });
-    }
-}
-- (void)drainRemoteVideoOnDecodeQ {
-    if(_cleaned)return;
-    zfl_live *eng=[self.backend liveEngine];
-    if(!eng||!_videoInBuf||!_avccBuf)return;
+- (void)drainRemoteVideoOnDecodeQWithBridge:(ZFLVoipMediaBridge*)b {
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+    zfl_live *eng=b->_engine;
+    if(!eng||!b->_videoInBuf||!b->_avccBuf)return;
+    uint64_t expectedGen=0;
+    @synchronized(b){expectedGen=b->_boundGen;}
     for(int n=0;n<6;n++){
+        if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)break;
         uint32_t vlen=0,vflags=0,ts90k=0,pid=0;uint64_t gen=0;
-        int32_t rc=zfl_live_voip_pull_video_ex(eng,_videoInBuf,512*1024,&vlen,&vflags,&ts90k,&gen,&pid);
+        int32_t rc=zfl_live_voip_pull_video_ex(eng,b->_videoInBuf,512*1024,&vlen,&vflags,&ts90k,&gen,&pid);
         if(rc!=0)break;
         if(vlen<4||vlen>512*1024)continue;
-        if(gen!=_lastRxGen){
-            _lastRxGen=gen;
-            _cachedSPSLen=0;_cachedPPSLen=0;
-            _waitingForIDR=YES;
-            [self invalidateDecoderOnDecodeQ];
-        }
+        if(expectedGen>0&&gen>0&&gen<expectedGen)continue;
+        uint64_t poolGen=(gen>0)?gen:(expectedGen>0?expectedGen:1);
+        ZFLVoipDecoderSlot *slot=zfl_voip_decoder_pool_select(&b->_decoderPool,poolGen,pid,ZFLVoipDisposeSlot,NULL);
+        if(!slot)continue;
         uint8_t sps[256],pps[256];size_t avccLen=0,spsLen=0,ppsLen=0;uint32_t hflags=0;
-        if(!zfl_h264_annexb_to_avcc(_videoInBuf,(size_t)vlen,_avccBuf,512*1024,&avccLen,sps,sizeof(sps),&spsLen,pps,sizeof(pps),&ppsLen,&hflags)){
-            _waitingForIDR=YES;[self requestPeerKeyframeThrottled:YES];continue;
+        if(!zfl_h264_annexb_to_avcc(b->_videoInBuf,(size_t)vlen,b->_avccBuf,512*1024,&avccLen,sps,sizeof(sps),&spsLen,pps,sizeof(pps),&ppsLen,&hflags)){
+            slot->waiting_for_idr=true;[self requestPeerKeyframeOnDecodeQ:b immediate:YES];continue;
         }
         if((hflags&4u)&&(hflags&8u)&&spsLen>0&&ppsLen>0){
-            BOOL changed=(spsLen!=_cachedSPSLen||ppsLen!=_cachedPPSLen||memcmp(sps,_cachedSPS,spsLen)!=0||memcmp(pps,_cachedPPS,ppsLen)!=0);
-            if(changed||!_fmtDesc||!_vtDec){
-                memcpy(_cachedSPS,sps,spsLen);_cachedSPSLen=spsLen;
-                memcpy(_cachedPPS,pps,ppsLen);_cachedPPSLen=ppsLen;
-                [self invalidateDecoderOnDecodeQ];
-                const uint8_t *ptrs[2]={_cachedSPS,_cachedPPS};
-                const size_t sizes[2]={_cachedSPSLen,_cachedPPSLen};
-                if(CMVideoFormatDescriptionCreateFromH264ParameterSets(kCFAllocatorDefault,2,ptrs,sizes,4,&_fmtDesc)==noErr&&_fmtDesc){
-                    VTDecompressionOutputCallbackRecord cbRec={ZFLVoipVTDecodeCB,(__bridge void*)self};
+            bool changed=false;
+            if(zfl_voip_decoder_slot_update_params(slot,sps,spsLen,pps,ppsLen,&changed)&&(changed||!slot->fmt_desc||!slot->vt_dec)){
+                ZFLVoipDisposeSlot(slot,NULL);
+                slot->waiting_for_idr=true;
+                const uint8_t *ptrs[2]={slot->sps,slot->pps};
+                const size_t sizes[2]={slot->sps_len,slot->pps_len};
+                CMVideoFormatDescriptionRef fmd=NULL;
+                if(CMVideoFormatDescriptionCreateFromH264ParameterSets(kCFAllocatorDefault,2,ptrs,sizes,4,&fmd)==noErr&&fmd){
+                    VTDecompressionOutputCallbackRecord cbRec={ZFLVoipVTDecodeCB,(__bridge void*)b};
                     NSDictionary *attrs=@{(__bridge NSString*)kCVPixelBufferPixelFormatTypeKey:@(kCVPixelFormatType_32BGRA)};
-                    if(VTDecompressionSessionCreate(kCFAllocatorDefault,_fmtDesc,NULL,(__bridge CFDictionaryRef)attrs,&cbRec,&_vtDec)!=noErr){
-                        [self invalidateDecoderOnDecodeQ];
+                    VTDecompressionSessionRef dec=NULL;
+                    if(VTDecompressionSessionCreate(kCFAllocatorDefault,fmd,NULL,(__bridge CFDictionaryRef)attrs,&cbRec,&dec)==noErr&&dec){
+                        slot->fmt_desc=(void*)fmd;
+                        slot->vt_dec=(void*)dec;
+                    }else{
+                        if(dec){VTDecompressionSessionInvalidate(dec);CFRelease(dec);}
+                        CFRelease(fmd);
                     }
                 }
             }
         }
-        if(!_vtDec||!_fmtDesc){_waitingForIDR=YES;[self requestPeerKeyframeThrottled:YES];continue;}
-        if(_waitingForIDR){
-            if(!(hflags&1u)){[self requestPeerKeyframeThrottled:NO];continue;}
-            _waitingForIDR=NO;
+        if(!slot->vt_dec||!slot->fmt_desc){slot->waiting_for_idr=true;[self requestPeerKeyframeOnDecodeQ:b immediate:YES];continue;}
+        if(slot->waiting_for_idr){
+            if(!(hflags&1u)){[self requestPeerKeyframeOnDecodeQ:b immediate:NO];continue;}
+            slot->waiting_for_idr=false;
         }
         if(avccLen>=4){
             CMBlockBufferRef bb=NULL;
             if(CMBlockBufferCreateWithMemoryBlock(kCFAllocatorDefault,NULL,avccLen,kCFAllocatorDefault,NULL,0,avccLen,kCMBlockBufferAssureMemoryNowFlag,&bb)==noErr&&bb){
-                if(CMBlockBufferReplaceDataBytes(_avccBuf,bb,0,avccLen)==kCMBlockBufferNoErr){
+                if(CMBlockBufferReplaceDataBytes(b->_avccBuf,bb,0,avccLen)==kCMBlockBufferNoErr){
                     CMSampleTimingInfo timing={.duration=CMTimeMake(6000,90000),.presentationTimeStamp=CMTimeMake((int64_t)ts90k,90000),.decodeTimeStamp=kCMTimeInvalid};
                     CMSampleBufferRef sb=NULL;
-                    if(CMSampleBufferCreateReady(kCFAllocatorDefault,bb,_fmtDesc,1,1,&timing,1,&avccLen,&sb)==noErr&&sb){
+                    if(CMSampleBufferCreateReady(kCFAllocatorDefault,bb,(CMVideoFormatDescriptionRef)slot->fmt_desc,1,1,&timing,1,&avccLen,&sb)==noErr&&sb){
                         uint32_t remoteOri=(vflags>>1)&3u;
-                        OSStatus ds=VTDecompressionSessionDecodeFrame(_vtDec,sb,0,(void*)(uintptr_t)remoteOri,NULL);
+                        uintptr_t frameTag=((uintptr_t)pid<<2)|(uintptr_t)remoteOri;
+                        OSStatus ds=VTDecompressionSessionDecodeFrame((VTDecompressionSessionRef)slot->vt_dec,sb,0,(void*)frameTag,NULL);
                         CFRelease(sb);
                         if(ds!=noErr){
-                            [self invalidateDecoderOnDecodeQ];
-                            _waitingForIDR=YES;[self requestPeerKeyframeThrottled:YES];
+                            ZFLVoipDisposeSlot(slot,NULL);
+                            slot->waiting_for_idr=true;[self requestPeerKeyframeOnDecodeQ:b immediate:YES];
                         }
                     }
                 }
@@ -4783,19 +4903,25 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     }
 }
 - (void)startVideoCaptureIfNeeded {
-    if(!_video||_camSession||_cleaned)return;
+    if(!_video||_camSession||_cleaned||!_bridge)return;
     if([AVCaptureDevice authorizationStatusForMediaType:AVMediaTypeVideo]!=AVAuthorizationStatusAuthorized)return;
     AVCaptureDevice *cam=[self cameraDeviceForPosition:_camPosition];
     AVCaptureDeviceInput *inp=cam?[AVCaptureDeviceInput deviceInputWithDevice:cam error:nil]:nil;
     if(!inp)return;
-    if(VTCompressionSessionCreate(NULL,352,288,kCMVideoCodecType_H264,NULL,NULL,NULL,ZFLVoipVTEncodeCB,(__bridge void*)self,&_vtEnc)==noErr&&_vtEnc){
-        VTSessionSetProperty(_vtEnc,kVTCompressionPropertyKey_RealTime,kCFBooleanTrue);
-        VTSessionSetProperty(_vtEnc,kVTCompressionPropertyKey_ProfileLevel,kVTProfileLevel_H264_Baseline_3_1);
-        VTSessionSetProperty(_vtEnc,kVTCompressionPropertyKey_AllowFrameReordering,kCFBooleanFalse);
-        VTSessionSetProperty(_vtEnc,kVTCompressionPropertyKey_MaxKeyFrameInterval,(__bridge CFTypeRef)@30);
-        VTSessionSetProperty(_vtEnc,kVTCompressionPropertyKey_AverageBitRate,(__bridge CFTypeRef)@350000);
-        VTCompressionSessionPrepareToEncodeFrames(_vtEnc);
-    }
+    ZFLVoipMediaBridge *b=_bridge;
+    dispatch_async(_videoQ,^{
+        if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0||b->_vtEnc)return;
+        VTCompressionSessionRef enc=NULL;
+        if(VTCompressionSessionCreate(NULL,352,288,kCMVideoCodecType_H264,NULL,NULL,NULL,ZFLVoipVTEncodeCB,(__bridge void*)b,&enc)==noErr&&enc){
+            VTSessionSetProperty(enc,kVTCompressionPropertyKey_RealTime,kCFBooleanTrue);
+            VTSessionSetProperty(enc,kVTCompressionPropertyKey_ProfileLevel,kVTProfileLevel_H264_Baseline_3_1);
+            VTSessionSetProperty(enc,kVTCompressionPropertyKey_AllowFrameReordering,kCFBooleanFalse);
+            VTSessionSetProperty(enc,kVTCompressionPropertyKey_MaxKeyFrameInterval,(__bridge CFTypeRef)@30);
+            VTSessionSetProperty(enc,kVTCompressionPropertyKey_AverageBitRate,(__bridge CFTypeRef)@350000);
+            VTCompressionSessionPrepareToEncodeFrames(enc);
+            b->_vtEnc=enc;
+        }
+    });
     _camSession=[[AVCaptureSession alloc]init];
     _camSession.sessionPreset=AVCaptureSessionPreset352x288;
     if([_camSession canAddInput:inp])[_camSession addInput:inp];
@@ -4813,7 +4939,17 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
 - (void)stopVideoCapture {
     if(_previewLayer){[_previewLayer removeFromSuperlayer];_previewLayer=nil;}
     if(_camSession){[_camSession stopRunning];_camSession=nil;}
-    if(_vtEnc){VTCompressionSessionInvalidate(_vtEnc);CFRelease(_vtEnc);_vtEnc=NULL;}
+    ZFLVoipMediaBridge *b=_bridge;
+    if(b&&_videoQ){
+        dispatch_async(_videoQ,^{
+            if(b->_vtEnc){
+                VTCompressionSessionCompleteFrames(b->_vtEnc,kCMTimeInvalid);
+                VTCompressionSessionInvalidate(b->_vtEnc);
+                CFRelease(b->_vtEnc);
+                b->_vtEnc=NULL;
+            }
+        });
+    }
 }
 - (void)switchCamera {
     if(!_camSession)return;
@@ -4826,7 +4962,8 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     if([_camSession canAddInput:inp])[_camSession addInput:inp];
     [_camSession commitConfiguration];
     [self orientationChanged:nil];
-    dispatch_async(_videoQ,^{self->_forceKeyframe=YES;});
+    ZFLVoipMediaBridge *b=_bridge;
+    if(b&&_videoQ)dispatch_async(_videoQ,^{if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)!=0)b->_forceKeyframe=YES;});
 }
 - (void)toggleSpeaker {
     _speakerOn=!_speakerOn;
@@ -4850,11 +4987,14 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
         [s overrideOutputAudioPort:_speakerOn?AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:nil];
         if(_inQ)AudioQueueStart(_inQ,NULL);
         if(_outQ)AudioQueueStart(_outQ,NULL);
-        dispatch_async(_decodeQ,^{
-            if(self->_cleaned)return;
-            [self invalidateDecoderOnDecodeQ];
-            self->_waitingForIDR=YES;[self requestPeerKeyframeThrottled:YES];
-        });
+        ZFLVoipMediaBridge *b=_bridge;
+        if(b&&_decodeQ){
+            dispatch_async(_decodeQ,^{
+                if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+                zfl_voip_decoder_pool_reset(&b->_decoderPool,ZFLVoipDisposeSlot,NULL);
+                [self requestPeerKeyframeOnDecodeQ:b immediate:YES];
+            });
+        }
     }
 }
 - (void)audioRouteChanged:(NSNotification*)note {
@@ -4864,52 +5004,61 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     }
 }
 - (void)startAudioIfNeeded {
-    if(_audioStarted||_cleaned)return;
+    if(_audioStarted||_cleaned||!_bridge)return;
     _audioStarted=YES;
+    ZFLVoipMediaBridge *b=_bridge;
+    if(!b->_engine)b->_engine=[self.backend liveEngine];
+    if(b->_boundGen==0)b->_boundGen=[self.backend currentCallGeneration];
     AVAudioSession *s=[AVAudioSession sharedInstance];
     [s setCategory:AVAudioSessionCategoryPlayAndRecord withOptions:AVAudioSessionCategoryOptionAllowBluetooth error:nil];
     [s setMode:AVAudioSessionModeVoiceChat error:nil];
     [s setActive:YES error:nil];
     [s overrideOutputAudioPort:_speakerOn?AVAudioSessionPortOverrideSpeaker:AVAudioSessionPortOverrideNone error:nil];
-    _opusEnc=zfl_voip_opus_encoder_create(16000,1);
-    _opusDec=zfl_voip_opus_decoder_create(16000,1);
+    b->_opusEnc=zfl_voip_opus_encoder_create(16000,1);
+    b->_opusDec=zfl_voip_opus_decoder_create(16000,1);
     AudioStreamBasicDescription fmt={0};
     fmt.mSampleRate=16000.0;fmt.mFormatID=kAudioFormatLinearPCM;
     fmt.mFormatFlags=kAudioFormatFlagIsSignedInteger|kAudioFormatFlagIsPacked;
     fmt.mFramesPerPacket=1;fmt.mChannelsPerFrame=1;fmt.mBitsPerChannel=16;
     fmt.mBytesPerPacket=2;fmt.mBytesPerFrame=2;
-    if(AudioQueueNewInput(&fmt,ZFLVoipInCB,(__bridge void*)self,NULL,NULL,0,&_inQ)==noErr){
-        for(int i=0;i<3;i++){AudioQueueBufferRef b;if(AudioQueueAllocateBuffer(_inQ,960*2,&b)==noErr)AudioQueueEnqueueBuffer(_inQ,b,0,NULL);}
+    if(AudioQueueNewInput(&fmt,ZFLVoipInCB,(__bridge void*)b,NULL,NULL,0,&_inQ)==noErr){
+        for(int i=0;i<3;i++){AudioQueueBufferRef ab;if(AudioQueueAllocateBuffer(_inQ,960*2,&ab)==noErr)AudioQueueEnqueueBuffer(_inQ,ab,0,NULL);}
         AudioQueueStart(_inQ,NULL);
     }
-    if(AudioQueueNewOutput(&fmt,ZFLVoipOutCB,(__bridge void*)self,NULL,NULL,0,&_outQ)==noErr){
-        for(int i=0;i<3;i++){AudioQueueBufferRef b;if(AudioQueueAllocateBuffer(_outQ,960*2,&b)==noErr){memset(b->mAudioData,0,960*2);b->mAudioDataByteSize=960*2;AudioQueueEnqueueBuffer(_outQ,b,0,NULL);}}
+    if(AudioQueueNewOutput(&fmt,ZFLVoipOutCB,(__bridge void*)b,NULL,NULL,0,&_outQ)==noErr){
+        for(int i=0;i<3;i++){AudioQueueBufferRef ab;if(AudioQueueAllocateBuffer(_outQ,960*2,&ab)==noErr){memset(ab->mAudioData,0,960*2);ab->mAudioDataByteSize=960*2;AudioQueueEnqueueBuffer(_outQ,ab,0,NULL);}}
         AudioQueueStart(_outQ,NULL);
     }
     dispatch_async(_decodeQ,^{
-        if(self->_cleaned)return;
-        if(!self->_videoInBuf)self->_videoInBuf=(uint8_t*)malloc(512*1024);
-        if(!self->_avccBuf)self->_avccBuf=(uint8_t*)malloc(512*1024);
+        if(__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0)return;
+        if(!b->_videoInBuf)b->_videoInBuf=(uint8_t*)malloc(512*1024);
+        if(!b->_avccBuf)b->_avccBuf=(uint8_t*)malloc(512*1024);
     });
     _decodeTimer=dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER,0,0,_decodeQ);
     dispatch_source_set_timer(_decodeTimer,DISPATCH_TIME_NOW,33*NSEC_PER_MSEC,8*NSEC_PER_MSEC);
     __weak ZFLCallViewController *weakSelf=self;
-    dispatch_source_set_event_handler(_decodeTimer,^{[weakSelf drainRemoteVideoOnDecodeQ];});
+    dispatch_source_set_event_handler(_decodeTimer,^{[weakSelf drainRemoteVideoOnDecodeQWithBridge:b];});
     dispatch_resume(_decodeTimer);
     [self startVideoCaptureIfNeeded];
 }
 - (void)captureOutput:(AVCaptureOutput*)out didOutputSampleBuffer:(CMSampleBufferRef)sb fromConnection:(AVCaptureConnection*)conn {
     (void)out;(void)conn;
-    if(!_vtEnc||!_video||_cleaned)return;
+    ZFLVoipMediaBridge *b=_bridge;
+    if(!b||__atomic_load_n(&b->_alive,__ATOMIC_ACQUIRE)==0||!b->_vtEnc||!_video||_cleaned)return;
     CVImageBufferRef img=CMSampleBufferGetImageBuffer(sb);
     if(!img)return;
     CMTime pts=CMSampleBufferGetPresentationTimeStamp(sb);
     NSDictionary *props=nil;
-    if(_forceKeyframe){_forceKeyframe=NO;props=@{(__bridge NSString*)kVTEncodeFrameOptionKey_ForceKeyFrame:@YES};}
-    VTCompressionSessionEncodeFrame(_vtEnc,img,pts,kCMTimeInvalid,(__bridge CFDictionaryRef)props,NULL,NULL);
+    if(b->_forceKeyframe){b->_forceKeyframe=NO;props=@{(__bridge NSString*)kVTEncodeFrameOptionKey_ForceKeyFrame:@YES};}
+    VTCompressionSessionEncodeFrame(b->_vtEnc,img,pts,kCMTimeInvalid,(__bridge CFDictionaryRef)props,NULL,NULL);
 }
 - (void)cleanupCall {
     if(_cleaned)return;_cleaned=YES;
+    ZFLVoipMediaBridge *b=_bridge;
+    if(b){
+        __atomic_store_n(&b->_alive,0,__ATOMIC_RELEASE);
+        @synchronized(b){b->_boundGen=0;if(b->_latestCGImage){CGImageRelease(b->_latestCGImage);b->_latestCGImage=NULL;}}
+    }
     [_pollTimer invalidate];_pollTimer=nil;
     [[UIDevice currentDevice] endGeneratingDeviceOrientationNotifications];
     [[NSNotificationCenter defaultCenter] removeObserver:self];
@@ -4917,50 +5066,101 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
     [self stopVideoCapture];
     if(_inQ){AudioQueueStop(_inQ,true);AudioQueueDispose(_inQ,true);_inQ=NULL;}
     if(_outQ){AudioQueueStop(_outQ,true);AudioQueueDispose(_outQ,true);_outQ=NULL;}
-    if(_opusEnc||_opusDec){zfl_voip_opus_destroy(_opusEnc,_opusDec);_opusEnc=NULL;_opusDec=NULL;}
-    [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
-    uint8_t *inB=_videoInBuf,*avB=_avccBuf;
-    VTDecompressionSessionRef dec=_vtDec;CMVideoFormatDescriptionRef fmd=_fmtDesc;
-    _videoInBuf=NULL;_avccBuf=NULL;_vtDec=NULL;_fmtDesc=NULL;
-    if(_decodeQ){
-        dispatch_async(_decodeQ,^{
-            if(dec){VTDecompressionSessionWaitForAsynchronousFrames(dec);VTDecompressionSessionInvalidate(dec);CFRelease(dec);}
-            if(fmd)CFRelease(fmd);
-            if(inB)free(inB);
-            if(avB)free(avB);
-        });
-    }else{
-        if(inB)free(inB);if(avB)free(avB);
+    if(b){
+        b->_engine=NULL;
+        if(b->_opusEnc||b->_opusDec){
+            zfl_voip_opus_destroy(b->_opusEnc,b->_opusDec);
+            b->_opusEnc=NULL;b->_opusDec=NULL;
+        }
     }
-    @synchronized(self){if(_latestCGImage){CGImageRelease(_latestCGImage);_latestCGImage=NULL;}}
+    [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+    if(b&&_decodeQ){
+        dispatch_async(_decodeQ,^{
+            zfl_voip_decoder_pool_reset(&b->_decoderPool,ZFLVoipDisposeSlot,NULL);
+            if(b->_videoInBuf){free(b->_videoInBuf);b->_videoInBuf=NULL;}
+            if(b->_avccBuf){free(b->_avccBuf);b->_avccBuf=NULL;}
+        });
+    }else if(b){
+        zfl_voip_decoder_pool_reset(&b->_decoderPool,ZFLVoipDisposeSlot,NULL);
+        if(b->_videoInBuf){free(b->_videoInBuf);b->_videoInBuf=NULL;}
+        if(b->_avccBuf){free(b->_avccBuf);b->_avccBuf=NULL;}
+    }
+    _bridge=nil;
 }
 - (void)dealloc{[self cleanupCall];}
 - (void)voipNote:(NSNotification*)note {
     NSDictionary *ev=note.userInfo;
     NSString *k=ev[@"kind"];
-    if([k isEqual:@"call_connected"])[self startAudioIfNeeded];
-    else if([k isEqual:@"call_video_updated"]){
+    ZFLVoipMediaBridge *b=_bridge;
+    uint64_t evGen=[ev[@"generation"] isKindOfClass:[NSNumber class]]?[ev[@"generation"] unsignedLongLongValue]:0;
+    if(b&&evGen>0){
+        uint64_t cur=0;
+        @synchronized(b){
+            if(b->_boundGen==0)b->_boundGen=evGen;
+            cur=b->_boundGen;
+        }
+        if(cur>0&&evGen!=cur)return;
+    }
+    if([k isEqual:@"call_setup_ready"]){
+        if((!self.callId||self.callId.length==0)&&[ev[@"call_id"] isKindOfClass:[NSString class]]){
+            self.callId=ev[@"call_id"];
+            if(b)b.callId=self.callId;
+        }
+    }else if([k isEqual:@"call_connected"]){
+        _activeDetailNote=nil;
+        [self startAudioIfNeeded];
+    }else if([k isEqual:@"call_audio_codec_switched"]){
+        NSString *to=[ev[@"to"] isKindOfClass:[NSString class]]?ev[@"to"]:@"";
+        BOOL usePCM=[to rangeOfString:@"pcm" options:NSCaseInsensitiveSearch].location!=NSNotFound;
+        if(b)__atomic_store_n(&b->_usePCMOnly,usePCM?1:0,__ATOMIC_RELEASE);
+        _activeDetailNote=usePCM?@"Connected · PCM fallback":@"Connected · Opus";
+    }else if([k isEqual:@"call_audio_codec_fixed"]){
+        NSString *sending=[ev[@"sending"] isKindOfClass:[NSString class]]?ev[@"sending"]:@"";
+        BOOL usePCM=[sending rangeOfString:@"pcm" options:NSCaseInsensitiveSearch].location!=NSNotFound;
+        if(b)__atomic_store_n(&b->_usePCMOnly,usePCM?1:0,__ATOMIC_RELEASE);
+        _activeDetailNote=usePCM?@"Connected · PCM fixed":@"Connected · Opus fixed";
+    }else if([k isEqual:@"call_audio_stalled"]){
+        _activeDetailNote=@"Connected · Reconnecting audio…";
+    }else if([k isEqual:@"call_audio_silent"]){
+        _activeDetailNote=@"Connected · Audio quiet";
+    }else if([k isEqual:@"call_group_updated"]){
+        uint32_t cnt=[ev[@"participant_count"] unsignedIntValue];
+        _activeDetailNote=[NSString stringWithFormat:@"Connected · %u active",cnt];
+    }else if([k isEqual:@"call_video_updated"]){
         _video=[ev[@"enabled"] boolValue];
         if(_video)[self startVideoCaptureIfNeeded];else [self stopVideoCapture];
     }else if([k isEqual:@"call_ended"]||[k isEqual:@"call_failed"]){
+        _activeDetailNote=nil;
         [self cleanupCall];
         [self dismissViewControllerAnimated:YES completion:nil];
     }
     [self refreshState];
 }
 - (void)refreshState {
+    if(_cleaned)return;
     uint32_t st=0,mt=0,vd=0;
     [self.backend queryCallState:&st muted:&mt video:&vd];
     _muted=mt!=0;
+    if(_bridge)__atomic_store_n(&_bridge->_muted,_muted?1:0,__ATOMIC_RELEASE);
+    if(st!=ZFL_VOIP_IDLE)_sawNonIdleState=YES;
     if(vd!=0&&!_video&&_audioStarted){_video=YES;[self startVideoCaptureIfNeeded];}
-    else if(vd==0&&_video&&st==3){_video=NO;[self stopVideoCapture];}
+    else if(vd==0&&_video&&st==ZFL_VOIP_ACTIVE){_video=NO;[self stopVideoCapture];}
     _video=vd!=0;
-    BOOL ringing=(st==1&&self.isIncoming);
+    BOOL ringing=(st==ZFL_VOIP_RINGING&&self.isIncoming);
     _acceptBtn.hidden=!ringing;_declineBtn.hidden=!ringing;
     _muteBtn.hidden=ringing;_videoBtn.hidden=ringing;_flipBtn.hidden=ringing||!_video;_speakerBtn.hidden=ringing;_hangupBtn.hidden=ringing;
-    if(st==3){_stateLbl.text=@"Connected";[self startAudioIfNeeded];}
-    else if(st==2)_stateLbl.text=@"Connecting…";
-    else if(st==1)_stateLbl.text=self.isIncoming?@"Incoming call…":@"Ringing…";
+    if(st==ZFL_VOIP_ACTIVE){
+        _stateLbl.text=_activeDetailNote.length?_activeDetailNote:@"Connected";
+        [self startAudioIfNeeded];
+    }else if(st==ZFL_VOIP_CONNECTING){
+        _stateLbl.text=@"Connecting…";
+    }else if(st==ZFL_VOIP_DIALING){
+        _stateLbl.text=@"Dialing…";
+    }else if(st==ZFL_VOIP_RINGING){
+        _stateLbl.text=self.isIncoming?@"Incoming call…":@"Ringing…";
+    }else{
+        _stateLbl.text=_sawNonIdleState?@"Ended":(self.isIncoming?@"Incoming call…":@"Dialing…");
+    }
     [_muteBtn setTitle:_muted?@"Unmute":@"Mute" forState:UIControlStateNormal];
     [_videoBtn setTitle:_video?@"Video On":@"Video Off" forState:UIControlStateNormal];
 }

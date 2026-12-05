@@ -2187,6 +2187,19 @@ const VOIP_STATE_DIALING: u32 = 2;
 const VOIP_STATE_CONNECTING: u32 = 3;
 const VOIP_STATE_ACTIVE: u32 = 4;
 
+fn voip_transition_valid(from: u32, to: u32) -> bool {
+    if to == VOIP_STATE_IDLE || from == to {
+        return true;
+    }
+    match from {
+        VOIP_STATE_IDLE => matches!(to, VOIP_STATE_RINGING | VOIP_STATE_DIALING | VOIP_STATE_CONNECTING),
+        VOIP_STATE_RINGING => to == VOIP_STATE_CONNECTING,
+        VOIP_STATE_DIALING => matches!(to, VOIP_STATE_RINGING | VOIP_STATE_CONNECTING),
+        VOIP_STATE_CONNECTING => to == VOIP_STATE_ACTIVE,
+        _ => false,
+    }
+}
+
 enum VoipCommand {
     StartCall {
         dialog: String,
@@ -2355,6 +2368,24 @@ impl VoipMediaQueues {
         }
     }
 
+    fn transition_state(&self, expected_gen: Option<u64>, next: u32) -> bool {
+        let mut cur = self.state_code.load(Ordering::Acquire);
+        loop {
+            if let Some(g) = expected_gen {
+                if self.call_generation.load(Ordering::Acquire) != g {
+                    return false;
+                }
+            }
+            if !voip_transition_valid(cur, next) {
+                return false;
+            }
+            match self.state_code.compare_exchange_weak(cur, next, Ordering::AcqRel, Ordering::Acquire) {
+                Ok(_) => return true,
+                Err(actual) => cur = actual,
+            }
+        }
+    }
+
     fn reset_idle(&self) {
         self.state_code.store(VOIP_STATE_IDLE, Ordering::Release);
         self.muted.store(false, Ordering::Release);
@@ -2367,22 +2398,84 @@ impl VoipMediaQueues {
     }
 }
 
-struct Live {
+pub struct Live {
+    _opaque: [u8; 0],
+}
+
+struct LiveInner {
     tx: async_channel::Sender<SendCommand>,
     action_tx: async_channel::Sender<ChatActionCommand>,
     voip_tx: async_channel::Sender<VoipCommand>,
     voip_queues: Arc<VoipMediaQueues>,
-    media_tx:async_channel::Sender<MediaJob>,
+    media_tx: async_channel::Sender<MediaJob>,
     older_tx: async_channel::Sender<OlderRequest>,
-    allow_direct:bool,
+    allow_direct: bool,
     rx: async_channel::Receiver<Vec<u8>>,
     history_rx: async_channel::Receiver<Vec<u8>>,
     history_partial: Arc<AtomicBool>,
-    history_pending: Option<Vec<u8>>,
+    history_pending: std::sync::Mutex<Option<Vec<u8>>>,
     stop: Arc<AtomicBool>,
     ready: Arc<AtomicBool>,
-    worker: Option<thread::JoinHandle<()>>,
-    pending: Option<Vec<u8>>,
+    worker: std::sync::Mutex<Option<thread::JoinHandle<()>>>,
+    pending: std::sync::Mutex<Option<Vec<u8>>>,
+}
+
+const LIVE_REGISTRY_SLOTS: usize = 64;
+struct LiveRegistrySlot {
+    token: usize,
+    inner: Arc<LiveInner>,
+}
+static LIVE_REGISTRY: std::sync::OnceLock<std::sync::Mutex<Vec<Option<LiveRegistrySlot>>>> = std::sync::OnceLock::new();
+static LIVE_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+
+fn live_registry() -> &'static std::sync::Mutex<Vec<Option<LiveRegistrySlot>>> {
+    LIVE_REGISTRY.get_or_init(|| std::sync::Mutex::new((0..LIVE_REGISTRY_SLOTS).map(|_| None).collect()))
+}
+
+fn live_register(inner: LiveInner) -> Option<*mut Live> {
+    let mut table = live_registry().lock().ok()?;
+    let idx = table.iter().position(Option::is_none)?;
+    let raw_seq = LIVE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let seq = (raw_seq % ((1usize << 24) - 1)) + 1;
+    let token = (seq << 7) | ((idx & 0x3F) << 1) | 1;
+    table[idx] = Some(LiveRegistrySlot {
+        token,
+        inner: Arc::new(inner),
+    });
+    Some(token as *mut Live)
+}
+
+fn live_borrow(h: *mut Live) -> Option<Arc<LiveInner>> {
+    let token = h as usize;
+    if token == 0 || (token & 1) == 0 {
+        return None;
+    }
+    let idx = (token >> 1) & 0x3F;
+    let table = live_registry().lock().ok()?;
+    let slot = table.get(idx)?.as_ref()?;
+    if slot.token == token {
+        Some(Arc::clone(&slot.inner))
+    } else {
+        None
+    }
+}
+
+struct TestLiveHandle(*mut Live);
+impl Drop for TestLiveHandle {
+    fn drop(&mut self) {
+        let token = self.0 as usize;
+        if token != 0 && (token & 1) == 1 {
+            let idx = (token >> 1) & 0x3F;
+            if let Ok(mut table) = live_registry().lock() {
+                if let Some(slot) = table.get_mut(idx) {
+                    if slot.as_ref().is_some_and(|e| e.token == token) {
+                        *slot = None;
+                    }
+                }
+            }
+        }
+        self.0 = std::ptr::null_mut();
+    }
 }
 
 fn emit(tx: &Events, stop: &AtomicBool, v: Value) {
@@ -2714,7 +2807,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     if let Ok(mut slot) = inc_slot.lock() {
                                         *slot = Some((**inc).clone());
                                     }
-                                    q.state_code.store(VOIP_STATE_RINGING, Ordering::Release);
+                                    let _ = q.transition_state(None, VOIP_STATE_RINGING);
                                     if let Ok(mut cid) = q.active_call_id.lock() { *cid = Some(call_id.clone()); }
                                     if let Ok(mut cp) = q.active_peer.lock() { *cp = Some(peer.clone()); }
                                     q.video_enabled.store(*is_video, Ordering::Release);
@@ -3687,7 +3780,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 if let Ok(mut cid_lock) = voip_queues.active_call_id.lock() { *cid_lock = Some(cid.clone()); }
                                 if let Ok(mut peer_lock) = voip_queues.active_peer.lock() { *peer_lock = Some(peer.clone()); }
                                 if voip_queues.state_code.load(Ordering::Acquire) != VOIP_STATE_ACTIVE {
-                                    voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                    let _ = voip_queues.transition_state(Some(gen_id), VOIP_STATE_CONNECTING);
                                 }
                                 emit(&tx, &stop, json!({"kind":"call_setup_ready","call_id":cid,"peer":peer,"generation":gen_id}));
                                 if let Some(mut cevents) = handle.take_events() {
@@ -3695,18 +3788,20 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     let t_ev = tx.clone();
                                     let s_ev = stop.clone();
                                     let cid_ev = cid.clone();
+                                    let ev_gen = gen_id;
                                     call_events_task = Some(tokio::spawn(async move {
                                         use wacore::voip_control::{CallEvent, MediaAudioCodec};
                                         while let Ok(ev) = cevents.recv().await {
                                             if s_ev.load(Ordering::Acquire) { break; }
                                             match ev {
                                                 CallEvent::MediaConnected => {
+                                                    if !q_ev.transition_state(Some(ev_gen), VOIP_STATE_ACTIVE) {
+                                                        continue;
+                                                    }
                                                     if let Ok(mut ca) = q_ev.call_connected_at.lock() {
                                                         if ca.is_none() { *ca = Some(std::time::Instant::now()); }
                                                     }
-                                                    q_ev.state_code.store(VOIP_STATE_ACTIVE, Ordering::Release);
-                                                    let cur_gen = q_ev.call_generation.load(Ordering::Acquire);
-                                                    emit(&t_ev, &s_ev, json!({"kind":"call_connected","call_id":cid_ev,"generation":cur_gen}));
+                                                    emit(&t_ev, &s_ev, json!({"kind":"call_connected","call_id":cid_ev,"generation":ev_gen}));
                                                 }
                                                 CallEvent::ForeignAudio(bytes) => {
                                                     let frame = wacore::voip_control::MediaEncodedFrame::builder()
@@ -3801,7 +3896,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             } else if let Ok(jid) = dialog.parse::<crate::Jid>() {
                                 voip_queues.drain_media();
                                 let gen_id = voip_queues.call_generation.fetch_add(1, Ordering::AcqRel) + 1;
-                                voip_queues.state_code.store(VOIP_STATE_DIALING, Ordering::Release);
+                                let _ = voip_queues.transition_state(Some(gen_id), VOIP_STATE_DIALING);
                                 voip_queues.video_enabled.store(is_video, Ordering::Release);
                                 if let Ok(mut p) = voip_queues.active_peer.lock() { *p = Some(dialog.clone()); }
                                 let c = client.clone();
@@ -3847,7 +3942,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         Err(_) => Err("dial_timeout".into()),
                                     }
                                 }));
-                                emit(&tx, &stop, json!({"kind":"call_dialing","peer":dialog,"is_video":is_video,"generation":gen_id}));
+                                emit(&tx, &stop, json!({"kind":"call_dialing","peer":dialog,"is_video":is_video,"generation":gen_id,"state":VOIP_STATE_DIALING}));
                             } else {
                                 emit(&tx, &stop, json!({"kind":"call_failed","reason":"route"}));
                             }
@@ -3886,7 +3981,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     } else {
                                         voip_queues.drain_media();
                                         let gen_id = voip_queues.call_generation.fetch_add(1, Ordering::AcqRel) + 1;
-                                        voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                        let _ = voip_queues.transition_state(Some(gen_id), VOIP_STATE_CONNECTING);
                                         voip_queues.video_enabled.store(is_video, Ordering::Release);
                                         if let Ok(mut p) = voip_queues.active_peer.lock() { *p = Some(link.clone()); }
                                         let c = client.clone();
@@ -3919,7 +4014,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                                 Err(_) => Err("call_link_join_timeout".into()),
                                             }
                                         }));
-                                        emit(&tx, &stop, json!({"kind":"call_dialing","peer":link,"is_video":is_video,"generation":gen_id}));
+                                        emit(&tx, &stop, json!({"kind":"call_dialing","peer":link,"is_video":is_video,"generation":gen_id,"state":VOIP_STATE_CONNECTING}));
                                     }
                                 }
                                 _ => {}
@@ -3938,8 +4033,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else if active_call.is_some() || call_setup_task.is_some() {
                                             emit(&tx, &stop, json!({"kind":"call_failed","reason":"busy"}));
                                         } else {
-                                            voip_queues.call_generation.fetch_add(1, Ordering::AcqRel);
-                                            voip_queues.state_code.store(VOIP_STATE_CONNECTING, Ordering::Release);
+                                            let gen_id = voip_queues.call_generation.fetch_add(1, Ordering::AcqRel) + 1;
+                                            let _ = voip_queues.transition_state(Some(gen_id), VOIP_STATE_CONNECTING);
                                             voip_queues.video_enabled.store(is_vid, Ordering::Release);
                                             let c = client.clone();
                                             let q = voip_queues.clone();
@@ -4150,7 +4245,18 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
             rt.block_on(session(path,phone,allow_direct==1,cr,ar,vr,vq_worker,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
     })else{return -3;};
-    unsafe{*out=Box::into_raw(Box::new(Live{tx:ct,action_tx:at,voip_tx:vt,voip_queues:vq,media_tx,older_tx:ot,allow_direct:allow_direct==1,rx:er,history_rx:hr,history_partial,history_pending:None,stop,ready,worker:Some(worker),pending:None}));}
+    let inner = LiveInner {
+        tx: ct, action_tx: at, voip_tx: vt, voip_queues: vq, media_tx, older_tx: ot,
+        allow_direct: allow_direct == 1, rx: er, history_rx: hr, history_partial,
+        history_pending: std::sync::Mutex::new(None), stop: stop.clone(), ready,
+        worker: std::sync::Mutex::new(Some(worker)),
+        pending: std::sync::Mutex::new(None),
+    };
+    let Some(handle) = live_register(inner) else {
+        stop.store(true, Ordering::Release);
+        return -3;
+    };
+    unsafe { *out = handle; }
     0
 }
 
@@ -4160,7 +4266,7 @@ pub unsafe extern "C" fn zfl_live_send(h:*mut Live,text:*const u8,n:u32)->i32{
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,text:*const u8,n:u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if text.is_null()||dialog.is_null()||m==0||m>256||n==0||n as usize>MAX_TEXT{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
@@ -4175,7 +4281,7 @@ pub unsafe extern "C" fn zfl_live_send_to(h:*mut Live,dialog:*const u8,m:u32,tex
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,kind:u32,
     filename:*const u8,f:u32,data:*const u8,n:u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if dialog.is_null()||filename.is_null()||data.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let kind=match kind{1=>OutboundMediaKind::Jpeg,2=>OutboundMediaKind::Pdf,_=>return -1};
@@ -4191,7 +4297,7 @@ pub unsafe extern "C" fn zfl_live_send_media(h:*mut Live,dialog:*const u8,m:u32,
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_send_photo(h:*mut Live,dialog:*const u8,m:u32,
     filename:*const u8,f:u32,data:*const u8,n:u32,width:u32,height:u32,thumb:*const u8,t:u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if dialog.is_null()||filename.is_null()||data.is_null()||thumb.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>OUTBOUND_MEDIA_MAX||t==0||t as usize>MAX_THUMB{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
@@ -4219,7 +4325,7 @@ pub unsafe extern "C" fn zfl_live_send_file(h:*mut Live,dialog:*const u8,m:u32,m
         let file=unsafe{std::fs::File::from_raw_fd(fd)};
         file.try_clone().ok()
     };
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if dialog.is_null()||filename.is_null()||metadata.is_null()||m==0||m>256||f==0||f>128||n==0||n as usize>MAX_EVENT||input_fd<0||spool_fd<0||input_fd==spool_fd{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};
@@ -4229,7 +4335,7 @@ pub unsafe extern "C" fn zfl_live_send_file(h:*mut Live,dialog:*const u8,m:u32,m
     let Some(spool)=duplicate(spool_fd)else{return -1;};
     let Some(disk)=disk_attachment(filename,mode,input,spool,meta)else{return -1;};
     let command=SendCommand{dialog:dialog.into(),text:String::new(),attachment:None,disk:Some(disk)};
-    if !command.valid(h.allow_direct){return -1;}
+    if !command.valid(h.allow_direct){return -1;};
     if h.tx.try_send(command).is_ok(){0}else{2}
 }
 
@@ -4253,22 +4359,23 @@ pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
         let (_events,rx)=async_channel::bounded(1);
         let (_history,history_rx)=async_channel::bounded(1);
         let stop=Arc::new(AtomicBool::new(false));
-        let mut live=Live{tx,action_tx,voip_tx,voip_queues:Arc::new(VoipMediaQueues::new()),media_tx,older_tx,allow_direct:false,rx,history_rx,
-            history_partial:Arc::new(AtomicBool::new(false)),history_pending:None,
-            stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:None,pending:None};
-        let call=|h:&mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
+        let Some(live_ptr)=live_register(LiveInner{tx,action_tx,voip_tx,voip_queues:Arc::new(VoipMediaQueues::new()),media_tx,older_tx,allow_direct:false,rx,history_rx,
+            history_partial:Arc::new(AtomicBool::new(false)),history_pending:std::sync::Mutex::new(None),
+            stop:stop.clone(),ready:Arc::new(AtomicBool::new(true)),worker:std::sync::Mutex::new(None),pending:std::sync::Mutex::new(None)}) else { return Ok(false); };
+        let _live_guard=TestLiveHandle(live_ptr);
+        let call=|h:*mut Live,route:&[u8],fd:i32,sp:i32,mode:u32|unsafe{
             zfl_live_send_file(h,route.as_ptr(),route.len() as u32,mode,
                 b"fixture.pdf".as_ptr(),11,fd,sp,b"{}".as_ptr(),2)
         };
         if len<=OUTBOUND_MEDIA_MAX as u64||
-            call(&mut live,b"12345@g.us",input.as_raw_fd(),spool.as_raw_fd(),0)!=-1||
-            call(&mut live,b"self",input.as_raw_fd(),input.as_raw_fd(),0)!=-1||
-            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),9)!=-1||
-            call(&mut live,b"self",i32::MAX,spool.as_raw_fd(),0)!=-1{return Ok(false);}
+            call(live_ptr,b"12345@g.us",input.as_raw_fd(),spool.as_raw_fd(),0)!=-1||
+            call(live_ptr,b"self",input.as_raw_fd(),input.as_raw_fd(),0)!=-1||
+            call(live_ptr,b"self",input.as_raw_fd(),spool.as_raw_fd(),9)!=-1||
+            call(live_ptr,b"self",i32::MAX,spool.as_raw_fd(),0)!=-1{return Ok(false);}
         let mut dirty=scratch(root,"file-abi-dirty")?;dirty.write_all(b"dirty")?;
-        if call(&mut live,b"self",input.as_raw_fd(),dirty.as_raw_fd(),0)!=-1||
-            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=0||
-            call(&mut live,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=2{return Ok(false);}
+        if call(live_ptr,b"self",input.as_raw_fd(),dirty.as_raw_fd(),0)!=-1||
+            call(live_ptr,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=0||
+            call(live_ptr,b"self",input.as_raw_fd(),spool.as_raw_fd(),0)!=2{return Ok(false);}
         // Caller can immediately close both descriptors; queued copies remain.
         drop(input);drop(spool);
         let Ok(cmd)=cmds.try_recv()else{return Ok(false);};
@@ -4277,7 +4384,7 @@ pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
         let mut head=[0u8;5];disk.input.read_exact_at(&mut head,0)?;
         if disk.format!=DiskFormat::Document("application/pdf")||disk.len!=len||head!=*b"%PDF-"||disk.spool.metadata()?.len()!=0{return Ok(false);}
         stop.store(true,Ordering::Release);
-        if call(&mut live,b"self",disk.input.as_raw_fd(),disk.spool.as_raw_fd(),0)!=-2{return Ok(false);}
+        if call(live_ptr,b"self",disk.input.as_raw_fd(),disk.spool.as_raw_fd(),0)!=-2{return Ok(false);}
         Ok(true)
     })();
     matches!(test,Ok(true))
@@ -4287,7 +4394,7 @@ pub(crate) fn offline_file_abi_contract(root:&Path)->bool{
 // Inputs are copied; caller retains no Rust memory. Success=queued only.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_request_media(h:*mut Live,body:*const u8,n:u32,path:*const u8,m:u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if body.is_null()||path.is_null()||n==0||n>8192||m==0||m>1024{return -1;}
     if h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(v)=serde_json::from_slice::<Value>(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
@@ -4302,7 +4409,7 @@ pub unsafe extern "C" fn zfl_live_request_media(h:*mut Live,body:*const u8,n:u32
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_request_older(h:*mut Live,dialog:*const u8,dn:u32,
     id:*const u8,in_:u32,from_me:u32,stamp:i64)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if dialog.is_null()||id.is_null()||dn==0||dn>256||in_==0||in_>256||from_me>1{return -1;}
     if !h.allow_direct||h.stop.load(Ordering::Acquire)||!h.ready.load(Ordering::Acquire){return -2;}
     let Ok(dialog)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,dn as usize)})else{return -1;};
@@ -4314,37 +4421,39 @@ pub unsafe extern "C" fn zfl_live_request_older(h:*mut Live,dialog:*const u8,dn:
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_poll(h:*mut Live,out:*mut u8,cap:u32,n:*mut u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if out.is_null()||n.is_null(){return -1;}
-    if h.pending.is_none(){h.pending=h.rx.try_recv().ok();}
-    let Some(b)=h.pending.as_ref()else{return 1;};
+    let Ok(mut pending)=h.pending.lock()else{return -2;};
+    if pending.is_none(){*pending=h.rx.try_recv().ok();}
+    let Some(b)=pending.as_ref()else{return 1;};
     unsafe{*n=b.len() as u32;}
     if b.len()>cap as usize{return 2;}
     unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
-    h.pending=None;0
+    *pending=None;0
 }
 
 // Separate bounded history drain; the UI only polls when the archive
 // queue has space. A partial notice is informational, never "sync complete".
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_poll_history(h:*mut Live,out:*mut u8,cap:u32,n:*mut u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     if out.is_null()||n.is_null(){return -1;}
-    if h.history_pending.is_none(){
+    let Ok(mut history_pending)=h.history_pending.lock()else{return -2;};
+    if history_pending.is_none(){
         if h.history_partial.swap(false,Ordering::AcqRel){
-            h.history_pending=Some(b"{\"kind\":\"history_partial\"}".to_vec());
-        }else{h.history_pending=h.history_rx.try_recv().ok();}
+            *history_pending=Some(b"{\"kind\":\"history_partial\"}".to_vec());
+        }else{*history_pending=h.history_rx.try_recv().ok();}
     }
-    let Some(b)=h.history_pending.as_ref()else{return 1;};
+    let Some(b)=history_pending.as_ref()else{return 1;};
     unsafe{*n=b.len() as u32;}
-    if b.len()>cap as usize{return 2;}
+    if b.len()>cap as usize{return 2;};
     unsafe{std::ptr::copy_nonoverlapping(b.as_ptr(),out,b.len());}
-    h.history_pending=None;0
+    *history_pending=None;0
 }
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_stop(h:*mut Live)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(h)=live_borrow(h)else{return -1;};
     h.stop.store(true,Ordering::Release);0
 }
 
@@ -4352,12 +4461,29 @@ pub unsafe extern "C" fn zfl_live_stop(h:*mut Live)->i32{
 pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
     if slot.is_null(){return -1;}
     let ptr=unsafe{*slot};
-    let Some(h)=(unsafe{ptr.as_mut()})else{return 0;};
-    if !h.worker.as_ref().is_some_and(|w|w.is_finished()) {return 2;}
-    if h.pending.is_some()||!h.rx.is_empty(){return 2;}
-    let mut h=unsafe{Box::from_raw(ptr)};
-    unsafe{*slot=std::ptr::null_mut();}
-    if h.worker.take().is_some_and(|w|w.join().is_ok()){0}else{-3}
+    if ptr.is_null(){return 0;}
+    let token=ptr as usize;
+    if (token & 1)==0{return -1;}
+    let idx=(token >> 1) & 0x3F;
+    let inner={
+        let Ok(mut table)=live_registry().lock()else{return -2;};
+        let Some(entry_opt)=table.get_mut(idx)else{return -1;};
+        let Some(entry)=entry_opt.as_ref()else{return 0;};
+        if entry.token!=token{return 0;}
+        let ready_to_destroy={
+            let w_done=entry.inner.worker.lock().ok()
+                .is_some_and(|w|w.as_ref().is_some_and(|h|h.is_finished()));
+            let p_empty=entry.inner.pending.lock().ok()
+                .is_some_and(|p|p.is_none());
+            w_done&&p_empty&&entry.inner.rx.is_empty()
+        };
+        if !ready_to_destroy{return 2;}
+        let taken=entry_opt.take().expect("checked");
+        unsafe{*slot=std::ptr::null_mut();}
+        taken.inner
+    };
+    let handle=inner.worker.lock().ok().and_then(|mut w|w.take());
+    if handle.is_some_and(|w|w.join().is_ok()){0}else{-3}
 }
 
 
@@ -4366,7 +4492,42 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
 // comes from the authenticated engine snapshot, never pairing input.
 const PERSONAL_PAGE:u32=8;
 const PERSONAL_PAGE_MAX:usize=PERSONAL_PAGE as usize*ARCHIVE_ENVELOPE_MAX+2048;
-pub struct PersonalArchive {db:FixtureArchive,keys:ArchiveKeys,read_only:bool}
+pub struct PersonalArchive { _opaque: [u8; 0] }
+struct PersonalArchiveInner { db: FixtureArchive, keys: ArchiveKeys, read_only: bool }
+
+const ARCHIVE_REGISTRY_SLOTS: usize = 32;
+struct ArchiveRegistrySlot {
+    token: usize,
+    inner: Arc<std::sync::Mutex<PersonalArchiveInner>>,
+}
+static ARCHIVE_REGISTRY: std::sync::OnceLock<std::sync::Mutex<Vec<Option<ArchiveRegistrySlot>>>> = std::sync::OnceLock::new();
+static ARCHIVE_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+
+fn archive_registry() -> &'static std::sync::Mutex<Vec<Option<ArchiveRegistrySlot>>> {
+    ARCHIVE_REGISTRY.get_or_init(|| std::sync::Mutex::new((0..ARCHIVE_REGISTRY_SLOTS).map(|_| None).collect()))
+}
+
+fn archive_register(inner: PersonalArchiveInner) -> Option<*mut PersonalArchive> {
+    let mut table = archive_registry().lock().ok()?;
+    let idx = table.iter().position(Option::is_none)?;
+    let raw_seq = ARCHIVE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let seq = (raw_seq % ((1usize << 24) - 1)) + 1;
+    let token = (seq << 7) | ((idx & 0x1F) << 1) | 1;
+    table[idx] = Some(ArchiveRegistrySlot {
+        token,
+        inner: Arc::new(std::sync::Mutex::new(inner)),
+    });
+    Some(token as *mut PersonalArchive)
+}
+
+fn archive_borrow(h: *mut PersonalArchive) -> Option<Arc<std::sync::Mutex<PersonalArchiveInner>>> {
+    let token = h as usize;
+    if token == 0 || (token & 1) == 0 { return None; }
+    let idx = (token >> 1) & 0x1F;
+    let table = archive_registry().lock().ok()?;
+    let slot = table.get(idx)?.as_ref()?;
+    if slot.token == token { Some(Arc::clone(&slot.inner)) } else { None }
+}
 fn canonical_account(s:&str)->bool{
     s.parse::<crate::Jid>().ok().as_ref().and_then(pn_dialog).as_deref()==Some(s)
 }
@@ -4418,7 +4579,7 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported")){return None;}
     Some((dialog,id,stamp))
 }
-impl PersonalArchive {
+impl PersonalArchiveInner {
     fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
         Self::open_mode(path,master,id,account,if create{1}else{0})
     }
@@ -4520,14 +4681,16 @@ pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*
     if path.contains('\0'){return -1;}
     let master=Zeroizing::new(unsafe{*master.cast::<[u8;32]>()});
     let id=unsafe{&*id.cast::<[u8;32]>()};
-    let Some(h)=PersonalArchive::open_mode(Path::new(path),&master,id,account,create)else{return -2;};
-    unsafe{*out=Box::into_raw(Box::new(h));}0
+    let Some(h)=PersonalArchiveInner::open_mode(Path::new(path),&master,id,account,create)else{return -2;};
+    let Some(ptr)=archive_register(h)else{return -2;};
+    unsafe{*out=ptr;}0
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(arc)=archive_borrow(h)else{return -1;};
     if body.is_null()||nonce.is_null()||n==0||n as usize>MAX_EVENT{return -1;}
     let Ok(value)=serde_json::from_slice(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    let Ok(mut h)=arc.lock()else{return -2;};
     match h.append(value,unsafe{&*nonce.cast::<[u8;12]>()}){
         FixtureWrite::Inserted=>0,FixtureWrite::Duplicate=>1,FixtureWrite::Rejected=>-2
     }
@@ -4535,11 +4698,12 @@ pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_page(h:*mut PersonalArchive,dialog:*const u8,m:u32,
     watermark:i64,before_timestamp:i64,before_seq:i64,out:*mut u8,cap:u32,n:*mut u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(arc)=archive_borrow(h)else{return -1;};
     if out.is_null()||n.is_null()||m>256||(m>0&&dialog.is_null()){return -1;}
     let dialog=if m==0{None}else{
         let Ok(s)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(dialog,m as usize)})else{return -1;};Some(s)
     };
+    let Ok(mut h)=arc.lock()else{return -2;};
     let Some(bytes)=h.page(dialog,watermark,(before_timestamp,before_seq))else{return -2;};
     unsafe{*n=bytes.len() as u32;}
     if (cap as usize)<bytes.len(){return 2;}
@@ -4548,8 +4712,9 @@ pub unsafe extern "C" fn zfl_personal_archive_page(h:*mut PersonalArchive,dialog
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_dialogs(h:*mut PersonalArchive,watermark:i64,before_timestamp:i64,before_seq:i64,
     out:*mut u8,cap:u32,n:*mut u32)->i32{
-    let Some(h)=(unsafe{h.as_mut()})else{return -1;};
+    let Some(arc)=archive_borrow(h)else{return -1;};
     if out.is_null()||n.is_null(){return -1;}
+    let Ok(mut h)=arc.lock()else{return -2;};
     let Some(bytes)=h.page_impl(None,watermark,(before_timestamp,before_seq),true)else{return -2;};
     unsafe{*n=bytes.len() as u32;}
     if (cap as usize)<bytes.len(){return 2;}
@@ -4559,7 +4724,16 @@ pub unsafe extern "C" fn zfl_personal_archive_dialogs(h:*mut PersonalArchive,wat
 pub unsafe extern "C" fn zfl_personal_archive_close(slot:*mut *mut PersonalArchive)->i32{
     if slot.is_null(){return -1;}
     let h=unsafe{*slot};
-    if !h.is_null(){unsafe{drop(Box::from_raw(h));*slot=std::ptr::null_mut();}}
+    if h.is_null(){return 0;}
+    let token=h as usize;
+    if (token & 1)==0{return -1;}
+    let idx=(token >> 1) & 0x1F;
+    if let Ok(mut table)=archive_registry().lock(){
+        if let Some(entry)=table.get_mut(idx){
+            if entry.as_ref().is_some_and(|e|e.token==token){*entry=None;}
+        }
+    }
+    unsafe{*slot=std::ptr::null_mut();}
     0
 }
 
@@ -4569,7 +4743,7 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     if std::fs::DirBuilder::new().mode(0o700).create(&dir).is_err(){return false;}
     let path=dir.join("archive.sqlite");
     let master=[0x31;32];let id=[0x32;32];let account="15550000001@s.whatsapp.net";
-    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,true)else{return false;};
+    let Some(mut a)=PersonalArchiveInner::open(&path,&master,&id,account,true)else{return false;};
     let item=|i:u8,d:&str|json!({"kind":"message","dialog":d,"id":format!("m{i}"),"timestamp":100+i as i64,
         "outgoing":true,"text":format!("Fixture {i}"),"archive_eligible":true});
     for i in 1u8..=12{
@@ -4591,11 +4765,11 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     if a.append(forbidden,&[15;12])!=FixtureWrite::Rejected||a.db.counts()!=Ok((13,13)){return false;}
     drop(a);
     let Ok(original)=std::fs::read(&path)else{return false;};
-    if PersonalArchive::open(&path,&master,&id,account,true).is_some()||
-       PersonalArchive::open(&path,&[0x33;32],&id,account,false).is_some()||
-       PersonalArchive::open(&path,&master,&id,peer,false).is_some()||
+    if PersonalArchiveInner::open(&path,&master,&id,account,true).is_some()||
+       PersonalArchiveInner::open(&path,&[0x33;32],&id,account,false).is_some()||
+       PersonalArchiveInner::open(&path,&master,&id,peer,false).is_some()||
        std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
-    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let Some(mut a)=PersonalArchiveInner::open(&path,&master,&id,account,false)else{return false;};
     let parse=|bytes:Vec<u8>|serde_json::from_slice::<Value>(&bytes).ok();
     let Some(first)=a.page(None,-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
     if first["rows"].as_array().is_none_or(|v|v.len()!=8)||first["rows"][0]["media"]["type"]!="voice"||
@@ -4612,7 +4786,7 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
     drop(a);
     if std::fs::read(&path).ok().as_ref()!=Some(&original){return false;}
     // Many messages in one conversation must not crowd older dialogs out.
-    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let Some(mut a)=PersonalArchiveInner::open(&path,&master,&id,account,false)else{return false;};
     for i in 20u8..=29{
         let d=format!("155500000{i:02}@s.whatsapp.net");
         if a.append(item(i,&d),&[i;12])!=FixtureWrite::Inserted{return false;}
@@ -4649,14 +4823,14 @@ pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
         a.append(group(g,"15550000002:1@s.whatsapp.net"),&[88;12])!=FixtureWrite::Rejected||
         a.append(group(peer,p),&[89;12])!=FixtureWrite::Rejected{return false;}
     drop(a);
-    let Some(mut a)=PersonalArchive::open(&path,&master,&id,account,false)else{return false;};
+    let Some(mut a)=PersonalArchiveInner::open(&path,&master,&id,account,false)else{return false;};
     let Some(page)=a.page(Some(g),-1,(4_102_444_801,i64::MAX)).and_then(parse)else{return false;};
     let Some(rows)=page["rows"].as_array()else{return false;};
     rows.len()==2&&rows[0]["participant"]==q&&rows[1]["participant"]==p&&
         rows.iter().all(|v|v["dialog"]==g&&v["id"]=="shared-id")&&
         a.page(Some(h),-1,(4_102_444_801,i64::MAX)).and_then(parse).is_some_and(|v|
             v["rows"].as_array().is_some_and(|r|r.len()==1&&r[0]["participant"]==p))&&
-        PersonalArchive::open(&path,&master,&id,g,false).is_none()
+        PersonalArchiveInner::open(&path,&master,&id,g,false).is_none()
 }
 
 #[cfg(feature = "danger-skip-tls-verify")]
@@ -5132,7 +5306,7 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
         return false;
     };
 
-    let mut slot: *mut Live = Box::into_raw(Box::new(Live {
+    let Some(mut slot): Option<*mut Live> = live_register(LiveInner {
         tx,
         action_tx,
         voip_tx: async_channel::bounded(1).0,
@@ -5143,12 +5317,16 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
         rx,
         history_rx,
         history_partial,
-        history_pending: None,
+        history_pending: std::sync::Mutex::new(None),
         stop: stop.clone(),
         ready,
-        worker: Some(worker),
-        pending: None,
-    }));
+        worker: std::sync::Mutex::new(Some(worker)),
+        pending: std::sync::Mutex::new(None),
+    }) else {
+        let _ = std::fs::remove_dir_all(&base);
+        return false;
+    };
+    let mut _cleanup_guard = TestLiveHandle(slot);
 
     let mut buf = [0u8; 128];
     let mut n: u32 = 0;
@@ -5239,7 +5417,7 @@ pub(crate) fn offline_live_lifecycle_contract() -> bool {
             ok = false;
             break;
         }
-        if unsafe { (*slot).worker.as_ref().is_some_and(|w| w.is_finished()) } {
+        if live_borrow(slot).is_some_and(|h| h.worker.lock().ok().is_some_and(|w| w.as_ref().is_some_and(|t| t.is_finished()))) {
             break;
         }
         thread::sleep(Duration::from_millis(5));
@@ -5671,7 +5849,7 @@ pub unsafe extern "C" fn zfl_live_mark_read(
     msg_id: *const u8,
     id_len: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || send_receipt > 1 || id_len > 256 {
         return -1;
     }
@@ -5707,7 +5885,7 @@ pub unsafe extern "C" fn zfl_live_save_contact(
     name: *const u8,
     n: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || name.is_null() || n == 0 || n > 128 {
         return -1;
     }
@@ -5941,7 +6119,7 @@ pub unsafe extern "C" fn zfl_live_group_action(
     flag: u32,
     confirmed: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || flag > 1 || confirmed != 1 || arg_len > 256 {
         return -1;
     }
@@ -5997,7 +6175,7 @@ pub unsafe extern "C" fn zfl_live_create_group(
     m: u32,
     confirmed: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if subject.is_null() || n == 0 || n > 100 || members.is_null() || m == 0 || m > 4096 || confirmed != 1 {
         return -1;
     }
@@ -6245,7 +6423,7 @@ pub unsafe extern "C" fn zfl_live_message_action(
     text_len: u32,
     from_me: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null()
         || m == 0
         || m > 256
@@ -6304,7 +6482,7 @@ pub unsafe extern "C" fn zfl_live_send_with_context(
     mc_len: u32,
     ephemeral_secs: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || text.is_null() || n == 0 || n as usize > MAX_TEXT || r_len > 256 || mc_len > 2048 {
         return -1;
     }
@@ -6648,7 +6826,7 @@ pub unsafe extern "C" fn zfl_live_app_state_action(
     aux_len: u32,
     confirmed: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || enable > 1 || confirmed != 1 || aux_len > 256 {
         return -1;
     }
@@ -8841,7 +9019,7 @@ pub unsafe extern "C" fn zfl_live_vote_poll(
     options_csv: *const u8,
     opt_len: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || poll_msg_id.is_null() || options_csv.is_null()
         || m == 0 || m > 256 || id_len == 0 || id_len > 256 || opt_len == 0 || opt_len > 2048
     {
@@ -8874,7 +9052,7 @@ pub unsafe extern "C" fn zfl_live_forward_text(
     n: u32,
     ephemeral_secs: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || text.is_null() || m == 0 || m > 256 || n == 0 || n as usize > MAX_TEXT {
         return -1;
     }
@@ -8923,7 +9101,7 @@ pub unsafe extern "C" fn zfl_live_send_file_with_context(
         let file = unsafe { std::fs::File::from_raw_fd(fd) };
         file.try_clone().ok()
     };
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || filename.is_null() || metadata.is_null()
         || m == 0 || m > 256 || f == 0 || f > 128 || n == 0 || n as usize > MAX_EVENT
         || r_len > 256 || mc_len > 2048 || input_fd < 0 || spool_fd < 0 || input_fd == spool_fd
@@ -8978,7 +9156,7 @@ pub unsafe extern "C" fn zfl_live_set_presence_prefs(
     typing_indicators: u32,
     advertise_online: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if foreground > 1 || local_alerts > 1 || redacted_preview > 1 || typing_indicators > 1 || advertise_online > 1 {
         return -1;
     }
@@ -9002,7 +9180,7 @@ pub unsafe extern "C" fn zfl_live_send_chatstate(
     m: u32,
     state_code: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 {
         return -1;
     }
@@ -9032,7 +9210,7 @@ pub unsafe extern "C" fn zfl_live_account_control(
     device_id: u32,
     confirmed: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if !(1..=5).contains(&op_code) || n > 512 || confirmed > 1 {
         return -1;
     }
@@ -9169,7 +9347,7 @@ pub unsafe extern "C" fn zfl_personal_archive_search(
     cap: u32,
     n: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(arc) = archive_borrow(h) else { return -1; };
     if query.is_null() || out.is_null() || n.is_null() || qm == 0 || qm > 128 || dm > 256 || lm > 4096 {
         return -1;
     }
@@ -9200,6 +9378,7 @@ pub unsafe extern "C" fn zfl_personal_archive_search(
     if !req.valid() {
         return -1;
     }
+    let Ok(mut h) = arc.lock() else { return -2; };
     let mut collected = Vec::new();
     let mut before = (4_102_444_801i64, i64::MAX);
     let mut pages = 0;
@@ -9614,7 +9793,7 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     cap: u32,
     n: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(arc) = archive_borrow(h) else { return -1; };
     if dialog.is_null() || dest_dir.is_null() || filename.is_null() || out_path.is_null() || n.is_null()
         || dm == 0 || dm > 256 || ddm == 0 || ddm > 1024 || fm == 0 || fm > 128
         || is_locked > 1 || cancelled > 1
@@ -9631,6 +9810,7 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     if cancelled == 1 {
         job.cancel();
     }
+    let Ok(mut h) = arc.lock() else { return -2; };
     let Ok(wm) = h.db.watermark() else { return -2; };
     let mut rows = Vec::new();
     let mut before = (4_102_444_801i64, i64::MAX);
@@ -9725,7 +9905,7 @@ pub unsafe extern "C" fn zfl_live_call_start(
     is_video: u32,
     use_opus: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null() || m == 0 || m > 256 || is_video > 1 || use_opus > 1 {
         return -1;
     }
@@ -9755,7 +9935,7 @@ pub unsafe extern "C" fn zfl_live_call_action(
     id_len: u32,
     flag: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if !(1..=9).contains(&op_code) || id_len > 128 || flag > 1 {
         return -1;
     }
@@ -9788,7 +9968,7 @@ pub unsafe extern "C" fn zfl_live_call_link_op(
     is_video: u32,
     use_opus: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if !(1..=3).contains(&op_code) || link_len > 512 || is_video > 1 || use_opus > 1 {
         return -1;
     }
@@ -9825,7 +10005,7 @@ pub unsafe extern "C" fn zfl_live_call_state(
     out_muted: *mut u32,
     out_video: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if !out_state.is_null() {
         unsafe { *out_state = h.voip_queues.state_code.load(Ordering::Acquire); }
     }
@@ -9845,7 +10025,7 @@ pub unsafe extern "C" fn zfl_live_call_history(
     cap: u32,
     n: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if out.is_null() || n.is_null() {
         return -1;
     }
@@ -9861,7 +10041,7 @@ pub unsafe extern "C" fn zfl_live_voip_push_pcm(
     samples: *const i16,
     count: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if samples.is_null() || count != 960 {
         return -1;
     }
@@ -9879,7 +10059,7 @@ pub unsafe extern "C" fn zfl_live_voip_pull_pcm(
     cap_samples: u32,
     out_count: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if out_samples.is_null() || out_count.is_null() || cap_samples < 960 {
         return -1;
     }
@@ -9906,7 +10086,7 @@ pub unsafe extern "C" fn zfl_live_voip_push_opus(
     data: *const u8,
     len: u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if data.is_null() || len == 0 || len > 4096 {
         return -1;
     }
@@ -9924,7 +10104,7 @@ pub unsafe extern "C" fn zfl_live_voip_pull_opus(
     cap: u32,
     out_len: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if out.is_null() || out_len.is_null() {
         return -1;
     }
@@ -9960,7 +10140,7 @@ pub unsafe extern "C" fn zfl_live_voip_push_video(
     annexb: *const u8,
     len: u32,
 ) -> i32 {
-    let seq = if let Some(hr) = unsafe { h.as_ref() } {
+    let seq = if let Some(hr) = live_borrow(h) {
         hr.voip_queues.video_tx_seq.fetch_add(1, Ordering::Relaxed).wrapping_mul(6000)
     } else {
         0
@@ -9976,7 +10156,7 @@ pub unsafe extern "C" fn zfl_live_voip_push_video_ex(
     ts90k: u32,
     generation: u64,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if annexb.is_null() || len < 4 || len > 512 * 1024 {
         return -1;
     }
@@ -10036,7 +10216,7 @@ pub unsafe extern "C" fn zfl_live_voip_pull_video_ex(
     out_generation: *mut u64,
     out_pid: *mut u32,
 ) -> i32 {
-    let Some(h) = (unsafe { h.as_mut() }) else { return -1; };
+    let Some(h) = live_borrow(h) else { return -1; };
     if out.is_null() || out_len.is_null() {
         return -1;
     }
@@ -10430,6 +10610,113 @@ pub(crate) fn offline_ffi_integration_contract(root: &std::path::Path) -> bool {
     let gen0 = vq.call_generation.load(Ordering::Acquire);
     vq.reset_idle();
     if vq.call_generation.load(Ordering::Acquire) <= gen0 { return false; }
+
+    // 10. P0-1 canonical state machine & P0-3 concurrent FFI/destroy stress test
+    let cur_gen = vq.call_generation.load(Ordering::Acquire);
+    if vq.transition_state(Some(cur_gen), VOIP_STATE_ACTIVE) { return false; }
+    if !vq.transition_state(Some(cur_gen), VOIP_STATE_DIALING) { return false; }
+    if vq.transition_state(Some(cur_gen.saturating_sub(1)), VOIP_STATE_CONNECTING) { return false; }
+    if !vq.transition_state(Some(cur_gen), VOIP_STATE_CONNECTING) { return false; }
+    if !vq.transition_state(Some(cur_gen), VOIP_STATE_ACTIVE) { return false; }
+    if vq.transition_state(Some(cur_gen), VOIP_STATE_DIALING) { return false; }
+    vq.reset_idle();
+    if vq.state_code.load(Ordering::Acquire) != VOIP_STATE_IDLE { return false; }
+
+    let (c_tx, _c_rx) = async_channel::bounded(8);
+    let (a_tx, _a_rx) = async_channel::bounded(8);
+    let (v_tx, _v_rx) = async_channel::bounded(8);
+    let (m_tx, _m_rx) = async_channel::bounded(4);
+    let (o_tx, _o_rx) = async_channel::bounded(4);
+    let (_ev_tx, ev_rx) = async_channel::bounded(16);
+    let (_hi_tx, hi_rx) = async_channel::bounded(8);
+    let stress_stop = Arc::new(AtomicBool::new(false));
+    let stress_ready = Arc::new(AtomicBool::new(true));
+    let w_stop = stress_stop.clone();
+    let Ok(w_thread) = thread::Builder::new().name("zfl-p03-stress".into()).spawn(move || {
+        while !w_stop.load(Ordering::Acquire) {
+            thread::sleep(Duration::from_millis(2));
+        }
+    }) else { return false; };
+    let Some(mut stress_slot) = live_register(LiveInner {
+        tx: c_tx,
+        action_tx: a_tx,
+        voip_tx: v_tx,
+        voip_queues: Arc::new(VoipMediaQueues::new()),
+        media_tx: m_tx,
+        older_tx: o_tx,
+        allow_direct: true,
+        rx: ev_rx,
+        history_rx: hi_rx,
+        history_partial: Arc::new(AtomicBool::new(false)),
+        history_pending: std::sync::Mutex::new(None),
+        stop: stress_stop,
+        ready: stress_ready,
+        worker: std::sync::Mutex::new(Some(w_thread)),
+        pending: std::sync::Mutex::new(None),
+    }) else { return false; };
+    let _stress_guard = TestLiveHandle(stress_slot);
+    let raw_tok = stress_slot as usize;
+    let done_flag = Arc::new(AtomicBool::new(false));
+    let mut threads = Vec::new();
+    for tid in 0..5 {
+        let df = done_flag.clone();
+        threads.push(thread::spawn(move || {
+            let h = raw_tok as *mut Live;
+            let samples = [42i16; 960];
+            let mut pcm_out = [0i16; 960];
+            let mut buf = [0u8; 256];
+            let mut out_n = 0u32;
+            let mut flags = 0u32;
+            let mut ts = 0u32;
+            let mut gen_v = 0u64;
+            let mut pid = 0u32;
+            let mut st = 0u32;
+            while !df.load(Ordering::Acquire) {
+                match tid {
+                    0 => {
+                        let _ = unsafe { zfl_live_voip_push_pcm(h, samples.as_ptr(), 960) };
+                        let _ = unsafe { zfl_live_voip_pull_pcm(h, pcm_out.as_mut_ptr(), 960, &mut out_n) };
+                    }
+                    1 => {
+                        let _ = unsafe { zfl_live_voip_push_opus(h, b"\x01\x02\x03".as_ptr(), 3) };
+                        let _ = unsafe { zfl_live_voip_pull_opus(h, buf.as_mut_ptr(), buf.len() as u32, &mut out_n) };
+                    }
+                    2 => {
+                        let _ = unsafe { zfl_live_voip_push_video_ex(h, b"\x00\x00\x00\x01\x65".as_ptr(), 5, 90000, 1) };
+                        let _ = unsafe { zfl_live_voip_pull_video_ex(h, buf.as_mut_ptr(), buf.len() as u32, &mut out_n, &mut flags, &mut ts, &mut gen_v, &mut pid) };
+                    }
+                    3 => {
+                        let _ = unsafe { zfl_live_call_state(h, &mut st, std::ptr::null_mut(), std::ptr::null_mut()) };
+                        let _ = unsafe { zfl_live_call_history(h, buf.as_mut_ptr(), buf.len() as u32, &mut out_n) };
+                    }
+                    _ => {
+                        let _ = unsafe { zfl_live_poll(h, buf.as_mut_ptr(), buf.len() as u32, &mut out_n) };
+                        let _ = unsafe { zfl_live_poll_history(h, buf.as_mut_ptr(), buf.len() as u32, &mut out_n) };
+                    }
+                }
+            }
+        }));
+    }
+    thread::sleep(Duration::from_millis(25));
+    if unsafe { zfl_live_stop(stress_slot) } != 0 { return false; }
+    let mut destroyed = false;
+    for _ in 0..200 {
+        let rc = unsafe { zfl_live_destroy(&mut stress_slot) };
+        if rc == 0 {
+            destroyed = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(2));
+    }
+    done_flag.store(true, Ordering::Release);
+    for t in threads {
+        if t.join().is_err() { return false; }
+    }
+    if !destroyed || !stress_slot.is_null() { return false; }
+    let stale_h = raw_tok as *mut Live;
+    if unsafe { zfl_live_call_state(stale_h, &mut vst, std::ptr::null_mut(), std::ptr::null_mut()) } != -1 { return false; }
+    if unsafe { zfl_live_voip_push_pcm(stale_h, pcm.as_ptr(), 960) } != -1 { return false; }
+    if unsafe { zfl_live_poll(stale_h, out.as_mut_ptr(), out.len() as u32, &mut n) } != -1 { return false; }
 
     true
 }
