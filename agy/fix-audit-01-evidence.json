@@ -1309,5 +1309,12 @@
     "ZFL-A10-004",
     "ZFL-A10-005",
     "ZFL-A10-006"
-  ]
+  ],
+  "residual_packaging_red": {
+    "commit": "74029e5460bc9b698b248e19f61312cb22c3af5f",
+    "workflow_run": "https://github.com/LMhdez/zapfast-legacy/actions/runs/47559713998",
+    "finding": "ZFL-A01-003",
+    "failure": "The real ld64 link map contains non-UTF-8 symbol bytes and a column-heading comment after the symbol section marker.",
+    "regression": "The packaging fixture covers those map rows and multiple Cargo target feature sets for one package ID."
+  }
 }

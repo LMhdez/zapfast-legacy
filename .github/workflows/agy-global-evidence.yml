@@ -11,6 +11,11 @@ on:
       - 'agy/test_qualify_residual.py'
       - 'agy/test_fix_audit_evidence.py'
       - 'agy/fix-audit-01-evidence.json'
+      - 'native/**'
+      - 'scripts/**'
+      - '.github/workflows/zapfast-p43.yml'
+      - '.github/workflows/zapfast-p43-ssh-qualification.yml'
+      - '.github/workflows/zapfast-p69-identity.yml'
       - '.github/workflows/agy-global-evidence.yml'
 permissions:
   contents: read
