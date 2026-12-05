@@ -87,7 +87,11 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-- (void)liveChanged:(NSNotification *)note { [self reloadDialogs]; }
+- (void)liveChanged:(NSNotification *)note {
+    NSString *ck = [note.userInfo[@"kind"] isKindOfClass:[NSString class]] ? note.userInfo[@"kind"] : nil;
+    if ([ck isEqualToString:@"presence"]) return;
+    [self reloadDialogs];
+}
 - (void)zflAppearanceChanged:(NSNotification *)note {
     self.view.backgroundColor = [NGTheme surfaceColor];
     self.tableView.backgroundColor = [NGTheme surfaceColor];
@@ -179,6 +183,11 @@ static NSString * const NGMessageCellIdentifier'''),
         self.navigationItem.rightBarButtonItem.title=[self.navigationItem.prompt hasPrefix:@"Load failed"]?@"Retry":@"Older";
     }
     if(ZFLPersonalIsBackend(self.backend)){
+        NSString *changedDlg=[note.userInfo[@"dialog"] isKindOfClass:[NSString class]]?note.userInfo[@"dialog"]:nil;
+        NSString *ck=[note.userInfo[@"kind"] isKindOfClass:[NSString class]]?note.userInfo[@"kind"]:nil;
+        if((changedDlg.length&&![changedDlg isEqual:self.dialog.identifier])||[ck isEqual:@"presence"]){
+            return;
+        }
         [self.backend fetchDialogWithIdentifier:self.dialog.identifier completion:^(NGDialog *dialog) {
             if(dialog&&[dialog.identifier isEqual:self.dialog.identifier])self.title=dialog.title;
         }];

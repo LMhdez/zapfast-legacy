@@ -1182,6 +1182,9 @@ NSString *ZFLDisplayText(NGMessage *message) {
     // Keychain, encryption, or database reads on the main run loop.
     dispatch_queue_t _archiveQueue;
     dispatch_queue_t _actionQueue;
+    dispatch_queue_t _diagQueue;
+    BOOL _diagDirty;
+    BOOL _diagFlushScheduled;
     zfl_personal_archive *_archive;
     NSString *_archiveAccount;
     NSString *_currentAccountKey;
@@ -1266,6 +1269,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _engineGen=1;
         _archiveQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.history",DISPATCH_QUEUE_SERIAL);
         _actionQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.actions",DISPATCH_QUEUE_SERIAL);
+        _diagQueue=dispatch_queue_create("com.lmhdez.zapfast-legacy.diagnostics",DISPATCH_QUEUE_SERIAL);
         _messages=[NSMutableArray array];_early=[NSMutableDictionary dictionary];
         _notificationSeen=[NSMutableSet set];_unread=[NSMutableDictionary dictionary];
         _historyNames=[NSMutableDictionary dictionary];_groupNames=[NSMutableDictionary dictionary];_senderNames=[NSMutableDictionary dictionary];_dialogSummaries=[NSMutableDictionary dictionary];
@@ -1286,7 +1290,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             @"uncertain_send":@0,@"errors":@0,@"timer_observed":@0,@"timer_unknown":@0,@"timer_conflict":@0} mutableCopy];
         NSString *docs=[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory,NSUserDomainMask,YES) firstObject];
         _diagnosticPath=[docs stringByAppendingPathComponent:@"zfl-preview-report.plist"];
-        [self saveDiagnostics];
+        [self flushDiagnostics];
         NSString *base=[NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory,NSUserDomainMask,YES) firstObject];
         NSString *dir=[base stringByAppendingPathComponent:@"ZapFastSession"];
         NSError *err=nil;
@@ -1315,11 +1319,37 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)memoryWarning:(NSNotification*)note {
     (void)note;
     [PreviewCache() removeAllObjects];
+    [_presenceByDialog removeAllObjects];
     zfl_live_media_cache_op(3,NULL,0,0,0,0,NULL);
+    [self flushDiagnostics];
+}
+- (void)writeDiagnosticsSnapshot:(NSDictionary*)snap {
+    NSString *path=[_diagnosticPath copy];
+    if(!path.length||!snap)return;
+    dispatch_async(_diagQueue,^{
+        @autoreleasepool { [snap writeToFile:path atomically:YES]; }
+    });
+}
+- (void)flushDiagnostics {
+    _diagDirty=NO;_diagFlushScheduled=NO;
+    [self writeDiagnosticsSnapshot:[_diagnostics copy]];
 }
 - (void)saveDiagnostics {
     // No phone number, pairing code, identifiers, text, thumbnails or paths.
-    if(_diagnosticPath)[_diagnostics writeToFile:_diagnosticPath atomically:YES];
+    if(!_diagnosticPath.length)return;
+    _diagDirty=YES;
+    if(_diagFlushScheduled)return;
+    _diagFlushScheduled=YES;
+    __weak ZFLLiveBackend *weakSelf=self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.5*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        ZFLLiveBackend *b=weakSelf;
+        if(!b)return;
+        b->_diagFlushScheduled=NO;
+        if(b->_diagDirty){
+            b->_diagDirty=NO;
+            [b writeDiagnosticsSnapshot:[b->_diagnostics copy]];
+        }
+    });
 }
 - (void)count:(NSString*)key {
     _diagnostics[key]=@([_diagnostics[key] unsignedLongLongValue]+1);
@@ -1495,8 +1525,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
         [app presentLocalNotificationNow:notice];
     }
 }
+- (void)changedDialog:(NSString*)dialog kind:(NSString*)changeKind {
+    NSMutableDictionary *info=[NSMutableDictionary dictionary];
+    if(dialog.length)info[@"dialog"]=dialog;
+    if(changeKind.length)info[@"kind"]=changeKind;
+    [[NSNotificationCenter defaultCenter] postNotificationName:Changed object:self userInfo:info.count?[info copy]:nil];
+}
 - (void)changed {
-    [[NSNotificationCenter defaultCenter] postNotificationName:Changed object:self];
+    [self changedDialog:nil kind:@"general"];
 }
 - (void)setStatus:(NSString*)s {
     _status=[s copy];
@@ -1960,6 +1996,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _stopping=NO;_terminal=NO;_connected=NO;_code=nil;_codeExpiry=nil;_pairCodeEpoch=0;_presencePending=NO;
     _allowDirect=direct;_notificationDrain=NO;
     if(phone.length){[_notificationSeen removeAllObjects];[_unread removeAllObjects];[self updateNotificationBadge];}
+    [_presenceByDialog removeAllObjects];
     [_messages removeAllObjects];[_historyNames removeAllObjects];[_groupNames removeAllObjects];[_senderNames removeAllObjects];[_dialogSummaries removeAllObjects];[self changed];
     [_early removeAllObjects];
     [self setStatus:@"Connecting…"];
@@ -2043,8 +2080,10 @@ NSString *ZFLDisplayText(NGMessage *message) {
 }
 - (void)background:(NSNotification*)n {
     [self cancelActiveVoiceCapture];
+    [_presenceByDialog removeAllObjects];
     _diagnostics[@"active"]=@NO;_diagnostics[@"background_rss_bytes"]=ZFLDemoRSS();
     [self count:@"background_events"];
+    [self flushDiagnostics];
     [PreviewCache() removeAllObjects];
     zfl_live_media_cache_op(3,NULL,0,0,0,0,NULL);
     _notificationDrain=_connected&&!_stopping&&_lifecycle.authenticated;
@@ -2463,7 +2502,7 @@ static BOOL ZFLValidSenderName(id name){
                     [self persistArchiveMutation:en];
                 }
             }
-            [self changed];
+            [self changedDialog:message.dialogIdentifier kind:@"message"];
         }
     }else if([kind isEqual:@"message_mutation"]||[kind isEqual:@"message_edited"]||[kind isEqual:@"message_revoked"]||[kind isEqual:@"message_deleted_local"]||[kind isEqual:@"reaction_sent"]||[kind isEqual:@"poll_voted"]){
         [self handleMutationEvent:event];
@@ -2520,12 +2559,39 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"chat_presence"]||[kind isEqual:@"contact_presence"]){
         NSString *dlg=[event[@"dialog"] isKindOfClass:[NSString class]]?event[@"dialog"]:nil;
         if(dlg){
-            NSMutableDictionary *st=[(_presenceByDialog[dlg]?:@{}) mutableCopy];
+            NSTimeInterval nowUptime=[NSProcessInfo processInfo].systemUptime;
+            for(NSString *k in [_presenceByDialog.allKeys copy]){
+                double age=nowUptime-[_presenceByDialog[k][@"at"] doubleValue];
+                if(age<0||age>120.0)[_presenceByDialog removeObjectForKey:k];
+            }
+            NSDictionary *prev=_presenceByDialog[dlg];
+            NSMutableDictionary *st=[(prev?:@{}) mutableCopy];
             if([kind isEqual:@"chat_presence"])st[@"chatstate"]=event[@"state"]?:@"paused";
             else st[@"online"]=event[@"status"]?:@"unavailable";
-            st[@"at"]=@([[NSDate date] timeIntervalSince1970]);
-            _presenceByDialog[dlg]=st;
-            [self changed];
+            NSString *cs=st[@"chatstate"];
+            NSString *on=st[@"online"];
+            BOOL active=(cs.length&&![cs isEqual:@"paused"])||(on.length&&![on isEqual:@"unavailable"]);
+            BOOL sameState=((cs?:@"paused") isEqual:(prev[@"chatstate"]?:@"paused"))&&((on?:@"unavailable") isEqual:(prev[@"online"]?:@"unavailable"));
+            if(!active){
+                [_presenceByDialog removeObjectForKey:dlg];
+            }else{
+                if(!prev&&_presenceByDialog.count>=64){
+                    NSString *oldestKey=nil;double oldestAt=DBL_MAX;
+                    for(NSString *k in _presenceByDialog){
+                        if([k isEqual:_visibleDialog])continue;
+                        double t=[_presenceByDialog[k][@"at"] doubleValue];
+                        if(!oldestKey||t<oldestAt){oldestAt=t;oldestKey=k;}
+                    }
+                    if(oldestKey)[_presenceByDialog removeObjectForKey:oldestKey];
+                }
+                if(prev||_presenceByDialog.count<64){
+                    st[@"at"]=@(nowUptime);
+                    _presenceByDialog[dlg]=st;
+                }
+            }
+            if(!sameState&&[_visibleDialog isEqual:dlg]){
+                [self changedDialog:dlg kind:@"presence"];
+            }
         }
     }else if([kind isEqual:@"local_notice"]){
         [self observeLocalNotice:event];
@@ -2567,7 +2633,8 @@ static BOOL ZFLValidSenderName(id name){
             NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
             if(completion)completion(m);
         }
-        [self changed];
+        NSString *sdlg=[event[@"dialog"] isKindOfClass:[NSString class]]?event[@"dialog"]:nil;
+        [self changedDialog:sdlg kind:@"message"];
     }else if([kind isEqual:@"ack"]){
         if(SelfEventKey(event)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
             [self count:[event[@"accepted"] boolValue]?@"server_ack":@"server_nack"];
@@ -2753,11 +2820,13 @@ static BOOL ZFLValidSenderName(id name){
         }
     }
     [_pendingSendOps removeAllObjects];
+    [_presenceByDialog removeAllObjects];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;_presencePending=NO;
     NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
     _diagnostics[@"engine_active"]=@NO;_diagnostics[@"stopped_rss_bytes"]=ZFLDemoRSS();[self count:@"engine_teardowns"];
+    [self flushDiagnostics];
     [self endBackground];[self changed];
     // Ensure account UI observes the handle becoming available.
     [self setStatus:_status];
@@ -2846,11 +2915,8 @@ static BOOL ZFLValidSenderName(id name){
     }
     _groupNames=next;return YES;
 }
-- (NGDialog*)dialogFor:(NSString*)identifier {
+- (NGDialog*)dialogFor:(NSString*)identifier lastMessage:(ZFLLiveMessage*)last {
     if(!ValidDialog(identifier))return nil;
-    ZFLLiveMessage *last=nil;
-    for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator])
-        if([m.routeKey[0] isEqual:identifier]){last=m;break;}
     BOOL own=[identifier isEqual:DialogID];
     NSDictionary *summary=_dialogSummaries[identifier];
     if(!own&&(!_allowDirect||(!last&&!summary)))return nil;
@@ -2869,20 +2935,36 @@ static BOOL ZFLValidSenderName(id name){
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
         lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:dialogDate unreadCount:[_unread[identifier] unsignedIntegerValue]];
 }
+- (NGDialog*)dialogFor:(NSString*)identifier {
+    if(!ValidDialog(identifier))return nil;
+    ZFLLiveMessage *last=nil;
+    for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator])
+        if([m.routeKey[0] isEqual:identifier]){last=m;break;}
+    return [self dialogFor:identifier lastMessage:last];
+}
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {
     NSMutableArray *dialogs=[NSMutableArray array];
-    NSMutableSet *seen=[NSMutableSet set];
+    NSMutableDictionary<NSString*,ZFLLiveMessage*> *latestByDialog=[NSMutableDictionary dictionary];
+    NSMutableArray<NSString*> *ordered=[NSMutableArray array];
     for(ZFLLiveMessage *m in [_messages reverseObjectEnumerator]){
         NSString *identifier=m.routeKey[0];
-        if(!identifier||[seen containsObject:identifier])continue;
-        [seen addObject:identifier];
-        NGDialog *dialog=[self dialogFor:identifier];if(dialog)[dialogs addObject:dialog];
+        if(!identifier||latestByDialog[identifier])continue;
+        latestByDialog[identifier]=m;
+        [ordered addObject:identifier];
+    }
+    for(NSString *identifier in ordered){
+        NGDialog *dialog=[self dialogFor:identifier lastMessage:latestByDialog[identifier]];
+        if(dialog)[dialogs addObject:dialog];
     }
     for(NSString *identifier in _dialogSummaries){
-        if([seen containsObject:identifier]||[identifier isEqual:DialogID])continue;
-        NGDialog *dialog=[self dialogFor:identifier];if(dialog)[dialogs addObject:dialog];
+        if(latestByDialog[identifier]||[identifier isEqual:DialogID])continue;
+        NGDialog *dialog=[self dialogFor:identifier lastMessage:nil];
+        if(dialog)[dialogs addObject:dialog];
     }
-    if(![seen containsObject:DialogID])[dialogs addObject:[self dialogFor:DialogID]];
+    if(!latestByDialog[DialogID]){
+        NGDialog *selfDlg=[self dialogFor:DialogID lastMessage:nil];
+        if(selfDlg)[dialogs addObject:selfDlg];
+    }
     [dialogs sortUsingComparator:^NSComparisonResult(NGDialog *a,NGDialog *b){
         double ta = a.lastMessageDate ? [a.lastMessageDate timeIntervalSince1970] : -1.0;
         double tb = b.lastMessageDate ? [b.lastMessageDate timeIntervalSince1970] : -1.0;

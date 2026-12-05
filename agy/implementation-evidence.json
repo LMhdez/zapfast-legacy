@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "evidence_revision": 5,
+  "evidence_revision": 6,
   "repository": "LMhdez/zapfast-legacy",
   "branch": "implementation/agy-oneshot",
   "go_commit": "4e43e2c8bd084735f2a98434a434bedcc13f71be",
@@ -107,7 +107,8 @@
       "zfl_live.rs: added ZflVideoSource TimedVideoFrame support, PeerVideoStateChanged upgrade token & op 7/8/9, ForeignGroupAudio & codec/silence events, call duration tracking, zfl_live_call_link_op, zfl_live_voip_push/pull_video_ex, flexible vote_poll/app_state/context FFI parsers",
       "zfl_codecs.c: added bounds-checked zfl_h264_annexb_to_avcc and zfl_avcc_to_annexb tested in test-codecs.c",
       "AGY-FIX-01 A04 (ZFL-A04-001..013): added op_id correlation across send/forward/app_state/batch, participant-scoped message mutations & AEAD .mutlog persistence across reopen, Unicode lowercase & cursor-paginated archive search, protected-row exclusion & 4 MiB export completeness metadata, corrupt-draft fail-closed -2, and timer-eviction fail-closed gating",
-      "AGY-FIX-01 A05 (ZFL-A05-001..012): preserved PTV/GIF/Lottie/export_plan metadata & 128 MiB streaming ceiling in archive_message/openMedia, added statvfs disk headroom + held decode/upload cache reservations, added archive enrich mutlog & duplicate-key hydration, hardened VP8X chunk validation, fixed compute_pcm16_waveform tail & RIFF/WAV chunk parser, hardened voice interruption/background cancel, SHA-256 per-account atomic sticker cache, Open-In cleanup, batch op_id correlation + valid cancel op 2, and link_preview description/thumb"
+      "AGY-FIX-01 A05 (ZFL-A05-001..012): preserved PTV/GIF/Lottie/export_plan metadata & 128 MiB streaming ceiling in archive_message/openMedia, added statvfs disk headroom + held decode/upload cache reservations, added archive enrich mutlog & duplicate-key hydration, hardened VP8X chunk validation, fixed compute_pcm16_waveform tail & RIFF/WAV chunk parser, hardened voice interruption/background cancel, SHA-256 per-account atomic sticker cache, Open-In cleanup, batch op_id correlation + valid cancel op 2, and link_preview description/thumb",
+      "AGY-FIX-01 A07 + A05 cleanup extension (ZFL-A07-001..005): replaced correlated subquery in FixtureArchive::dialogs with O(R log N) recursive loose index scan, scoped changedDialog notifications and donor liveChanged filters + O(M+S) fetchDialogsWithCompletion, offloaded coalesced diagnostics plist writes to serial _diagQueue, isolated RUSAGE_SELF + repeated samples in t24-synthetic-benchmark.py, bounded _presenceByDialog (120s TTL, cap 64, unavailable purge), and swept zfl-voice-/zapfast-export- in zfl_live_cleanup_temp"
     ],
     "uikit_and_donor_integrations": [
       "native/ui/ZFLLiveBackend.m: ZFLCallViewController full H.264 VTDecompressionSession/VTCompressionSession & VoiceChat AudioQueue pipeline, fixed FFI call sites, ZFLControlsViewController, ZFLBatchComposerController, ZFLStickerViewController, and dialog/message menus",
@@ -122,7 +123,7 @@
       "zfl_archive_identity_tests": 25,
       "zfl_personal_history_tests": 44,
       "agy_fix_01_tests": 14,
-      "agy_fix_01_db_tests": 1,
+      "agy_fix_01_db_tests": 2,
       "donor_patch_apply": true
     },
     "unverified_physical_or_live_items": [

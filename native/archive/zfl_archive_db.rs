@@ -119,9 +119,23 @@ impl FixtureArchive {
     pub fn dialogs(&mut self,watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<RecentArchiveRow>,()>{
         if watermark<0||before.0<1||before.0>4102444801||before.1<1||
             !(1..=32).contains(&limit){return Err(());}
-        diesel::sql_query("SELECT a.seq,a.timestamp,a.route_token,a.message_token,a.sealed FROM zfl_archive_v1 a WHERE a.seq<=? AND (a.timestamp,a.seq)<(?,?) AND a.seq=(SELECT b.seq FROM zfl_archive_v1 b WHERE b.route_token=a.route_token AND b.seq<=? ORDER BY b.timestamp DESC,b.seq DESC LIMIT 1) ORDER BY a.timestamp DESC,a.seq DESC LIMIT ?")
+        diesel::sql_query(
+            "WITH RECURSIVE routes(rt) AS (\
+                SELECT (SELECT route_token FROM zfl_archive_v1 ORDER BY route_token ASC LIMIT 1) \
+                UNION ALL \
+                SELECT (SELECT route_token FROM zfl_archive_v1 WHERE route_token > routes.rt ORDER BY route_token ASC LIMIT 1) \
+                FROM routes WHERE routes.rt IS NOT NULL\
+            ), latest AS (\
+                SELECT (SELECT b.seq FROM zfl_archive_v1 b WHERE b.route_token=r.rt AND b.seq<=?1 ORDER BY b.timestamp DESC,b.seq DESC LIMIT 1) AS latest_seq \
+                FROM routes r WHERE r.rt IS NOT NULL\
+            ) \
+            SELECT a.seq,a.timestamp,a.route_token,a.message_token,a.sealed \
+            FROM latest l JOIN zfl_archive_v1 a ON a.seq=l.latest_seq \
+            WHERE (a.timestamp,a.seq)<(?2,?3) \
+            ORDER BY a.timestamp DESC,a.seq DESC LIMIT ?4"
+        )
             .bind::<BigInt,_>(watermark).bind::<BigInt,_>(before.0)
-            .bind::<BigInt,_>(before.1).bind::<BigInt,_>(watermark)
+            .bind::<BigInt,_>(before.1)
             .bind::<BigInt,_>(i64::from(limit)).load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
     }
     // A separate personal archive, never the existing diagnostic or session DB.
@@ -625,6 +639,53 @@ mod agy_fix_01_db_tests {
         fs::remove_file(&wal).unwrap();
         assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Missing);
 
+        let _ = fs::remove_dir_all(db_path.parent().unwrap());
+    }
+
+    #[test]
+    fn a07_001_dialogs_skew_pagination_and_watermark() {
+        let db_path = temp_db_path("dialogs-skew");
+        let mut arc = FixtureArchive::create(&db_path).unwrap();
+        let dominant = [0x01u8; 32];
+        // 40 messages on dominant route, 10 distinct other routes, equal timestamp ties & out-of-order ts
+        for i in 1..=50i64 {
+            let route = if i <= 40 {
+                dominant
+            } else {
+                [(i - 39) as u8; 32]
+            };
+            let msg = {
+                let mut m = [0u8; 32];
+                m[..8].copy_from_slice(&i.to_le_bytes());
+                m
+            };
+            let mut nonce = [0u8; 12];
+            nonce[..8].copy_from_slice(&i.to_le_bytes());
+            let ts = 1_700_000_000 + (i / 2);
+            arc.write_once(&nonce, &route, &msg, ts, |n| {
+                let mut v = vec![1u8];
+                v.extend_from_slice(n);
+                v.resize(40, 0x5au8);
+                Some(v)
+            })
+            .unwrap();
+        }
+        let wm = 45i64;
+        // Page 1 at wm=45 should contain 6 distinct routes (dominant + 5 others), newest first
+        let p1 = arc.dialogs(wm, (4_102_444_801, i64::MAX), 4).unwrap();
+        assert_eq!(p1.len(), 4);
+        assert_eq!(p1[0].seq, 45);
+        assert_eq!(p1[1].seq, 44);
+        assert_eq!(p1[2].seq, 43);
+        assert_eq!(p1[3].seq, 42);
+        let p2 = arc.dialogs(wm, (p1[3].timestamp, p1[3].seq), 4).unwrap();
+        assert_eq!(p2.len(), 2);
+        assert_eq!(p2[0].seq, 41);
+        assert_eq!(p2[1].seq, 40);
+        let p3 = arc.dialogs(wm, (p2[1].timestamp, p2[1].seq), 4).unwrap();
+        assert!(p3.is_empty());
+
+        drop(arc);
         let _ = fs::remove_dir_all(db_path.parent().unwrap());
     }
 }

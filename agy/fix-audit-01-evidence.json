@@ -807,6 +807,60 @@
       "verification": [
         "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
       ]
+    },
+    "ZFL-A07-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "FixtureArchive::dialogs correlated scalar subquery re-evaluated per row when recent rows were skewed into one dominant chat.",
+      "fix_files": [
+        "native/archive/zfl_archive_db.rs"
+      ],
+      "verification": [
+        "whatsapp-rust-sqlite-storage::zfl_archive_db::agy_fix_01_db_tests::a07_001_dialogs_skew_pagination_and_watermark",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
+      ]
+    },
+    "ZFL-A07-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "ZFLLiveBackend changed posted unscoped notifications causing unrelated chat table reloads and layout invalidation, while fetchDialogsWithCompletion performed O(S*M) reverse scans.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
+      ]
+    },
+    "ZFL-A07-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "saveDiagnostics wrote the diagnostics plist synchronously on the main thread on every counter increment.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
+      ]
+    },
+    "ZFL-A07-004": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "t24-synthetic-benchmark.py called RUSAGE_CHILDREN after running cc, polling compiler RSS and timing only one single run.",
+      "fix_files": [
+        "scripts/t24-synthetic-benchmark.py"
+      ],
+      "verification": [
+        "scripts/t24-synthetic-benchmark.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
+      ]
+    },
+    "ZFL-A07-005": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "_presenceByDialog retained unbounded per-dialog entries across unavailable/paused transitions without TTL, cap, or reset clearing.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
+      ]
     }
   }
 }

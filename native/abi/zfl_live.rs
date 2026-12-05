@@ -12326,26 +12326,38 @@ pub unsafe extern "C" fn zfl_live_cleanup_temp(path: *const u8, n: u32) -> i32 {
     if let Ok(meta) = std::fs::symlink_metadata(p) {
         if meta.is_dir() {
             let Ok(entries) = std::fs::read_dir(p) else { return -2; };
+            let mut failed = false;
             for entry in entries.flatten() {
                 let name = entry.file_name();
                 let ns = name.to_string_lossy();
                 let is_temp = ns.starts_with("zfl-media-")
                     || ns.starts_with("zfl-tmp-")
                     || ns.starts_with("zfl-ptt-")
-                    || ns.starts_with("zfl-export-");
+                    || ns.starts_with("zfl-export-")
+                    || ns.starts_with("zfl-voice-")
+                    || ns.starts_with("zapfast-export-");
                 if !is_temp {
                     continue;
                 }
                 let ep = entry.path();
-                if let Ok(em) = std::fs::symlink_metadata(&ep) {
-                    if em.is_dir() {
-                        let _ = std::fs::remove_dir_all(&ep);
-                    } else {
-                        let _ = std::fs::remove_file(&ep);
+                match std::fs::symlink_metadata(&ep) {
+                    Ok(em) => {
+                        let res = if em.is_dir() {
+                            std::fs::remove_dir_all(&ep)
+                        } else {
+                            std::fs::remove_file(&ep)
+                        };
+                        if res.is_err() {
+                            failed = true;
+                        }
+                    }
+                    Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(_) => {
+                        failed = true;
                     }
                 }
             }
-            return 0;
+            return if failed { -2 } else { 0 };
         }
     }
     if cleanup_interrupted_temp(p) { 0 } else { -2 }
@@ -14790,6 +14802,18 @@ mod agy_fix_01_tests {
         };
         assert!(!bad.valid(true));
         let _ = std::fs::remove_dir_all(&dir);
+
+        // A05-007/011 extension: cleanup_temp sweeps zfl-voice-* and zapfast-export-*
+        let tmp_sweep = std::env::temp_dir().join(format!("zfl-sweep-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp_sweep);
+        std::fs::create_dir_all(tmp_sweep.join("zfl-voice-orphan")).unwrap();
+        std::fs::write(tmp_sweep.join("zfl-voice-orphan/rec.wav"), b"RIFF").unwrap();
+        std::fs::write(tmp_sweep.join("zapfast-export-orphan.json"), b"{}").unwrap();
+        let sw_s = tmp_sweep.to_string_lossy().into_owned();
+        assert_eq!(unsafe { zfl_live_cleanup_temp(sw_s.as_bytes().as_ptr(), sw_s.len() as u32) }, 0);
+        assert!(!tmp_sweep.join("zfl-voice-orphan").exists());
+        assert!(!tmp_sweep.join("zapfast-export-orphan.json").exists());
+        let _ = std::fs::remove_dir_all(&tmp_sweep);
     }
 }
 

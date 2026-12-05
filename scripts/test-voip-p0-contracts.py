@@ -318,6 +318,37 @@ class VoipP0ContractsTest(unittest.TestCase):
         self.assertIn('_mediaPreview.name=_mediaDisplayName', m)
         self.assertIn('event[@"rich"][@"thumb"]', m)
 
+    def test_phase5_a07_fixes_present(self):
+        rs = (ROOT / "native" / "abi" / "zfl_live.rs").read_text()
+        db = (ROOT / "native" / "archive" / "zfl_archive_db.rs").read_text()
+        m = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+        patch = (ROOT / "native" / "ui" / "patch-live-donor.py").read_text()
+        bench = (ROOT / "scripts" / "t24-synthetic-benchmark.py").read_text()
+
+        # A05-007/011 extension: cleanup_temp sweeps zfl-voice-* and zapfast-export-*
+        self.assertIn('"zfl-voice-"', rs)
+        self.assertIn('"zapfast-export-"', rs)
+
+        # A07-001: loose index scan recursive CTE in dialogs()
+        self.assertIn("WITH RECURSIVE routes(rt)", db)
+
+        # A07-002 / A07-005: scoped changedDialog notifications, donor filtering, O(M+S) fetchDialogsWithCompletion, bounded TTL/cap _presenceByDialog
+        self.assertIn("changedDialog:", m)
+        self.assertIn("latestByDialog", m)
+        self.assertIn("age>120.0", m)
+        self.assertIn("_presenceByDialog.count>=64", m)
+        self.assertIn('![changedDlg isEqual:self.dialog.identifier]', patch)
+        self.assertIn('[ck isEqual:@"presence"]', patch)
+
+        # A07-003: offloaded coalesced diagnostics plist writes
+        self.assertIn("_diagQueue", m)
+        self.assertIn("flushDiagnostics", m)
+        self.assertIn("_diagFlushScheduled", m)
+
+        # A07-004: isolated RUSAGE_SELF + repeated samples in T24 benchmark
+        self.assertIn("RUSAGE_SELF", bench)
+        self.assertIn("baseline_max_rss", bench)
+
 
 if __name__ == "__main__":
     unittest.main()
