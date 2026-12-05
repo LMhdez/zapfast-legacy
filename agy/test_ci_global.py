@@ -29,6 +29,18 @@ class GlobalCI(unittest.TestCase):
     def verify(self,raw=None):
         return g.verified_zip(self.meta,self.archive() if raw is None else raw,self.commit,self.branch,11,13)
     def test_exact(self):self.assertEqual(self.verify()[0],self.log)
+    def test_offline_branch_exact(self):
+        self.branch="implementation/agy-final-offline"
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        self.assertEqual(self.verify()[0],self.log)
+    def test_offline_branch_does_not_authorize_arbitrary_refs(self):
+        self.branch="implementation/agy-final-offline-other"
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        with self.assertRaises(ValueError):self.verify()
     def test_wrong_attempt(self):
         self.m["attempt"]=1
         with self.assertRaises(ValueError):self.verify()

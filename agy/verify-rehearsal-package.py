@@ -16,7 +16,7 @@ spec.loader.exec_module(v)
 
 MARKERS=(b"ZFL_SSH_QUALIFICATION_STATUS_V1",b"zfl-ssh-qualification-request.plist",
          b"zfl-ssh-qualification-response.plist",b"zfl-ssh-qualification-ledger")
-ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot"}
+ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline"}
 def verify_mode(info,binary,mode):
     v.require(mode in ("0","1"),"invalid qualification mode")
     lab=mode=="1"

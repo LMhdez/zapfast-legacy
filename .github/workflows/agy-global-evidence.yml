@@ -1,9 +1,10 @@
 name: AGY global evidence
 on:
   push:
-    branches: [prep/agy-oneshot, implementation/agy-oneshot]
+    branches: [prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline]
     paths:
       - 'agy/implementation-evidence.json'
+      - 'agy/offline-engineering-evidence.json'
       - 'agy/ci_global.py'
       - 'agy/test_ci_global.py'
       - '.github/workflows/agy-global-evidence.yml'

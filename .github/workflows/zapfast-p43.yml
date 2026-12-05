@@ -7,11 +7,12 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline]
     paths:
       - 'native/**'
       - 'scripts/**'
       - 'agy/implementation-evidence.json'
+      - 'agy/offline-engineering-evidence.json'
       - '.github/workflows/zapfast-p43.yml'
       - '.github/workflows/zapfast-p69-identity.yml'
 permissions:
@@ -2129,7 +2130,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Verify uploaded rehearsal artifact bytes and exact Preview package
-        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot')
+        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-final-offline')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
