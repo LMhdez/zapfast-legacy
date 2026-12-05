@@ -216,4 +216,20 @@ static inline bool zfl_voip_decoder_slot_update_params(
     if (out_changed) *out_changed = changed;
     return true;
 }
+
+#ifndef ZFL_ENABLE_SYNTHETIC_BG_TEST
+#define ZFL_ENABLE_SYNTHETIC_BG_TEST 0
+#endif
+
+static inline bool zfl_synthetic_bg_alert_eligible(bool authenticated, bool foreground, bool redacted) {
+#if ZFL_ENABLE_SYNTHETIC_BG_TEST
+    (void)redacted;
+    return authenticated && !foreground;
+#else
+    (void)authenticated;
+    (void)foreground;
+    (void)redacted;
+    return false;
+#endif
+}
 #endif
