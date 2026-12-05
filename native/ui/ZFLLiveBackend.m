@@ -3,6 +3,7 @@
 #import <Photos/Photos.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Security/Security.h>
+#import <CommonCrypto/CommonDigest.h>
 #import "NGMessagingBackend.h"
 #import "NGDialog.h"
 #import "NGMessage.h"
@@ -108,10 +109,13 @@ extern int32_t zfl_live_save_contact(zfl_live*,const uint8_t*,uint32_t,const uin
 extern int32_t zfl_live_group_action(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t);
 extern int32_t zfl_live_create_group(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
 extern int32_t zfl_live_message_action(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
+extern int32_t zfl_live_message_action_ex(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
 extern int32_t zfl_live_send_with_context(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
 extern int32_t zfl_live_app_state_action(zfl_live*,const uint8_t*,uint32_t,uint32_t,uint32_t,const uint8_t*,uint32_t,uint32_t);
+extern int32_t zfl_live_app_state_action_ex(zfl_live*,const uint8_t*,uint32_t,uint32_t,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
 extern int32_t zfl_live_vote_poll(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_forward_text(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
+extern int32_t zfl_live_forward_text_ex(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_send_file_with_context(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,int32_t,int32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t);
 extern int32_t zfl_live_set_presence_prefs(zfl_live*,uint32_t,uint32_t,uint32_t,uint32_t,uint32_t);
 extern int32_t zfl_live_send_chatstate(zfl_live*,const uint8_t*,uint32_t,uint32_t);
@@ -161,10 +165,12 @@ extern int32_t zfl_archive_identity_lab(const uint8_t*,uint32_t,const uint8_t*,c
 typedef struct zfl_personal_archive zfl_personal_archive;
 extern int32_t zfl_personal_archive_open(const uint8_t*,uint32_t,const uint8_t*,const uint8_t*,const uint8_t*,uint32_t,uint32_t,zfl_personal_archive**);
 extern int32_t zfl_personal_archive_append(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*);
+extern int32_t zfl_personal_archive_mutate(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*);
 extern int32_t zfl_personal_archive_page(zfl_personal_archive*,const uint8_t*,uint32_t,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_personal_archive_close(zfl_personal_archive**);
 extern int32_t zfl_personal_archive_dialogs(zfl_personal_archive*,int64_t,int64_t,int64_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_personal_archive_search(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,int64_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
+extern int32_t zfl_personal_archive_search_ex(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,int64_t,int64_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_export_chat(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
 static zfl_personal_archive *ZFLPersonalOpen(NSString *account,BOOL forceReadOnly,BOOL *openedReadOnly);
 static NSArray *ZFLPersonalRecent(zfl_personal_archive *archive,NSString *dialog);
@@ -521,7 +527,8 @@ static BOOL RoutingContract(void) {
 @property(nonatomic,assign) BOOL mediaAnimated;
 @property(nonatomic,copy) NSDictionary *rich;
 @property(nonatomic,copy) NSDictionary *context;
-@property(nonatomic,copy) NSMutableDictionary *reactions;
+@property(nonatomic,strong) NSMutableDictionary *reactions;
+@property(nonatomic,strong) NSMutableDictionary<NSString*,NSString*> *reactionActors;
 @property(nonatomic,copy) NSDictionary *exportPlan;
 @property(nonatomic,copy) NSString *renderRoute;
 @property(nonatomic,assign) BOOL edited;
@@ -529,8 +536,11 @@ static BOOL RoutingContract(void) {
 @property(nonatomic,assign) BOOL pinned;
 @property(nonatomic,assign) BOOL starred;
 @property(nonatomic,assign) BOOL viewOnce;
+@property(nonatomic,assign) BOOL isForwarded;
 @property(nonatomic,copy) NSArray<NSNumber*> *myPollVotes;
-@property(nonatomic,copy) NSMutableDictionary *pollTallies;
+@property(nonatomic,strong) NSMutableDictionary *pollTallies;
+@property(nonatomic,strong) NSMutableDictionary<NSString*,NSArray<NSString*>*> *pollVoterChoices;
+@property(nonatomic,assign) NSUInteger pollUnknownCount;
 @end
 @implementation ZFLLiveMessage
 @end
@@ -989,7 +999,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
         if([rk isEqual:@"link_preview"]){
             NSString *u=[m.rich[@"url"] isKindOfClass:[NSString class]]?m.rich[@"url"]:@"";
             NSString *t=[m.rich[@"title"] isKindOfClass:[NSString class]]?m.rich[@"title"]:@"";
-            if(t.length||u.length)[parts addObject:[NSString stringWithFormat:@"Link: %@%@",t,u.length?[NSString stringWithFormat:@" (%@)",u]:@""]];
+            NSString *d=[m.rich[@"description"] isKindOfClass:[NSString class]]?m.rich[@"description"]:@"";
+            if(t.length||d.length||u.length){
+                NSMutableString *lp=[NSMutableString stringWithFormat:@"Link: %@",t.length?t:(u.length?u:@"Preview")];
+                if(d.length)[lp appendFormat:@"\n%@",d];
+                if(u.length&&t.length)[lp appendFormat:@" (%@)",u];
+                [parts addObject:lp];
+            }
         }else if([rk isEqual:@"location"]||[rk isEqual:@"live_location"]){
             NSString *nm=[m.rich[@"name"] isKindOfClass:[NSString class]]?m.rich[@"name"]:@"Location";
             [parts addObject:[NSString stringWithFormat:@"%@ (%.4f, %.4f)%@",nm,[m.rich[@"lat"] doubleValue],[m.rich[@"lon"] doubleValue],[rk isEqual:@"live_location"]?@" · Live":@""]];
@@ -1013,7 +1029,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
             else [parts addObject:ib];
         }
     }
-    if([m.renderRoute isEqual:@"lottie_fallback_placeholder"])
+    if([m.renderRoute isEqual:@"lottie_fallback_placeholder"]||[m.renderRoute isEqual:@"unsupported_lottie_placeholder"])
         [parts addObject:@"Lottie sticker (static/text fallback)"];
     if(m.exportPlan&&[m.exportPlan[@"page_count"] unsignedIntegerValue]>0)
         [parts addObject:[NSString stringWithFormat:@"Pages: %@",m.exportPlan[@"page_count"]]];
@@ -1085,6 +1101,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)presentSearchFrom:(UIViewController*)presenter dialog:(NSString*)dialog;
 - (void)memoryWarning:(NSNotification*)note;
 - (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog completion:(void(^)(NSArray *rows))completion;
+- (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog beforeTimestamp:(int64_t)beforeTimestamp beforeSeq:(int64_t)beforeSeq completion:(void(^)(NSDictionary *result))completion;
 - (void)markDialogRead:(NSString*)dialog;
 - (void)saveContactDialog:(NSString*)dialog name:(NSString*)name;
 - (void)createGroupWithSubject:(NSString*)subject participants:(NSArray<NSString*>*)participants;
@@ -1109,6 +1126,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)openPersonalArchive:(id)account;
 - (void)openPersonalArchiveReadOnly:(id)account;
 - (zfl_live*)liveEngine;
+- (uint32_t)ephemeralSecondsForDialog:(NSString*)dialog;
+- (void)cancelActiveVoiceCapture;
 @end
 
 @interface ZFLCallViewController : UIViewController
@@ -1185,6 +1204,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSMutableSet<NSString*> *_pinnedDialogs;
     NSMutableSet<NSString*> *_archivedDialogs;
     NSMutableSet<NSString*> *_blockedDialogs;
+    NSMutableSet<NSString*> *_unknownPrivacyDialogs;
+    NSMutableDictionary<NSString*,NSNumber*> *_confirmedTimers;
+    uint64_t _opSeq;
+    NSMutableDictionary<NSString*,NSDictionary*> *_pendingSendOps;
+    NSMutableDictionary<NSString*,NSDictionary*> *_pendingAppStateOps;
     NSMutableDictionary<NSString*,NSDictionary*> *_presenceByDialog;
     NSMutableArray<NSDictionary*> *_callHistory;
     NSString *_currentCallID;
@@ -1200,10 +1224,16 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *_voiceRecordWav;
     NSString *_voiceRecordDialog;
     NSTimeInterval _voiceRecordStart;
+    NSUInteger _voiceRecordGen;
+    BOOL _voiceCancelled;
+    BOOL _voiceEncoding;
     NSString *_mediaToken;
     NSString *_mediaDirectory;
     NSString *_mediaPath;
     NSString *_mediaConverted;
+    NSString *_exportTempDir;
+    NSString *_mediaDisplayName;
+    uint64_t _mediaReservedBytes;
     BOOL _mediaConverting;
     ZFLAttachmentPlayer *_mediaPlayer;
     BOOL _mediaAnimated;
@@ -1242,6 +1272,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _replyContext=[NSMutableDictionary dictionary];_ephemeralSeconds=[NSMutableDictionary dictionary];
         _lockedDialogs=[NSMutableSet set];_mutedDialogs=[NSMutableSet set];_pinnedDialogs=[NSMutableSet set];
         _archivedDialogs=[NSMutableSet set];_blockedDialogs=[NSMutableSet set];
+        _unknownPrivacyDialogs=[NSMutableSet set];_confirmedTimers=[NSMutableDictionary dictionary];
+        _pendingSendOps=[NSMutableDictionary dictionary];_pendingAppStateOps=[NSMutableDictionary dictionary];
         _presenceByDialog=[NSMutableDictionary dictionary];_callHistory=[NSMutableArray array];
         _privacyShowAlerts=YES;_privacyRedactedAlerts=YES;_privacyTyping=YES;_privacyOnline=NO;_privacyReadReceipts=NO;
         _status=@"Disconnected — connect manually";
@@ -1275,6 +1307,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
             name:UIApplicationDidEnterBackgroundNotification object:nil];
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(memoryWarning:)
             name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(voiceSessionInterrupted:)
+            name:AVAudioSessionInterruptionNotification object:nil];
     }
     return self;
 }
@@ -1313,6 +1347,12 @@ NSString *ZFLDisplayText(NGMessage *message) {
     return stage.length?[NSString stringWithFormat:@"%@ (%@)",cause,stage]:cause;
 }
 - (void)resetPerAccountTransientState:(NSString*)newAccountKey {
+    [self cancelActiveVoiceCapture];
+    for(NSString *oid in _pendingSendOps){
+        uint64_t rel=[_pendingSendOps[oid][@"reserved_bytes"] isKindOfClass:[NSNumber class]]?[_pendingSendOps[oid][@"reserved_bytes"] unsignedLongLongValue]:0;
+        if(rel>0)zfl_live_media_cache_op(5,NULL,0,0,rel,0,NULL);
+    }
+    [self clearMedia];
     _currentAccountKey=newAccountKey.length?[newAccountKey copy]:nil;
     [_replyContext removeAllObjects];
     [_ephemeralSeconds removeAllObjects];
@@ -1321,6 +1361,11 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [_pinnedDialogs removeAllObjects];
     [_archivedDialogs removeAllObjects];
     [_blockedDialogs removeAllObjects];
+    [_unknownPrivacyDialogs removeAllObjects];
+    [_confirmedTimers removeAllObjects];
+    [_pendingSendOps removeAllObjects];
+    [_pendingAppStateOps removeAllObjects];
+    _pending=nil;_pendingDialog=nil;
     [_presenceByDialog removeAllObjects];
     [_callHistory removeAllObjects];
     _accountProfileInfo=nil;
@@ -1332,6 +1377,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [_senderNames removeAllObjects];
     [_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];
+    [_olderRows removeAllObjects];
     [_early removeAllObjects];
     _currentCallID=nil;_currentCallPeer=nil;_currentCallState=ZFL_VOIP_IDLE;_currentCallGen=0;_currentCallVideo=NO;_callLinkPresenter=nil;
     [self updateNotificationBadge];
@@ -1381,7 +1427,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (BOOL)archiveReadOnly{return _archiveReadOnly;}
 - (zfl_live*)liveEngine{return _engine;}
 - (NSString*)supportDirectoryPath{return [_session stringByDeletingLastPathComponent];}
-- (NSString*)archiveAccountKey{return _archiveAccount.length?_archiveAccount:@"default-account";}
+- (NSString*)archiveAccountKey{return _currentAccountKey.length?_currentAccountKey:(_archiveAccount.length?_archiveAccount:nil);}
 - (void)requestNotificationPermission {
     UIApplication *app=[UIApplication sharedApplication];
     [app registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:(UIUserNotificationTypeAlert|UIUserNotificationTypeBadge) categories:nil]];
@@ -1466,19 +1512,36 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (void)clearMedia {
     // Only the app-created temporary file and its exclusive directory.
     _mediaPlayer=nil;_mediaAnimated=NO;
+    if(_mediaReservedBytes>0){
+        zfl_live_media_cache_op(5,NULL,0,0,_mediaReservedBytes,0,NULL);
+        _mediaReservedBytes=0;
+    }
     if(_mediaConverted)unlink(_mediaConverted.fileSystemRepresentation);
     _mediaConverted=nil;_mediaConverting=NO;
     if(_mediaPath)unlink(_mediaPath.fileSystemRepresentation);
     if(_mediaDirectory)rmdir(_mediaDirectory.fileSystemRepresentation);
+    if(_exportTempDir)rmdir(_exportTempDir.fileSystemRepresentation);
+    _exportTempDir=nil;_mediaDisplayName=nil;
     _mediaToken=nil;_mediaPath=nil;_mediaDirectory=nil;_mediaLength=nil;_mediaPreview=nil;_mediaPresenter=nil;
 }
 - (void)openMedia:(ZFLLiveMessage*)message presenter:(UIViewController*)presenter {
     if(!message.mediaReference||!message.mediaKind)return;
     if(!_connected||!_engine||_stopping){[self mediaAlert:@"Connect to download this attachment." presenter:presenter];return;}
-    if(_mediaToken||_mediaPreview){[self mediaAlert:@"An attachment is already open or downloading." presenter:presenter];return;}
+    if(_mediaToken||_mediaPreview||_exportTempDir){[self mediaAlert:@"An attachment is already open or downloading." presenter:presenter];return;}
     NSDictionary *r=message.mediaReference;
-    if(![r[@"length"] isKindOfClass:[NSNumber class]]||[r[@"length"] unsignedLongLongValue]==0||
-        [r[@"length"] unsignedLongLongValue]>32ULL*1024*1024)return;
+    uint64_t mlen=[r[@"length"] isKindOfClass:[NSNumber class]]?[r[@"length"] unsignedLongLongValue]:0;
+    if(mlen==0||mlen>128ULL*1024*1024){
+        [self mediaAlert:@"Attachment exceeds the 128 MiB streaming limit." presenter:presenter];return;
+    }
+    NSString *tmpRoot=NSTemporaryDirectory();
+    struct statfs fs;uint64_t avail=0;
+    if(tmpRoot.length&&statfs(tmpRoot.fileSystemRepresentation,&fs)==0&&fs.f_bavail>0&&fs.f_bsize>0){
+        avail=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;
+    }
+    uint64_t reserved=0;
+    if(zfl_live_media_cache_op(4,NULL,0,0,mlen,avail,&reserved)!=0){
+        [self mediaAlert:@"Insufficient device disk headroom or media cache budget for this attachment." presenter:presenter];return;
+    }
     NSString *mime=[r[@"mime"] isKindOfClass:[NSString class]]?[r[@"mime"] lowercaseString]:@"";
     mime=[[mime componentsSeparatedByString:@";"] firstObject];
     NSDictionary *exts=@{@"image/jpeg":@"jpg",@"image/png":@"png",@"image/webp":@"webp",@"image/gif":@"gif",
@@ -1494,10 +1557,18 @@ NSString *ZFLDisplayText(NGMessage *message) {
         @"application/vnd.openxmlformats-officedocument.presentationml.presentation":@"pptx"};
     NSString *ext=exts[mime]?:@"bin";
     NSString *token=[[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
-    if(token.length!=32)return;
-    NSString *dir=[NSTemporaryDirectory() stringByAppendingPathComponent:[@"zfl-media-" stringByAppendingString:token]];
+    if(token.length!=32){
+        zfl_live_media_cache_op(5,NULL,0,0,mlen,0,NULL);return;
+    }
+    NSString *dir=[tmpRoot stringByAppendingPathComponent:[@"zfl-media-" stringByAppendingString:token]];
     NSString *path=[dir stringByAppendingPathComponent:[@"media." stringByAppendingString:ext]];
-    if(mkdir(dir.fileSystemRepresentation,0700)!=0){[self mediaAlert:@"Temporary storage unavailable." presenter:presenter];return;}
+    if(mkdir(dir.fileSystemRepresentation,0700)!=0){
+        zfl_live_media_cache_op(5,NULL,0,0,mlen,0,NULL);
+        [self mediaAlert:@"Temporary storage unavailable." presenter:presenter];return;
+    }
+    _mediaReservedBytes=mlen;
+    NSString *planName=[message.exportPlan[@"filename"] isKindOfClass:[NSString class]]?message.exportPlan[@"filename"]:nil;
+    _mediaDisplayName=planName.length?[planName.lastPathComponent copy]:nil;
     _mediaToken=token;_mediaDirectory=dir;_mediaPath=path;_mediaPresenter=presenter;_mediaLength=r[@"length"];
     _mediaAnimated=message.mediaAnimated;
     NSData *request=[NSJSONSerialization dataWithJSONObject:@{@"token":token,@"type":message.mediaKind,@"reference":r} options:0 error:nil];
@@ -1526,11 +1597,22 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSString *ext=_mediaPath.pathExtension;
     if([ext isEqual:@"webp"]&&_mediaAnimated){[self presentPlayerAtPath:_mediaPath animation:YES presenter:presenter];return;}
     if([ext isEqual:@"webp"]||[ext isEqual:@"ogg"]){
+        BOOL audio=[ext isEqual:@"ogg"];
+        uint64_t expandEst=audio?MIN(64ULL*1024*1024,(uint64_t)s.st_size*12ULL):MIN(8ULL*1024*1024,(uint64_t)s.st_size*4ULL+1024ULL*1024ULL);
+        struct statfs fs;uint64_t avail=0;
+        if(_mediaDirectory.length&&statfs(_mediaDirectory.fileSystemRepresentation,&fs)==0&&fs.f_bavail>0&&fs.f_bsize>0){
+            avail=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;
+        }
+        uint64_t reserved=0;
+        if(expandEst>0&&zfl_live_media_cache_op(4,NULL,0,0,expandEst,avail,&reserved)!=0){
+            [self clearMedia];
+            [self mediaAlert:@"Insufficient disk headroom to decode this attachment." presenter:presenter];return;
+        }
+        _mediaReservedBytes+=expandEst;
         // Keep the original until the background conversion has finished.
         // On shutdown, the callback owns cleanup; do not race the decoder.
         _mediaConverting=YES;
         NSString *token=[_mediaToken copy],*input=[_mediaPath copy];
-        BOOL audio=[ext isEqual:@"ogg"];
         NSString *output=[_mediaDirectory stringByAppendingPathComponent:audio?@"decoded.wav":@"decoded.png"];
         _mediaConverted=output;
         [self setStatus:@"Decoding attachment…"];
@@ -1574,6 +1656,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self setStatus:@"Attachment downloaded"];
     _mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:path]];
     _mediaPreview.delegate=self;
+    if(_mediaDisplayName.length)_mediaPreview.name=_mediaDisplayName;
     if(![_mediaPreview presentPreviewAnimated:YES]){
         if(![_mediaPreview presentOpenInMenuFromRect:presenter.view.bounds inView:presenter.view animated:YES]){
             [self clearMedia];
@@ -1585,6 +1668,13 @@ NSString *ZFLDisplayText(NGMessage *message) {
     return _mediaPresenter;
 }
 - (void)documentInteractionControllerDidEndPreview:(UIDocumentInteractionController*)controller {
+    if(controller==_mediaPreview)[self clearMedia];
+}
+- (void)documentInteractionControllerDidDismissOpenInMenu:(UIDocumentInteractionController*)controller {
+    if(controller==_mediaPreview)[self clearMedia];
+}
+- (void)documentInteractionController:(UIDocumentInteractionController*)controller didEndSendingToApplication:(NSString*)application {
+    (void)application;
     if(controller==_mediaPreview)[self clearMedia];
 }
 - (void)closePersonalArchive {
@@ -1706,6 +1796,35 @@ NSString *ZFLDisplayText(NGMessage *message) {
         }
     });
 }
+- (NSDictionary*)cleanArchiveContextFrom:(id)src {
+    if(![src isKindOfClass:[NSDictionary class]])return nil;
+    NSMutableDictionary *cclean=[NSMutableDictionary dictionary];
+    NSDictionary *csrc=src;
+    for(NSString *ck in @[@"reply_to_id",@"reply_participant",@"quoted_text",@"mentions"]){
+        if(csrc[ck])cclean[ck]=csrc[ck];
+    }
+    return cclean.count?[cclean copy]:nil;
+}
+- (NSDictionary*)cleanArchiveRichFrom:(id)src {
+    if(![src isKindOfClass:[NSDictionary class]])return nil;
+    NSMutableDictionary *rclean=[NSMutableDictionary dictionary];
+    NSDictionary *rsrc=src;
+    for(NSString *rk in rsrc){
+        if([rk isEqual:@"message_secret"]||[rk isEqual:@"secret"]||[rk isEqual:@"enc_key"]||[rk isEqual:@"raw_secret"])continue;
+        rclean[rk]=rsrc[rk];
+    }
+    return rclean.count?[rclean copy]:nil;
+}
+- (NSDictionary*)cleanArchiveMediaFrom:(id)src {
+    if(![src isKindOfClass:[NSDictionary class]])return nil;
+    NSMutableDictionary *mclean=[NSMutableDictionary dictionary];
+    NSDictionary *msrc=src;
+    for(NSString *mk in @[@"type",@"thumb",@"caption",@"duration",@"waveform",@"filename",@"animated",@"download",
+        @"gif_playback",@"ptv",@"lottie",@"width",@"height",@"page_count",@"mime",@"render_route",@"export_plan"]){
+        if(msrc[mk])mclean[mk]=msrc[mk];
+    }
+    return mclean.count?[mclean copy]:nil;
+}
 - (void)archiveMessage:(NSDictionary*)event {
     [self archiveMessage:event historical:NO];
 }
@@ -1718,17 +1837,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     _archivePending++;
     NSUInteger generation=_archiveGeneration;
     NSMutableDictionary *copy=[NSMutableDictionary dictionary];
-    for(NSString *k in @[@"kind",@"dialog",@"id",@"outgoing",@"timestamp",@"text",@"participant",@"unsupported",@"archive_eligible"]){
+    for(NSString *k in @[@"kind",@"dialog",@"id",@"outgoing",@"timestamp",@"text",@"participant",@"unsupported",@"archive_eligible",@"forwarded"]){
         if(event[k])copy[k]=event[k];
     }
-    if([event[@"media"] isKindOfClass:[NSDictionary class]]){
-        NSMutableDictionary *mclean=[NSMutableDictionary dictionary];
-        NSDictionary *msrc=event[@"media"];
-        for(NSString *mk in @[@"type",@"thumb",@"caption",@"duration",@"waveform",@"filename",@"animated",@"download"]){
-            if(msrc[mk])mclean[mk]=msrc[mk];
-        }
-        copy[@"media"]=mclean;
-    }
+    NSDictionary *cclean=[self cleanArchiveContextFrom:event[@"context"]];
+    if(cclean)copy[@"context"]=cclean;
+    NSDictionary *rclean=[self cleanArchiveRichFrom:event[@"rich"]];
+    if(rclean)copy[@"rich"]=rclean;
+    NSDictionary *mclean=[self cleanArchiveMediaFrom:event[@"media"]];
+    if(mclean)copy[@"media"]=mclean;
     dispatch_async(_archiveQueue,^{
         @autoreleasepool {
             uint8_t nonce[12]={0};
@@ -1768,6 +1885,23 @@ NSString *ZFLDisplayText(NGMessage *message) {
                     }
                 }else if(rc<0&&self->_connected)[self setStatus:@"Connected — a message was not saved to local history"];
             });
+        }
+    });
+}
+- (void)persistArchiveMutation:(NSDictionary*)payload {
+    if(!_archiveAccepting||!_archive||_archiveReadOnly||![payload isKindOfClass:[NSDictionary class]])return;
+    NSMutableDictionary *clean=[payload mutableCopy];
+    if(!clean[@"timestamp"])clean[@"timestamp"]=@((int64_t)[[NSDate date] timeIntervalSince1970]);
+    NSUInteger gen=_archiveGeneration;
+    dispatch_async(_archiveQueue,^{
+        @autoreleasepool {
+            if(self->_archiveGeneration!=gen||!self->_archive)return;
+            uint8_t nonce[12]={0};
+            NSData *body=[NSJSONSerialization dataWithJSONObject:clean options:0 error:nil];
+            if(body.length>0&&body.length<=32768&&ZFLSystemRandom(nonce,sizeof(nonce))){
+                zfl_personal_archive_mutate(self->_archive,body.bytes,(uint32_t)body.length,nonce);
+            }
+            ZFLWipe(nonce,sizeof(nonce));
         }
     });
 }
@@ -1833,6 +1967,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 - (void)requestEngineStop {
+    [self cancelActiveVoiceCapture];
     if(!_engine||_stopping)return;
     _stopping=YES;_connected=NO;_code=nil;_codeExpiry=nil;
     [self finishAttachmentSelection];
@@ -1853,7 +1988,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (BOOL)uncertainLifecycleWork {
     BOOL inFlight=NO;
     @synchronized(_engineLock){inFlight=(_inFlightActions>0);}
-    if(inFlight||_pending||_phoneHistoryDialog||_attachmentPicking||_mediaToken||_mediaConverting||_mediaPreview||_mediaPlayer)return YES;
+    if(inFlight||_pending||_phoneHistoryDialog||_attachmentPicking||_mediaToken||_mediaConverting||_mediaPreview||_mediaPlayer||_voiceRecorder.recording||_voiceEncoding||_exportTempDir)return YES;
     for(ZFLLiveMessage *m in _messages)
         if(m.localSubmitted&&DeliveryRank(m.delivery)<2)return YES;
     return NO;
@@ -1907,6 +2042,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
     [self tryForegroundResume];
 }
 - (void)background:(NSNotification*)n {
+    [self cancelActiveVoiceCapture];
     _diagnostics[@"active"]=@NO;_diagnostics[@"background_rss_bytes"]=ZFLDemoRSS();
     [self count:@"background_events"];
     [PreviewCache() removeAllObjects];
@@ -2059,10 +2195,13 @@ static BOOL ZFLValidSenderName(id name){
     NSDictionary *media=[event[@"media"] isKindOfClass:[NSDictionary class]]?event[@"media"]:nil;
     NSData *thumb=nil,*wave=nil;
     if(media) {
-        NSDictionary *labels=@{@"photo":@"Photo",@"video":@"Video",@"voice":@"Voice message",
-            @"audio":@"Audio",@"sticker":@"Sticker",@"document":@"Document"};
-        NSString *label=[media[@"type"] isKindOfClass:[NSString class]]?labels[media[@"type"]]:nil;
+        NSDictionary *labels=@{@"photo":@"Photo",@"video":@"Video",@"ptv":@"Video note",@"gif":@"GIF",
+            @"voice":@"Voice message",@"audio":@"Audio",@"sticker":@"Sticker",@"document":@"Document"};
+        NSString *mtype=[media[@"type"] isKindOfClass:[NSString class]]?media[@"type"]:nil;
+        NSString *label=mtype?labels[mtype]:nil;
         if(!label)return nil;
+        if([mtype isEqual:@"video"]&&[media[@"ptv"] boolValue])label=@"Video note";
+        else if([mtype isEqual:@"video"]&&[media[@"gif_playback"] boolValue])label=@"GIF";
         NSMutableString *description=[label mutableCopy];
         NSNumber *duration=[media[@"duration"] isKindOfClass:[NSNumber class]]?media[@"duration"]:nil;
         if(duration&&duration.doubleValue>=0&&duration.doubleValue<=86400) {
@@ -2075,6 +2214,9 @@ static BOOL ZFLValidSenderName(id name){
         }
         thumb=DecodeBounded(media[@"thumb"],12*1024);wave=DecodeBounded(media[@"waveform"],256);
         text=description;
+    }
+    if(!thumb&&[event[@"rich"] isKindOfClass:[NSDictionary class]]&&[event[@"rich"][@"kind"] isEqual:@"link_preview"]){
+        thumb=DecodeBounded(event[@"rich"][@"thumb"],12*1024);
     }
     ZFLLiveMessage *m=nil;
     for(ZFLLiveMessage *candidate in target)if([candidate.routeKey isEqual:key]){m=candidate;break;}
@@ -2093,11 +2235,36 @@ static BOOL ZFLValidSenderName(id name){
         if([event[@"rich"] isKindOfClass:[NSDictionary class]])m.rich=event[@"rich"];
         if([event[@"context"] isKindOfClass:[NSDictionary class]])m.context=event[@"context"];
         if([m.rich[@"kind"] isEqual:@"protected_view_once"]||[event[@"view_once"] boolValue])m.viewOnce=YES;
+        if([event[@"edited"] boolValue])m.edited=YES;
+        if([event[@"revoked"] boolValue])m.revoked=YES;
+        if([event[@"pinned"] boolValue])m.pinned=YES;
+        if([event[@"forwarded"] boolValue])m.isForwarded=YES;
+        if([event[@"reaction_actors"] isKindOfClass:[NSDictionary class]])m.reactionActors=[event[@"reaction_actors"] mutableCopy];
+        if([event[@"reactions"] isKindOfClass:[NSDictionary class]])m.reactions=[event[@"reactions"] mutableCopy];
+        if([event[@"poll_voter_choices"] isKindOfClass:[NSDictionary class]])m.pollVoterChoices=[event[@"poll_voter_choices"] mutableCopy];
+        if([event[@"poll_tallies"] isKindOfClass:[NSDictionary class]])m.pollTallies=[event[@"poll_tallies"] mutableCopy];
+        if([event[@"poll_unknown_count"] isKindOfClass:[NSNumber class]])m.pollUnknownCount=[event[@"poll_unknown_count"] unsignedIntegerValue];
         m.delivery=submitted?@"Submitted — awaiting server":(outgoing?(target==_messages?@"Synced from phone":@"Saved message · status unknown"):nil);
         [target addObject:m];
         [target sortUsingComparator:^NSComparisonResult(ZFLLiveMessage *a,ZFLLiveMessage *b){NSComparisonResult order=[a.date compare:b.date];return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;}];
         if(target==_messages&&target.count>Limit)[target removeObjectAtIndex:0];
-    }else if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
+    }else{
+        if(submitted && [m.delivery isEqual:@"Synced from phone"])m.delivery=@"Submitted — awaiting server";
+        if(!m.revoked&&!m.edited){
+            if(!m.thumbnail&&thumb)m.thumbnail=thumb;
+            if(!m.waveform&&wave)m.waveform=wave;
+            if(!m.mediaReference&&[media[@"download"] isKindOfClass:[NSDictionary class]]){
+                m.mediaReference=media[@"download"];m.mediaKind=media[@"type"];m.mediaAnimated=[media[@"animated"] boolValue];
+            }
+            if(!m.exportPlan&&[media[@"export_plan"] isKindOfClass:[NSDictionary class]])m.exportPlan=media[@"export_plan"];
+            if(!m.renderRoute&&[media[@"render_route"] isKindOfClass:[NSString class]])m.renderRoute=media[@"render_route"];
+            if(media&&text.length&&(!m.text.length||[m.text isEqual:@"Message"]||[m.text isEqual:@"Video"]||[m.text isEqual:@"Audio"]||[m.text isEqual:@"Sticker"])&&![text isEqual:m.text])
+                m.text=text;
+        }
+    }
+    if([event[@"revoked"] boolValue])m.revoked=YES;
+    if([event[@"pinned"] boolValue])m.pinned=YES;
+    if([event[@"forwarded"] boolValue])m.isForwarded=YES;
     if([event[@"rich"] isKindOfClass:[NSDictionary class]]&&!m.rich)m.rich=event[@"rich"];
     if([event[@"context"] isKindOfClass:[NSDictionary class]]&&!m.context)m.context=event[@"context"];
     if([media[@"render_route"] isKindOfClass:[NSString class]]&&!m.renderRoute)m.renderRoute=media[@"render_route"];
@@ -2277,7 +2444,27 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"message"]){
         BOOL duplicate=[self find:EventKey(event)]!=nil;
         ZFLLiveMessage *message=[self record:event submitted:NO];
-        if(message){[self observeIncomingNotification:event message:message duplicate:duplicate];[self archiveMessage:event];[self count:event[@"media"]?@"inbound_media":@"inbound_text"];[self changed];}
+        if(message){
+            [self observeIncomingNotification:event message:message duplicate:duplicate];
+            if(!duplicate){
+                [self archiveMessage:event];
+                [self count:event[@"media"]?@"inbound_media":@"inbound_text"];
+            }else if(!message.revoked&&[event[@"archive_eligible"] isEqual:@YES]){
+                NSDictionary *cleanMedia=[self cleanArchiveMediaFrom:event[@"media"]];
+                NSDictionary *cleanRich=[self cleanArchiveRichFrom:event[@"rich"]];
+                NSDictionary *cleanCtx=[self cleanArchiveContextFrom:event[@"context"]];
+                if(cleanMedia||cleanRich||cleanCtx||[event[@"forwarded"] boolValue]){
+                    NSMutableDictionary *en=[@{@"op":@"enrich",@"dialog":message.dialogIdentifier,@"id":EventKey(event)[1]} mutableCopy];
+                    if(message.participant.length)en[@"participant"]=message.participant;
+                    if(cleanMedia)en[@"media"]=cleanMedia;
+                    if(cleanRich)en[@"rich"]=cleanRich;
+                    if(cleanCtx)en[@"context"]=cleanCtx;
+                    if([event[@"forwarded"] boolValue])en[@"forwarded"]=@YES;
+                    [self persistArchiveMutation:en];
+                }
+            }
+            [self changed];
+        }
     }else if([kind isEqual:@"message_mutation"]||[kind isEqual:@"message_edited"]||[kind isEqual:@"message_revoked"]||[kind isEqual:@"message_deleted_local"]||[kind isEqual:@"reaction_sent"]||[kind isEqual:@"poll_voted"]){
         [self handleMutationEvent:event];
     }else if([kind isEqual:@"marked_read"]){
@@ -2291,8 +2478,33 @@ static BOOL ZFLValidSenderName(id name){
             [self setStatus:[NSString stringWithFormat:@"Saved contact %@",nm]];
             [self changed];
         }
-    }else if([kind isEqual:@"group_updated"]||[kind isEqual:@"group_created"]){
-        [self setStatus:[kind isEqual:@"group_created"]?[NSString stringWithFormat:@"Created group %@",event[@"dialog"]?:@""]:@"Group updated"];
+    }else if([kind isEqual:@"group_updated"]||[kind isEqual:@"group_created"]||[kind isEqual:@"group_action_result"]){
+        NSString *dlg=[event[@"dialog"] isKindOfClass:[NSString class]]?event[@"dialog"]:nil;
+        NSString *subj=[event[@"subject"] isKindOfClass:[NSString class]]?event[@"subject"]:nil;
+        if([kind isEqual:@"group_created"]){
+            if(dlg.length&&subj.length){
+                _groupNames[dlg]=[subj copy];
+                [self mergeDialogSummary:@{@"dialog":dlg,@"id":@"group-created",@"timestamp":@([[NSDate date] timeIntervalSince1970]),@"text":[NSString stringWithFormat:@"Group created: %@",subj]}];
+            }
+            [self setStatus:subj.length?[NSString stringWithFormat:@"Created group %@",subj]:[NSString stringWithFormat:@"Created group %@",dlg?:@""]];
+        }else if([kind isEqual:@"group_action_result"]){
+            NSString *st=[event[@"status"] isKindOfClass:[NSString class]]?event[@"status"]:@"updated";
+            if([st isEqual:@"invite_required"]){
+                [self setStatus:@"Group member requires private invite (privacy setting)"];
+            }else if([st isEqual:@"partial"]){
+                [self setStatus:[NSString stringWithFormat:@"Group update partial (%lu applied, %lu rejected)",
+                    (unsigned long)[event[@"applied_count"] unsignedIntegerValue],
+                    (unsigned long)[event[@"rejected_count"] unsignedIntegerValue]]];
+            }else if([st isEqual:@"rejected"]){
+                [self setStatus:@"Group update rejected by server"];
+            }else if([st isEqual:@"uncertain"]){
+                [self setStatus:@"Group update uncertain — refresh group info before retrying"];
+            }else{
+                [self setStatus:@"Group updated"];
+            }
+        }else{
+            [self setStatus:@"Group updated"];
+        }
         [self changed];
     }else if([kind isEqual:@"app_state_ack"]){
         [self handleAppStateAck:event ack:YES];
@@ -2332,10 +2544,29 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind hasPrefix:@"incoming_call"]||[kind hasPrefix:@"call_"]||[kind isEqual:@"missed_call"]){
         [self handleVoipEvent:event];
     }else if([kind isEqual:@"submitted"]){
-        ZFLLiveMessage *m=(_pending&&[_pendingDialog isEqual:event[@"dialog"]])?[self record:event submitted:YES]:nil;
-        if(m){[self archiveMessage:event];[self count:@"submitted"];}
-        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
-        if(completion)completion(m);
+        NSString *oid=[event[@"op_id"] isKindOfClass:[NSString class]]?event[@"op_id"]:nil;
+        NSDictionary *opInfo=oid?_pendingSendOps[oid]:nil;
+        if(oid)[_pendingSendOps removeObjectForKey:oid];
+        uint64_t relBytes=[opInfo[@"reserved_bytes"] isKindOfClass:[NSNumber class]]?[opInfo[@"reserved_bytes"] unsignedLongLongValue]:0;
+        if(relBytes>0)zfl_live_media_cache_op(5,NULL,0,0,relBytes,0,NULL);
+        BOOL isForward=[opInfo[@"kind"] isEqual:@"forward"]||[event[@"forwarded"] boolValue];
+        BOOL isBatch=[oid hasPrefix:@"batch-"];
+        BOOL isSendPending=!isForward&&!isBatch&&_pending&&([opInfo[@"kind"] isEqual:@"send"]||[_pendingDialog isEqual:event[@"dialog"]]);
+        ZFLLiveMessage *m=(isForward||isSendPending||isBatch)?[self record:event submitted:YES]:nil;
+        if(m){
+            [self archiveMessage:event];
+            [self count:@"submitted"];
+            if((isSendPending||isBatch)&&[event[@"dialog"] isKindOfClass:[NSString class]])[self saveDraft:@"" forDialog:event[@"dialog"]];
+        }
+        if(isBatch){
+            NSMutableDictionary *ui=[@{@"kind":@"submitted",@"op_id":oid} mutableCopy];
+            if([event[@"id"] isKindOfClass:[NSString class]])ui[@"id"]=event[@"id"];
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLBatchUploadTerminalNotification" object:self userInfo:ui];
+        }
+        if(isSendPending){
+            NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
+            if(completion)completion(m);
+        }
         [self changed];
     }else if([kind isEqual:@"ack"]){
         if(SelfEventKey(event)&&[event[@"accepted"] isKindOfClass:[NSNumber class]]){
@@ -2356,15 +2587,42 @@ static BOOL ZFLValidSenderName(id name){
         BOOL own=[event[@"dialog"] isEqual:DialogID];
         if(s&&own==[s hasPrefix:@"Own "])[self recordStatus:s event:event];
     }else if([kind isEqual:@"send_refused"]){
-        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
-        if(completion)completion(nil);
+        NSString *oid=[event[@"op_id"] isKindOfClass:[NSString class]]?event[@"op_id"]:nil;
+        NSDictionary *opInfo=oid?_pendingSendOps[oid]:nil;
+        if(oid)[_pendingSendOps removeObjectForKey:oid];
+        uint64_t relBytes=[opInfo[@"reserved_bytes"] isKindOfClass:[NSNumber class]]?[opInfo[@"reserved_bytes"] unsignedLongLongValue]:0;
+        if(relBytes>0)zfl_live_media_cache_op(5,NULL,0,0,relBytes,0,NULL);
+        BOOL isForward=[opInfo[@"kind"] isEqual:@"forward"];
+        BOOL isBatch=[oid hasPrefix:@"batch-"];
+        if(isBatch){
+            NSMutableDictionary *ui=[@{@"kind":@"send_refused",@"op_id":oid} mutableCopy];
+            if([event[@"reason"] isKindOfClass:[NSString class]])ui[@"reason"]=event[@"reason"];
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLBatchUploadTerminalNotification" object:self userInfo:ui];
+        }
+        if(!isForward&&!isBatch&&_pending&&([opInfo[@"kind"] isEqual:@"send"]||!oid)){
+            NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
+            if(completion)completion(nil);
+        }
         if([event[@"reason"] isEqual:@"media_upload"]||[event[@"reason"] isEqual:@"media_busy"]){[self setStatus:@"Attachment upload unavailable — not submitted"];[self changed];return;}
         [self setStatus:[event[@"reason"] isEqual:@"group_policy"]?@"Send refused — group membership or settings unsupported":([event[@"reason"] isEqual:@"route_or_timer"]?@"Send refused — conversation or timer unsupported":([event[@"reason"] isEqual:@"forward_protected"]?@"Forward refused — protected or view-once payload":@"Send refused before transmission — correlation capacity"))];
     }else if([kind isEqual:@"send_uncertain"]){
         zfl_lifecycle_disarm(&_lifecycle);
         [self count:@"uncertain_send"];
-        NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
-        [self setStatus:@"Send outcome uncertain — no automatic retry"];
+        NSString *oid=[event[@"op_id"] isKindOfClass:[NSString class]]?event[@"op_id"]:nil;
+        NSDictionary *opInfo=oid?_pendingSendOps[oid]:nil;
+        if(oid)[_pendingSendOps removeObjectForKey:oid];
+        uint64_t relBytes=[opInfo[@"reserved_bytes"] isKindOfClass:[NSNumber class]]?[opInfo[@"reserved_bytes"] unsignedLongLongValue]:0;
+        if(relBytes>0)zfl_live_media_cache_op(5,NULL,0,0,relBytes,0,NULL);
+        BOOL isForward=[opInfo[@"kind"] isEqual:@"forward"];
+        BOOL isBatch=[oid hasPrefix:@"batch-"];
+        if(isBatch){
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLBatchUploadTerminalNotification" object:self userInfo:@{@"kind":@"send_uncertain",@"op_id":oid}];
+        }
+        if(!isForward&&!isBatch&&_pending&&([opInfo[@"kind"] isEqual:@"send"]||!oid)){
+            NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];
+            if(completion)completion(nil);
+        }
+        [self setStatus:isForward?@"Forward outcome uncertain — no automatic retry":@"Send outcome uncertain — no automatic retry"];
     }else if([kind isEqual:@"timer_observed"]||[kind isEqual:@"timer_unknown"]||[kind isEqual:@"timer_conflict"]){
         // Aggregate only: no conversation identifiers, timer values or timestamps in diagnostics.
         [self count:kind];
@@ -2486,6 +2744,15 @@ static BOOL ZFLValidSenderName(id name){
     [self closePersonalArchive];
     _archiveGeneration++;_archivePending=0;_historyGeneration++;_historyLoading=NO;
     if(!_mediaPreview&&!_mediaConverting&&!_mediaPlayer)[self clearMedia];
+    for(NSString *oid in [_pendingSendOps.allKeys copy]){
+        NSDictionary *opInfo=_pendingSendOps[oid];
+        uint64_t rel=[opInfo[@"reserved_bytes"] isKindOfClass:[NSNumber class]]?[opInfo[@"reserved_bytes"] unsignedLongLongValue]:0;
+        if(rel>0)zfl_live_media_cache_op(5,NULL,0,0,rel,0,NULL);
+        if([oid hasPrefix:@"batch-"]){
+            [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLBatchUploadTerminalNotification" object:self userInfo:@{@"kind":@"send_uncertain",@"op_id":oid}];
+        }
+    }
+    [_pendingSendOps removeAllObjects];
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;_presencePending=NO;
     NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
@@ -2905,6 +3172,9 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }
     return meta;
 }
+- (uint32_t)ephemeralSecondsForDialog:(NSString*)dialog {
+    return ValidDialog(dialog)?[_ephemeralSeconds[dialog] unsignedIntValue]:0;
+}
 - (void)submitAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename meta:(NSDictionary*)meta mode:(uint32_t)mode generation:(NSUInteger)generation {
     if(![self attachmentCurrent:generation]){[self finishAttachmentSelection];return;}
     ZFLAttachmentFile *spool=[ZFLAttachmentFile scratch];
@@ -2923,30 +3193,29 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     NSData *metadata=[NSJSONSerialization dataWithJSONObject:meta?:@{} options:0 error:NULL];
     NSDictionary *replyCtx=_replyContext[_attachmentDialog];
     uint32_t eph=[_ephemeralSeconds[_attachmentDialog] unsignedIntValue];
-    int32_t rc=-1;
-    if(replyCtx||eph>0){
-        NSMutableDictionary *spec=[NSMutableDictionary dictionary];
-        NSString *stanzaId=[replyCtx[@"stanza_id"] isKindOfClass:[NSString class]]?replyCtx[@"stanza_id"]:@"";
-        if(stanzaId.length)spec[@"reply_to_id"]=stanzaId;
-        if(replyCtx[@"participant"])spec[@"reply_participant"]=replyCtx[@"participant"];
-        if(replyCtx[@"snippet"])spec[@"quoted_text"]=replyCtx[@"snippet"];
-        NSData *ctxJson=[NSJSONSerialization dataWithJSONObject:spec options:0 error:nil];
-        NSData *ridData=[stanzaId dataUsingEncoding:NSUTF8StringEncoding];
-        rc=zfl_live_send_file_with_context(_engine,route.bytes,(uint32_t)route.length,mode,name.bytes,(uint32_t)name.length,
-            file.fd,spool.fd,metadata.bytes,(uint32_t)metadata.length,ridData.length?ridData.bytes:NULL,(uint32_t)ridData.length,
-            ctxJson.length?ctxJson.bytes:NULL,(uint32_t)ctxJson.length,eph);
-        if(rc==0)[_replyContext removeObjectForKey:_attachmentDialog];
-    }else{
-        rc=zfl_live_send_file(_engine,route.bytes,(uint32_t)route.length,mode,name.bytes,(uint32_t)name.length,
-            file.fd,spool.fd,metadata.bytes,(uint32_t)metadata.length);
-    }
-    zfl_live_media_cache_op(5,NULL,0,0,file.length,avail,NULL);
+    NSString *opId=[self nextOpIdForKind:@"send"];
+    NSMutableDictionary *spec=[NSMutableDictionary dictionary];
+    spec[@"op_id"]=opId;
+    NSString *stanzaId=[replyCtx[@"stanza_id"] isKindOfClass:[NSString class]]?replyCtx[@"stanza_id"]:@"";
+    if(stanzaId.length)spec[@"reply_to_id"]=stanzaId;
+    if(replyCtx[@"participant"])spec[@"reply_participant"]=replyCtx[@"participant"];
+    if(replyCtx[@"snippet"])spec[@"quoted_text"]=replyCtx[@"snippet"];
+    NSData *ctxJson=[NSJSONSerialization dataWithJSONObject:spec options:0 error:nil];
+    NSData *ridData=stanzaId.length?[stanzaId dataUsingEncoding:NSUTF8StringEncoding]:nil;
+    int32_t rc=zfl_live_send_file_with_context(_engine,route.bytes,(uint32_t)route.length,mode,name.bytes,(uint32_t)name.length,
+        file.fd,spool.fd,metadata.bytes,(uint32_t)metadata.length,ridData.length?ridData.bytes:NULL,(uint32_t)ridData.length,
+        ctxJson.length?ctxJson.bytes:NULL,(uint32_t)ctxJson.length,eph);
     if(rc==0){
+        _pendingSendOps[opId]=@{@"kind":@"send",@"dialog":[_attachmentDialog copy],@"reserved_bytes":@(file.length)};
+        if(replyCtx)[_replyContext removeObjectForKey:_attachmentDialog];
         _pendingDialog=[_attachmentDialog copy];
         __weak ZFLLiveBackend *weakBackend=self;
         _pending=[^(NGMessage *m){if(!m)[weakBackend setStatus:@"Attachment not confirmed — check phone before retrying"];} copy];
         [self setStatus:@"Uploading attachment…"];
-    }else [self setStatus:@"Attachment not queued — format or storage unsupported"];
+    }else{
+        zfl_live_media_cache_op(5,NULL,0,0,file.length,avail,NULL);
+        [self setStatus:@"Attachment not queued — format or storage unsupported"];
+    }
     [self finishAttachmentSelection];
 }
 - (void)convertAttachmentFile:(ZFLAttachmentFile*)file filename:(NSString*)filename generation:(NSUInteger)generation {
@@ -3058,61 +3327,150 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         }
         scan=NSMakeRange(end,text.length-end);
     }
-    int32_t rc=-1;
-    if(replyCtx||mentions.count>0||eph>0){
-        NSMutableDictionary *spec=[NSMutableDictionary dictionary];
-        NSString *stanzaId=[replyCtx[@"stanza_id"] isKindOfClass:[NSString class]]?replyCtx[@"stanza_id"]:@"";
-        if(stanzaId.length)spec[@"reply_to_id"]=stanzaId;
-        if(replyCtx[@"participant"])spec[@"reply_participant"]=replyCtx[@"participant"];
-        if(replyCtx[@"snippet"])spec[@"quoted_text"]=replyCtx[@"snippet"];
-        if(mentions.count>0)spec[@"mentions"]=mentions;
-        NSData *ctxJson=[NSJSONSerialization dataWithJSONObject:spec options:0 error:nil];
-        NSData *ridData=[stanzaId dataUsingEncoding:NSUTF8StringEncoding];
-        rc=zfl_live_send_with_context(_engine,route.bytes,(uint32_t)route.length,d.bytes,(uint32_t)d.length,
-            ridData.length?ridData.bytes:NULL,(uint32_t)ridData.length,ctxJson.length?ctxJson.bytes:NULL,(uint32_t)ctxJson.length,eph);
-        if(rc==0)[_replyContext removeObjectForKey:identifier];
-    }else{
-        rc=zfl_live_send_to(_engine,route.bytes,(uint32_t)route.length,d.bytes,(uint32_t)d.length);
-    }
+    NSString *opId=[self nextOpId];
+    NSMutableDictionary *spec=[NSMutableDictionary dictionary];
+    spec[@"op_id"]=opId;
+    NSString *stanzaId=[replyCtx[@"stanza_id"] isKindOfClass:[NSString class]]?replyCtx[@"stanza_id"]:@"";
+    if(stanzaId.length)spec[@"reply_to_id"]=stanzaId;
+    if(replyCtx[@"participant"])spec[@"reply_participant"]=replyCtx[@"participant"];
+    if(replyCtx[@"snippet"])spec[@"quoted_text"]=replyCtx[@"snippet"];
+    if(mentions.count>0)spec[@"mentions"]=mentions;
+    NSData *ctxJson=[NSJSONSerialization dataWithJSONObject:spec options:0 error:nil];
+    NSData *ridData=stanzaId.length?[stanzaId dataUsingEncoding:NSUTF8StringEncoding]:nil;
+    int32_t rc=zfl_live_send_with_context(_engine,route.bytes,(uint32_t)route.length,d.bytes,(uint32_t)d.length,
+        ridData.length?ridData.bytes:NULL,(uint32_t)ridData.length,ctxJson.length?ctxJson.bytes:NULL,(uint32_t)ctxJson.length,eph);
     if(rc!=0){completion(nil);return;}
-    [self saveDraft:@"" forDialog:identifier];
+    if(replyCtx)[_replyContext removeObjectForKey:identifier];
+    _pendingSendOps[opId]=@{@"kind":@"send",@"dialog":[identifier copy]};
     _pendingDialog=[identifier copy];_pending=[completion copy];
 }
 - (ZFLLiveMessage*)findByDialog:(NSString*)dialog rawId:(NSString*)rawId {
-    if(!dialog.length||!rawId.length)return nil;
-    for(ZFLLiveMessage *m in _messages){
-        if([m.dialogIdentifier isEqual:dialog]&&m.routeKey.count>=2&&[m.routeKey[1] isEqual:rawId])return m;
+    return [self findByDialog:dialog rawId:rawId participant:nil];
+}
+- (NSArray<ZFLLiveMessage*>*)matchingMessagesDialog:(NSString*)dialog rawId:(NSString*)rawId participant:(NSString*)part {
+    if(!dialog.length||!rawId.length)return @[];
+    NSMutableArray<ZFLLiveMessage*> *hits=[NSMutableArray array];
+    for(NSMutableArray *list in @[_messages,_olderRows]){
+        for(ZFLLiveMessage *m in list){
+            if([m.dialogIdentifier isEqual:dialog]&&m.routeKey.count>=2&&[m.routeKey[1] isEqual:rawId]){
+                if(!part.length||[m.participant isEqual:part]||(!m.participant.length&&m.isOutgoing)){
+                    [hits addObject:m];
+                }
+            }
+        }
     }
-    for(ZFLLiveMessage *m in _olderRows){
-        if([m.dialogIdentifier isEqual:dialog]&&m.routeKey.count>=2&&[m.routeKey[1] isEqual:rawId])return m;
-    }
-    return nil;
+    return hits;
+}
+- (ZFLLiveMessage*)findByDialog:(NSString*)dialog rawId:(NSString*)rawId participant:(NSString*)part {
+    return [[self matchingMessagesDialog:dialog rawId:rawId participant:part] firstObject];
 }
 - (void)handleMutationEvent:(NSDictionary*)event {
     NSString *kind=event[@"kind"];
     NSString *dialog=[event[@"dialog"] isKindOfClass:[NSString class]]?event[@"dialog"]:nil;
     NSString *mid=[event[@"id"] isKindOfClass:[NSString class]]?event[@"id"]:nil;
-    ZFLLiveMessage *m=[self findByDialog:dialog rawId:mid];
+    NSString *part=[event[@"target_participant"] isKindOfClass:[NSString class]]?event[@"target_participant"]:
+        ([event[@"participant"] isKindOfClass:[NSString class]]?event[@"participant"]:nil);
+    NSString *actor=[event[@"actor"] isKindOfClass:[NSString class]]?event[@"actor"]:nil;
+    NSArray<ZFLLiveMessage*> *hits=[self matchingMessagesDialog:dialog rawId:mid participant:part];
     if([kind isEqual:@"message_edited"]||([kind isEqual:@"message_mutation"]&&[event[@"op"] isEqual:@"edit"])){
         NSString *nt=[event[@"text"] isKindOfClass:[NSString class]]?event[@"text"]:nil;
-        if(m&&nt){m.edited=YES;if(!m.revoked){ZFLLiveMessage *rep=[[ZFLLiveMessage alloc]initWithIdentifier:m.identifier dialogIdentifier:m.dialogIdentifier text:nt date:m.date outgoing:m.isOutgoing];rep.routeKey=m.routeKey;rep.participant=m.participant;rep.senderName=m.senderName;rep.delivery=m.delivery;rep.edited=YES;rep.starred=m.starred;rep.pinned=m.pinned;rep.reactions=m.reactions;rep.context=m.context;NSUInteger idx=[_messages indexOfObject:m];if(idx!=NSNotFound)_messages[idx]=rep;}}
+        if(nt){
+            for(ZFLLiveMessage *m in hits){
+                m.edited=YES;
+                if(!m.revoked){
+                    ZFLLiveMessage *rep=[[ZFLLiveMessage alloc]initWithIdentifier:m.identifier dialogIdentifier:m.dialogIdentifier text:nt date:m.date outgoing:m.isOutgoing];
+                    rep.routeKey=m.routeKey;rep.participant=m.participant;rep.senderName=m.senderName;rep.delivery=m.delivery;
+                    rep.localSubmitted=m.localSubmitted;rep.thumbnail=m.thumbnail;rep.waveform=m.waveform;
+                    rep.mediaReference=m.mediaReference;rep.mediaKind=m.mediaKind;rep.mediaAnimated=m.mediaAnimated;
+                    rep.rich=m.rich;rep.context=m.context;rep.reactions=m.reactions;rep.reactionActors=m.reactionActors;
+                    rep.exportPlan=m.exportPlan;rep.renderRoute=m.renderRoute;rep.edited=YES;rep.starred=m.starred;
+                    rep.pinned=m.pinned;rep.viewOnce=m.viewOnce;rep.isForwarded=m.isForwarded;rep.myPollVotes=m.myPollVotes;
+                    rep.pollTallies=m.pollTallies;rep.pollVoterChoices=m.pollVoterChoices;rep.pollUnknownCount=m.pollUnknownCount;
+                    NSUInteger i1=[_messages indexOfObjectIdenticalTo:m];if(i1!=NSNotFound)_messages[i1]=rep;
+                    NSUInteger i2=[_olderRows indexOfObjectIdenticalTo:m];if(i2!=NSNotFound)_olderRows[i2]=rep;
+                }
+            }
+            if(dialog.length&&mid.length){
+                NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"edit",@"text":nt} mutableCopy];
+                if(part.length)mut[@"target_participant"]=part;
+                if(actor.length)mut[@"actor"]=actor;
+                [self persistArchiveMutation:mut];
+            }
+        }
     }else if([kind isEqual:@"message_revoked"]||([kind isEqual:@"message_mutation"]&&[event[@"op"] isEqual:@"revoke"])){
-        if(m){m.revoked=YES;}
+        for(ZFLLiveMessage *m in hits){m.revoked=YES;}
+        if(dialog.length&&mid.length){
+            NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"revoke"} mutableCopy];
+            if(part.length)mut[@"target_participant"]=part;
+            if(actor.length)mut[@"actor"]=actor;
+            [self persistArchiveMutation:mut];
+        }
     }else if([kind isEqual:@"message_deleted_local"]){
-        if(m)[_messages removeObject:m];
+        for(ZFLLiveMessage *m in hits){[_messages removeObjectIdenticalTo:m];[_olderRows removeObjectIdenticalTo:m];}
+        if(dialog.length&&mid.length){
+            NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"delete_local"} mutableCopy];
+            if(part.length)mut[@"target_participant"]=part;
+            [self persistArchiveMutation:mut];
+        }
     }else if([kind isEqual:@"reaction_sent"]||([kind isEqual:@"message_mutation"]&&[event[@"op"] isEqual:@"react"])){
         NSString *em=[event[@"emoji"] isKindOfClass:[NSString class]]?event[@"emoji"]:@"";
-        if(m){
+        NSString *rActor=actor.length?actor:([event[@"target_from_me"] boolValue]?@"self":@"");
+        for(ZFLLiveMessage *m in hits){
             if(!m.reactions)m.reactions=[NSMutableDictionary dictionary];
-            if(em.length)m.reactions[em]=@([m.reactions[em] unsignedIntegerValue]+1);
+            if(!m.reactionActors)m.reactionActors=[NSMutableDictionary dictionary];
+            if(rActor.length){
+                if(em.length)m.reactionActors[rActor]=em;else [m.reactionActors removeObjectForKey:rActor];
+                [m.reactions removeAllObjects];
+                for(NSString *e in m.reactionActors.allValues)m.reactions[e]=@([m.reactions[e] unsignedIntegerValue]+1);
+            }else if(em.length){
+                m.reactions[em]=@([m.reactions[em] unsignedIntegerValue]+1);
+            }
+        }
+        if(dialog.length&&mid.length){
+            NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"react",@"emoji":em} mutableCopy];
+            if(part.length)mut[@"target_participant"]=part;
+            if(rActor.length)mut[@"actor"]=rActor;
+            [self persistArchiveMutation:mut];
         }
     }else if([kind isEqual:@"message_mutation"]&&[event[@"op"] isEqual:@"pin"]){
-        if(m)m.pinned=[event[@"pinned"] boolValue];
+        BOOL pinVal=[event[@"pinned"] boolValue];
+        for(ZFLLiveMessage *m in hits){m.pinned=pinVal;}
+        if(dialog.length&&mid.length){
+            NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"pin",@"pinned":@(pinVal)} mutableCopy];
+            if(part.length)mut[@"target_participant"]=part;
+            [self persistArchiveMutation:mut];
+        }
     }else if([kind isEqual:@"poll_voted"]){
-        NSArray *opts=[event[@"options"] isKindOfClass:[NSArray class]]?event[@"options"]:nil;
-        if(m&&opts){
-            if(!m.pollTallies)m.pollTallies=[NSMutableDictionary dictionary];
-            for(NSString *h in opts)m.pollTallies[h]=@([m.pollTallies[h] unsignedIntegerValue]+1);
+        NSString *voteStatus=[event[@"vote_status"] isKindOfClass:[NSString class]]?event[@"vote_status"]:@"decrypted";
+        NSArray *hashes=[event[@"option_hashes"] isKindOfClass:[NSArray class]]?event[@"option_hashes"]:
+            ([event[@"options"] isKindOfClass:[NSArray class]]?event[@"options"]:nil);
+        if([voteStatus isEqual:@"unknown"]){
+            for(ZFLLiveMessage *m in hits){m.pollUnknownCount++;}
+            if(dialog.length&&mid.length){
+                NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"poll_vote",@"vote_status":@"unknown"} mutableCopy];
+                if(actor.length)mut[@"actor"]=actor;
+                [self persistArchiveMutation:mut];
+            }
+            [self setStatus:@"Encrypted poll vote received (counts remain partial until decoded)"];
+        }else if(hashes){
+            for(ZFLLiveMessage *m in hits){
+                if(!m.pollTallies)m.pollTallies=[NSMutableDictionary dictionary];
+                if(!m.pollVoterChoices)m.pollVoterChoices=[NSMutableDictionary dictionary];
+                if(actor.length){
+                    m.pollVoterChoices[actor]=[hashes copy];
+                    [m.pollTallies removeAllObjects];
+                    for(NSArray *sel in m.pollVoterChoices.allValues){
+                        for(NSString *h in sel)m.pollTallies[h]=@([m.pollTallies[h] unsignedIntegerValue]+1);
+                    }
+                }else{
+                    for(NSString *h in hashes)m.pollTallies[h]=@([m.pollTallies[h] unsignedIntegerValue]+1);
+                }
+            }
+            if(dialog.length&&mid.length){
+                NSMutableDictionary *mut=[@{@"dialog":dialog,@"id":mid,@"op":@"poll_vote",@"vote_status":@"decrypted",@"option_hashes":hashes} mutableCopy];
+                if(actor.length)mut[@"actor"]=actor;
+                [self persistArchiveMutation:mut];
+            }
             [self setStatus:@"Poll vote recorded"];
         }
     }
@@ -3121,18 +3479,43 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 - (void)handleAppStateAck:(NSDictionary*)event ack:(BOOL)ack {
     NSString *dlg=[event[@"dialog"] isKindOfClass:[NSString class]]?event[@"dialog"]:nil;
     NSString *op=[event[@"op"] isKindOfClass:[NSString class]]?event[@"op"]:nil;
+    NSString *oid=[event[@"op_id"] isKindOfClass:[NSString class]]?event[@"op_id"]:nil;
+    NSString *reason=[event[@"reason"] isKindOfClass:[NSString class]]?event[@"reason"]:@"nack";
+    NSDictionary *snap=oid?_pendingAppStateOps[oid]:nil;
+    if(oid)[_pendingAppStateOps removeObjectForKey:oid];
     BOOL rollback=[event[@"rollback"] boolValue];
     if(ack){
+        if(dlg&&([op isEqual:@"lock_chat"]||[op isEqual:@"lock"]))[_unknownPrivacyDialogs removeObject:dlg];
         [self setStatus:[NSString stringWithFormat:@"Synced %@",op?:@"state"]];
     }else{
-        if(rollback&&dlg&&op){
-            if([op isEqual:@"pin_chat"]||[op isEqual:@"pin"]){if([_pinnedDialogs containsObject:dlg])[_pinnedDialogs removeObject:dlg];else [_pinnedDialogs addObject:dlg];}
-            else if([op isEqual:@"mute_chat"]||[op isEqual:@"mute"]){if([_mutedDialogs containsObject:dlg])[_mutedDialogs removeObject:dlg];else [_mutedDialogs addObject:dlg];}
-            else if([op isEqual:@"archive_chat"]||[op isEqual:@"archive"]){if([_archivedDialogs containsObject:dlg])[_archivedDialogs removeObject:dlg];else [_archivedDialogs addObject:dlg];}
-            else if([op isEqual:@"lock_chat"]||[op isEqual:@"lock"]){if([_lockedDialogs containsObject:dlg])[_lockedDialogs removeObject:dlg];else [_lockedDialogs addObject:dlg];}
-            else if([op isEqual:@"block_contact"]||[op isEqual:@"block"]){if([_blockedDialogs containsObject:dlg])[_blockedDialogs removeObject:dlg];else [_blockedDialogs addObject:dlg];}
+        if(rollback&&dlg){
+            if(snap){
+                uint32_t act=[snap[@"action"] unsignedIntValue];
+                BOOL prev=[snap[@"prev"] boolValue];
+                if(act==1){if(prev)[_archivedDialogs addObject:dlg];else [_archivedDialogs removeObject:dlg];}
+                else if(act==2){if(prev)[_pinnedDialogs addObject:dlg];else [_pinnedDialogs removeObject:dlg];}
+                else if(act==3){if(prev)[_mutedDialogs addObject:dlg];else [_mutedDialogs removeObject:dlg];}
+                else if(act==4){
+                    if(prev)[_lockedDialogs addObject:dlg];else [_lockedDialogs removeObject:dlg];
+                    if([reason isEqual:@"timeout"]||[reason isEqual:@"uncertain"])[_unknownPrivacyDialogs addObject:dlg];
+                }
+                else if(act==5){
+                    ZFLLiveMessage *sm=[self findByDialog:dlg rawId:snap[@"target_id"] participant:nil];
+                    if(sm)sm.starred=prev;
+                }
+                else if(act==7){if(prev)[_blockedDialogs addObject:dlg];else [_blockedDialogs removeObject:dlg];}
+            }else if(op){
+                if([op isEqual:@"pin_chat"]||[op isEqual:@"pin"]){if([_pinnedDialogs containsObject:dlg])[_pinnedDialogs removeObject:dlg];else [_pinnedDialogs addObject:dlg];}
+                else if([op isEqual:@"mute_chat"]||[op isEqual:@"mute"]){if([_mutedDialogs containsObject:dlg])[_mutedDialogs removeObject:dlg];else [_mutedDialogs addObject:dlg];}
+                else if([op isEqual:@"archive_chat"]||[op isEqual:@"archive"]){if([_archivedDialogs containsObject:dlg])[_archivedDialogs removeObject:dlg];else [_archivedDialogs addObject:dlg];}
+                else if([op isEqual:@"lock_chat"]||[op isEqual:@"lock"]){
+                    if([_lockedDialogs containsObject:dlg])[_lockedDialogs removeObject:dlg];else [_lockedDialogs addObject:dlg];
+                    if([reason isEqual:@"timeout"]||[reason isEqual:@"uncertain"])[_unknownPrivacyDialogs addObject:dlg];
+                }
+                else if([op isEqual:@"block_contact"]||[op isEqual:@"block"]){if([_blockedDialogs containsObject:dlg])[_blockedDialogs removeObject:dlg];else [_blockedDialogs addObject:dlg];}
+            }
         }
-        [self setStatus:[NSString stringWithFormat:@"Sync %@ rolled back: %@",op?:@"action",event[@"reason"]?:@"nack"]];
+        [self setStatus:[NSString stringWithFormat:@"Sync %@ rolled back: %@",op?:@"action",reason]];
     }
     [self changed];
 }
@@ -3287,23 +3670,52 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         zfl_live_group_action(eng,dlg.bytes,(uint32_t)dlg.length,op,argData.bytes,(uint32_t)argData.length,flag?1:0,1);
     }];
 }
+- (NSString*)nextOpId {
+    _opSeq++;
+    return [NSString stringWithFormat:@"op-%lu-%llu",(unsigned long)_archiveGeneration,(unsigned long long)_opSeq];
+}
 - (void)performMessageOp:(uint32_t)op message:(ZFLLiveMessage*)message text:(NSString*)text {
     if(!_engine||!_connected||!message||message.routeKey.count<2)return;
+    if((op==1||op==2)&&(!message.isOutgoing||message.revoked)){
+        [self setStatus:@"Only your own unrevoked messages can be edited or deleted for everyone"];
+        return;
+    }
+    NSString *part=message.participant;
+    if((op==3||op==4)&&ValidGroup(message.dialogIdentifier)&&!message.isOutgoing&&!part.length){
+        [self setStatus:@"Group message action unavailable — missing sender JID"];
+        return;
+    }
     NSData *dlg=[message.dialogIdentifier dataUsingEncoding:NSUTF8StringEncoding];
     NSData *mid=[message.routeKey[1] dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *tp=part.length?[part dataUsingEncoding:NSUTF8StringEncoding]:nil;
     NSData *txt=[text?:@"" dataUsingEncoding:NSUTF8StringEncoding];
     uint32_t fromMe=message.isOutgoing?1:0;
     [self enqueueEngineAction:^(zfl_live *eng){
-        zfl_live_message_action(eng,dlg.bytes,(uint32_t)dlg.length,op,mid.bytes,(uint32_t)mid.length,txt.bytes,(uint32_t)txt.length,fromMe);
+        zfl_live_message_action_ex(eng,dlg.bytes,(uint32_t)dlg.length,op,mid.bytes,(uint32_t)mid.length,
+            tp.length?tp.bytes:NULL,(uint32_t)tp.length,txt.bytes,(uint32_t)txt.length,fromMe);
     }];
 }
 - (void)forwardMessage:(ZFLLiveMessage*)message toDialog:(NSString*)dialog {
     if(!_engine||!_connected||!message||!ValidDialog(dialog))return;
-    if(message.viewOnce){[self setStatus:@"Protected view-once message cannot be forwarded"];return;}
+    if(message.viewOnce||message.revoked||[message.rich[@"unsupported"] boolValue]||!message.text.length){
+        [self setStatus:@"Message cannot be forwarded"];
+        return;
+    }
+    uint32_t eph=[_ephemeralSeconds[dialog] unsignedIntValue];
+    NSString *opId=[self nextOpId];
+    _pendingSendOps[opId]=@{@"kind":@"forward",@"dialog":[dialog copy]};
     NSData *dlg=[dialog dataUsingEncoding:NSUTF8StringEncoding];
-    NSData *txt=[(message.text?:@"") dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *txt=[message.text dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *opData=[opId dataUsingEncoding:NSUTF8StringEncoding];
+    __weak ZFLLiveBackend *weakSelf=self;
     [self enqueueEngineAction:^(zfl_live *eng){
-        zfl_live_forward_text(eng,dlg.bytes,(uint32_t)dlg.length,txt.bytes,(uint32_t)txt.length,0);
+        int32_t rc=zfl_live_forward_text_ex(eng,dlg.bytes,(uint32_t)dlg.length,txt.bytes,(uint32_t)txt.length,eph,opData.bytes,(uint32_t)opData.length);
+        if(rc!=0){
+            dispatch_async(dispatch_get_main_queue(),^{
+                [weakSelf->_pendingSendOps removeObjectForKey:opId];
+                [weakSelf setStatus:@"Forward refused — timer or route unavailable"];
+            });
+        }
     }];
 }
 - (void)votePollMessage:(ZFLLiveMessage*)message optionHashes:(NSArray<NSString*>*)hashes {
@@ -3317,28 +3729,50 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 }
 - (void)performAppStateAction:(uint32_t)action dialog:(NSString*)dialog targetId:(NSString*)targetId fromMe:(BOOL)fromMe flag:(BOOL)flag text:(NSString*)text {
     if(!_engine||!_connected||!ValidDialog(dialog))return;
-    if(action==1){if(flag)[_archivedDialogs addObject:dialog];else [_archivedDialogs removeObject:dialog];}
-    else if(action==2){if(flag)[_pinnedDialogs addObject:dialog];else [_pinnedDialogs removeObject:dialog];}
-    else if(action==3){if(flag)[_mutedDialogs addObject:dialog];else [_mutedDialogs removeObject:dialog];}
-    else if(action==4){if(flag)[_lockedDialogs addObject:dialog];else [_lockedDialogs removeObject:dialog];}
-    else if(action==7){if(flag)[_blockedDialogs addObject:dialog];else [_blockedDialogs removeObject:dialog];}
+    BOOL prev=NO;
+    ZFLLiveMessage *starMsg=nil;
+    if(action==1){prev=[_archivedDialogs containsObject:dialog];if(flag)[_archivedDialogs addObject:dialog];else [_archivedDialogs removeObject:dialog];}
+    else if(action==2){prev=[_pinnedDialogs containsObject:dialog];if(flag)[_pinnedDialogs addObject:dialog];else [_pinnedDialogs removeObject:dialog];}
+    else if(action==3){prev=[_mutedDialogs containsObject:dialog];if(flag)[_mutedDialogs addObject:dialog];else [_mutedDialogs removeObject:dialog];}
+    else if(action==4){prev=[_lockedDialogs containsObject:dialog];if(flag)[_lockedDialogs addObject:dialog];else [_lockedDialogs removeObject:dialog];}
+    else if(action==5&&targetId.length){
+        starMsg=[self findByDialog:dialog rawId:targetId participant:nil];
+        prev=starMsg?starMsg.starred:!flag;
+        if(starMsg)starMsg.starred=flag;
+    }
+    else if(action==7){prev=[_blockedDialogs containsObject:dialog];if(flag)[_blockedDialogs addObject:dialog];else [_blockedDialogs removeObject:dialog];}
+    NSString *opId=[self nextOpId];
+    _pendingAppStateOps[opId]=@{@"action":@(action),@"dialog":[dialog copy],@"prev":@(prev),@"target_id":targetId?:@""};
     [self changed];
     NSData *dlg=[dialog dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *opData=[opId dataUsingEncoding:NSUTF8StringEncoding];
     NSData *auxData=nil;
     if(action==5&&targetId.length){
-        NSDictionary *starSpec=@{@"id":targetId,@"from_me":@(fromMe)};
+        NSMutableDictionary *starSpec=[@{@"id":targetId,@"from_me":@(fromMe)} mutableCopy];
+        if(starMsg.participant.length)starSpec[@"participant"]=starMsg.participant;
         auxData=[NSJSONSerialization dataWithJSONObject:starSpec options:0 error:nil];
         if(auxData.length>256)auxData=[targetId dataUsingEncoding:NSUTF8StringEncoding];
     }else if(action==6&&text.length){
         auxData=[text dataUsingEncoding:NSUTF8StringEncoding];
     }
+    __weak ZFLLiveBackend *weakSelf=self;
     [self enqueueEngineAction:^(zfl_live *eng){
-        zfl_live_app_state_action(eng,dlg.bytes,(uint32_t)dlg.length,action,flag?1:0,auxData.length?auxData.bytes:NULL,(uint32_t)auxData.length,1);
+        int32_t rc=zfl_live_app_state_action_ex(eng,dlg.bytes,(uint32_t)dlg.length,action,flag?1:0,
+            auxData.length?auxData.bytes:NULL,(uint32_t)auxData.length,opData.bytes,(uint32_t)opData.length,1);
+        if(rc!=0){
+            dispatch_async(dispatch_get_main_queue(),^{
+                [weakSelf handleAppStateAck:@{@"dialog":dialog,@"op_id":opId,@"rollback":@YES,@"reason":@"queue"} ack:NO];
+            });
+        }
     }];
 }
 - (void)setReplyMessage:(ZFLLiveMessage*)message forDialog:(NSString*)dialog {
     if(!dialog.length)return;
     if(!message){[_replyContext removeObjectForKey:dialog];[self changed];return;}
+    if(message.revoked||message.viewOnce||[message.rich[@"unsupported"] boolValue]){
+        [self setStatus:@"Cannot reply to deleted or protected message"];
+        return;
+    }
     NSMutableDictionary *ctx=[NSMutableDictionary dictionary];
     if(message.routeKey.count>=2)ctx[@"stanza_id"]=message.routeKey[1];
     if(message.participant.length)ctx[@"participant"]=message.participant;
@@ -3349,7 +3783,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 - (NSDictionary*)replyContextForDialog:(NSString*)dialog{return dialog?_replyContext[dialog]:nil;}
 - (void)saveDraft:(NSString*)text forDialog:(NSString*)dialog {
     NSString *dir=[self supportDirectoryPath],*acct=[self archiveAccountKey];
-    if(!dir.length||!dialog.length)return;
+    if(!dir.length||!acct.length||!dialog.length)return;
     NSData *dData=[dir dataUsingEncoding:NSUTF8StringEncoding],*aData=[acct dataUsingEncoding:NSUTF8StringEncoding],*gData=[dialog dataUsingEncoding:NSUTF8StringEncoding],*tData=[(text?:@"") dataUsingEncoding:NSUTF8StringEncoding];
     dispatch_async(_actionQueue,^{
         zfl_live_draft_set(dData.bytes,(uint32_t)dData.length,aData.bytes,(uint32_t)aData.length,gData.bytes,(uint32_t)gData.length,tData.bytes,(uint32_t)tData.length);
@@ -3357,14 +3791,20 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 }
 - (void)loadDraftForDialog:(NSString*)dialog completion:(void(^)(NSString*))completion {
     NSString *dir=[self supportDirectoryPath],*acct=[self archiveAccountKey];
-    if(!dir.length||!dialog.length){if(completion)completion(@"");return;}
+    if(!dir.length||!acct.length||!dialog.length){if(completion)completion(@"");return;}
     NSData *dData=[dir dataUsingEncoding:NSUTF8StringEncoding],*aData=[acct dataUsingEncoding:NSUTF8StringEncoding],*gData=[dialog dataUsingEncoding:NSUTF8StringEncoding];
+    NSUInteger gen=_archiveGeneration;
     dispatch_async(_actionQueue,^{
         uint8_t buf[4096];uint32_t n=0;NSString *out=@"";
-        if(zfl_live_draft_get(dData.bytes,(uint32_t)dData.length,aData.bytes,(uint32_t)aData.length,gData.bytes,(uint32_t)gData.length,buf,sizeof(buf),&n)==0&&n>0&&n<=sizeof(buf)){
+        int32_t rc=zfl_live_draft_get(dData.bytes,(uint32_t)dData.length,aData.bytes,(uint32_t)aData.length,gData.bytes,(uint32_t)gData.length,buf,sizeof(buf),&n);
+        if(rc==0&&n>0&&n<=sizeof(buf)){
             out=[[NSString alloc]initWithBytes:buf length:n encoding:NSUTF8StringEncoding]?:@"";
         }
-        dispatch_async(dispatch_get_main_queue(),^{if(completion)completion(out);});
+        dispatch_async(dispatch_get_main_queue(),^{
+            if(self->_archiveGeneration!=gen)return;
+            if(rc<0)[self setStatus:@"Saved draft file unreadable — preserved on disk"];
+            if(completion)completion(out);
+        });
     });
 }
 - (void)sendChatState:(uint32_t)state forDialog:(NSString*)dialog {
@@ -3377,26 +3817,104 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 - (BOOL)isVoiceRecordingForDialog:(NSString*)dialog {
     return _voiceRecorder.recording&&[_voiceRecordDialog isEqual:dialog];
 }
+static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSamples, uint32_t *outRate) {
+    if (!data || data.length < 44 || !outPcm || !outSamples || !outRate) return NO;
+    const uint8_t *b = (const uint8_t *)data.bytes;
+    size_t len = (size_t)data.length;
+    if (memcmp(b, "RIFF", 4) != 0 || memcmp(b + 8, "WAVE", 4) != 0) return NO;
+    BOOL haveFmt = NO, haveData = NO;
+    uint16_t audioFmt = 0, channels = 0, bits = 0;
+    uint32_t rate = 0;
+    const uint8_t *pcmPtr = NULL;
+    size_t pcmBytes = 0;
+    size_t pos = 12;
+    while (pos + 8 <= len) {
+        uint32_t clen = (uint32_t)b[pos+4] | ((uint32_t)b[pos+5]<<8) | ((uint32_t)b[pos+6]<<16) | ((uint32_t)b[pos+7]<<24);
+        size_t pay = pos + 8;
+        if ((size_t)clen > len - pay) break;
+        if (memcmp(b + pos, "fmt ", 4) == 0 && clen >= 16) {
+            audioFmt = (uint16_t)(b[pay] | (b[pay+1]<<8));
+            channels = (uint16_t)(b[pay+2] | (b[pay+3]<<8));
+            rate = (uint32_t)b[pay+4] | ((uint32_t)b[pay+5]<<8) | ((uint32_t)b[pay+6]<<16) | ((uint32_t)b[pay+7]<<24);
+            bits = (uint16_t)(b[pay+14] | (b[pay+15]<<8));
+            haveFmt = YES;
+        } else if (memcmp(b + pos, "data", 4) == 0 && clen > 0) {
+            pcmPtr = b + pay;
+            pcmBytes = (size_t)clen;
+            haveData = YES;
+            break;
+        }
+        size_t padded = (size_t)clen + ((size_t)clen & 1u);
+        if (padded > len - pay) break;
+        pos = pay + padded;
+    }
+    if (!haveFmt || !haveData || audioFmt != 1 || channels != 1 || bits != 16 || (rate != 16000 && rate != 48000)) return NO;
+    if ((pcmBytes / sizeof(int16_t)) == 0) return NO;
+    *outPcm = (const int16_t *)pcmPtr;
+    *outSamples = pcmBytes / sizeof(int16_t);
+    *outRate = rate;
+    return YES;
+}
+- (void)cancelActiveVoiceCapture {
+    _voiceRecordGen++;
+    _voiceCancelled=YES;
+    AVAudioRecorder *rec=_voiceRecorder;
+    NSString *wav=_voiceRecordWav,*dir=_voiceRecordDir;
+    _voiceRecorder=nil;_voiceRecordWav=nil;_voiceRecordDir=nil;_voiceRecordDialog=nil;
+    if(rec){
+        rec.delegate=nil;
+        if(rec.recording)[rec stop];
+        zfl_live_voice_recorder_op(3,1,0,NULL,0,NULL,0,NULL);
+    }
+    if(wav)unlink(wav.fileSystemRepresentation);
+    if(dir)rmdir(dir.fileSystemRepresentation);
+}
+- (void)voiceSessionInterrupted:(NSNotification*)note {
+    NSNumber *ty=[note.userInfo[AVAudioSessionInterruptionTypeKey] isKindOfClass:[NSNumber class]]?note.userInfo[AVAudioSessionInterruptionTypeKey]:nil;
+    if([ty unsignedIntegerValue]==AVAudioSessionInterruptionTypeBegan && _voiceRecorder.recording){
+        [self cancelActiveVoiceCapture];
+        [self setStatus:@"Voice recording interrupted by system audio"];
+        [self changed];
+    }
+}
+- (void)audioRecorderEncodeErrorDidOccur:(AVAudioRecorder*)recorder error:(NSError*)error {
+    (void)error;
+    if(recorder==_voiceRecorder){
+        [self cancelActiveVoiceCapture];
+        [self setStatus:@"Voice recording failed"];
+        [self changed];
+    }
+}
+- (void)audioRecorderDidFinishRecording:(AVAudioRecorder*)recorder successfully:(BOOL)flag {
+    if(recorder==_voiceRecorder&&!flag){
+        [self cancelActiveVoiceCapture];
+        [self setStatus:@"Voice recording ended without usable audio"];
+        [self changed];
+    }
+}
 - (void)toggleVoiceRecordingForDialog:(NSString*)dialog presenter:(UIViewController*)presenter {
     if(![self canAttachTo:dialog]){[self mediaAlert:@"Connect to record a voice note." presenter:presenter];return;}
     if(_voiceRecorder.recording){
+        _voiceRecorder.delegate=nil;
         [_voiceRecorder stop];
-        NSTimeInterval dur=MAX(1.0,[NSProcessInfo processInfo].systemUptime-_voiceRecordStart);
         NSString *wav=_voiceRecordWav,*dir=_voiceRecordDir,*targetDialog=_voiceRecordDialog;
+        NSUInteger archGen=_archiveGeneration,recGen=_voiceRecordGen;
+        _voiceCancelled=NO;
+        _voiceEncoding=YES;
         _voiceRecorder=nil;_voiceRecordWav=nil;_voiceRecordDir=nil;_voiceRecordDialog=nil;
         [self changed];
         dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT,0),^{
             @autoreleasepool{
                 NSData *wavData=[NSData dataWithContentsOfFile:wav options:NSDataReadingMappedIfSafe error:nil];
                 NSString *oggPath=[dir stringByAppendingPathComponent:@"voice.ogg"];
-                BOOL ok=NO;NSDictionary *meta=@{@"seconds":@((uint32_t)ceil(dur))};
-                if(wavData.length>44){
-                    const int16_t *pcm=(const int16_t*)(wavData.bytes+44);
-                    size_t samples=(wavData.length-44)/sizeof(int16_t);
-                    if(samples>=1600&&samples<=4800000){
+                BOOL ok=NO;NSDictionary *meta=@{@"seconds":@1};
+                const int16_t *pcm=NULL;size_t samples=0;uint32_t sampleRate=16000;
+                if(ZFLParseWavPcm16(wavData,&pcm,&samples,&sampleRate)){
+                    uint32_t durSecs=(uint32_t)MAX(1.0,ceil((double)samples/(double)sampleRate));
+                    if(samples>=sampleRate/10 && samples<=(size_t)sampleRate*300u){
                         uint8_t waveOut[1024];uint32_t wn=0;
-                        NSMutableDictionary *mergedMeta=[meta mutableCopy];
-                        if(zfl_live_voice_recorder_op(2,1,(uint32_t)ceil(dur),pcm,(uint32_t)samples,waveOut,sizeof(waveOut),&wn)==0&&wn>0){
+                        NSMutableDictionary *mergedMeta=[@{@"seconds":@(durSecs)} mutableCopy];
+                        if(zfl_live_voice_recorder_op(2,1,durSecs,pcm,(uint32_t)samples,waveOut,sizeof(waveOut),&wn)==0&&wn>0){
                             id recMeta=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:waveOut length:wn] options:0 error:nil];
                             if([recMeta isKindOfClass:[NSDictionary class]])[mergedMeta addEntriesFromDictionary:recMeta];
                         }
@@ -3407,17 +3925,23 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
                             }
                         }
                         meta=[mergedMeta copy];
-                        if(zfl_pcm16_to_ogg_opus(pcm,samples,16000,oggPath.fileSystemRepresentation)){
+                        if(zfl_pcm16_to_ogg_opus(pcm,samples,(int)sampleRate,oggPath.fileSystemRepresentation)){
                             ok=YES;
                         }
                     }
                 }
                 dispatch_async(dispatch_get_main_queue(),^{
+                    self->_voiceEncoding=NO;
                     ZFLAttachmentFile *file=ok?[ZFLAttachmentFile openURL:[NSURL fileURLWithPath:oggPath]]:nil;
                     if(wav)unlink(wav.fileSystemRepresentation);
                     if(oggPath)unlink(oggPath.fileSystemRepresentation);
                     if(dir)rmdir(dir.fileSystemRepresentation);
+                    if(self->_archiveGeneration!=archGen||self->_voiceRecordGen!=recGen||self->_voiceCancelled){
+                        [self changed];
+                        return;
+                    }
                     if(!ok||!file){[self attachmentAlert:presenter text:@"Voice recording was empty or encoding failed."];return;}
+                    if(![self canAttachTo:targetDialog]){[self attachmentAlert:presenter text:@"Session state changed before voice send."];return;}
                     self->_attachmentPicking=YES;self->_attachmentDialog=[targetDialog copy];self->_attachmentPresenter=presenter;
                     self->_attachmentSession=self->_archiveGeneration;NSUInteger gen=++self->_attachmentGeneration;
                     [self submitAttachmentFile:file filename:@"voice.ogg" meta:meta mode:3 generation:gen];
@@ -3426,30 +3950,40 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         });
         return;
     }
+    NSUInteger startArchGen=_archiveGeneration;
     AVAudioSession *session=[AVAudioSession sharedInstance];
     [session requestRecordPermission:^(BOOL granted){
         dispatch_async(dispatch_get_main_queue(),^{
+            if(self->_archiveGeneration!=startArchGen||![self canAttachTo:dialog])return;
             if(!granted){
                 zfl_live_voice_recorder_op(1,0,0,NULL,0,NULL,0,NULL);
                 [self attachmentAlert:presenter text:@"Microphone permission is required for voice notes."];
                 return;
             }
+            NSError *sessErr=nil;
+            if(![session setCategory:AVAudioSessionCategoryPlayAndRecord error:&sessErr]||![session setActive:YES error:&sessErr]){
+                [self attachmentAlert:presenter text:@"Audio session unavailable for microphone capture."];
+                return;
+            }
             if(zfl_live_voice_recorder_op(1,1,0,NULL,0,NULL,0,NULL)!=0){
                 [self attachmentAlert:presenter text:@"Voice recorder unavailable."];return;
             }
-            [session setCategory:AVAudioSessionCategoryPlayAndRecord error:nil];
-            [session setActive:YES error:nil];
             NSString *tok=[[[NSUUID UUID] UUIDString] stringByReplacingOccurrencesOfString:@"-" withString:@""];
             NSString *dir=[NSTemporaryDirectory() stringByAppendingPathComponent:[@"zfl-voice-" stringByAppendingString:tok]];
-            if(mkdir(dir.fileSystemRepresentation,0700)!=0)return;
+            if(mkdir(dir.fileSystemRepresentation,0700)!=0){
+                zfl_live_voice_recorder_op(3,1,0,NULL,0,NULL,0,NULL);
+                [self attachmentAlert:presenter text:@"Temporary storage unavailable for voice note."];return;
+            }
             NSString *wav=[dir stringByAppendingPathComponent:@"rec.wav"];
             NSDictionary *settings=@{AVFormatIDKey:@(kAudioFormatLinearPCM),AVSampleRateKey:@16000.0,AVNumberOfChannelsKey:@1,AVLinearPCMBitDepthKey:@16,AVLinearPCMIsBigEndianKey:@NO,AVLinearPCMIsFloatKey:@NO};
             NSError *err=nil;
             AVAudioRecorder *rec=[[AVAudioRecorder alloc]initWithURL:[NSURL fileURLWithPath:wav] settings:settings error:&err];
-            if(!rec||![rec record]){
+            if(rec)rec.delegate=self;
+            if(!rec||![rec recordForDuration:300.0]){
                 zfl_live_voice_recorder_op(3,1,0,NULL,0,NULL,0,NULL);rmdir(dir.fileSystemRepresentation);
                 [self attachmentAlert:presenter text:@"Unable to start microphone capture."];return;
             }
+            self->_voiceRecordGen++;self->_voiceCancelled=NO;
             self->_voiceRecorder=rec;self->_voiceRecordDir=dir;self->_voiceRecordWav=wav;
             self->_voiceRecordDialog=[dialog copy];self->_voiceRecordStart=[NSProcessInfo processInfo].systemUptime;
             [self setStatus:@"Recording voice note — tap Voice again to send"];
@@ -3458,13 +3992,8 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }];
 }
 - (void)cancelVoiceRecordingForDialog:(NSString*)dialog {
-    if(!_voiceRecorder.recording||![_voiceRecordDialog isEqual:dialog])return;
-    [_voiceRecorder stop];
-    NSString *wav=_voiceRecordWav,*dir=_voiceRecordDir;
-    _voiceRecorder=nil;_voiceRecordWav=nil;_voiceRecordDir=nil;_voiceRecordDialog=nil;
-    zfl_live_voice_recorder_op(3,1,0,NULL,0,NULL,0,NULL);
-    if(wav)unlink(wav.fileSystemRepresentation);
-    if(dir)rmdir(dir.fileSystemRepresentation);
+    if(!_voiceRecorder||![_voiceRecordDialog isEqual:dialog])return;
+    [self cancelActiveVoiceCapture];
     [self setStatus:@"Voice recording cancelled"];
     [self changed];
 }
@@ -3623,28 +4152,63 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 }
 - (void)exportChatDialog:(NSString*)dialog presenter:(UIViewController*)presenter {
     if(!_archiveAccepting||!ValidDialog(dialog)){[self mediaAlert:@"Connect to export saved chat history." presenter:presenter];return;}
-    BOOL locked=[_lockedDialogs containsObject:dialog];
-    if(locked){[self mediaAlert:@"Unlock chat before exporting." presenter:presenter];return;}
-    NSString *destDir=NSTemporaryDirectory();
+    if(_mediaToken||_mediaPreview||_exportTempDir){[self mediaAlert:@"An attachment or export is already open." presenter:presenter];return;}
+    if([_lockedDialogs containsObject:dialog]||[_unknownPrivacyDialogs containsObject:dialog]){
+        [self mediaAlert:@"Unlock chat (or wait for lock confirmation) before exporting." presenter:presenter];
+        return;
+    }
+    NSString *subDir=[NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"zfl-export-%@",[NSUUID UUID].UUIDString]];
+    if(mkdir(subDir.fileSystemRepresentation,0700)!=0){
+        [self mediaAlert:@"Temporary export directory unavailable." presenter:presenter];
+        return;
+    }
     NSString *fname=[NSString stringWithFormat:@"zapfast-export-%@.json",[[dialog componentsSeparatedByString:@"@"] firstObject]];
-    NSData *dData=[dialog dataUsingEncoding:NSUTF8StringEncoding],*dirData=[destDir dataUsingEncoding:NSUTF8StringEncoding],*fnData=[fname dataUsingEncoding:NSUTF8StringEncoding];
+    NSData *dData=[dialog dataUsingEncoding:NSUTF8StringEncoding],*dirData=[subDir dataUsingEncoding:NSUTF8StringEncoding],*fnData=[fname dataUsingEncoding:NSUTF8StringEncoding];
+    NSUInteger gen=_archiveGeneration;
     dispatch_async(_archiveQueue,^{
         uint8_t outPath[1024];uint32_t n=0;
         int32_t rc=self->_archive?zfl_live_export_chat(self->_archive,dData.bytes,(uint32_t)dData.length,dirData.bytes,(uint32_t)dirData.length,fnData.bytes,(uint32_t)fnData.length,0,0,outPath,sizeof(outPath),&n):-2;
         NSString *p=(rc==0&&n>0&&n<=sizeof(outPath))?[[NSString alloc]initWithBytes:outPath length:n encoding:NSUTF8StringEncoding]:nil;
+        BOOL partial=NO;
+        NSUInteger omitted=0;
+        if(p.length){
+            NSData *expBytes=[NSData dataWithContentsOfFile:p options:NSDataReadingMappedIfSafe error:nil];
+            id expObj=expBytes?[NSJSONSerialization JSONObjectWithData:expBytes options:0 error:nil]:nil;
+            if([expObj isKindOfClass:[NSDictionary class]]){
+                partial=[expObj[@"truncated"] boolValue];
+                omitted=[expObj[@"omitted_protected"] unsignedIntegerValue];
+            }
+        }
         dispatch_async(dispatch_get_main_queue(),^{
-            if(!p){[self mediaAlert:@"Chat export failed or nothing to export." presenter:presenter];return;}
+            if(self->_archiveGeneration!=gen||self->_mediaToken||self->_mediaPreview||self->_exportTempDir||
+                [self->_lockedDialogs containsObject:dialog]||[self->_unknownPrivacyDialogs containsObject:dialog]){
+                if(p.length)unlink(p.fileSystemRepresentation);
+                rmdir(subDir.fileSystemRepresentation);
+                [self mediaAlert:@"Export cancelled because chat state changed or locked." presenter:presenter];
+                return;
+            }
+            if(!p){
+                rmdir(subDir.fileSystemRepresentation);
+                [self mediaAlert:@"Chat export failed or nothing to export." presenter:presenter];
+                return;
+            }
+            if(partial||omitted>0){
+                [self setStatus:[NSString stringWithFormat:@"Exported%@%@",partial?@" (truncated at size limit)":@"",omitted?[NSString stringWithFormat:@" · %lu protected omitted",(unsigned long)omitted]:@""]];
+            }
+            self->_exportTempDir=subDir;
             self->_mediaPreview=[UIDocumentInteractionController interactionControllerWithURL:[NSURL fileURLWithPath:p]];
             self->_mediaPreview.delegate=self;self->_mediaPresenter=presenter;self->_mediaPath=p;
+            if(fname.length)self->_mediaPreview.name=fname;
             if(![self->_mediaPreview presentOpenInMenuFromRect:presenter.view.bounds inView:presenter.view animated:YES]){
-                [self mediaAlert:[NSString stringWithFormat:@"Exported to %@",p] presenter:presenter];
+                [self clearMedia];
+                [self mediaAlert:@"Export verified, but no compatible Open-In app is available." presenter:presenter];
             }
         });
     });
 }
 - (void)handleMessageTap:(ZFLLiveMessage*)message presenter:(UIViewController*)presenter {
     if(!message)return;
-    if([message.renderRoute isEqual:@"lottie_fallback_placeholder"]&&!message.mediaReference){
+    if(([message.renderRoute isEqual:@"lottie_fallback_placeholder"]||[message.renderRoute isEqual:@"unsupported_lottie_placeholder"])&&!message.mediaReference){
         [self mediaAlert:@"Lottie animated sticker fallback (metadata only; animation codec unsupported on iOS 9)." presenter:presenter];
         return;
     }
@@ -3671,21 +4235,27 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 - (void)presentMessageMenu:(ZFLLiveMessage*)message dialog:(NSString*)dialog presenter:(UIViewController*)presenter {
     if(!message||!presenter.view.window)return;
     UIAlertController *sheet=[UIAlertController alertControllerWithTitle:@"Message Actions" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
-    if([self canSendTo:dialog]){
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Reply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self setReplyMessage:message forDialog:dialog];}]];
+    BOOL canSend=[self canSendTo:dialog];
+    BOOL unsupported=[message.rich[@"unsupported"] boolValue];
+    if(canSend&&!message.revoked){
+        if(!message.viewOnce){
+            [sheet addAction:[UIAlertAction actionWithTitle:@"Reply" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self setReplyMessage:message forDialog:dialog];}]];
+        }
         [sheet addAction:[UIAlertAction actionWithTitle:@"React 👍" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self performMessageOp:4 message:message text:@"👍"];}]];
         [sheet addAction:[UIAlertAction actionWithTitle:@"React ❤️" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self performMessageOp:4 message:message text:@"❤️"];}]];
-        [sheet addAction:[UIAlertAction actionWithTitle:@"Forward…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
-            UIAlertController *fw=[UIAlertController alertControllerWithTitle:@"Forward Message" message:@"Select destination chat" preferredStyle:UIAlertControllerStyleActionSheet];
-            for(NSString *dest in [self activeDialogIdentifiers]){
-                NSString *lbl=[dest isEqual:DialogID]?@"Saved Messages (Self)":([self dialogFor:dest].title?:dest);
-                [fw addAction:[UIAlertAction actionWithTitle:lbl style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){[self forwardMessage:message toDialog:dest];}]];
-            }
-            [fw addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-            fw.popoverPresentationController.sourceView=presenter.view;
-            [presenter presentViewController:fw animated:YES completion:nil];
-        }]];
-        if(message.isOutgoing&&!message.revoked){
+        if(!message.viewOnce&&!unsupported&&message.text.length){
+            [sheet addAction:[UIAlertAction actionWithTitle:@"Forward…" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
+                UIAlertController *fw=[UIAlertController alertControllerWithTitle:@"Forward Message" message:@"Select destination chat" preferredStyle:UIAlertControllerStyleActionSheet];
+                for(NSString *dest in [self activeDialogIdentifiers]){
+                    NSString *lbl=[dest isEqual:DialogID]?@"Saved Messages (Self)":([self dialogFor:dest].title?:dest);
+                    [fw addAction:[UIAlertAction actionWithTitle:lbl style:UIAlertActionStyleDefault handler:^(UIAlertAction *x){[self forwardMessage:message toDialog:dest];}]];
+                }
+                [fw addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+                fw.popoverPresentationController.sourceView=presenter.view;
+                [presenter presentViewController:fw animated:YES completion:nil];
+            }]];
+        }
+        if(message.isOutgoing){
             [sheet addAction:[UIAlertAction actionWithTitle:@"Edit" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
                 UIAlertController *ed=[UIAlertController alertControllerWithTitle:@"Edit message" message:nil preferredStyle:UIAlertControllerStyleAlert];
                 [ed addTextFieldWithConfigurationHandler:^(UITextField *tf){tf.text=message.text;}];
@@ -3703,13 +4273,14 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
                 [presenter presentViewController:cf animated:YES completion:nil];
             }]];
         }
+    }
+    if(canSend){
         [sheet addAction:[UIAlertAction actionWithTitle:@"Delete for me" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a){
             [self performMessageOp:3 message:message text:@""];
         }]];
-        if(message.routeKey.count>=2){
+        if(message.routeKey.count>=2&&!message.revoked){
             [sheet addAction:[UIAlertAction actionWithTitle:message.starred?@"Unstar":@"Star" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
-                message.starred=!message.starred;
-                [self performAppStateAction:5 dialog:dialog targetId:message.routeKey[1] fromMe:message.isOutgoing flag:message.starred text:nil];
+                [self performAppStateAction:5 dialog:dialog targetId:message.routeKey[1] fromMe:message.isOutgoing flag:!message.starred text:nil];
             }]];
         }
     }
@@ -3829,18 +4400,40 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     [presenter presentViewController:sheet animated:YES completion:nil];
 }
 - (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog completion:(void(^)(NSArray*))completion {
-    if(!_archiveAccepting||!query.length){if(completion)completion(@[]);return;}
-    NSMutableArray *locked=[NSMutableArray arrayWithArray:_lockedDialogs.allObjects];
+    [self searchArchiveQuery:query dialog:dialog beforeTimestamp:0 beforeSeq:0 completion:^(NSDictionary *res){
+        if(completion)completion([res[@"rows"] isKindOfClass:[NSArray class]]?res[@"rows"]:@[]);
+    }];
+}
+- (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog beforeTimestamp:(int64_t)beforeTimestamp beforeSeq:(int64_t)beforeSeq completion:(void(^)(NSDictionary*))completion {
+    if(!_archiveAccepting||!query.length){if(completion)completion(@{@"rows":@[],@"more":@NO,@"error":@YES});return;}
+    if(dialog.length&&([_lockedDialogs containsObject:dialog]||[_unknownPrivacyDialogs containsObject:dialog])){
+        if(completion)completion(@{@"rows":@[],@"more":@NO,@"error":@YES});
+        return;
+    }
+    NSMutableSet *excluded=[_lockedDialogs mutableCopy];
+    [excluded unionSet:_unknownPrivacyDialogs];
+    NSArray *locked=[excluded allObjects];
     NSData *qData=[query dataUsingEncoding:NSUTF8StringEncoding];
     NSData *dData=dialog.length?[dialog dataUsingEncoding:NSUTF8StringEncoding]:[NSData data];
     NSData *lData=[[locked componentsJoinedByString:@","] dataUsingEncoding:NSUTF8StringEncoding];
+    NSUInteger gen=_archiveGeneration;
     dispatch_async(_archiveQueue,^{
-        uint8_t buf[32768];uint32_t n=0;NSArray *rows=@[];
-        if(self->_archive&&zfl_personal_archive_search(self->_archive,dData.bytes,(uint32_t)dData.length,qData.bytes,(uint32_t)qData.length,lData.bytes,(uint32_t)lData.length,0,24,buf,sizeof(buf),&n)==0&&n>0&&n<=sizeof(buf)){
+        uint8_t buf[65536];uint32_t n=0;
+        int32_t rc=self->_archive?zfl_personal_archive_search_ex(self->_archive,dData.bytes,(uint32_t)dData.length,
+            qData.bytes,(uint32_t)qData.length,lData.bytes,(uint32_t)lData.length,beforeTimestamp,beforeSeq,24,
+            buf,sizeof(buf),&n):-2;
+        NSDictionary *parsed=nil;
+        if(rc==0&&n>0&&n<=sizeof(buf)){
             id obj=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buf length:n] options:0 error:nil];
-            if([obj isKindOfClass:[NSDictionary class]]&&[obj[@"rows"] isKindOfClass:[NSArray class]])rows=obj[@"rows"];
+            if([obj isKindOfClass:[NSDictionary class]]&&[obj[@"rows"] isKindOfClass:[NSArray class]])parsed=obj;
         }
-        dispatch_async(dispatch_get_main_queue(),^{if(completion)completion(rows);});
+        dispatch_async(dispatch_get_main_queue(),^{
+            if(self->_archiveGeneration!=gen||!parsed){
+                if(completion)completion(@{@"rows":@[],@"more":@NO,@"error":@YES});
+                return;
+            }
+            if(completion)completion(parsed);
+        });
     });
 }
 @end
@@ -4457,7 +5050,13 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
 @end
 @implementation ZFLSearchArchiveController {
     UISearchBar *_bar;
-    NSArray *_rows;
+    NSMutableArray *_rows;
+    BOOL _hasMore;
+    BOOL _truncated;
+    int64_t _nextTs;
+    int64_t _nextSeq;
+    NSString *_activeQuery;
+    NSString *_statusNote;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -4466,26 +5065,59 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     _bar=[[UISearchBar alloc]initWithFrame:CGRectMake(0,0,self.view.bounds.size.width,44)];
     _bar.delegate=self;_bar.placeholder=@"Search encrypted archive…";
     self.tableView.tableHeaderView=_bar;
-    _rows=@[];
+    _rows=[NSMutableArray array];
 }
 - (void)close{[self dismissViewControllerAnimated:YES completion:nil];}
-- (void)applyRows:(NSArray*)rows{_rows=rows?:@[];[self.tableView reloadData];}
-- (void)searchBarSearchButtonClicked:(UISearchBar*)searchBar {
-    [searchBar resignFirstResponder];
-    NSString *q=[searchBar.text copy];
+- (void)applySearchResult:(NSDictionary*)res append:(BOOL)append {
+    if(!append)[_rows removeAllObjects];
+    if([res[@"error"] boolValue]){
+        _hasMore=NO;_statusNote=@"Search failed or archive locked";
+    }else{
+        NSArray *items=[res[@"rows"] isKindOfClass:[NSArray class]]?res[@"rows"]:@[];
+        [_rows addObjectsFromArray:items];
+        _hasMore=[res[@"more"] boolValue];
+        _truncated=[res[@"truncated"] boolValue];
+        _nextTs=[res[@"next_before_timestamp"] longLongValue];
+        _nextSeq=[res[@"next_before_seq"] longLongValue];
+        _statusNote=_truncated?@"Showing bounded page — tap Load more":(_rows.count==0?@"No matching saved messages":nil);
+    }
+    [self.tableView reloadData];
+}
+- (void)runSearchReset:(BOOL)reset {
+    if(!_activeQuery.length)return;
+    NSString *q=[_activeQuery copy];
+    int64_t ts=reset?0:_nextTs;
+    int64_t seq=reset?0:_nextSeq;
     __weak ZFLSearchArchiveController *ws=self;
-    [self.backend searchArchiveQuery:q dialog:self.dialogIdentifier completion:^(NSArray *rows){
-        [ws applyRows:rows];
+    [self.backend searchArchiveQuery:q dialog:self.dialogIdentifier beforeTimestamp:ts beforeSeq:seq completion:^(NSDictionary *res){
+        [ws applySearchResult:res append:!reset];
     }];
 }
-- (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)section { return _rows.count; }
+- (void)searchBarSearchButtonClicked:(UISearchBar*)searchBar {
+    [searchBar resignFirstResponder];
+    _activeQuery=[searchBar.text copy];
+    _nextTs=0;_nextSeq=0;_hasMore=NO;_statusNote=nil;
+    [self runSearchReset:YES];
+}
+- (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)section {
+    return _rows.count+((_hasMore||_statusNote.length)?1:0);
+}
 - (UITableViewCell*)tableView:(UITableView*)tv cellForRowAtIndexPath:(NSIndexPath*)ip {
     UITableViewCell *cell=[tv dequeueReusableCellWithIdentifier:@"s"];
     if(!cell)cell=[[UITableViewCell alloc]initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"s"];
+    if((NSUInteger)ip.row>=_rows.count){
+        cell.textLabel.text=_hasMore?@"Load more results…":(_statusNote?:@"");
+        cell.detailTextLabel.text=_hasMore?(_statusNote?:@"Tap to fetch next archive page"):@"";
+        return cell;
+    }
     NSDictionary *r=_rows[ip.row];
     cell.textLabel.text=[r[@"text"] isKindOfClass:[NSString class]]?r[@"text"]:@"";
     cell.detailTextLabel.text=[NSString stringWithFormat:@"%@ · %@",r[@"dialog"]?:@"",r[@"timestamp"]?:@""];
     return cell;
+}
+- (void)tableView:(UITableView*)tv didSelectRowAtIndexPath:(NSIndexPath*)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if((NSUInteger)ip.row>=_rows.count&&_hasMore)[self runSearchReset:NO];
 }
 @end
 
@@ -4511,19 +5143,31 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
     [self presentViewController:a animated:YES completion:nil];
 }
+static NSString *ZFLSha256HexBytes(const void *bytes, size_t len) {
+    uint8_t digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(bytes, (CC_LONG)len, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) [hex appendFormat:@"%02x", digest[i]];
+    return [hex copy];
+}
 - (NSString*)localStickerPathForHash:(NSString*)hash {
     NSString *base=[self.backend supportDirectoryPath];
-    if(!base.length||!hash.length)return nil;
+    NSString *acct=[self.backend archiveAccountKey];
+    if(!base.length||!acct.length||!hash.length)return nil;
     NSCharacterSet *bad=[[NSCharacterSet characterSetWithCharactersInString:@"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_."] invertedSet];
     NSString *clean=[[hash componentsSeparatedByCharactersInSet:bad] componentsJoinedByString:@"_"];
     if(!clean.length)return nil;
-    NSString *dir=[base stringByAppendingPathComponent:@"ZFLStickers"];
+    NSData *aD=[acct dataUsingEncoding:NSUTF8StringEncoding];
+    NSString *acctHex=ZFLSha256HexBytes(aD.bytes,(size_t)aD.length);
+    NSString *root=[base stringByAppendingPathComponent:@"ZFLStickers"];
+    mkdir(root.fileSystemRepresentation,0700);
+    NSString *dir=[root stringByAppendingPathComponent:acctHex];
     mkdir(dir.fileSystemRepresentation,0700);
     return [dir stringByAppendingPathComponent:[clean stringByAppendingString:@".webp"]];
 }
 - (BOOL)reloadOp:(uint32_t)op hash:(NSString*)hash webpHead:(NSData*)head byteLen:(uint32_t)bl {
     NSString *dir=[self.backend supportDirectoryPath],*acct=[self.backend archiveAccountKey];
-    if(!dir.length)return NO;
+    if(!dir.length||!acct.length)return NO;
     NSData *dD=[dir dataUsingEncoding:NSUTF8StringEncoding],*aD=[acct dataUsingEncoding:NSUTF8StringEncoding];
     NSData *hD=[(hash?:@"") dataUsingEncoding:NSUTF8StringEncoding];
     uint8_t buf[16384];uint32_t n=0;
@@ -4544,12 +5188,14 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     if(!eng||![self.backend canAttachTo:self.dialogIdentifier])return NO;
     ZFLAttachmentFile *spool=[ZFLAttachmentFile scratch];
     if(!spool||!ZFLSpoolRoom(spool,f.length,0))return NO;
+    struct statfs fs;uint64_t avail=0;
+    if(fstatfs(spool.fd,&fs)==0&&fs.f_bavail>0&&fs.f_bsize>0)avail=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;
     uint64_t reserved=0;
-    if(zfl_live_media_cache_op(4,NULL,0,0,f.length,64ULL*1024*1024,&reserved)!=0)return NO;
+    if(zfl_live_media_cache_op(4,NULL,0,0,f.length,avail,&reserved)!=0)return NO;
     NSData *route=[self.dialogIdentifier dataUsingEncoding:NSUTF8StringEncoding];
     NSData *fn=[@"sticker.webp" dataUsingEncoding:NSUTF8StringEncoding];
     int32_t rc=zfl_live_send_file(eng,route.bytes,(uint32_t)route.length,2,fn.bytes,(uint32_t)fn.length,f.fd,spool.fd,(const uint8_t*)"{}",2);
-    zfl_live_media_cache_op(5,NULL,0,0,f.length,64ULL*1024*1024,NULL);
+    zfl_live_media_cache_op(5,NULL,0,0,f.length,avail,NULL);
     return rc==0;
 }
 - (void)pickWebP {
@@ -4563,23 +5209,46 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     if(!f||f.length==0||f.length>512*1024){
         [self showAlert:@"Sticker Maker" msg:@"Select a valid WebP sticker <= 512 KiB."];return;
     }
-    uint8_t head[512];size_t got=ZFLReadImageBytes((__bridge void*)f,head,0,(size_t)MIN((uint64_t)sizeof(head),f.length));
-    NSData *headData=[NSData dataWithBytes:head length:got];
-    NSString *h=[NSString stringWithFormat:@"zfl-maker-sticker-%@-%llu",[url lastPathComponent],(unsigned long long)f.length];
+    uint8_t *buf=malloc((size_t)f.length);
+    if(!buf||ZFLReadImageBytes((__bridge void*)f,buf,0,(size_t)f.length)!=(size_t)f.length){
+        if(buf)free(buf);
+        [self showAlert:@"Sticker Maker" msg:@"Unable to read selected WebP sticker."];return;
+    }
+    size_t headLen=(size_t)MIN((uint64_t)512,f.length);
+    NSData *headData=[NSData dataWithBytes:buf length:headLen];
+    NSString *h=[@"zfl-maker-" stringByAppendingString:ZFLSha256HexBytes(buf,(size_t)f.length)];
+    // Validate first via dry preflight collection check or write atomic temp after validation:
+    // validate WebP dimensions & length via reloadOp:5? First ensure local path is writable before indexing.
+    NSString *cached=[self localStickerPathForHash:h];
+    NSString *tmpPath=cached?[cached stringByAppendingFormat:@".tmp-%@",[[NSUUID UUID] UUIDString]]:nil;
+    BOOL wrote=NO;
+    if(cached.length&&tmpPath.length){
+        int outFd=open(tmpPath.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW,0600);
+        if(outFd>=0){
+            size_t total=0;BOOL ok=YES;
+            while(total<(size_t)f.length){
+                ssize_t w=write(outFd,buf+total,(size_t)f.length-total);
+                if(w<=0){ok=NO;break;}
+                total+=(size_t)w;
+            }
+            if(ok&&fsync(outFd)==0&&close(outFd)==0){
+                wrote=(rename(tmpPath.fileSystemRepresentation,cached.fileSystemRepresentation)==0);
+            }else{
+                close(outFd);
+            }
+            if(!wrote)unlink(tmpPath.fileSystemRepresentation);
+        }
+    }
+    free(buf);
+    if(!wrote){
+        [self showAlert:@"Sticker Maker" msg:@"Could not persist sticker safely in app cache."];return;
+    }
     if(![self reloadOp:5 hash:h webpHead:headData byteLen:(uint32_t)f.length]){
+        unlink(cached.fileSystemRepresentation);
         [self showAlert:@"Sticker Maker" msg:@"File is not a valid static/animated WebP sticker (512x512 max)."];return;
     }
-    NSString *cached=[self localStickerPathForHash:h];
-    if(cached.length&&f.length<=512*1024){
-        uint8_t *buf=malloc((size_t)f.length);
-        if(buf&&ZFLReadImageBytes((__bridge void*)f,buf,0,(size_t)f.length)==(size_t)f.length){
-            int outFd=open(cached.fileSystemRepresentation,O_WRONLY|O_CREAT|O_TRUNC,0600);
-            if(outFd>=0){write(outFd,buf,(size_t)f.length);close(outFd);}
-        }
-        if(buf)free(buf);
-    }
     if(![self sendStickerFile:f]){
-        [self showAlert:@"Sticker" msg:@"Sticker validated but failed to queue upload."];
+        [self showAlert:@"Sticker" msg:@"Sticker saved locally but failed to queue upload."];
     }else{
         [self close];
     }
@@ -4592,7 +5261,8 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     if(!cell)cell=[[UITableViewCell alloc]initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"st"];
     NSString *h=(ip.section==0?_favorites:_recents)[ip.row];
     NSString *cached=[self localStickerPathForHash:h];
-    BOOL hasLocal=cached.length&&access(cached.fileSystemRepresentation,R_OK)==0;
+    struct stat st;
+    BOOL hasLocal=cached.length&&lstat(cached.fileSystemRepresentation,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>0&&st.st_size<=512*1024&&access(cached.fileSystemRepresentation,R_OK)==0;
     cell.textLabel.text=h;
     cell.detailTextLabel.text=hasLocal?@"Tap to send · (i) to toggle favorite":(ip.section==0?@"Tap to unfavorite":@"Tap to favorite");
     cell.accessoryType=UITableViewCellAccessoryDetailButton;
@@ -4606,7 +5276,8 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     [tv deselectRowAtIndexPath:ip animated:YES];
     NSString *h=(ip.section==0?_favorites:_recents)[ip.row];
     NSString *cached=[self localStickerPathForHash:h];
-    if(cached.length&&access(cached.fileSystemRepresentation,R_OK)==0){
+    struct stat st;
+    if(cached.length&&lstat(cached.fileSystemRepresentation,&st)==0&&S_ISREG(st.st_mode)&&st.st_size>0&&st.st_size<=512*1024&&access(cached.fileSystemRepresentation,R_OK)==0){
         ZFLAttachmentFile *f=[ZFLAttachmentFile openURL:[NSURL fileURLWithPath:cached]];
         if(f&&[self sendStickerFile:f]){[self close];return;}
     }
@@ -4624,6 +5295,10 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     UITextField *_caption;
     UIDocumentPickerViewController *_picker;
     BOOL _sending,_cancelled;
+    NSUInteger _currentIdx;
+    NSString *_activeOpId;
+    uint64_t _activeReservedBytes;
+    uint64_t _batchSeq;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -4639,11 +5314,34 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
         [[UIBarButtonItem alloc]initWithTitle:@"Send Batch" style:UIBarButtonItemStyleDone target:self action:@selector(sendBatch)],
         [[UIBarButtonItem alloc]initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(addFile)]
     ];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(batchUploadTerminal:) name:@"ZFLBatchUploadTerminalNotification" object:nil];
+}
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+    if(_activeReservedBytes>0){
+        zfl_live_media_cache_op(5,NULL,0,0,_activeReservedBytes,0,NULL);
+        _activeReservedBytes=0;
+    }
+}
+- (void)releaseActiveReservation {
+    if(_activeReservedBytes>0){
+        zfl_live_media_cache_op(5,NULL,0,0,_activeReservedBytes,0,NULL);
+        _activeReservedBytes=0;
+    }
 }
 - (void)close {
     _cancelled=YES;
     uint8_t outBuf[1024];uint32_t bLen=0;
-    if(_sending)zfl_live_batch_state_op(5,0,NULL,0,outBuf,sizeof(outBuf),&bLen);
+    if(_sending){
+        for(NSUInteger k=_currentIdx;k<_urls.count;k++){
+            zfl_live_batch_state_op(2,(uint32_t)k,NULL,0,outBuf,sizeof(outBuf),&bLen);
+            if(k<_statuses.count&&([_statuses[k] isEqual:@"Ready"]||[_statuses[k] isEqual:@"Uploading…"]||[_statuses[k] isEqual:@"Sending…"]))
+                _statuses[k]=@"Cancelled";
+        }
+        _sending=NO;
+    }
+    _activeOpId=nil;
+    [self releaseActiveReservation];
     [self dismissViewControllerAnimated:YES completion:nil];
 }
 - (void)addFile {
@@ -4670,20 +5368,21 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
         [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
         [self presentViewController:a animated:YES completion:nil];return;
     }
-    _sending=YES;_cancelled=NO;
+    _sending=YES;_cancelled=NO;_currentIdx=0;
     self.navigationItem.rightBarButtonItems.firstObject.enabled=NO;
     [self sendBatchStepAtIndex:0 caption:capText routeData:dD];
 }
 - (void)sendBatchStepAtIndex:(NSUInteger)i caption:(NSString*)capText routeData:(NSData*)dD {
     zfl_live *eng=[self.backend liveEngine];
     if(_cancelled||!eng||i>=_urls.count){
-        _sending=NO;
+        _sending=NO;_activeOpId=nil;[self releaseActiveReservation];
         if(!_cancelled)[self close];
         return;
     }
+    _currentIdx=i;
     uint8_t outBuf[4096];uint32_t bLen=0;
     if(zfl_live_batch_state_op(1,(uint32_t)i,NULL,0,outBuf,sizeof(outBuf),&bLen)!=0){
-        _sending=NO;[self close];return;
+        _sending=NO;_activeOpId=nil;[self releaseActiveReservation];[self close];return;
     }
     _statuses[i]=@"Uploading…";[self.tableView reloadData];
     ZFLAttachmentFile *f=[ZFLAttachmentFile openURL:_urls[i]];
@@ -4692,22 +5391,73 @@ static NSDictionary *ZFLPersistenceFixture(BOOL create,NSString *scenario){
     if(spool&&fstatfs(spool.fd,&fs)==0&&fs.f_bavail>0&&fs.f_bsize>0)avail=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;
     uint64_t reserved=0;
     int32_t rc=-1;
+    NSString *opId=[NSString stringWithFormat:@"batch-%llu-%lu",(unsigned long long)++_batchSeq,(unsigned long)i];
     if(f&&spool&&ZFLSpoolRoom(spool,f.length,0)&&zfl_live_media_cache_op(4,NULL,0,0,f.length,avail,&reserved)==0){
+        _activeReservedBytes=f.length;
         NSData *fn=[(_urls[i].lastPathComponent?:@"file.bin") dataUsingEncoding:NSUTF8StringEncoding];
         NSDictionary *metaObj=(i==0&&capText.length>0)?@{@"caption":capText}:@{};
         NSData *metaData=[NSJSONSerialization dataWithJSONObject:metaObj options:0 error:nil]?:[NSData dataWithBytes:"{}" length:2];
+        NSData *specData=[NSJSONSerialization dataWithJSONObject:@{@"op_id":opId} options:0 error:nil];
+        uint32_t eph=[self.backend ephemeralSecondsForDialog:self.dialogIdentifier];
         rc=zfl_live_send_file_with_context(eng,dD.bytes,(uint32_t)dD.length,1,fn.bytes,(uint32_t)fn.length,
-            f.fd,spool.fd,metaData.bytes,(uint32_t)metaData.length,NULL,0,NULL,0,0);
-        zfl_live_media_cache_op(5,NULL,0,0,f.length,avail,NULL);
+            f.fd,spool.fd,metaData.bytes,(uint32_t)metaData.length,NULL,0,
+            specData.length?specData.bytes:NULL,(uint32_t)specData.length,eph);
     }
-    const char *st=rc==0?"queued":"err";
-    _statuses[i]=rc==0?@"Queued":@"Failed";
-    zfl_live_batch_state_op(rc==0?3:4,(uint32_t)i,(const uint8_t*)st,(uint32_t)strlen(st),outBuf,sizeof(outBuf),&bLen);
+    if(rc==0){
+        _activeOpId=[opId copy];
+        _statuses[i]=@"Sending…";
+        [self.tableView reloadData];
+        return;
+    }
+    [self releaseActiveReservation];
+    const char *st="enqueue_failed";
+    _statuses[i]=@"Failed";
+    zfl_live_batch_state_op(4,(uint32_t)i,(const uint8_t*)st,(uint32_t)strlen(st),outBuf,sizeof(outBuf),&bLen);
     [self.tableView reloadData];
     __weak ZFLBatchComposerController *weakSelf=self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.15*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.05*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
         [weakSelf sendBatchStepAtIndex:i+1 caption:capText routeData:dD];
     });
+}
+- (void)batchUploadTerminal:(NSNotification*)note {
+    NSDictionary *info=note.userInfo;
+    NSString *oid=[info[@"op_id"] isKindOfClass:[NSString class]]?info[@"op_id"]:nil;
+    if(!_sending||!_activeOpId||![_activeOpId isEqual:oid])return;
+    NSUInteger idx=_currentIdx;
+    _activeOpId=nil;
+    [self releaseActiveReservation];
+    NSString *kind=[info[@"kind"] isKindOfClass:[NSString class]]?info[@"kind"]:@"";
+    uint8_t outBuf[4096];uint32_t bLen=0;
+    if([kind isEqual:@"submitted"]){
+        NSString *mid=[info[@"id"] isKindOfClass:[NSString class]]?info[@"id"]:@"submitted";
+        NSData *mD=[mid dataUsingEncoding:NSUTF8StringEncoding];
+        zfl_live_batch_state_op(3,(uint32_t)idx,mD.bytes,(uint32_t)mD.length,outBuf,sizeof(outBuf),&bLen);
+        if(idx<_statuses.count)_statuses[idx]=@"Sent";
+    }else if([kind isEqual:@"send_uncertain"]){
+        const char *st="uncertain";
+        zfl_live_batch_state_op(4,(uint32_t)idx,(const uint8_t*)st,(uint32_t)strlen(st),outBuf,sizeof(outBuf),&bLen);
+        if(idx<_statuses.count)_statuses[idx]=@"Uncertain";
+        _sending=NO;
+        self.navigationItem.rightBarButtonItems.firstObject.enabled=YES;
+        [self.tableView reloadData];
+        [self showBatchNotice:@"Send outcome uncertain — stopped remaining items to avoid duplicate sends."];
+        return;
+    }else{
+        NSString *reason=[info[@"reason"] isKindOfClass:[NSString class]]?info[@"reason"]:@"refused";
+        NSData *rD=[reason dataUsingEncoding:NSUTF8StringEncoding];
+        zfl_live_batch_state_op(4,(uint32_t)idx,rD.bytes,(uint32_t)rD.length,outBuf,sizeof(outBuf),&bLen);
+        if(idx<_statuses.count)_statuses[idx]=@"Refused";
+    }
+    [self.tableView reloadData];
+    NSString *capText=_caption.text?:@"";
+    NSData *dD=[self.dialogIdentifier dataUsingEncoding:NSUTF8StringEncoding];
+    [self sendBatchStepAtIndex:idx+1 caption:capText routeData:dD];
+}
+- (void)showBatchNotice:(NSString*)msg {
+    if(!self.view.window||self.presentedViewController)return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Batch" message:msg preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"OK" style:UIAlertActionStyleDefault handler:nil]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (NSInteger)tableView:(UITableView*)tv numberOfRowsInSection:(NSInteger)s{return _urls.count;}
 - (UITableViewCell*)tableView:(UITableView*)tv cellForRowAtIndexPath:(NSIndexPath*)ip {

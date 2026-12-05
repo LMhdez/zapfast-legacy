@@ -510,6 +510,303 @@
         "whatsapp-rust::zfl_live::agy_fix_01_tests::a03_007_and_smoke_auth_signal_drain_rejects_late_failure_after_connected",
         "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase2_a03_a06_fixes_present"
       ]
+    },
+    "ZFL-A04-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Group message lookups selected first row by (dialog, rawId) ignoring participant, outbound edit/revoke omitted ownership validation, and MessageRef::new passed None for group participant blocking inbound group react/delete-for-me/star.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Group add/remove/promote/demote ignored per-target ParticipantChangeResponse status codes (e.g. 403 invite-required), and create_group discarded subject/metadata without updating local group summaries.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_002_003_participant_change_and_contact_directory",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Message mutations updated only RAM (_messages, omitting _olderRows) without appending to an authenticated mutation log; reopened archive pages, search, and export showed unedited/unrevoked/deleted rows.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen",
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A04-004": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Reactions and poll votes incremented counts monotonically without per-actor/voter reconciliation, copy properties dropped mutability, and inbound poll_update events were not decrypted via polls().decrypt_vote_raw.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-005": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Optimistic app-state toggles ignored enqueue failures, lacked op_id snapshot rollback on NACK, and omitted fail-closed handling when lock status timed out or remained uncertain.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "scripts/test-appstate-drafts-search.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-006": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "SendContext/ForwardText/SendDiskContext skipped pre/post-await send_timers policy parity, forward passed timer=0 ignoring destination chat setting, and UI allowed forwarding/replying to revoked or unsupported messages.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-context-operations.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-007": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "forwardMessage registered no operation ID or pending entry, allowing in-flight forward events to consume or clear normal sendText completions.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_006_007_011_timer_eviction_draft_preservation_and_op_id",
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A04-008": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Outgoing messages used sender_alt (own LID) instead of recipient_alt when populating ContactDirectory for the peer dialog, and allowed own PN/LID insertion.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_002_003_participant_change_and_contact_directory",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-009": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "TimerObservations evicted old restricted entries at cap=64, causing absent chats to pass archive_allowed/send verification without an explicit seconds=0 observation.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_006_007_011_timer_eviction_draft_preservation_and_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-010": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Archive search used ASCII-only casefold, omitted cursor pagination and truncated/scanned metadata, surfaced failures as empty arrays, and export omitted completeness indicators.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_010_013_unicode_search_cursor_and_export_meta",
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A04-011": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "zfl_live_draft_set/get ignored corrupt/unreadable JSON errors and overwrote the file, sendText cleared drafts before confirmed submission, and archiveAccountKey fell back to bogus default-account.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_006_007_011_timer_eviction_draft_preservation_and_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-012": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "History import omitted context/rich/link-preview projection, submitted context events omitted context, archiveMessage allowlist dropped context/rich, and group view-once dropped outer participant.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A04-013": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "export_chat_bundle staged with non-exclusive write without 0o600/sync_all/size cap or AtomicBool cancel, and UI wrote to predictable NSTemporaryDirectory without generation/lock recheck.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a04_010_013_unicode_search_cursor_and_export_meta",
+        "scripts/test-export-account-controls.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase3_a04_fixes_present"
+      ]
+    },
+    "ZFL-A05-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "archive_message rejected ptv/gif types and inline_media keys (gif_playback, ptv, lottie, width, height, page_count, mime, render_route, export_plan), while archiveMessage and record:submitted:into: omitted PTV/GIF handling.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_001_002_004_ptv_large_media_archive_and_enrich_mutlog",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "archive_message validated download refs against MediaReceivePolicy::legacy_32mib() and openMedia: enforced a hardcoded 32 MiB ceiling.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_001_002_004_ptv_large_media_archive_and_enrich_mutlog",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "MediaReceivePolicy::from_path bypassed disk headroom (None) and UI released upload reservations immediately after enqueue instead of holding across in-flight transfer and media decode expansion.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_003_006_008_009_disk_policy_webp_waveform_and_send_disk_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-004": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Duplicate message hydration skipped media/rich updates and had no archive mutlog enrich op to upgrade incomplete archived rows across reopen.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_001_002_004_ptv_large_media_archive_and_enrich_mutlog",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-005": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "UI checked only lottie_fallback_placeholder while Rust sticker_render_route emitted unsupported_lottie_placeholder.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-stickers.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-006": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "disk_webp_meta accepted header-only 30-byte VP8X containers with no VP8/VP8L/ANMF image chunk.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_003_006_008_009_disk_policy_webp_waveform_and_send_disk_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-007": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Voice PTT lacked audio session error checking, max duration guard, AVAudioRecorderDelegate error/interruption handling, background/stop cancellation, and generation checks around async Opus encode.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voice-ptt.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-008": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "compute_pcm16_waveform truncated tail slices via .take(chunk) and UI voice WAV reader hardcoded header offset 44 instead of walking RIFF fmt/data chunks.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_003_006_008_009_disk_policy_webp_waveform_and_send_disk_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-009": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "SendDiskContext omitted op_id, ZFLBatchComposerController advanced blindly after 150ms marking queued without terminal confirmation, sent ephemeral 0, and called invalid batch cancel op 5.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a05_003_006_008_009_disk_policy_webp_waveform_and_send_disk_op_id",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-010": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "ZFLStickerViewController keyed local cache by filename+length in a shared ZFLStickers directory with non-atomic writes after indexing.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-stickers.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-011": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "presentMediaAtPath did not apply sanitized exportPlan filename, Open-In dismiss/send delegates left temp dirs uncleaned, and exportChatDialog lacked busy guard/temp dir tracking.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-export-account-controls.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
+    },
+    "ZFL-A05-012": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "ZFLDisplayText omitted link_preview description and record:submitted:into: omitted bounded rich.thumb thumbnail decoding.",
+      "fix_files": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase4_a05_fixes_present"
+      ]
     }
   }
 }

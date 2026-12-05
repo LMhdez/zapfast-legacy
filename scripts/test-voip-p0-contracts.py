@@ -257,6 +257,67 @@ class VoipP0ContractsTest(unittest.TestCase):
         self.assertIn("if(existingFault.length){", stop_blk)
         self.assertNotIn("if(existingFault.length&&![event[@\"clean\"] boolValue])", stop_blk)
 
+    def test_phase3_a04_fixes_present(self):
+        rs = (ROOT / "native/abi/zfl_live.rs").read_text()
+        m = (ROOT / "native/ui/ZFLLiveBackend.m").read_text()
+
+        # A04-001..005 Rust/ObjC invariants
+        self.assertIn("ArchiveMutationLog", rs)
+        self.assertIn("zfl_personal_archive_mutate", m)
+        self.assertIn("summarize_participant_changes", rs)
+        self.assertIn("group_action_result", m)
+        self.assertIn("recipient_alt", rs)
+        self.assertIn("_pendingAppStateOps", m)
+        self.assertIn("_unknownPrivacyDialogs", m)
+
+        # A04-006..013 Rust/ObjC invariants
+        self.assertIn("evicted_restricted", rs)
+        self.assertIn("_pendingSendOps", m)
+        self.assertNotIn('@"default-account"', m[m.index("- (NSString*)archiveAccountKey") : m.index("- (void)requestNotificationPermission")])
+        self.assertIn("next_before_seq", rs)
+        self.assertIn("zfl_personal_archive_search_ex", m)
+        self.assertIn("zfl-export-%@", m)
+        self.assertIn("omitted_protected", rs)
+
+    def test_phase4_a05_fixes_present(self):
+        rs = (ROOT / "native" / "abi" / "zfl_live.rs").read_text()
+        m = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+
+        # A05-001..004: archive schema (ptv/gif/media keys), 128 MiB limit, disk headroom & reserved output, enrich mutlog
+        for snippet in ("valid_archive_media", '"ptv"', '"gif_playback"', '"export_plan"', "available_disk_bytes_for_path", '"enrich"', "enriched_media"):
+            self.assertIn(snippet, rs, f"Missing A05 Rust invariant: {snippet}")
+        self.assertNotIn("32ULL*1024*1024", m)
+        for snippet in (
+            "128ULL*1024*1024",
+            "_mediaReservedBytes",
+            "expandEst",
+            "cleanArchiveMediaFrom:",
+            '@"op":@"enrich"',
+        ):
+            self.assertIn(snippet, m, f"Missing A05 ObjC media/archive invariant: {snippet}")
+
+        # A05-005..006: Lottie placeholder parity + real VP8X chunk validation
+        self.assertIn("unsupported_lottie_placeholder", m)
+        self.assertIn("lottie_fallback_placeholder", m)
+        self.assertIn('b"ANMF"', rs)
+
+        # A05-007..008: Voice WAV chunk parser, duration limit, interruption/background cancel, waveform tail
+        self.assertIn("ZFLParseWavPcm16", m)
+        self.assertIn("cancelActiveVoiceCapture", m)
+        self.assertIn("recordForDuration:300.0", m)
+        self.assertIn("AVAudioSessionInterruptionNotification", m)
+        self.assertNotIn("wavData.bytes+44", m)
+
+        # A05-009..012: Batch op_id correlation + valid cancel op 2, SHA-256 per-account stickers, Open-In cleanup, link_preview desc/thumb
+        self.assertIn("ZFLBatchUploadTerminalNotification", m)
+        self.assertIn("zfl_live_batch_state_op(2,", m)
+        self.assertNotIn("zfl_live_batch_state_op(5,", m)
+        self.assertIn("ZFLSha256HexBytes", m)
+        self.assertIn("documentInteractionControllerDidDismissOpenInMenu:", m)
+        self.assertIn("didEndSendingToApplication:", m)
+        self.assertIn('_mediaPreview.name=_mediaDisplayName', m)
+        self.assertIn('event[@"rich"][@"thumb"]', m)
+
 
 if __name__ == "__main__":
     unittest.main()

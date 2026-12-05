@@ -712,9 +712,10 @@ fn extract_context_projection(msg: &waproto::whatsapp::Message) -> Option<Value>
     (!obj.is_empty()).then_some(Value::Object(obj))
 }
 
-fn project_inbound_mutation(base: &waproto::whatsapp::Message, timestamp: i64) -> Option<Value> {
+fn project_inbound_mutation(base: &waproto::whatsapp::Message, timestamp: i64, actor: &str) -> Option<Value> {
     use wacore::proto_helpers::MessageExt as _;
     use waproto::whatsapp::message::{pin_in_chat_message, protocol_message};
+    let actor_opt = (!actor.is_empty()).then_some(actor);
     if let Some(fp) = base.edited_message.as_option() {
         if let Some(inner) = fp.message.as_option() {
             if let Some(pm) = inner.protocol_message.as_option() {
@@ -723,13 +724,19 @@ fn project_inbound_mutation(base: &waproto::whatsapp::Message, timestamp: i64) -
                         if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
                             let new_text = edited.text_content().unwrap_or("").to_owned();
                             if new_text.len() <= MAX_TEXT {
-                                return Some(json!({
+                                let mut v = json!({
                                     "kind": "message_mutation",
                                     "op": "edit",
                                     "id": target_id,
                                     "text": new_text,
                                     "timestamp": timestamp,
-                                }));
+                                });
+                                if let Some(a) = actor_opt { v["actor"] = json!(a); }
+                                if let Some(tp) = key.participant.as_deref().filter(|s| canonical_participant(s)) {
+                                    v["target_participant"] = json!(tp);
+                                }
+                                if let Some(fm) = key.from_me { v["target_from_me"] = json!(fm); }
+                                return Some(v);
                             }
                         }
                     }
@@ -738,51 +745,83 @@ fn project_inbound_mutation(base: &waproto::whatsapp::Message, timestamp: i64) -
         }
     }
     if let Some(rm) = base.reaction_message.as_option() {
-        if let Some(target_id) = rm.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
-            let emoji = rm.text.as_deref().unwrap_or("");
-            if emoji.len() <= 32 && !emoji.chars().any(char::is_control) {
-                return Some(json!({
-                    "kind": "message_mutation",
-                    "op": "react",
-                    "id": target_id,
-                    "emoji": emoji,
-                    "timestamp": timestamp,
-                }));
+        if let Some(key) = rm.key.as_option() {
+            if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+                let emoji = rm.text.as_deref().unwrap_or("");
+                if emoji.len() <= 32 && !emoji.chars().any(char::is_control) {
+                    let mut v = json!({
+                        "kind": "message_mutation",
+                        "op": "react",
+                        "id": target_id,
+                        "emoji": emoji,
+                        "timestamp": timestamp,
+                    });
+                    if let Some(a) = actor_opt { v["actor"] = json!(a); }
+                    if let Some(tp) = key.participant.as_deref().filter(|s| canonical_participant(s)) {
+                        v["target_participant"] = json!(tp);
+                    }
+                    if let Some(fm) = key.from_me { v["target_from_me"] = json!(fm); }
+                    return Some(v);
+                }
             }
         }
     }
     if let Some(pm) = base.protocol_message.as_option() {
         if pm.r#type == Some(protocol_message::Type::REVOKE) {
-            if let Some(target_id) = pm.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
-                return Some(json!({
-                    "kind": "message_mutation",
-                    "op": "revoke",
-                    "id": target_id,
-                    "timestamp": timestamp,
-                }));
+            if let Some(key) = pm.key.as_option() {
+                if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+                    let mut v = json!({
+                        "kind": "message_mutation",
+                        "op": "revoke",
+                        "id": target_id,
+                        "timestamp": timestamp,
+                    });
+                    if let Some(a) = actor_opt { v["actor"] = json!(a); }
+                    if let Some(tp) = key.participant.as_deref().filter(|s| canonical_participant(s)) {
+                        v["target_participant"] = json!(tp);
+                    }
+                    if let Some(fm) = key.from_me { v["target_from_me"] = json!(fm); }
+                    return Some(v);
+                }
             }
         }
     }
     if let Some(pin) = base.pin_in_chat_message.as_option() {
-        if let Some(target_id) = pin.key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
-            let pinned = pin.r#type == Some(pin_in_chat_message::Type::PIN_FOR_ALL);
-            return Some(json!({
-                "kind": "message_mutation",
-                "op": "pin",
-                "id": target_id,
-                "pinned": pinned,
-                "timestamp": timestamp,
-            }));
+        if let Some(key) = pin.key.as_option() {
+            if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+                let pinned = pin.r#type == Some(pin_in_chat_message::Type::PIN_FOR_ALL);
+                let mut v = json!({
+                    "kind": "message_mutation",
+                    "op": "pin",
+                    "id": target_id,
+                    "pinned": pinned,
+                    "timestamp": timestamp,
+                });
+                if let Some(a) = actor_opt { v["actor"] = json!(a); }
+                if let Some(tp) = key.participant.as_deref().filter(|s| canonical_participant(s)) {
+                    v["target_participant"] = json!(tp);
+                }
+                if let Some(fm) = key.from_me { v["target_from_me"] = json!(fm); }
+                return Some(v);
+            }
         }
     }
     if let Some(poll_upd) = base.poll_update_message.as_option() {
-        if let Some(target_id) = poll_upd.poll_creation_message_key.as_option().and_then(|k| k.id.as_deref()).filter(|s| !s.is_empty() && s.len() <= 256) {
-            return Some(json!({
-                "kind": "message_mutation",
-                "op": "poll_update",
-                "id": target_id,
-                "timestamp": timestamp,
-            }));
+        if let Some(key) = poll_upd.poll_creation_message_key.as_option() {
+            if let Some(target_id) = key.id.as_deref().filter(|s| !s.is_empty() && s.len() <= 256) {
+                let mut v = json!({
+                    "kind": "message_mutation",
+                    "op": "poll_update",
+                    "id": target_id,
+                    "timestamp": timestamp,
+                });
+                if let Some(a) = actor_opt { v["actor"] = json!(a); }
+                if let Some(tp) = key.participant.as_deref().filter(|s| canonical_participant(s)) {
+                    v["target_participant"] = json!(tp);
+                }
+                if let Some(fm) = key.from_me { v["target_from_me"] = json!(fm); }
+                return Some(v);
+            }
         }
     }
     None
@@ -845,21 +884,41 @@ struct TimerObservation { at:i64, seconds:Option<u32> }
 #[derive(Default)]
 struct TimerObservations {
     rows:std::collections::VecDeque<(String,TimerObservation)>,
+    evicted_restricted:std::collections::BTreeSet<u64>,
+    overflow_restricted:bool,
 }
 impl TimerObservations {
+    fn fnv1a_dialog(dialog:&str)->u64{
+        let mut h:u64=0xcbf29ce484222325;
+        for b in dialog.as_bytes(){h^=*b as u64;h=h.wrapping_mul(0x100000001b3);}
+        h
+    }
+    fn note_evicted(&mut self,evicted:(String,TimerObservation)){
+        if evicted.1.seconds!=Some(0){
+            let h=Self::fnv1a_dialog(&evicted.0);
+            if self.evicted_restricted.len()>=1024 && !self.evicted_restricted.contains(&h){
+                self.overflow_restricted=true;
+            }else{
+                self.evicted_restricted.insert(h);
+            }
+        }
+    }
     // Archive ordinary decrypted messages only. The message-level
     // expiration/view-once guard runs before this. An explicitly observed
-    // enabled or ambiguous timer blocks storage until a disabled setting.
-    // Missing stanza metadata alone is not a timer setting (upstream
-    // InboundMessage::ephemeral_expiration is optional).
+    // or evicted restricted/ambiguous timer blocks storage until disabled.
     fn archive_allowed(&self,dialog:&str)->bool{
-        self.rows.iter().find(|(d,_)|d==dialog).is_none_or(|(_,v)|v.seconds==Some(0))
+        if let Some((_,v))=self.rows.iter().find(|(d,_)|d==dialog){
+            return v.seconds==Some(0);
+        }
+        !self.overflow_restricted && !self.evicted_restricted.contains(&Self::fnv1a_dialog(dialog))
     }
     fn mark_unknown(&mut self,dialog:&str){
         if let Some(index)=self.rows.iter().position(|(d,_)|d==dialog){
             self.rows.remove(index);
         }
-        if self.rows.len()>=TIMER_LIMIT {self.rows.pop_front();}
+        if self.rows.len()>=TIMER_LIMIT {
+            if let Some(ev)=self.rows.pop_front(){self.note_evicted(ev);}
+        }
         self.rows.push_back((dialog.to_owned(),TimerObservation{at:0,seconds:None}));
     }
     fn observe(&mut self,dialog:&str,signal:TimerSignal)->Option<TimerObservation> {
@@ -873,9 +932,14 @@ impl TimerObservations {
             self.rows.remove(index);
             next
         }else{
-            if self.rows.len()>=TIMER_LIMIT {self.rows.pop_front();}
+            if self.rows.len()>=TIMER_LIMIT {
+                if let Some(ev)=self.rows.pop_front(){self.note_evicted(ev);}
+            }
             TimerObservation{at,seconds:Some(seconds)}
         };
+        if next.seconds==Some(0){
+            self.evicted_restricted.remove(&Self::fnv1a_dialog(dialog));
+        }
         self.rows.push_back((dialog.to_owned(),next));
         Some(next)
     }
@@ -1648,10 +1712,33 @@ fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw
         info.ephemeral_expiration_timestamp.unwrap_or(0)>0||info.revoke_message_timestamp.unwrap_or(0)>0||
         info.broadcast.unwrap_or(false)||info.message_stub_type.is_some(){return None;}
     let msg=info.message.as_option()?;
+    let base=msg.get_base_message();
+    let ctx_proj=extract_context_projection(msg);
     let mut event=match classify_message(msg){
-        MessageClassification::Media(media)=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media}),
-        MessageClassification::Text(text)=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text}),
-        MessageClassification::Unsupported=>json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"[Unsupported message]","unsupported":true}),
+        MessageClassification::Media(media)=>{
+            let mut v=json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":"","media":media});
+            if let Some(c)=ctx_proj{v["context"]=c;}
+            v
+        }
+        MessageClassification::Text(text)=>{
+            let mut v=json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":text});
+            if let Some(ext)=base.extended_text_message.as_option(){
+                if let Some(lp)=project_link_preview(ext){v["rich"]=lp;}
+            }
+            if let Some(c)=ctx_proj{v["context"]=c;}
+            v
+        }
+        MessageClassification::Unsupported=>{
+            let (rich_text,rich_obj)=enrich_rich_projection(base);
+            if let (Some(summary),Some(obj))=(rich_text,rich_obj){
+                let mut v=json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":summary,"rich":obj,"unsupported":false});
+                if let Some(c)=ctx_proj{v["context"]=c;}
+                v
+            }else{
+                let marker=explicit_unsupported_marker(base).unwrap_or("[Unsupported message]");
+                json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":stamp,"text":marker,"unsupported":true})
+            }
+        }
         MessageClassification::Skip=>return None,
     };
     if canonical_group(dialog){
@@ -2205,9 +2292,28 @@ fn valid_upload_name(name:&str)->bool{
 fn disk_webp_meta(head:&[u8])->Option<(u32,u32,bool)>{
     if head.len()<25||&head[..4]!=b"RIFF"||&head[8..12]!=b"WEBP"{return None;}
     let (w,h,animated)=match &head[12..16]{
-        b"VP8X" if head.len()>=30=>{
-            let u24=|i:usize|1+u32::from(head[i])+ (u32::from(head[i+1])<<8)+(u32::from(head[i+2])<<16);
-            (u24(24),u24(27),head[20]&2!=0)
+        b"VP8X" if head.len()>=38&&&head[16..20]==b"\x0a\x00\x00\x00"=>{
+            if u32::from_le_bytes(head[4..8].try_into().ok()?)<30{return None;}
+            let u24=|i:usize|1+u32::from(head[i])+(u32::from(head[i+1])<<8)+(u32::from(head[i+2])<<16);
+            let animated=head[20]&2!=0;
+            let mut pos=30usize;
+            let mut has_image=false;
+            let mut has_anmf=false;
+            while pos+8<=head.len(){
+                let fourcc=&head[pos..pos+4];
+                let clen=u32::from_le_bytes(head[pos+4..pos+8].try_into().ok()?) as usize;
+                if matches!(fourcc,b"VP8 "|b"VP8L")&&clen>=10{
+                    has_image=true;
+                }else if fourcc==b"ANMF"&&clen>=24{
+                    has_anmf=true;
+                    has_image=true;
+                }
+                let Some(padded)=clen.checked_add(clen&1)else{break;};
+                let Some(next)=pos.checked_add(8).and_then(|p|p.checked_add(padded))else{break;};
+                pos=next;
+            }
+            if !has_image||(animated&&!has_anmf){return None;}
+            (u24(24),u24(27),animated)
         },
         b"VP8L" if head[20]==0x2f=>{
             let bits=u32::from_le_bytes(head[21..25].try_into().ok()?);
@@ -2333,7 +2439,7 @@ pub(crate) fn offline_file_formats_contract()->bool{
     let jpg=[0xff,0xd8,0xff,0xe0,0xff,0xd9];
     let mp4=b"\x00\x00\x00\x18ftypisom";
     let opus=b"OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x13OpusHead";
-    let webp=b"RIFF\x1e\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00";
+    let webp=b"RIFF\x46\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00ANIM\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00ANMF\x1a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00VP8L\x02\x00\x00\x00\x2f\x00";
     let cases=[
         ("a.JPG",0,&jpg[..],&jpg[4..],Some(Photo)),
         ("a.jpg",1,&jpg[..],&jpg[4..],Some(Document("image/jpeg"))),
@@ -2720,6 +2826,92 @@ impl VoipMediaQueues {
     }
 }
 
+fn ephemeral_send_allowed(
+    send_timers: &std::sync::Mutex<TimerObservations>,
+    dialog: &str,
+    ephemeral: EphemeralPolicy,
+) -> bool {
+    let Ok(rows) = send_timers.lock() else {
+        return false;
+    };
+    match ephemeral {
+        EphemeralPolicy::Disabled => rows.archive_allowed(dialog),
+        EphemeralPolicy::VerifiedTimer(secs) => {
+            if !EphemeralPolicy::valid_seconds(secs) {
+                return false;
+            }
+            match rows.rows.iter().find(|(d, _)| d == dialog) {
+                Some((_, obs)) => obs.seconds.is_some_and(|s| s == 0 || s == secs),
+                None => !rows.overflow_restricted,
+            }
+        }
+    }
+}
+
+fn summarize_participant_changes(
+    requested_target: &str,
+    list: &[wacore::iq::groups::ParticipantChangeResponse],
+) -> Value {
+    if list.is_empty() {
+        return json!({
+            "status": "uncertain",
+            "applied_count": 0,
+            "rejected_count": 0,
+            "invite_required_count": 0,
+            "results": []
+        });
+    }
+    let mut results = Vec::with_capacity(list.len());
+    let mut ok_count = 0usize;
+    let mut err_count = 0usize;
+    let mut invite_count = 0usize;
+    for entry in list {
+        let jid_str = entry.jid.to_non_ad_string();
+        let pn_str = entry.phone_number.as_ref().map(|j| j.to_non_ad_string());
+        let is_ok = entry.is_ok();
+        let invite_req = entry.add_request.is_some();
+        if is_ok {
+            ok_count += 1;
+        } else {
+            err_count += 1;
+            if invite_req || entry.error.as_deref() == Some("403") {
+                invite_count += 1;
+            }
+        }
+        results.push(json!({
+            "jid": jid_str,
+            "phone_number": pn_str,
+            "status": entry.status,
+            "error": entry.error,
+            "invite_required": invite_req,
+            "ok": is_ok,
+        }));
+    }
+    let req_matches = !requested_target.is_empty()
+        && list.iter().any(|e| {
+            e.jid.to_non_ad_string() == requested_target
+                || e.phone_number.as_ref().map(|j| j.to_non_ad_string()).as_deref() == Some(requested_target)
+        });
+    let status = if !req_matches {
+        "uncertain"
+    } else if ok_count > 0 && err_count == 0 {
+        "ok"
+    } else if ok_count > 0 && err_count > 0 {
+        "partial"
+    } else if invite_count > 0 {
+        "invite_required"
+    } else {
+        "rejected"
+    };
+    json!({
+        "status": status,
+        "applied_count": ok_count,
+        "rejected_count": err_count,
+        "invite_required_count": invite_count,
+        "results": results,
+    })
+}
+
 pub struct Live {
     _opaque: [u8; 0],
 }
@@ -3013,6 +3205,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let chat=ctx.info.source.chat.clone();
             let sender_jid=ctx.info.source.sender.clone();
             let sender_alt=ctx.info.source.sender_alt.clone();
+            let recipient_alt=ctx.info.source.recipient_alt.clone();
             let sender_matches_chat=sender_jid.to_non_ad_string()==chat.to_non_ad_string();
             let raw_push=safe_push_name(ctx.info.push_name.as_str()).map(str::to_owned);
             let sender_name=if (valid || is_view_once)&&!outgoing&&(group.is_some()||sender_matches_chat){
@@ -3024,8 +3217,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let base=ctx.message.get_base_message();
             let vo_placeholder=if is_view_once {view_once_placeholder(&ctx.message)}else{None};
             let mutation=if valid && id.len()<=256 && classify_message(&ctx.message)==MessageClassification::Skip {
-                project_inbound_mutation(base, timestamp)
+                project_inbound_mutation(base, timestamp, &sender_jid.to_non_ad_string())
             }else{None};
+            let poll_vote_ct=base.poll_update_message.as_option().and_then(|pu|pu.vote.as_option()).and_then(|v|Some((v.enc_payload.clone()?,v.enc_iv.clone()?)));
             let poll_secret=base.message_context_info.as_option().and_then(|c|c.message_secret.clone());
             let poll_creator=sender_jid.to_non_ad_string();
             let item=if valid && id.len()<=256 {
@@ -3093,8 +3287,14 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         vo["id"]=json!(id);
                         vo["outgoing"]=json!(outgoing);
                         vo["timestamp"]=json!(timestamp);
-                        if let Some(p)=group.as_ref().map(|(_,p)|p) {vo["participant"]=json!(p);}
-                        emit(&t,&s,json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":timestamp,"text":"[View-once message]","rich":vo,"archive_eligible":false}));
+                        let mut outer=json!({"kind":"message","dialog":dialog,"id":id,"outgoing":outgoing,"timestamp":timestamp,"text":"[View-once message]","rich":vo,"archive_eligible":false});
+                        if let Some(p)=group.as_ref().map(|(_,p)|p) {
+                            outer["participant"]=json!(p);
+                            if let Some(obj)=outer.get_mut("rich").and_then(Value::as_object_mut){
+                                obj.insert("participant".into(),json!(p));
+                            }
+                        }
+                        emit(&t,&s,outer);
                     }
                     return;
                 }
@@ -3103,7 +3303,32 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                     let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".to_owned())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         mut_ev["dialog"]=json!(dialog);
-                        if let Some((_,p))=group.as_ref() {mut_ev["participant"]=json!(p);}
+                        if mut_ev.get("participant").is_none() {
+                            if let Some(tp)=mut_ev.get("target_participant").cloned() {
+                                mut_ev["participant"]=tp;
+                            }
+                        }
+                        if mut_ev.get("op").and_then(Value::as_str)==Some("poll_update") {
+                            let target_id=mut_ev.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+                            let cached=polls.lock().ok().and_then(|pc|pc.get(&dialog,&target_id).map(|(c,sec)|(c.to_owned(),*sec)));
+                            if let (Some((enc_payload,enc_iv)),Some((creator_str,secret)))=(poll_vote_ct.as_ref(),cached) {
+                                if let Ok(creator_jid)=creator_str.parse::<crate::Jid>() {
+                                    let ct=crate::PollVoteCiphertext{enc_payload,enc_iv};
+                                    match client.polls().decrypt_vote_raw(ct,&secret,&target_id,&creator_jid,&sender_jid).await {
+                                        Ok(hashes)=>{
+                                            let hexes:Vec<String>=hashes.iter().map(|h|{
+                                                let mut out=String::with_capacity(h.len()*2);
+                                                for b in h {use std::fmt::Write;let _=write!(out,"{b:02x}");}
+                                                out
+                                            }).collect();
+                                            mut_ev["option_hashes"]=json!(hexes);
+                                            mut_ev["vote_status"]=json!("decrypted");
+                                        }
+                                        Err(_)=>{mut_ev["vote_status"]=json!("unknown");}
+                                    }
+                                }else{mut_ev["vote_status"]=json!("unknown");}
+                            }else{mut_ev["vote_status"]=json!("unknown");}
+                        }
                         emit(&t,&s,mut_ev);
                     }
                     return;
@@ -3137,8 +3362,16 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         if dialog=="self" && !outgoing {return;}
                         if canonical_account(&dialog) {
                             let chat_str=chat.to_non_ad_string();
-                            let lid_opt=if valid_verified_lid(&chat_str) {Some(chat_str)}
-                                else {sender_alt.as_ref().map(|a|a.to_non_ad_string()).filter(|l|valid_verified_lid(l))};
+                            let own_snap=client.persistence_manager().get_device_snapshot();
+                            let own_pn=own_snap.pn.as_ref().map(|j|j.to_non_ad_string());
+                            let own_lid=own_snap.lid.as_ref().map(|j|j.to_non_ad_string());
+                            let alt_src=if outgoing {recipient_alt.as_ref()} else {sender_alt.as_ref()};
+                            let lid_opt=if valid_verified_lid(&chat_str) && own_lid.as_deref()!=Some(chat_str.as_str()) {
+                                Some(chat_str)
+                            }else{
+                                alt_src.map(|a|a.to_non_ad_string())
+                                    .filter(|l|valid_verified_lid(l) && own_lid.as_deref()!=Some(l.as_str()) && own_pn.as_deref()!=Some(l.as_str()))
+                            };
                             if let Ok(mut dir)=contacts.lock() {
                                 let _=dir.upsert(&dialog, lid_opt.as_deref(), sender_name.as_deref(), None);
                             }
@@ -3910,46 +4143,51 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_authority"}));
                             } else {
                                 let g = client.groups();
-                                let res_ok = match op {
-                                    GroupAdminAction::AddMember => {
+                                match op {
+                                    GroupAdminAction::AddMember | GroupAdminAction::RemoveMember | GroupAdminAction::PromoteMember | GroupAdminAction::DemoteMember => {
                                         if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
-                                            tokio::time::timeout(Duration::from_secs(15), g.add_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
-                                        } else { false }
+                                            let res = match op {
+                                                GroupAdminAction::AddMember => tokio::time::timeout(Duration::from_secs(15), g.add_participants(jid, &[t])).await,
+                                                GroupAdminAction::RemoveMember => tokio::time::timeout(Duration::from_secs(15), g.remove_participants(jid, &[t])).await,
+                                                GroupAdminAction::PromoteMember => tokio::time::timeout(Duration::from_secs(15), g.promote_participants(jid, &[t])).await,
+                                                GroupAdminAction::DemoteMember => tokio::time::timeout(Duration::from_secs(15), g.demote_participants(jid, &[t])).await,
+                                                _ => unreachable!(),
+                                            };
+                                            match res {
+                                                Ok(Ok(list)) => {
+                                                    let summary = summarize_participant_changes(target.as_deref().unwrap_or(""), &list);
+                                                    let status = summary.get("status").and_then(Value::as_str).unwrap_or("uncertain");
+                                                    if status == "ok" {
+                                                        emit(&tx, &stop, json!({"kind":"group_updated","dialog":dialog,"results":summary["results"]}));
+                                                    } else {
+                                                        emit(&tx, &stop, json!({"kind":"group_action_result","dialog":dialog,"status":status,"results":summary["results"],"ok":false}));
+                                                    }
+                                                }
+                                                Ok(Err(_)) => emit(&tx, &stop, json!({"kind":"group_action_result","dialog":dialog,"status":"rejected","ok":false})),
+                                                Err(_) => emit(&tx, &stop, json!({"kind":"group_action_result","dialog":dialog,"status":"uncertain","ok":false})),
+                                            }
+                                        } else {
+                                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                                        }
                                     }
-                                    GroupAdminAction::RemoveMember => {
-                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
-                                            tokio::time::timeout(Duration::from_secs(15), g.remove_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
-                                        } else { false }
+                                    GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::SetSubject | GroupAdminAction::LeaveGroup => {
+                                        let res_ok = match op {
+                                            GroupAdminAction::SetLocked => tokio::time::timeout(Duration::from_secs(15), g.set_locked(jid, flag)).await.is_ok_and(|r| r.is_ok()),
+                                            GroupAdminAction::SetAnnounce => tokio::time::timeout(Duration::from_secs(15), g.set_announce(jid, flag)).await.is_ok_and(|r| r.is_ok()),
+                                            GroupAdminAction::SetSubject => {
+                                                if let Some(Ok(subj)) = text.as_deref().map(crate::features::GroupSubject::new) {
+                                                    tokio::time::timeout(Duration::from_secs(15), g.set_subject(jid, subj)).await.is_ok_and(|r| r.is_ok())
+                                                } else { false }
+                                            }
+                                            GroupAdminAction::LeaveGroup => tokio::time::timeout(Duration::from_secs(15), g.leave(jid)).await.is_ok_and(|r| r.is_ok()),
+                                            _ => unreachable!(),
+                                        };
+                                        if res_ok {
+                                            emit(&tx, &stop, json!({"kind":"group_updated","dialog":dialog}));
+                                        } else {
+                                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_action"}));
+                                        }
                                     }
-                                    GroupAdminAction::PromoteMember => {
-                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
-                                            tokio::time::timeout(Duration::from_secs(15), g.promote_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
-                                        } else { false }
-                                    }
-                                    GroupAdminAction::DemoteMember => {
-                                        if let Some(t) = target.as_deref().and_then(|s| s.parse::<crate::Jid>().ok()) {
-                                            tokio::time::timeout(Duration::from_secs(15), g.demote_participants(jid, &[t])).await.is_ok_and(|r| r.is_ok())
-                                        } else { false }
-                                    }
-                                    GroupAdminAction::SetLocked => {
-                                        tokio::time::timeout(Duration::from_secs(15), g.set_locked(jid, flag)).await.is_ok_and(|r| r.is_ok())
-                                    }
-                                    GroupAdminAction::SetAnnounce => {
-                                        tokio::time::timeout(Duration::from_secs(15), g.set_announce(jid, flag)).await.is_ok_and(|r| r.is_ok())
-                                    }
-                                    GroupAdminAction::SetSubject => {
-                                        if let Some(Ok(subj)) = text.as_deref().map(crate::features::GroupSubject::new) {
-                                            tokio::time::timeout(Duration::from_secs(15), g.set_subject(jid, subj)).await.is_ok_and(|r| r.is_ok())
-                                        } else { false }
-                                    }
-                                    GroupAdminAction::LeaveGroup => {
-                                        tokio::time::timeout(Duration::from_secs(15), g.leave(jid)).await.is_ok_and(|r| r.is_ok())
-                                    }
-                                };
-                                if res_ok {
-                                    emit(&tx, &stop, json!({"kind":"group_updated","dialog":dialog}));
-                                } else {
-                                    emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_action"}));
                                 }
                             }
                         } else {
@@ -3968,7 +4206,17 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 let mut opts = crate::features::GroupCreateOptions::new(subject);
                                 opts.participants = member_opts;
                                 match tokio::time::timeout(Duration::from_secs(20), client.groups().create_group(opts)).await {
-                                    Ok(Ok(created)) => emit(&tx, &stop, json!({"kind":"group_created","dialog":created.metadata.id.to_non_ad_string()})),
+                                    Ok(Ok(created)) => {
+                                        let dlg = created.metadata.id.to_non_ad_string();
+                                        let part_list: Vec<String> = created.metadata.participants.iter().map(|p| p.jid.to_non_ad_string()).collect();
+                                        emit(&tx, &stop, json!({
+                                            "kind": "group_created",
+                                            "dialog": dlg,
+                                            "subject": created.metadata.subject,
+                                            "participant_count": part_list.len(),
+                                            "participants": part_list,
+                                        }));
+                                    }
                                     _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"create_group"})),
                                 }
                             } else {
@@ -3976,32 +4224,54 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             }
                         }
                     }
-                    ChatActionCommand::MessageOp { dialog, target_id, op, text, from_me } => {
+                    ChatActionCommand::MessageOp { dialog, target_id, target_participant, op, text, from_me } => {
                         let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        let actor = snapshot.pn.as_ref().and_then(pn_dialog).unwrap_or_else(|| "self".to_owned());
+                        let part_jid = target_participant.as_deref().and_then(|s| s.parse::<crate::Jid>().ok());
                         if let Some(jid) = dest.and_then(|route| route.parse::<crate::Jid>().ok()) {
                             match op {
                                 MessageMutation::Edit => {
+                                    if !from_me {
+                                        emit(&tx, &stop, json!({"kind":"action_refused","reason":"edit_ownership"}));
+                                        continue;
+                                    }
                                     let new_msg = waproto::whatsapp::Message::text(text.clone());
                                     match tokio::time::timeout(
                                         Duration::from_secs(20),
                                         client.edit_message_raw(jid, target_id.clone(), new_msg, crate::EditOptions::default()),
                                     ).await {
-                                        Ok(Ok(sent)) => emit(&tx, &stop, json!({"kind":"message_edited","dialog":dialog,"id":target_id,"new_id":sent.message_id.as_str()})),
+                                        Ok(Ok(sent)) => {
+                                            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                            let mut ev = json!({"kind":"message_edited","dialog":dialog,"id":target_id,"new_id":sent.message_id.as_str(),"text":text,"actor":actor,"target_from_me":from_me,"timestamp":stamp});
+                                            if let Some(tp) = target_participant { ev["target_participant"] = json!(tp); ev["participant"] = json!(tp); }
+                                            emit(&tx, &stop, ev);
+                                        }
                                         _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"edit_message"})),
                                     }
                                 }
                                 MessageMutation::RevokeForEveryone => {
+                                    if !from_me {
+                                        emit(&tx, &stop, json!({"kind":"action_refused","reason":"revoke_ownership"}));
+                                        continue;
+                                    }
                                     match tokio::time::timeout(
                                         Duration::from_secs(20),
                                         client.revoke_message_raw(jid, target_id.clone(), crate::RevokeType::Sender),
                                     ).await {
-                                        Ok(Ok(_)) => emit(&tx, &stop, json!({"kind":"message_revoked","dialog":dialog,"id":target_id})),
+                                        Ok(Ok(_)) => {
+                                            let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                            let mut ev = json!({"kind":"message_revoked","dialog":dialog,"id":target_id,"actor":actor,"target_from_me":from_me,"timestamp":stamp});
+                                            if let Some(tp) = target_participant { ev["target_participant"] = json!(tp); ev["participant"] = json!(tp); }
+                                            emit(&tx, &stop, ev);
+                                        }
                                         _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"revoke_message"})),
                                     }
                                 }
                                 MessageMutation::DeleteForMe => {
-                                    let ok = if let Ok(mid) = crate::MessageId::new(&target_id) {
-                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, None, from_me) {
+                                    let ok = if canonical_group(&dialog) && !from_me && part_jid.is_none() {
+                                        false
+                                    } else if let Ok(mid) = crate::MessageId::new(&target_id) {
+                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, part_jid.as_ref(), from_me) {
                                             tokio::time::timeout(
                                                 Duration::from_secs(15),
                                                 client.chat_actions().delete_message_for_me(&mref, false, None),
@@ -4009,14 +4279,19 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else { false }
                                     } else { false };
                                     if ok {
-                                        emit(&tx, &stop, json!({"kind":"message_deleted_local","dialog":dialog,"id":target_id}));
+                                        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                        let mut ev = json!({"kind":"message_deleted_local","dialog":dialog,"id":target_id,"actor":actor,"target_from_me":from_me,"timestamp":stamp});
+                                        if let Some(tp) = target_participant { ev["target_participant"] = json!(tp); ev["participant"] = json!(tp); }
+                                        emit(&tx, &stop, ev);
                                     } else {
                                         emit(&tx, &stop, json!({"kind":"action_refused","reason":"delete_for_me"}));
                                     }
                                 }
                                 MessageMutation::React => {
-                                    let ok = if let Ok(mid) = crate::MessageId::new(&target_id) {
-                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, None, from_me) {
+                                    let ok = if canonical_group(&dialog) && !from_me && part_jid.is_none() {
+                                        false
+                                    } else if let Ok(mid) = crate::MessageId::new(&target_id) {
+                                        if let Ok(mref) = crate::MessageRef::new(&jid, mid, part_jid.as_ref(), from_me) {
                                             tokio::time::timeout(
                                                 Duration::from_secs(15),
                                                 client.send_reaction(&mref, &text),
@@ -4024,7 +4299,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         } else { false }
                                     } else { false };
                                     if ok {
-                                        emit(&tx, &stop, json!({"kind":"reaction_sent","dialog":dialog,"id":target_id,"emoji":text}));
+                                        let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs());
+                                        let mut ev = json!({"kind":"reaction_sent","dialog":dialog,"id":target_id,"emoji":text,"actor":actor,"target_from_me":from_me,"timestamp":stamp});
+                                        if let Some(tp) = target_participant { ev["target_participant"] = json!(tp); ev["participant"] = json!(tp); }
+                                        emit(&tx, &stop, ev);
                                     } else {
                                         emit(&tx, &stop, json!({"kind":"action_refused","reason":"react"}));
                                     }
@@ -4034,7 +4312,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
                         }
                     }
-                    ChatActionCommand::SendContext { dialog, text, context, ephemeral } => {
+                    ChatActionCommand::SendContext { dialog, text, context, ephemeral, op_id } => {
                         let dest = if dialog == "self" {
                             snapshot.pn.as_ref().and_then(pn_dialog)
                         } else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref() == Some(dialog.as_str()) {
@@ -4043,34 +4321,47 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             Some(dialog.clone())
                         };
                         let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         };
-                        let timer_ok = match ephemeral {
-                            EphemeralPolicy::Disabled => send_timers.lock().ok().is_some_and(|rows| rows.archive_allowed(&dialog)),
-                            EphemeralPolicy::VerifiedTimer(secs) => EphemeralPolicy::valid_seconds(secs),
-                        };
-                        if !timer_ok {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                        if !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         }
                         let participant = if canonical_group(&dialog) {
                             let Some(p) = group_send_participant(&client, &jid).await else {
-                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                let mut ev = json!({"kind":"send_refused","reason":"group_policy"});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
                                 continue;
                             };
                             Some(p)
                         } else {
                             None
                         };
+                        if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() || !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
+                            continue;
+                        }
                         let Some(msg) = build_reply_context(&context, &text, ephemeral) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"context_invalid"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"context_invalid"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         };
+                        let ctx_proj = extract_context_projection(&msg);
                         let id = client.generate_message_id();
                         let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
                         if !registered {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"correlation_capacity"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         }
                         let request = crate::SendRequest::new(&jid, msg)
@@ -4084,72 +4375,98 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     && participant.is_none();
                                 let mut ev = json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),"text":text,"timestamp":stamp,"archive_eligible":eligible});
                                 if let Some(p) = participant { ev["participant"] = json!(p); }
+                                if let Some(c) = ctx_proj { ev["context"] = c; }
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
                                 emit(&tx, &stop, ev);
                             }
-                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                            _ => {
+                                let mut ev = json!({"kind":"send_uncertain"});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
+                            }
                         }
                     }
-                    ChatActionCommand::AppState { dialog, action, enable, msg_id, label_id, confirmed } => {
+                    ChatActionCommand::AppState { dialog, action, enable, msg_id, label_id, confirmed, op_id } => {
                         if !confirmed {
-                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"reason":"unconfirmed"}));
+                            let mut ev = json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"reason":"unconfirmed","rollback":true});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         }
                         let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
                         let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
-                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"reason":"route"}));
+                            let mut ev = json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"reason":"route","rollback":true});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         };
-                        let ok = match action {
+                        let res = match action {
                             AppStateAction::ArchiveChat => tokio::time::timeout(Duration::from_secs(15), async {
                                 if enable { client.chat_actions().archive_chat(&jid, None).await } else { client.chat_actions().unarchive_chat(&jid, None).await }
-                            }).await.is_ok_and(|r| r.is_ok()),
+                            }).await.map(|r| r.is_ok()),
                             AppStateAction::PinChat => tokio::time::timeout(Duration::from_secs(15), async {
                                 if enable { client.chat_actions().pin_chat(&jid).await } else { client.chat_actions().unpin_chat(&jid).await }
-                            }).await.is_ok_and(|r| r.is_ok()),
+                            }).await.map(|r| r.is_ok()),
                             AppStateAction::MuteChat => tokio::time::timeout(Duration::from_secs(15), async {
                                 if enable { client.chat_actions().mute_chat(&jid).await } else { client.chat_actions().unmute_chat(&jid).await }
-                            }).await.is_ok_and(|r| r.is_ok()),
+                            }).await.map(|r| r.is_ok()),
                             AppStateAction::LockChat => tokio::time::timeout(Duration::from_secs(15), async {
                                 if enable { client.chat_actions().lock_chat(&jid).await } else { client.chat_actions().unlock_chat(&jid).await }
-                            }).await.is_ok_and(|r| r.is_ok()),
+                            }).await.map(|r| r.is_ok()),
                             AppStateAction::StarMessage => {
-                                let (sid, star_from_me) = match msg_id.as_deref() {
+                                let (sid, star_from_me, star_part) = match msg_id.as_deref() {
                                     Some(s) if s.starts_with('{') => {
                                         if let Ok(v) = serde_json::from_str::<Value>(s) {
                                             (
                                                 v.get("id").and_then(Value::as_str).map(str::to_owned),
                                                 v.get("from_me").and_then(Value::as_bool).unwrap_or(true),
+                                                v.get("participant").and_then(Value::as_str).and_then(|p| p.parse::<crate::Jid>().ok()),
                                             )
-                                        } else { (None, true) }
+                                        } else { (None, true, None) }
                                     }
-                                    Some(s) => (Some(s.to_owned()), true),
-                                    None => (None, true),
+                                    Some(s) => (Some(s.to_owned()), true, None),
+                                    None => (None, true, None),
                                 };
-                                if let Some(Ok(mref)) = sid.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, None, star_from_me)) {
+                                if canonical_group(&dialog) && !star_from_me && star_part.is_none() {
+                                    Ok(false)
+                                } else if let Some(Ok(mref)) = sid.as_deref().and_then(|s| crate::MessageId::new(s).ok()).map(|mid| crate::MessageRef::new(&jid, mid, star_part.as_ref(), star_from_me)) {
                                     tokio::time::timeout(Duration::from_secs(15), async {
                                         if enable { client.chat_actions().star_message(&mref).await } else { client.chat_actions().unstar_message(&mref).await }
-                                    }).await.is_ok_and(|r| r.is_ok())
-                                } else { false }
+                                    }).await.map(|r| r.is_ok())
+                                } else { Ok(false) }
                             }
                             AppStateAction::LabelChat => {
                                 if let Some(lid) = label_id.as_deref() {
                                     tokio::time::timeout(Duration::from_secs(15), async {
                                         if enable { client.labels().add_chat_label(lid, &jid).await } else { client.labels().remove_chat_label(lid, &jid).await }
-                                    }).await.is_ok_and(|r| r.is_ok())
-                                } else { false }
+                                    }).await.map(|r| r.is_ok())
+                                } else { Ok(false) }
                             }
                             AppStateAction::BlockContact => tokio::time::timeout(Duration::from_secs(15), async {
                                 if enable { client.blocking().block(&jid).await } else { client.blocking().unblock(&jid).await }
-                            }).await.is_ok_and(|r| r.is_ok()),
+                            }).await.map(|r| r.is_ok()),
                         };
-                        if ok {
-                            emit(&tx, &stop, json!({"kind":"app_state_ack","dialog":dialog,"op":action.as_str(),"enable":enable}));
-                        } else {
-                            emit(&tx, &stop, json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"rollback":true}));
+                        match res {
+                            Ok(true) => {
+                                let mut ev = json!({"kind":"app_state_ack","dialog":dialog,"op":action.as_str(),"enable":enable});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
+                            }
+                            Ok(false) => {
+                                let mut ev = json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"reason":"nack","rollback":true});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
+                            }
+                            Err(_) => {
+                                let mut ev = json!({"kind":"app_state_nack","dialog":dialog,"op":action.as_str(),"reason":"timeout","rollback":true,"uncertain":true});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
+                            }
                         }
                     }
                     ChatActionCommand::VotePoll { dialog, poll_msg_id, options } => {
                         let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        let actor = snapshot.pn.as_ref().and_then(pn_dialog).unwrap_or_else(|| "self".to_owned());
                         let cached = act_polls.lock().ok().and_then(|pc| {
                             pc.get(&dialog, &poll_msg_id).map(|(c, s)| (c.to_owned(), *s))
                         });
@@ -4160,7 +4477,15 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                         Duration::from_secs(15),
                                         client.polls().vote_raw(chat_jid, &poll_msg_id, &creator_jid, &secret, &options),
                                     ).await {
-                                        Ok(Ok(_)) => emit(&tx, &stop, json!({"kind":"poll_voted","dialog":dialog,"id":poll_msg_id,"options":options})),
+                                        Ok(Ok(_)) => {
+                                            let opt_hashes: Vec<String> = options.iter().map(|o| {
+                                                let d = crate::zfl_archive_identity::hardening::sha256_bytes(o.as_bytes());
+                                                let mut hex = String::with_capacity(64);
+                                                for b in d { use std::fmt::Write; let _ = write!(hex, "{b:02x}"); }
+                                                hex
+                                            }).collect();
+                                            emit(&tx, &stop, json!({"kind":"poll_voted","dialog":dialog,"id":poll_msg_id,"options":options,"option_hashes":opt_hashes,"actor":actor}));
+                                        }
                                         _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"vote_poll"})),
                                     }
                                 } else {
@@ -4171,7 +4496,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             (_, None) => emit(&tx, &stop, json!({"kind":"action_refused","reason":"poll_secret_missing"})),
                         }
                     }
-                    ChatActionCommand::ForwardText { dialog, text, ephemeral } => {
+                    ChatActionCommand::ForwardText { dialog, text, ephemeral, op_id } => {
                         let dest = if dialog == "self" {
                             snapshot.pn.as_ref().and_then(pn_dialog)
                         } else if snapshot.pn.as_ref().and_then(pn_dialog).as_deref() == Some(dialog.as_str()) {
@@ -4180,25 +4505,45 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             Some(dialog.clone())
                         };
                         let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         };
+                        if !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
+                            continue;
+                        }
                         let raw_msg = waproto::whatsapp::Message::text(text.clone());
                         let Some(fwd_msg) = prepare_forward_message(&raw_msg, ephemeral) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"forward_protected"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"forward_protected"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         };
                         let participant = if canonical_group(&dialog) {
                             let Some(p) = group_send_participant(&client, &jid).await else {
-                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                let mut ev = json!({"kind":"send_refused","reason":"group_policy"});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
                                 continue;
                             };
                             Some(p)
                         } else { None };
+                        if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() || !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            let mut ev = json!({"kind":"send_refused","reason":"route_or_timer"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
+                            continue;
+                        }
                         let id = client.generate_message_id();
                         let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
                         if !registered {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            let mut ev = json!({"kind":"send_refused","reason":"correlation_capacity"});
+                            if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                            emit(&tx, &stop, ev);
                             continue;
                         }
                         let request = crate::SendRequest::new(&jid, fwd_msg)
@@ -4212,14 +4557,25 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     && participant.is_none();
                                 let mut ev = json!({"kind":"submitted","dialog":dialog,"outgoing":true,"id":id.as_str(),"text":text,"timestamp":stamp,"archive_eligible":eligible,"forwarded":true});
                                 if let Some(p) = participant { ev["participant"] = json!(p); }
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
                                 emit(&tx, &stop, ev);
                             }
-                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                            _ => {
+                                let mut ev = json!({"kind":"send_uncertain"});
+                                if let Some(ref oid) = op_id { ev["op_id"] = json!(oid); }
+                                emit(&tx, &stop, ev);
+                            }
                         }
                     }
-                    ChatActionCommand::SendDiskContext { dialog, disk, context, ephemeral } => {
+                    ChatActionCommand::SendDiskContext { dialog, disk, context, ephemeral, op_id } => {
+                        let emit_op = |mut ev: Value| {
+                            if let Some(ref oid) = op_id {
+                                ev["op_id"] = json!(oid);
+                            }
+                            emit(&tx, &stop, ev);
+                        };
                         if media_task.is_some() {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_busy"}));
+                            emit_op(json!({"kind":"send_refused","reason":"media_busy"}));
                             continue;
                         }
                         let dest = if dialog == "self" {
@@ -4230,12 +4586,16 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             Some(dialog.clone())
                         };
                         let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            emit_op(json!({"kind":"send_refused","reason":"route_or_timer"}));
                             continue;
                         };
+                        if !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            emit_op(json!({"kind":"send_refused","reason":"route_or_timer"}));
+                            continue;
+                        }
                         let participant = if canonical_group(&dialog) {
                             let Some(p) = group_send_participant(&client, &jid).await else {
-                                emit(&tx, &stop, json!({"kind":"send_refused","reason":"group_policy"}));
+                                emit_op(json!({"kind":"send_refused","reason":"group_policy"}));
                                 continue;
                             };
                             Some(p)
@@ -4245,26 +4605,27 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         let cancel = stop.clone();
                         let staged = tokio::task::spawn_blocking(move || stage_file_upload(&input, spool, len, media_type, cancel)).await;
                         let Ok(Ok((source, info))) = staged else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_upload"}));
+                            emit_op(json!({"kind":"send_refused","reason":"media_upload"}));
                             continue;
                         };
                         let Ok(upload) = client.upload_stream(source, info, media_type).await else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"media_upload"}));
+                            emit_op(json!({"kind":"send_refused","reason":"media_upload"}));
                             continue;
                         };
-                        if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"route_or_timer"}));
+                        if stop.load(Ordering::Acquire) || !ready.load(Ordering::Acquire) || !client.is_logged_in() || !ephemeral_send_allowed(&send_timers, &dialog, ephemeral) {
+                            emit_op(json!({"kind":"send_refused","reason":"route_or_timer"}));
                             continue;
                         }
                         let Some(msg) = disk_message_with_context(format, &filename, upload, &meta, Some(&context), ephemeral) else {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"context_invalid"}));
+                            emit_op(json!({"kind":"send_refused","reason":"context_invalid"}));
                             continue;
                         };
+                        let ctx_proj = extract_context_projection(&msg);
                         let media = media_with_reference(&msg);
                         let id = client.generate_message_id();
                         let registered = ledger.lock().ok().is_some_and(|mut l| l.register(id.as_str(), &dialog, std::time::Instant::now()));
                         if !registered {
-                            emit(&tx, &stop, json!({"kind":"send_refused","reason":"correlation_capacity"}));
+                            emit_op(json!({"kind":"send_refused","reason":"correlation_capacity"}));
                             continue;
                         }
                         let request = crate::SendRequest::new(&jid, msg)
@@ -4283,10 +4644,11 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                     }
                                     ev["media"] = m;
                                 }
+                                if let Some(c) = ctx_proj { ev["context"] = c; }
                                 if let Some(p) = participant { ev["participant"] = json!(p); }
-                                emit(&tx, &stop, ev);
+                                emit_op(ev);
                             }
-                            _ => emit(&tx, &stop, json!({"kind":"send_uncertain"})),
+                            _ => emit_op(json!({"kind":"send_uncertain"})),
                         }
                     }
                     ChatActionCommand::SetPresencePrefs { foreground, local_alerts, redacted_preview, typing_indicators, advertise_online } => {
@@ -5234,6 +5596,341 @@ enum AppendFault {
     DuringSealAfterReserve,
     AfterSqliteInsertBeforePostAnchor,
 }
+#[derive(Default, Clone, Debug)]
+struct ArchiveMutationState {
+    edited_text: Option<String>,
+    edit_stamp: (i64, u64),
+    revoked: bool,
+    deleted_local: bool,
+    pinned: Option<bool>,
+    pin_stamp: (i64, u64),
+    reactions_by_actor: std::collections::BTreeMap<String, (String, (i64, u64))>,
+    poll_votes_by_actor: std::collections::BTreeMap<String, (Vec<String>, (i64, u64))>,
+    poll_unknown_count: u64,
+    enriched_media: Option<serde_json::Map<String, Value>>,
+    enriched_context: Option<Value>,
+    enriched_rich: Option<Value>,
+    enriched_forwarded: Option<bool>,
+}
+
+#[derive(Default)]
+struct ArchiveMutationLog {
+    path: std::path::PathBuf,
+    next_seq: u64,
+    states: std::collections::BTreeMap<(String, String), ArchiveMutationState>,
+}
+
+impl ArchiveMutationLog {
+    fn log_path_for(anchor_dir: &Path, id: &[u8; 32]) -> std::path::PathBuf {
+        let mut hex = String::with_capacity(64);
+        for b in id {
+            use std::fmt::Write;
+            let _ = write!(hex, "{b:02x}");
+        }
+        anchor_dir.join(format!("{hex}.mutlog"))
+    }
+
+    fn record_tokens(keys: &ArchiveKeys, seq: u64) -> Option<([u8; 32], [u8; 32], i64)> {
+        let (r, m) = keys.tokens("__zfl_mutlog_v1__", &seq.to_string())?;
+        let ts = i64::try_from(1_700_000_000u64.checked_add(seq)?).ok()?;
+        (ts <= 4_102_444_800).then_some((r, m, ts))
+    }
+
+    fn apply_record(&mut self, rec: &Value, seq: u64) -> Option<()> {
+        let op = rec.get("op")?.as_str()?;
+        let dialog = rec.get("dialog")?.as_str()?;
+        let id = rec.get("id")?.as_str()?;
+        let storage_id = rec.get("storage_id")?.as_str()?;
+        let ts = rec
+            .get("timestamp")
+            .and_then(Value::as_i64)
+            .unwrap_or_else(|| 1_700_000_000i64.saturating_add(seq as i64));
+        if id.is_empty() || id.len() > 256 || !(1..=4_102_444_800).contains(&ts) {
+            return None;
+        }
+        if dialog != "self" && !canonical_account(dialog) && !canonical_group(dialog) {
+            return None;
+        }
+        let st = self.states.entry((dialog.to_owned(), storage_id.to_owned())).or_default();
+        let stamp = (ts, seq);
+        match op {
+            "edit" => {
+                let txt = rec.get("text")?.as_str()?;
+                if txt.len() > MAX_TEXT { return None; }
+                if !st.revoked && stamp >= st.edit_stamp {
+                    st.edited_text = Some(txt.to_owned());
+                    st.edit_stamp = stamp;
+                }
+            }
+            "revoke" => {
+                st.revoked = true;
+                st.edited_text = None;
+            }
+            "delete_local" => {
+                st.deleted_local = true;
+            }
+            "pin" => {
+                let pinned = rec.get("pinned")?.as_bool()?;
+                if stamp >= st.pin_stamp {
+                    st.pinned = Some(pinned);
+                    st.pin_stamp = stamp;
+                }
+            }
+            "react" => {
+                let actor = rec.get("actor").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 256).unwrap_or("self");
+                let emoji = rec.get("emoji")?.as_str()?;
+                if emoji.len() > 32 || emoji.chars().any(char::is_control) { return None; }
+                let update = st.reactions_by_actor.get(actor).is_none_or(|(_, prev)| stamp >= *prev);
+                if update {
+                    if emoji.is_empty() {
+                        st.reactions_by_actor.remove(actor);
+                    } else {
+                        st.reactions_by_actor.insert(actor.to_owned(), (emoji.to_owned(), stamp));
+                    }
+                }
+            }
+            "poll_update" | "poll_vote" => {
+                if rec.get("vote_status").and_then(Value::as_str) == Some("unknown") {
+                    st.poll_unknown_count = st.poll_unknown_count.saturating_add(1);
+                } else {
+                    let actor = rec.get("actor").and_then(Value::as_str).filter(|s| !s.is_empty() && s.len() <= 256).unwrap_or("self");
+                    let opts = rec
+                        .get("option_hashes")
+                        .or_else(|| rec.get("options"))?
+                        .as_array()?;
+                    let mut chosen = Vec::new();
+                    for o in opts.iter().take(12) {
+                        let s = o.as_str()?;
+                        if s.len() > 256 { return None; }
+                        chosen.push(s.to_owned());
+                    }
+                    let update = st.poll_votes_by_actor.get(actor).is_none_or(|(_, prev)| stamp >= *prev);
+                    if update {
+                        if chosen.is_empty() {
+                            st.poll_votes_by_actor.remove(actor);
+                        } else {
+                            st.poll_votes_by_actor.insert(actor.to_owned(), (chosen, stamp));
+                        }
+                    }
+                }
+            }
+            "enrich" => {
+                if !st.revoked {
+                    let obj = rec.as_object()?;
+                    if obj.keys().any(|k| {
+                        !matches!(
+                            k.as_str(),
+                            "ver"
+                                | "seq"
+                                | "account"
+                                | "archive_id"
+                                | "op"
+                                | "dialog"
+                                | "id"
+                                | "storage_id"
+                                | "timestamp"
+                                | "participant"
+                                | "target_participant"
+                                | "media"
+                                | "context"
+                                | "rich"
+                                | "forwarded"
+                        )
+                    }) {
+                        return None;
+                    }
+                    let mut any = false;
+                    if let Some(media) = rec.get("media") {
+                        let m = valid_archive_media(media).then(|| media.as_object()).flatten()?;
+                        let target = st.enriched_media.get_or_insert_with(serde_json::Map::new);
+                        for (k, v) in m {
+                            if !v.is_null() && target.get(k).is_none_or(Value::is_null) {
+                                target.insert(k.clone(), v.clone());
+                            } else if k == "type"
+                                && target.get("type").and_then(Value::as_str) == Some("video")
+                                && matches!(v.as_str(), Some("ptv" | "gif"))
+                            {
+                                target.insert(k.clone(), v.clone());
+                            }
+                        }
+                        any = true;
+                    }
+                    if let Some(ctx) = rec.get("context") {
+                        if !valid_archive_context(ctx) { return None; }
+                        if st.enriched_context.is_none() {
+                            st.enriched_context = Some(ctx.clone());
+                        }
+                        any = true;
+                    }
+                    if let Some(rich) = rec.get("rich") {
+                        if !valid_archive_rich(rich) { return None; }
+                        if st.enriched_rich.is_none() {
+                            st.enriched_rich = Some(rich.clone());
+                        }
+                        any = true;
+                    }
+                    if let Some(f) = rec.get("forwarded").and_then(Value::as_bool) {
+                        if f { st.enriched_forwarded = Some(true); }
+                        any = true;
+                    }
+                    if !any { return None; }
+                }
+            }
+            _ => return None,
+        }
+        Some(())
+    }
+
+    fn load(path: std::path::PathBuf, keys: &ArchiveKeys, id: &[u8; 32], account: &str) -> Option<Self> {
+        let mut log = Self { path, next_seq: 1, states: Default::default() };
+        let raw = match std::fs::read(&log.path) {
+            Ok(b) => b,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(log),
+            Err(_) => return None,
+        };
+        let content = std::str::from_utf8(&raw).ok()?;
+        let mut expected_seq = 1u64;
+        for line in content.lines() {
+            if line.trim().is_empty() { continue; }
+            let (seq_s, b64) = line.split_once(':')?;
+            let seq: u64 = seq_s.parse().ok()?;
+            if seq != expected_seq { return None; }
+            let sealed = STANDARD.decode(b64).ok()?;
+            let (r, m, ts) = Self::record_tokens(keys, seq)?;
+            let plain = keys.open(&r, &m, ts, &sealed)?;
+            let rec: Value = serde_json::from_slice(&plain).ok()?;
+            if rec.get("ver").and_then(Value::as_u64) != Some(1)
+                || rec.get("seq").and_then(Value::as_u64) != Some(seq)
+                || rec.get("account").and_then(Value::as_str) != Some(account)
+                || rec.get("archive_id").and_then(Value::as_str) != Some(STANDARD.encode(id).as_str())
+            {
+                return None;
+            }
+            log.apply_record(&rec, seq)?;
+            expected_seq = seq.checked_add(1)?;
+        }
+        log.next_seq = expected_seq;
+        Some(log)
+    }
+
+    fn append_mutation(&mut self, keys: &ArchiveKeys, id: &[u8; 32], account: &str, mut rec: Value, nonce: &[u8; 12]) -> FixtureWrite {
+        use std::{io::Write, os::unix::fs::OpenOptionsExt};
+        let seq = self.next_seq;
+        let Some((r, m, ts)) = Self::record_tokens(keys, seq) else { return FixtureWrite::Rejected; };
+        let Some(obj) = rec.as_object_mut() else { return FixtureWrite::Rejected; };
+        obj.insert("ver".into(), json!(1));
+        obj.insert("seq".into(), json!(seq));
+        obj.insert("account".into(), json!(account));
+        obj.insert("archive_id".into(), json!(STANDARD.encode(id)));
+        let Ok(plain) = serde_json::to_vec(&rec) else { return FixtureWrite::Rejected; };
+        let Some(sealed) = keys.seal_fixture(nonce, &r, &m, ts, &plain) else { return FixtureWrite::Rejected; };
+        let preview = self.states.clone();
+        let prev_seq = self.next_seq;
+        if self.apply_record(&rec, seq).is_none() {
+            self.states = preview;
+            self.next_seq = prev_seq;
+            return FixtureWrite::Rejected;
+        }
+        let line = format!("{seq}:{}\n", STANDARD.encode(&sealed));
+        let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).mode(0o600).open(&self.path) else {
+            self.states = preview;
+            self.next_seq = prev_seq;
+            return FixtureWrite::Rejected;
+        };
+        if f.write_all(line.as_bytes()).is_err() || f.sync_all().is_err() {
+            self.states = preview;
+            self.next_seq = prev_seq;
+            return FixtureWrite::Rejected;
+        }
+        self.next_seq = seq.saturating_add(1);
+        FixtureWrite::Inserted
+    }
+
+    fn apply_to_event(&self, dialog: &str, storage_id: &str, event: &mut Value) -> bool {
+        let Some(st) = self.states.get(&(dialog.to_owned(), storage_id.to_owned())) else {
+            return true;
+        };
+        if st.deleted_local {
+            return false;
+        }
+        let Some(obj) = event.as_object_mut() else {
+            return false;
+        };
+        if st.revoked {
+            obj.insert("revoked".into(), json!(true));
+            obj.insert("text".into(), json!(""));
+            obj.remove("media");
+            obj.remove("rich");
+            obj.remove("context");
+        } else if let Some(ref txt) = st.edited_text {
+            obj.insert("text".into(), json!(txt));
+            obj.insert("edited".into(), json!(true));
+        }
+        if let Some(p) = st.pinned {
+            obj.insert("pinned".into(), json!(p));
+        }
+        if !st.reactions_by_actor.is_empty() {
+            let mut actors = serde_json::Map::new();
+            let mut counts: std::collections::BTreeMap<&str, u64> = Default::default();
+            for (actor, (emoji, _)) in &st.reactions_by_actor {
+                actors.insert(actor.clone(), json!(emoji));
+                *counts.entry(emoji.as_str()).or_insert(0) += 1;
+            }
+            obj.insert("reaction_actors".into(), Value::Object(actors));
+            obj.insert("reactions".into(), json!(counts));
+        }
+        if !st.poll_votes_by_actor.is_empty() {
+            let mut voters = serde_json::Map::new();
+            let mut tallies: std::collections::BTreeMap<&str, u64> = Default::default();
+            for (actor, (opts, _)) in &st.poll_votes_by_actor {
+                voters.insert(actor.clone(), json!(opts));
+                for o in opts {
+                    *tallies.entry(o.as_str()).or_insert(0) += 1;
+                }
+            }
+            obj.insert("poll_voter_choices".into(), Value::Object(voters));
+            obj.insert("poll_tallies".into(), json!(tallies));
+        }
+        if st.poll_unknown_count > 0 {
+            obj.insert("poll_unknown_count".into(), json!(st.poll_unknown_count));
+        }
+        if !st.revoked {
+            if let Some(ref em) = st.enriched_media {
+                if let Some(m) = obj.get_mut("media").and_then(Value::as_object_mut) {
+                    for (k, v) in em {
+                        if !v.is_null() && m.get(k).is_none_or(Value::is_null) {
+                            m.insert(k.clone(), v.clone());
+                        } else if k == "type"
+                            && m.get("type").and_then(Value::as_str) == Some("video")
+                            && matches!(v.as_str(), Some("ptv" | "gif"))
+                        {
+                            m.insert(k.clone(), v.clone());
+                        }
+                    }
+                } else if !em.is_empty() {
+                    obj.insert("media".into(), Value::Object(em.clone()));
+                }
+            }
+            if obj.get("context").is_none_or(Value::is_null) {
+                if let Some(ref ctx) = st.enriched_context {
+                    obj.insert("context".into(), ctx.clone());
+                }
+            }
+            if obj.get("rich").is_none_or(Value::is_null) {
+                if let Some(ref rich) = st.enriched_rich {
+                    obj.insert("rich".into(), rich.clone());
+                }
+            }
+            if obj.get("forwarded").is_none_or(Value::is_null) {
+                if let Some(true) = st.enriched_forwarded {
+                    obj.insert("forwarded".into(), json!(true));
+                }
+            }
+        }
+        true
+    }
+}
+
 struct PersonalArchiveInner {
     db: FixtureArchive,
     keys: ArchiveKeys,
@@ -5245,6 +5942,7 @@ struct PersonalArchiveInner {
     master: Zeroizing<[u8; 32]>,
     id: [u8; 32],
     account: String,
+    mutations: ArchiveMutationLog,
 }
 
 const ARCHIVE_REGISTRY_SLOTS: usize = 32;
@@ -5310,6 +6008,76 @@ fn archive_storage_id(v:&Value,dialog:&str,id:&str)->Option<String>{
         Some(id.to_owned())
     }
 }
+fn valid_archive_context(ctx:&Value)->bool{
+    let Some(obj)=ctx.as_object()else{return false;};
+    if obj.len()>8{return false;}
+    for (k,v) in obj{
+        match k.as_str(){
+            "reply_to_id"=>if !v.as_str().is_some_and(|s|!s.is_empty()&&s.len()<=256){return false;},
+            "reply_participant"=>if !v.as_str().is_some_and(canonical_participant){return false;},
+            "quoted_text"=>if !v.as_str().is_some_and(|s|s.len()<=MAX_TEXT){return false;},
+            "mentions"=>if !v.as_array().is_some_and(|a|a.len()<=32&&a.iter().all(|x|x.as_str().is_some_and(canonical_participant))){return false;},
+            "is_forwarded"=>if v.as_bool().is_none(){return false;},
+            "forwarding_score"=>if v.as_u64().is_none(){return false;},
+            _=>return false,
+        }
+    }
+    true
+}
+fn valid_archive_rich(rich:&Value)->bool{
+    let Some(obj)=rich.as_object()else{return false;};
+    if obj.contains_key("message_secret")||obj.contains_key("secret")||obj.len()>16{return false;}
+    matches!(obj.get("kind").and_then(Value::as_str),Some("location"|"contact"|"poll"|"interactive"|"link_preview"|"protected_view_once"))
+}
+fn valid_archive_media(media: &Value) -> bool {
+    let Some(m) = media.as_object() else { return false; };
+    let Some(ty) = m.get("type").and_then(Value::as_str) else { return false; };
+    if !matches!(ty, "photo" | "video" | "voice" | "audio" | "sticker" | "document" | "ptv" | "gif") {
+        return false;
+    }
+    if m.keys().any(|k| {
+        !matches!(
+            k.as_str(),
+            "type"
+                | "thumb"
+                | "caption"
+                | "duration"
+                | "waveform"
+                | "filename"
+                | "animated"
+                | "download"
+                | "gif_playback"
+                | "ptv"
+                | "lottie"
+                | "width"
+                | "height"
+                | "page_count"
+                | "mime"
+                | "render_route"
+                | "export_plan"
+        )
+    }) {
+        return false;
+    }
+    if let Some(cap) = m.get("caption") {
+        if !cap.is_null() && cap.as_str().is_none_or(|s| s.len() > MAX_TEXT) {
+            return false;
+        }
+    }
+    if let Some(ep) = m.get("export_plan") {
+        if !ep.is_null() && !ep.is_object() {
+            return false;
+        }
+    }
+    if let Some(reference) = m.get("download") {
+        let archive_policy = MediaReceivePolicy::with_available_disk(u64::MAX);
+        if media_params_with_policy(ty, reference, &archive_policy).is_none() {
+            return false;
+        }
+    }
+    true
+}
+
 fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     if v.get("kind")?.as_str()? != "message"{return None;}
     let dialog=v.get("dialog")?.as_str()?;
@@ -5321,13 +6089,13 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
        v.get("text")?.as_str()?.len()>MAX_TEXT{return None;}
     archive_storage_id(v,dialog,id)?;
     if let Some(media)=v.get("media"){
-        let m=media.as_object()?;
-        if !matches!(m.get("type")?.as_str()?,"photo"|"video"|"voice"|"audio"|"sticker"|"document")||
-            m.keys().any(|k|!matches!(k.as_str(),"type"|"thumb"|"caption"|"duration"|"waveform"|"filename"|"animated"|"download")){return None;}
-        if let Some(reference)=m.get("download"){media_params(m.get("type")?.as_str()?,reference)?;}
+        if !valid_archive_media(media){return None;}
     }
+    if let Some(ctx)=v.get("context"){if !valid_archive_context(ctx){return None;}}
+    if let Some(rich)=v.get("rich"){if !valid_archive_rich(rich){return None;}}
     if let Some(u)=v.get("unsupported"){u.as_bool()?;}
-    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported")){return None;}
+    if let Some(f)=v.get("forwarded"){f.as_bool()?;}
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported"|"forwarded"|"context"|"rich")){return None;}
     Some((dialog,id,stamp))
 }
 impl PersonalArchiveInner {
@@ -5495,6 +6263,7 @@ impl PersonalArchiveInner {
         let keys=ArchiveKeys::derive(master,id)?;
         let anchor_dir=hardening::resolve_anchor_dir(path)?;
         let anchor_path=hardening::anchor_file_for_id(&anchor_dir,id);
+        let mutlog_path=ArchiveMutationLog::log_path_for(&anchor_dir,id);
         match mode{
             1=>{
                 if anchor_dir.symlink_metadata().is_err(){
@@ -5509,9 +6278,10 @@ impl PersonalArchiveInner {
                     master,id,account.as_bytes(),1,1,0,ANCHOR_FLAG_LEDGER_CHAIN_V2,0,0,seed,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
                 ).ok()?;
                 hardening::save_production_anchor_monotonic(&anchor_path,&anchor,master,id,account.as_bytes()).ok()?;
+                let mutations=ArchiveMutationLog::load(mutlog_path,&keys,id,account)?;
                 Some(Self{
                     db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
-                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),mutations,
                 })
             }
             0=>{
@@ -5528,9 +6298,10 @@ impl PersonalArchiveInner {
                 let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
                 if (loaded.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0{return None;}
                 let anchor=Self::reconcile_anchor(&mut db,&keys,&anchor_path,loaded,master,id,account.as_bytes())?;
+                let mutations=ArchiveMutationLog::load(mutlog_path,&keys,id,account)?;
                 Some(Self{
                     db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
-                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                    _lease:Some(lease),anchor:Some(anchor),master:Zeroizing::new(*master),id:*id,account:account.to_owned(),mutations,
                 })
             }
             2=>{
@@ -5540,9 +6311,10 @@ impl PersonalArchiveInner {
                     Self::verify_anchor_db_consistency_readonly(&mut db,&keys,&loaded,master,id,account.as_bytes())?;
                     Some(loaded)
                 }else{None};
+                let mutations=ArchiveMutationLog::load(mutlog_path,&keys,id,account)?;
                 Some(Self{
                     db,keys,read_only:true,db_path:path.to_path_buf(),anchor_path,
-                    _lease:None,anchor,master:Zeroizing::new(*master),id:*id,account:account.to_owned(),
+                    _lease:None,anchor,master:Zeroizing::new(*master),id:*id,account:account.to_owned(),mutations,
                 })
             }
             _=>None,
@@ -5684,25 +6456,164 @@ impl PersonalArchiveInner {
                 rows.push((row.seq,row.timestamp,row.route_token.as_slice().try_into().ok()?,row.message_token,row.sealed));
             }
         }
+        let scanned_len=rows.len();
         let mut next=before;
-        let mut events=Vec::with_capacity(rows.len());
+        let mut events=Vec::with_capacity(scanned_len);
         for (seq,timestamp,route,message,sealed) in rows{
             if seq<=0||seq>watermark||(timestamp,seq)>=next{return None;}
             let token:&[u8;32]=message.as_slice().try_into().ok()?;
             let plain=self.keys.open(&route,token,timestamp,&sealed)?;
-            let event:Value=serde_json::from_slice(&plain).ok()?;
+            let mut event:Value=serde_json::from_slice(&plain).ok()?;
             let (d,id,t)=archive_message(&event)?;
-            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,&archive_storage_id(&event,d,id)?)?!=(route,*token){return None;}
+            let storage_id=archive_storage_id(&event,d,id)?;
+            if t!=timestamp||dialog.is_some_and(|wanted|wanted!=d)||self.keys.tokens(d,&storage_id)?!=(route,*token){return None;}
+            let d_owned=d.to_owned();
+            let id_owned=id.to_owned();
+            let keep=self.mutations.apply_to_event(&d_owned,&storage_id,&mut event);
+            next=(timestamp,seq);
+            if !keep{continue;}
             if dialogs{
                 let text=event.get("text")?.as_str()?.chars().take(160).collect::<String>();
                 let media=event.get("media").and_then(|m|m.get("type")).and_then(Value::as_str);
-                events.push(json!({"dialog":d,"id":id,"timestamp":timestamp,"text":text,"media_type":media}));
+                events.push(json!({"dialog":d_owned,"id":id_owned,"timestamp":timestamp,"text":text,"media_type":media}));
             }else{events.push(event);}
-            next=(timestamp,seq);
         }
         let bytes=serde_json::to_vec(&json!({"rows":events,"watermark":watermark,
-            "before_timestamp":next.0,"before_seq":next.1,"more":events.len()==PERSONAL_PAGE as usize})).ok()?;
+            "before_timestamp":next.0,"before_seq":next.1,"more":scanned_len==PERSONAL_PAGE as usize})).ok()?;
         (bytes.len()<=PERSONAL_PAGE_MAX).then_some(bytes)
+    }
+    fn search_pages(
+        &mut self,
+        dialog: Option<&str>,
+        mut before: (i64, i64),
+        query: &str,
+        locked: &std::collections::BTreeSet<String>,
+        limit: usize,
+    ) -> Option<Value> {
+        let needle = query.trim().to_lowercase();
+        if needle.is_empty() {
+            return None;
+        }
+        let wm = self.db.watermark().ok()?;
+        let route_filter = if let Some(d) = dialog {
+            if d != "self" && !canonical_account(d) && !canonical_group(d) {
+                return None;
+            }
+            Some(self.keys.tokens(d, "page")?.0)
+        } else {
+            None
+        };
+        let mut collected = Vec::new();
+        let mut scanned: usize = 0;
+        let mut last_cursor = before;
+        let mut more = false;
+        let mut truncated = false;
+        let max_pages = 32usize;
+        for page_idx in 0..max_pages {
+            let mut batch = Vec::new();
+            if let Some(route) = route_filter {
+                for row in self.db.page(&route, wm, before, PERSONAL_PAGE).ok()? {
+                    batch.push((row.seq, row.timestamp, route, row.message_token, row.sealed));
+                }
+            } else {
+                for row in self.db.recent(wm, before, PERSONAL_PAGE).ok()? {
+                    batch.push((row.seq, row.timestamp, row.route_token.as_slice().try_into().ok()?, row.message_token, row.sealed));
+                }
+            }
+            let raw_len = batch.len();
+            if raw_len == 0 {
+                more = false;
+                break;
+            }
+            let mut next = before;
+            let mut stop_mid_page = false;
+            for (idx, (seq, timestamp, route, message, sealed)) in batch.into_iter().enumerate() {
+                if seq <= 0 || seq > wm || (timestamp, seq) >= next {
+                    return None;
+                }
+                let token: &[u8; 32] = message.as_slice().try_into().ok()?;
+                let plain = self.keys.open(&route, token, timestamp, &sealed)?;
+                let mut event: Value = serde_json::from_slice(&plain).ok()?;
+                let (d, id, t) = archive_message(&event)?;
+                let storage_id = archive_storage_id(&event, d, id)?;
+                if t != timestamp || dialog.is_some_and(|w| w != d) || self.keys.tokens(d, &storage_id)? != (route, *token) {
+                    return None;
+                }
+                let d_owned = d.to_owned();
+                scanned += 1;
+                next = (timestamp, seq);
+                last_cursor = next;
+                let keep = self.mutations.apply_to_event(&d_owned, &storage_id, &mut event);
+                if !keep {
+                    continue;
+                }
+                if locked.contains(&d_owned) {
+                    continue;
+                }
+                if event.get("revoked").and_then(Value::as_bool) == Some(true)
+                    || event.get("unsupported").and_then(Value::as_bool) == Some(true)
+                    || event.get("protected").and_then(Value::as_bool) == Some(true)
+                {
+                    continue;
+                }
+                let Some(text) = event.get("text").and_then(Value::as_str) else { continue; };
+                if text.to_lowercase().contains(&needle) {
+                    collected.push(event);
+                    if collected.len() >= limit {
+                        let has_more_in_page = idx + 1 < raw_len;
+                        more = has_more_in_page || raw_len == PERSONAL_PAGE as usize;
+                        truncated = more;
+                        stop_mid_page = true;
+                        break;
+                    }
+                }
+            }
+            if stop_mid_page {
+                break;
+            }
+            if raw_len < PERSONAL_PAGE as usize {
+                more = false;
+                break;
+            }
+            if next >= before {
+                more = false;
+                break;
+            }
+            before = next;
+            if page_idx + 1 == max_pages {
+                more = true;
+                truncated = true;
+            }
+        }
+        let next_ts = if more && last_cursor.0 < 4_102_444_801 { last_cursor.0 } else { 0 };
+        let next_seq = if more && last_cursor.1 < i64::MAX { last_cursor.1 } else { 0 };
+        Some(json!({
+            "rows": collected,
+            "count": collected.len(),
+            "scanned": scanned,
+            "matched": collected.len(),
+            "truncated": truncated,
+            "more": more,
+            "next_before_timestamp": next_ts,
+            "next_before_seq": next_seq,
+        }))
+    }
+    fn mutate(&mut self,mut event:Value,nonce:&[u8;12])->FixtureWrite{
+        use crate::zfl_archive_identity::hardening::{ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN};
+        if self.read_only{return FixtureWrite::Rejected;}
+        if self.anchor.as_ref().is_none_or(|a|(a.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0 || a.pending_phase!=PENDING_PHASE_CLEAN){
+            return FixtureWrite::Rejected;
+        }
+        let Some(dialog)=event.get("dialog").and_then(Value::as_str).map(str::to_owned)else{return FixtureWrite::Rejected;};
+        let Some(id)=event.get("id").and_then(Value::as_str).map(str::to_owned)else{return FixtureWrite::Rejected;};
+        if let Some(tp)=event.get("target_participant").and_then(Value::as_str).map(str::to_owned){
+            if event.get("participant").is_none(){
+                event["participant"]=json!(tp);
+            }
+        }
+        let Some(storage_id)=archive_storage_id(&event,&dialog,&id)else{return FixtureWrite::Rejected;};
+        event["storage_id"]=json!(storage_id);
+        self.mutations.append_mutation(&self.keys,&self.id,&self.account,event,nonce)
     }
 }
 #[unsafe(no_mangle)]
@@ -5726,6 +6637,16 @@ pub unsafe extern "C" fn zfl_personal_archive_append(h:*mut PersonalArchive,body
     let Ok(value)=serde_json::from_slice(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
     let Ok(mut h)=arc.lock()else{return -2;};
     match h.append(value,unsafe{&*nonce.cast::<[u8;12]>()}){
+        FixtureWrite::Inserted=>0,FixtureWrite::Duplicate=>1,FixtureWrite::Rejected=>-2
+    }
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_mutate(h:*mut PersonalArchive,body:*const u8,n:u32,nonce:*const u8)->i32{
+    let Some(arc)=archive_borrow(h)else{return -1;};
+    if body.is_null()||nonce.is_null()||n==0||n as usize>MAX_EVENT{return -1;}
+    let Ok(value)=serde_json::from_slice(unsafe{std::slice::from_raw_parts(body,n as usize)})else{return -1;};
+    let Ok(mut h)=arc.lock()else{return -2;};
+    match h.mutate(value,unsafe{&*nonce.cast::<[u8;12]>()}){
         FixtureWrite::Inserted=>0,FixtureWrite::Duplicate=>1,FixtureWrite::Rejected=>-2
     }
 }
@@ -7089,6 +8010,7 @@ enum ChatActionCommand {
     MessageOp {
         dialog: String,
         target_id: String,
+        target_participant: Option<String>,
         op: MessageMutation,
         text: String,
         from_me: bool,
@@ -7098,6 +8020,7 @@ enum ChatActionCommand {
         text: String,
         context: MessageContextSpec,
         ephemeral: EphemeralPolicy,
+        op_id: Option<String>,
     },
     AppState {
         dialog: String,
@@ -7106,6 +8029,7 @@ enum ChatActionCommand {
         msg_id: Option<String>,
         label_id: Option<String>,
         confirmed: bool,
+        op_id: Option<String>,
     },
     VotePoll {
         dialog: String,
@@ -7116,12 +8040,14 @@ enum ChatActionCommand {
         dialog: String,
         text: String,
         ephemeral: EphemeralPolicy,
+        op_id: Option<String>,
     },
     SendDiskContext {
         dialog: String,
         disk: DiskAttachment,
         context: MessageContextSpec,
         ephemeral: EphemeralPolicy,
+        op_id: Option<String>,
     },
     SetPresencePrefs {
         foreground: bool,
@@ -7140,6 +8066,10 @@ enum ChatActionCommand {
         device_id: u32,
         confirmed: bool,
     },
+}
+
+fn valid_op_id(s: &str) -> bool {
+    !s.is_empty() && s.len() <= 64 && s.is_ascii() && !s.chars().any(char::is_control)
 }
 
 impl ChatActionCommand {
@@ -7176,27 +8106,38 @@ impl ChatActionCommand {
                     && participants.len() <= 64
                     && participants.iter().all(|p| canonical_account(p))
             }
-            Self::MessageOp { dialog, target_id, op, text, .. } => {
+            Self::MessageOp { dialog, target_id, target_participant, op, text, from_me } => {
                 (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
                     && !target_id.is_empty()
                     && target_id.len() <= 256
                     && !target_id.chars().any(char::is_control)
+                    && target_participant.as_deref().is_none_or(canonical_participant)
                     && match op {
-                        MessageMutation::Edit => !text.trim().is_empty() && text.len() <= MAX_TEXT,
-                        MessageMutation::React => text.len() <= 32 && !text.chars().any(char::is_control),
-                        MessageMutation::RevokeForEveryone | MessageMutation::DeleteForMe => text.is_empty(),
+                        MessageMutation::Edit => *from_me && !text.trim().is_empty() && text.len() <= MAX_TEXT,
+                        MessageMutation::RevokeForEveryone => *from_me && text.is_empty(),
+                        MessageMutation::React => {
+                            text.len() <= 32
+                                && !text.chars().any(char::is_control)
+                                && (!canonical_group(dialog) || *from_me || target_participant.is_some())
+                        }
+                        MessageMutation::DeleteForMe => {
+                            text.is_empty()
+                                && (!canonical_group(dialog) || *from_me || target_participant.is_some())
+                        }
                     }
             }
-            Self::SendContext { dialog, text, context, ephemeral } => {
+            Self::SendContext { dialog, text, context, ephemeral, op_id } => {
                 (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
                     && !text.trim().is_empty()
                     && text.len() <= MAX_TEXT
                     && ephemeral.is_supported()
                     && context.valid()
+                    && op_id.as_deref().is_none_or(valid_op_id)
             }
-            Self::AppState { dialog, action, msg_id, label_id, confirmed, .. } => {
+            Self::AppState { dialog, action, msg_id, label_id, confirmed, op_id, .. } => {
                 *confirmed
                     && (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && op_id.as_deref().is_none_or(valid_op_id)
                     && match action {
                         AppStateAction::StarMessage => msg_id.as_deref().is_some_and(|s| !s.is_empty() && s.len() <= 256),
                         AppStateAction::LabelChat => label_id.as_deref().is_some_and(|s| !s.is_empty() && s.len() <= 64 && !s.chars().any(char::is_control)),
@@ -7212,18 +8153,20 @@ impl ChatActionCommand {
                     && options.len() <= 12
                     && options.iter().all(|o| safe_push_name(o).is_some())
             }
-            Self::ForwardText { dialog, text, ephemeral } => {
+            Self::ForwardText { dialog, text, ephemeral, op_id } => {
                 (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
                     && !text.trim().is_empty()
                     && text.len() <= MAX_TEXT
                     && ephemeral.is_supported()
+                    && op_id.as_deref().is_none_or(valid_op_id)
             }
-            Self::SendDiskContext { dialog, disk, context, ephemeral } => {
+            Self::SendDiskContext { dialog, disk, context, ephemeral, op_id } => {
                 (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
                     && valid_upload_name(&disk.filename)
                     && disk.len > 0
                     && context.valid()
                     && ephemeral.is_supported()
+                    && op_id.as_deref().is_none_or(valid_op_id)
             }
             Self::SetPresencePrefs { .. } => true,
             Self::SendChatstate { dialog, .. } => {
@@ -7817,6 +8760,37 @@ pub unsafe extern "C" fn zfl_live_message_action(
     text_len: u32,
     from_me: u32,
 ) -> i32 {
+    unsafe {
+        zfl_live_message_action_ex(
+            h,
+            dialog,
+            m,
+            op_code,
+            target_id,
+            id_len,
+            std::ptr::null(),
+            0,
+            text,
+            text_len,
+            from_me,
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_message_action_ex(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    op_code: u32,
+    target_id: *const u8,
+    id_len: u32,
+    target_participant: *const u8,
+    tp_len: u32,
+    text: *const u8,
+    text_len: u32,
+    from_me: u32,
+) -> i32 {
     let Some(h) = live_borrow(h) else { return -1; };
     if dialog.is_null()
         || m == 0
@@ -7824,12 +8798,13 @@ pub unsafe extern "C" fn zfl_live_message_action(
         || target_id.is_null()
         || id_len == 0
         || id_len > 256
+        || tp_len > 256
         || text_len as usize > MAX_TEXT
         || from_me > 1
     {
         return -1;
     }
-    if text_len > 0 && text.is_null() {
+    if (text_len > 0 && text.is_null()) || (tp_len > 0 && target_participant.is_null()) {
         return -1;
     }
     let Some(op) = MessageMutation::from_code(op_code) else { return -1; };
@@ -7842,6 +8817,15 @@ pub unsafe extern "C" fn zfl_live_message_action(
     let Ok(target_id) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(target_id, id_len as usize) }) else {
         return -1;
     };
+    let target_participant = if tp_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(target_participant, tp_len as usize) }) else {
+            return -1;
+        };
+        let t = s.trim();
+        if t.is_empty() { None } else { Some(t.to_owned()) }
+    } else {
+        None
+    };
     let text = if text_len > 0 {
         let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, text_len as usize) }) else {
             return -1;
@@ -7853,6 +8837,7 @@ pub unsafe extern "C" fn zfl_live_message_action(
     let cmd = ChatActionCommand::MessageOp {
         dialog: dialog.into(),
         target_id: target_id.into(),
+        target_participant,
         op,
         text,
         from_me: from_me == 1,
@@ -7861,6 +8846,16 @@ pub unsafe extern "C" fn zfl_live_message_action(
         return -1;
     }
     if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+fn parse_ffi_send_op_id(mentions_or_json: Option<&str>) -> Option<String> {
+    let raw = mentions_or_json.map(str::trim).filter(|s| s.starts_with('{'))?;
+    let Value::Object(map) = serde_json::from_str::<Value>(raw).ok()? else { return None; };
+    map.get("op_id")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| valid_op_id(s))
+        .map(str::to_owned)
 }
 
 #[unsafe(no_mangle)]
@@ -7916,7 +8911,8 @@ pub unsafe extern "C" fn zfl_live_send_with_context(
         None
     };
     let context = parse_ffi_message_context(reply_to_id, mentions_raw);
-    let cmd = ChatActionCommand::SendContext { dialog: dialog.into(), text: text.into(), context, ephemeral };
+    let op_id = parse_ffi_send_op_id(mentions_raw);
+    let cmd = ChatActionCommand::SendContext { dialog: dialog.into(), text: text.into(), context, ephemeral, op_id };
     if !cmd.valid(h.allow_direct) {
         return -1;
     }
@@ -8035,6 +9031,7 @@ pub(crate) fn offline_context_operations_contract() -> bool {
     let edit_ok = ChatActionCommand::MessageOp {
         dialog: "self".into(),
         target_id: "m1".into(),
+        target_participant: None,
         op: MessageMutation::Edit,
         text: "Updated".into(),
         from_me: true,
@@ -8042,6 +9039,7 @@ pub(crate) fn offline_context_operations_contract() -> bool {
     let revoke_bad = ChatActionCommand::MessageOp {
         dialog: "self".into(),
         target_id: "m1".into(),
+        target_participant: None,
         op: MessageMutation::RevokeForEveryone,
         text: "unexpected".into(),
         from_me: true,
@@ -8049,6 +9047,7 @@ pub(crate) fn offline_context_operations_contract() -> bool {
     let react_ok = ChatActionCommand::MessageOp {
         dialog: "15550000001@s.whatsapp.net".into(),
         target_id: "m2".into(),
+        target_participant: None,
         op: MessageMutation::React,
         text: "👍".into(),
         from_me: false,
@@ -8115,7 +9114,7 @@ pub(crate) fn search_archive_rows<'a>(
     if !q.valid() {
         return None;
     }
-    let needle = q.query.trim().to_ascii_lowercase();
+    let needle = q.query.trim().to_lowercase();
     let mut matched = Vec::new();
     for row in rows {
         let Some(dialog) = row.get("dialog").and_then(Value::as_str) else { continue; };
@@ -8129,13 +9128,14 @@ pub(crate) fn search_archive_rows<'a>(
         if !q.include_locked && locked_dialogs.contains(dialog) {
             continue;
         }
-        if row.get("unsupported").and_then(Value::as_bool) == Some(true)
+        if row.get("revoked").and_then(Value::as_bool) == Some(true)
+            || row.get("unsupported").and_then(Value::as_bool) == Some(true)
             || row.get("protected").and_then(Value::as_bool) == Some(true)
         {
             continue;
         }
         let Some(text) = row.get("text").and_then(Value::as_str) else { continue; };
-        if text.to_ascii_lowercase().contains(&needle) {
+        if text.to_lowercase().contains(&needle) {
             matched.push(row);
             if matched.len() == q.limit {
                 break;
@@ -8220,11 +9220,27 @@ pub unsafe extern "C" fn zfl_live_app_state_action(
     aux_len: u32,
     confirmed: u32,
 ) -> i32 {
+    unsafe { zfl_live_app_state_action_ex(h, dialog, m, op_code, enable, aux, aux_len, std::ptr::null(), 0, confirmed) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_app_state_action_ex(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    op_code: u32,
+    enable: u32,
+    aux: *const u8,
+    aux_len: u32,
+    op_id: *const u8,
+    op_len: u32,
+    confirmed: u32,
+) -> i32 {
     let Some(h) = live_borrow(h) else { return -1; };
-    if dialog.is_null() || m == 0 || m > 256 || enable > 1 || confirmed != 1 || aux_len > 256 {
+    if dialog.is_null() || m == 0 || m > 256 || enable > 1 || confirmed != 1 || aux_len > 256 || op_len > 64 {
         return -1;
     }
-    if aux_len > 0 && aux.is_null() {
+    if (aux_len > 0 && aux.is_null()) || (op_len > 0 && op_id.is_null()) {
         return -1;
     }
     let Some(action) = AppStateAction::from_code(op_code) else { return -1; };
@@ -8233,6 +9249,14 @@ pub unsafe extern "C" fn zfl_live_app_state_action(
     }
     let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else {
         return -1;
+    };
+    let op_id_opt = if op_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(op_id, op_len as usize) }) else {
+            return -1;
+        };
+        Some(s.to_owned())
+    } else {
+        None
     };
     let aux_str = if aux_len > 0 {
         let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(aux, aux_len as usize) }) else {
@@ -8268,6 +9292,7 @@ pub unsafe extern "C" fn zfl_live_app_state_action(
         msg_id,
         label_id,
         confirmed: true,
+        op_id: op_id_opt,
     };
     if !cmd.valid(h.allow_direct) {
         return -1;
@@ -8328,6 +9353,7 @@ pub(crate) fn offline_appstate_drafts_search_contract() -> bool {
         msg_id: None,
         label_id: None,
         confirmed: true,
+        op_id: None,
     };
     let lock_unconfirmed = ChatActionCommand::AppState {
         dialog: "15550000001@s.whatsapp.net".into(),
@@ -8336,6 +9362,7 @@ pub(crate) fn offline_appstate_drafts_search_contract() -> bool {
         msg_id: None,
         label_id: None,
         confirmed: false,
+        op_id: None,
     };
     lock_ok.valid(true) && !lock_ok.valid(false) && !lock_unconfirmed.valid(true)
 }
@@ -8369,10 +9396,62 @@ impl MediaReceivePolicy {
         }
     }
 
+    fn available_disk_bytes_for_path(dir: &Path) -> Option<u64> {
+        let cpath = std::ffi::CString::new(dir.as_os_str().to_str()?.as_bytes()).ok()?;
+        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
+        {
+            #[repr(C)]
+            struct Statvfs {
+                f_bsize: u64,
+                f_frsize: u64,
+                f_blocks: u64,
+                f_bfree: u64,
+                f_bavail: u64,
+                _pad: [u64; 16],
+            }
+            unsafe extern "C" {
+                fn statvfs(path: *const std::ffi::c_char, buf: *mut Statvfs) -> std::ffi::c_int;
+            }
+            let mut st: Statvfs = unsafe { std::mem::zeroed() };
+            if unsafe { statvfs(cpath.as_ptr(), &mut st) } == 0 {
+                let unit = if st.f_frsize > 0 { st.f_frsize } else { st.f_bsize };
+                return st.f_bavail.checked_mul(unit);
+            }
+            return None;
+        }
+        #[cfg(target_vendor = "apple")]
+        {
+            #[repr(C)]
+            struct Statvfs {
+                f_bsize: usize,
+                f_frsize: usize,
+                f_blocks: u32,
+                f_bfree: u32,
+                f_bavail: u32,
+                _pad: [u64; 16],
+            }
+            unsafe extern "C" {
+                fn statvfs(path: *const std::ffi::c_char, buf: *mut Statvfs) -> std::ffi::c_int;
+            }
+            let mut st: Statvfs = unsafe { std::mem::zeroed() };
+            if unsafe { statvfs(cpath.as_ptr(), &mut st) } == 0 {
+                let unit = if st.f_frsize > 0 { st.f_frsize as u64 } else { st.f_bsize as u64 };
+                return u64::from(st.f_bavail).checked_mul(unit);
+            }
+            return None;
+        }
+        #[cfg(not(any(all(target_os = "linux", target_pointer_width = "64"), target_vendor = "apple")))]
+        {
+            let _ = cpath;
+            None
+        }
+    }
+
     pub(crate) fn from_path(dir: &Path) -> Self {
         let dir_ok = std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir() && !m.permissions().readonly());
+        let available_disk_bytes = if dir_ok { Self::available_disk_bytes_for_path(dir) } else { Some(0) };
         Self {
-            available_disk_bytes: if dir_ok { None } else { Some(0) },
+            available_disk_bytes,
             headroom_reserve_bytes: DISK_HEADROOM_MIN,
             hard_ceiling_bytes: if dir_ok { MEDIA_STREAM_CEILING } else { 0 },
         }
@@ -8714,14 +9793,12 @@ pub(crate) fn compute_pcm16_waveform(samples: &[i16], bars: usize) -> Option<Vec
     if samples.is_empty() || !(8..=64).contains(&bars) {
         return None;
     }
-    let chunk = (samples.len() / bars).max(1);
     let mut out = Vec::with_capacity(bars);
     for idx in 0..bars {
         let start = idx * samples.len() / bars;
         let end = ((idx + 1) * samples.len() / bars).max(start + 1).min(samples.len());
         let peak = samples[start..end]
             .iter()
-            .take(chunk.max(1))
             .map(|s| s.saturating_abs() as u32)
             .max()
             .unwrap_or(0);
@@ -10095,10 +11172,12 @@ pub(crate) struct SafeExportItem {
     pub(crate) protected_content: bool,
 }
 
+static EXPORT_STAGE_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
 pub(crate) struct ChatExportJob {
     pub(crate) target_chat_id: String,
     pub(crate) dest_filename: String,
-    pub(crate) cancelled: bool,
+    pub(crate) cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 }
 
 impl ChatExportJob {
@@ -10114,12 +11193,16 @@ impl ChatExportJob {
         Some(Self {
             target_chat_id: target_chat_id.trim().to_string(),
             dest_filename: clean_name,
-            cancelled: false,
+            cancelled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
         })
     }
 
     pub(crate) fn cancel(&mut self) {
-        self.cancelled = true;
+        self.cancelled.store(true, Ordering::Release);
+    }
+
+    pub(crate) fn is_cancelled(&self) -> bool {
+        self.cancelled.load(Ordering::Acquire)
     }
 }
 
@@ -10132,7 +11215,20 @@ pub(crate) fn export_chat_bundle(
     dest_dir: &std::path::Path,
     rows: &[SafeExportItem],
 ) -> Result<std::path::PathBuf, &'static str> {
-    if job.cancelled {
+    export_chat_bundle_with_meta(job, dest_dir, rows, 0, 0, false)
+}
+
+pub(crate) fn export_chat_bundle_with_meta(
+    job: &ChatExportJob,
+    dest_dir: &std::path::Path,
+    rows: &[SafeExportItem],
+    extra_scanned: usize,
+    extra_omitted: usize,
+    extra_truncated: bool,
+) -> Result<std::path::PathBuf, &'static str> {
+    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+    const MAX_EXPORT_BYTES: usize = 4 * 1024 * 1024;
+    if job.is_cancelled() {
         return Err("export_cancelled");
     }
     if dest_dir
@@ -10141,14 +11237,23 @@ pub(crate) fn export_chat_bundle(
     {
         return Err("invalid_destination");
     }
-    let stage_path = dest_dir.join(format!("{}.part", job.dest_filename));
+    let stage_seq = EXPORT_STAGE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let stage_path = dest_dir.join(format!("{}.{}.{}.part", job.dest_filename, std::process::id(), stage_seq));
     let final_path = dest_dir.join(&job.dest_filename);
     let mut exported = Vec::new();
+    let mut scanned = extra_scanned;
+    let mut omitted_protected = extra_omitted;
+    let mut truncated = extra_truncated;
     for item in rows {
+        if job.is_cancelled() {
+            return Err("export_cancelled");
+        }
         if item.chat_id != job.target_chat_id {
             continue;
         }
+        scanned += 1;
         if item.view_once || item.protected_content {
+            omitted_protected += 1;
             continue;
         }
         exported.push(json!({
@@ -10156,17 +11261,39 @@ pub(crate) fn export_chat_bundle(
             "body": item.body,
         }));
     }
-    let payload = serde_json::to_vec(&json!({
-        "chat_id": job.target_chat_id,
-        "count": exported.len(),
-        "messages": exported,
-    }))
-    .map_err(|_| "serialize_failed")?;
-    if std::fs::write(&stage_path, payload).is_err() {
+    let build_payload = |msgs: &[Value], is_truncated: bool| {
+        serde_json::to_vec(&json!({
+            "chat_id": job.target_chat_id,
+            "count": msgs.len(),
+            "scanned": scanned,
+            "omitted_protected": omitted_protected,
+            "truncated": is_truncated,
+            "messages": msgs,
+        }))
+    };
+    let mut payload = build_payload(&exported, truncated).map_err(|_| "serialize_failed")?;
+    while payload.len() > MAX_EXPORT_BYTES && !exported.is_empty() {
+        exported.pop();
+        truncated = true;
+        payload = build_payload(&exported, truncated).map_err(|_| "serialize_failed")?;
+    }
+    if payload.len() > MAX_EXPORT_BYTES {
+        return Err("export_too_large");
+    }
+    let Ok(mut f) = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(&stage_path)
+    else {
+        return Err("write_failed");
+    };
+    if f.write_all(&payload).is_err() || f.sync_all().is_err() {
         let _ = rollback_failed_export(&stage_path);
         return Err("write_failed");
     }
-    if job.cancelled {
+    drop(f);
+    if job.is_cancelled() {
         let _ = rollback_failed_export(&stage_path);
         return Err("export_cancelled");
     }
@@ -10457,8 +11584,25 @@ pub unsafe extern "C" fn zfl_live_forward_text(
     n: u32,
     ephemeral_secs: u32,
 ) -> i32 {
+    unsafe { zfl_live_forward_text_ex(h, dialog, m, text, n, ephemeral_secs, std::ptr::null(), 0) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_forward_text_ex(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    text: *const u8,
+    n: u32,
+    ephemeral_secs: u32,
+    op_id: *const u8,
+    op_len: u32,
+) -> i32 {
     let Some(h) = live_borrow(h) else { return -1; };
-    if dialog.is_null() || text.is_null() || m == 0 || m > 256 || n == 0 || n as usize > MAX_TEXT {
+    if dialog.is_null() || text.is_null() || m == 0 || m > 256 || n == 0 || n as usize > MAX_TEXT || op_len > 64 {
+        return -1;
+    }
+    if op_len > 0 && op_id.is_null() {
         return -1;
     }
     let ephemeral = if ephemeral_secs == 0 {
@@ -10473,7 +11617,13 @@ pub unsafe extern "C" fn zfl_live_forward_text(
     }
     let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
     let Ok(text) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(text, n as usize) }) else { return -1; };
-    let cmd = ChatActionCommand::ForwardText { dialog: dialog.into(), text: text.into(), ephemeral };
+    let op_id_opt = if op_len > 0 {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(op_id, op_len as usize) }) else { return -1; };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let cmd = ChatActionCommand::ForwardText { dialog: dialog.into(), text: text.into(), ephemeral, op_id: op_id_opt };
     if !cmd.valid(h.allow_direct) {
         return -1;
     }
@@ -10544,8 +11694,9 @@ pub unsafe extern "C" fn zfl_live_send_file_with_context(
     let Some(input) = duplicate(input_fd) else { return -1; };
     let Some(spool) = duplicate(spool_fd) else { return -1; };
     let Some(disk) = disk_attachment(filename, mode, input, spool, meta) else { return -1; };
+    let op_id = parse_ffi_send_op_id(mentions_raw);
     let context = parse_ffi_message_context(reply_to_id, mentions_raw);
-    let cmd = ChatActionCommand::SendDiskContext { dialog: dialog.into(), disk, context, ephemeral };
+    let cmd = ChatActionCommand::SendDiskContext { dialog: dialog.into(), disk, context, ephemeral, op_id };
     if !cmd.valid(h.allow_direct) {
         return -1;
     }
@@ -10673,12 +11824,17 @@ pub unsafe extern "C" fn zfl_live_draft_set(
     let dir = Path::new(dir_str);
     let path = dir.join(&file_name);
     let mut store = DraftStore::default();
-    if let Ok(raw) = std::fs::read(&path) {
-        if let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) {
+    match std::fs::read(&path) {
+        Ok(raw) => {
+            let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) else {
+                return -2;
+            };
             for (k, v) in map {
                 let _ = store.save(account, &k, &v);
             }
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return -2,
     }
     let ok = if draft_text.trim().is_empty() {
         let _ = store.clear(account, dialog);
@@ -10722,12 +11878,17 @@ pub unsafe extern "C" fn zfl_live_draft_get(
     let Some(file_name) = account_store_filename("drafts", account) else { return -1; };
     let path = Path::new(dir_str).join(&file_name);
     let mut store = DraftStore::default();
-    if let Ok(raw) = std::fs::read(&path) {
-        if let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) {
+    match std::fs::read(&path) {
+        Ok(raw) => {
+            let Ok(map) = serde_json::from_slice::<std::collections::BTreeMap<String, String>>(&raw) else {
+                return -2;
+            };
             for (k, v) in map {
                 let _ = store.save(account, &k, &v);
             }
         }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return -2,
     }
     if let Some(txt) = store.load(account, dialog) {
         copy_json_out(txt.as_bytes(), out, cap, n)
@@ -10747,6 +11908,41 @@ pub unsafe extern "C" fn zfl_personal_archive_search(
     locked_csv: *const u8,
     lm: u32,
     before_timestamp: i64,
+    limit: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    unsafe {
+        zfl_personal_archive_search_ex(
+            h,
+            dialog,
+            dm,
+            query,
+            qm,
+            locked_csv,
+            lm,
+            before_timestamp,
+            i64::MAX,
+            limit,
+            out,
+            cap,
+            n,
+        )
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_search_ex(
+    h: *mut PersonalArchive,
+    dialog: *const u8,
+    dm: u32,
+    query: *const u8,
+    qm: u32,
+    locked_csv: *const u8,
+    lm: u32,
+    before_timestamp: i64,
+    before_seq: i64,
     limit: u32,
     out: *mut u8,
     cap: u32,
@@ -10777,51 +11973,23 @@ pub unsafe extern "C" fn zfl_personal_archive_search(
         query: query_str.to_owned(),
         dialog: dialog_opt.clone(),
         include_locked: false,
-        before_timestamp: if before_timestamp <= 0 { i64::MAX } else { before_timestamp },
+        before_timestamp: i64::MAX,
         limit: (limit as usize).clamp(1, 32),
     };
     if !req.valid() {
         return -1;
     }
-    let Ok(mut h) = arc.lock() else { return -2; };
-    let mut collected = Vec::new();
-    let mut before = (4_102_444_801i64, i64::MAX);
-    let mut pages = 0;
-    let wm = match h.db.watermark() {
-        Ok(w) => w,
-        Err(()) => return -2,
+    let start_before = if before_timestamp <= 0 {
+        (4_102_444_801i64, i64::MAX)
+    } else {
+        let seq = if before_seq <= 0 { i64::MAX } else { before_seq };
+        (before_timestamp, seq)
     };
-    while pages < 8 && collected.len() < req.limit {
-        pages += 1;
-        let Some(page_bytes) = h.page(dialog_opt.as_deref(), wm, before) else {
-            return -2;
-        };
-        let Ok(page_val) = serde_json::from_slice::<Value>(&page_bytes) else {
-            return -2;
-        };
-        let rows = page_val.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
-        if rows.is_empty() {
-            break;
-        }
-        if let Some(matches) = search_archive_rows(&rows, &locked, &req) {
-            for r in matches {
-                collected.push(r.clone());
-                if collected.len() >= req.limit {
-                    break;
-                }
-            }
-        }
-        if page_val.get("more").and_then(Value::as_bool) != Some(true) {
-            break;
-        }
-        let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
-        let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
-        if (bts, bseq) >= before {
-            break;
-        }
-        before = (bts, bseq);
-    }
-    let Ok(bytes) = serde_json::to_vec(&json!({"rows": collected, "count": collected.len()})) else {
+    let Ok(mut h) = arc.lock() else { return -2; };
+    let Some(payload) = h.search_pages(dialog_opt.as_deref(), start_before, &req.query, &locked, req.limit) else {
+        return -2;
+    };
+    let Ok(bytes) = serde_json::to_vec(&payload) else {
         return -2;
     };
     copy_json_out(&bytes, out, cap, n)
@@ -11229,6 +12397,8 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     let Ok(mut h) = arc.lock() else { return -2; };
     let Ok(wm) = h.db.watermark() else { return -2; };
     let mut rows = Vec::new();
+    let mut extra_omitted: usize = 0;
+    let mut archive_truncated = false;
     let mut before = (4_102_444_801i64, i64::MAX);
     let mut pages = 0;
     while pages < 16 {
@@ -11238,6 +12408,10 @@ pub unsafe extern "C" fn zfl_live_export_chat(
         let page_rows = page_val.get("rows").and_then(Value::as_array).cloned().unwrap_or_default();
         if page_rows.is_empty() { break; }
         for r in &page_rows {
+            if r.get("revoked").and_then(Value::as_bool) == Some(true) {
+                extra_omitted += 1;
+                continue;
+            }
             let msg_id = r.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
             let text = r.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
             let media_hint = r.get("media").and_then(|m| m.get("type")).and_then(Value::as_str);
@@ -11251,16 +12425,20 @@ pub unsafe extern "C" fn zfl_live_export_chat(
                 message_id: msg_id,
                 body,
                 view_once: r.get("unsupported").and_then(Value::as_bool) == Some(true),
-                protected_content: false,
+                protected_content: r.get("protected").and_then(Value::as_bool) == Some(true),
             });
         }
         if page_val.get("more").and_then(Value::as_bool) != Some(true) { break; }
+        if pages == 16 {
+            archive_truncated = true;
+            break;
+        }
         let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
         let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
         if (bts, bseq) >= before { break; }
         before = (bts, bseq);
     }
-    let Ok(written_path) = export_chat_bundle(&job, Path::new(dest_str), &rows) else {
+    let Ok(written_path) = export_chat_bundle_with_meta(&job, Path::new(dest_str), &rows, extra_omitted, extra_omitted, archive_truncated) else {
         return -2;
     };
     copy_json_out(written_path.to_string_lossy().as_bytes(), out_path, cap, n)
@@ -12130,12 +13308,7 @@ pub(crate) fn offline_ffi_integration_contract(root: &Path) -> bool {
     }
 
     // 5. Sticker collection & maker WebP header
-    let mut webp_head = [0u8; 30];
-    webp_head[0..4].copy_from_slice(b"RIFF");
-    webp_head[8..16].copy_from_slice(b"WEBPVP8X");
-    webp_head[20] = 0x02;
-    webp_head[24] = 0xFF; webp_head[25] = 0x01; // width-1 = 511 -> 512
-    webp_head[27] = 0xFF; webp_head[28] = 0x01; // height-1 = 511 -> 512
+    let webp_head: &[u8] = b"RIFF\x46\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00ANIM\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00ANMF\x1a\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00VP8L\x02\x00\x00\x00\x2f\x00";
     let st_hash = b"zfl-makerhash-0123456789";
     if unsafe { zfl_live_sticker_collection_op(dir_b.as_ptr(), dir_b.len() as u32, acct1.as_ptr(), acct1.len() as u32, 5, st_hash.as_ptr(), st_hash.len() as u32, webp_head.as_ptr(), webp_head.len() as u32, 2048, out.as_mut_ptr(), out.len() as u32, &mut n) } != 0 {
         return false;
@@ -13008,6 +14181,615 @@ mod agy_fix_01_tests {
         let (ok2, failure2) = drain_auth_connected(&rx2);
         assert!(ok2);
         assert!(failure2.is_none());
+    }
+
+    #[test]
+    fn a04_001_004_012_message_op_ownership_participant_mutlog_and_context_reopen() {
+        // Ownership & group participant validation
+        let foreign_edit = ChatActionCommand::MessageOp {
+            dialog: "15550000001@s.whatsapp.net".into(),
+            target_id: "m1".into(),
+            target_participant: None,
+            op: MessageMutation::Edit,
+            text: "hijack".into(),
+            from_me: false,
+        };
+        assert!(!foreign_edit.valid(true));
+        let foreign_revoke = ChatActionCommand::MessageOp {
+            dialog: "self".into(),
+            target_id: "m1".into(),
+            target_participant: None,
+            op: MessageMutation::RevokeForEveryone,
+            text: String::new(),
+            from_me: false,
+        };
+        assert!(!foreign_revoke.valid(true));
+        let group_missing_part = ChatActionCommand::MessageOp {
+            dialog: "120363000000000001@g.us".into(),
+            target_id: "shared-mid".into(),
+            target_participant: None,
+            op: MessageMutation::React,
+            text: "👍".into(),
+            from_me: false,
+        };
+        assert!(!group_missing_part.valid(true));
+        let group_with_part = ChatActionCommand::MessageOp {
+            dialog: "120363000000000001@g.us".into(),
+            target_id: "shared-mid".into(),
+            target_participant: Some("15550000002@s.whatsapp.net".into()),
+            op: MessageMutation::React,
+            text: "👍".into(),
+            from_me: false,
+        };
+        assert!(group_with_part.valid(true));
+
+        // Encrypted archive: collision-safe participant storage_id + rich/context + AEAD mutlog persistence across reopen
+        use std::os::unix::fs::DirBuilderExt;
+        let root = std::env::temp_dir().join(format!("zfl-a04-mutlog-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let arch_dir = root.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).unwrap();
+        let db_path = arch_dir.join("archive.sqlite");
+        let db_s = db_path.to_string_lossy().into_owned();
+        let master = [0x5Au8; 32];
+        let ident = [0xA5u8; 32];
+        let acct = b"15551112222@s.whatsapp.net";
+        let grp = "120363000000000001@g.us";
+        let mut arch: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db_s.as_bytes().as_ptr(),
+                    db_s.len() as u32,
+                    master.as_ptr(),
+                    ident.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    1,
+                    &mut arch,
+                )
+            },
+            0
+        );
+
+        let mut nbyte = 1u8;
+        let next_nonce = |b: &mut u8| -> [u8; 12] {
+            let v = *b;
+            *b = b.wrapping_add(1);
+            [v; 12]
+        };
+
+        // Append secret inside rich -> must reject (-2)
+        let bad_poll = json!({
+            "kind":"message","dialog":grp,"id":"bad-secret","timestamp":1700000100,
+            "outgoing":false,"participant":"15550000002@s.whatsapp.net",
+            "text":"Poll","archive_eligible":true,
+            "rich":{"kind":"poll","question":"Q","message_secret":"DEAD"}
+        });
+        let bad_b = serde_json::to_vec(&bad_poll).unwrap();
+        assert_ne!(
+            unsafe { zfl_personal_archive_append(arch, bad_b.as_ptr(), bad_b.len() as u32, next_nonce(&mut nbyte).as_ptr()) },
+            0
+        );
+
+        // Two distinct participants sharing same raw stanza id + rich/context row
+        let row_p2 = json!({
+            "kind":"message","dialog":grp,"id":"shared-mid","timestamp":1700000110,
+            "outgoing":false,"participant":"15550000002@s.whatsapp.net",
+            "text":"From p2","archive_eligible":true,
+            "context":{"reply_to_id":"r0","mentions":["15550000003@s.whatsapp.net"]},
+            "rich":{"kind":"poll","question":"Lunch?","options":[{"name":"Tacos","hash":"h1"},{"name":"Soup","hash":"h2"}]}
+        });
+        let row_p3 = json!({
+            "kind":"message","dialog":grp,"id":"shared-mid","timestamp":1700000120,
+            "outgoing":false,"participant":"15550000003@s.whatsapp.net",
+            "text":"From p3","archive_eligible":true
+        });
+        let row_del = json!({
+            "kind":"message","dialog":grp,"id":"to-delete","timestamp":1700000130,
+            "outgoing":true,"participant":"15551112222@s.whatsapp.net","text":"Delete me local","archive_eligible":true
+        });
+        for r in [row_p2, row_p3, row_del] {
+            let b = serde_json::to_vec(&r).unwrap();
+            assert_eq!(unsafe { zfl_personal_archive_append(arch, b.as_ptr(), b.len() as u32, next_nonce(&mut nbyte).as_ptr()) }, 0);
+        }
+
+        // Persist mutations targeting p2 vs p3 independently
+        let muts = vec![
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"edit","text":"From p2 edited"}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"react","actor":"self","emoji":"👍"}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"react","actor":"self","emoji":"❤️"}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"pin","pinned":true}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"poll_vote","actor":"15550000009@s.whatsapp.net","vote_status":"decrypted","option_hashes":["h1"]}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000002@s.whatsapp.net","op":"poll_vote","actor":"15550000009@s.whatsapp.net","vote_status":"decrypted","option_hashes":["h2"]}),
+            json!({"dialog":grp,"id":"shared-mid","target_participant":"15550000003@s.whatsapp.net","op":"revoke"}),
+            json!({"dialog":grp,"id":"to-delete","target_participant":"15551112222@s.whatsapp.net","op":"delete_local"}),
+        ];
+        for m in muts {
+            let b = serde_json::to_vec(&m).unwrap();
+            assert_eq!(unsafe { zfl_personal_archive_mutate(arch, b.as_ptr(), b.len() as u32, next_nonce(&mut nbyte).as_ptr()) }, 0);
+        }
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut arch) }, 0);
+        assert!(arch.is_null());
+
+        // Reopen existing archive (mode 0) and inspect hydrated rows
+        let mut reopened: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db_s.as_bytes().as_ptr(),
+                    db_s.len() as u32,
+                    master.as_ptr(),
+                    ident.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    0,
+                    &mut reopened,
+                )
+            },
+            0
+        );
+        let mut buf = vec![0u8; 65536];
+        let mut out_len = 0u32;
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_page(
+                    reopened,
+                    grp.as_bytes().as_ptr(),
+                    grp.len() as u32,
+                    -1,
+                    4_102_444_801,
+                    i64::MAX,
+                    buf.as_mut_ptr(),
+                    buf.len() as u32,
+                    &mut out_len,
+                )
+            },
+            0
+        );
+        let page: Value = serde_json::from_slice(&buf[..out_len as usize]).unwrap();
+        let rows = page["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2); // deleted row omitted
+        // Ordered newest-first: p3 (revoked), p2 (edited + context + rich + reactions + poll_tallies)
+        assert_eq!(rows[0]["participant"], "15550000003@s.whatsapp.net");
+        assert_eq!(rows[0]["revoked"], true);
+        assert_eq!(rows[0]["text"], "");
+        assert_eq!(rows[1]["participant"], "15550000002@s.whatsapp.net");
+        assert_eq!(rows[1]["text"], "From p2 edited");
+        assert_eq!(rows[1]["edited"], true);
+        assert_eq!(rows[1]["pinned"], true);
+        assert_eq!(rows[1]["context"]["reply_to_id"], "r0");
+        assert_eq!(rows[1]["rich"]["question"], "Lunch?");
+        assert_eq!(rows[1]["reactions"]["❤️"], 1);
+        assert!(rows[1]["reactions"].get("👍").is_none());
+        assert_eq!(rows[1]["poll_tallies"]["h2"], 1);
+        assert!(rows[1]["poll_tallies"].get("h1").is_none());
+        assert_eq!(rows[1]["poll_voter_choices"]["15550000009@s.whatsapp.net"][0], "h2");
+
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut reopened) }, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a04_002_003_participant_change_and_contact_directory() {
+        use wacore::protocol::ProtocolNode as _;
+        let ok_node = wacore_binary::builder::NodeBuilder::new("participant")
+            .attr("jid", "15550000002@s.whatsapp.net")
+            .attr("type", "200")
+            .build();
+        let inv_node = wacore_binary::builder::NodeBuilder::new("participant")
+            .attr("jid", "15550000003@s.whatsapp.net")
+            .attr("error", "403")
+            .children([wacore_binary::builder::NodeBuilder::new("add_request")
+                .attr("code", "abc")
+                .attr("expiration", 12345i64)
+                .build()])
+            .build();
+        let ok = wacore::iq::groups::ParticipantChangeResponse::try_from_node_ref(&ok_node.as_node_ref()).unwrap();
+        let invite = wacore::iq::groups::ParticipantChangeResponse::try_from_node_ref(&inv_node.as_node_ref()).unwrap();
+        let partial = summarize_participant_changes("15550000002@s.whatsapp.net", &[ok, invite]);
+        assert_eq!(partial["status"], "partial");
+        assert_eq!(partial["applied_count"], 1);
+        assert_eq!(partial["invite_required_count"], 1);
+
+        let mut dir = ContactDirectory::default();
+        assert!(dir.upsert("15550000002@s.whatsapp.net", Some("10002@lid"), Some("Alice"), None));
+        assert_eq!(dir.display_name("15550000002@s.whatsapp.net"), Some("Alice"));
+        assert_eq!(dir.display_name("10002@lid"), Some("Alice"));
+        // Reject conflicting PN<->LID
+        assert!(!dir.upsert("15550000003@s.whatsapp.net", Some("10002@lid"), Some("Spoofer"), None));
+    }
+
+    #[test]
+    fn a04_006_007_011_timer_eviction_draft_preservation_and_op_id() {
+        // Evicting a restricted timer fails closed on archive_allowed until explicitly set to 0
+        let mut obs = TimerObservations::default();
+        assert!(obs.observe("restricted@s.whatsapp.net", TimerSignal::Setting { seconds: 86_400, at: 10 }).is_some());
+        assert!(!obs.archive_allowed("restricted@s.whatsapp.net"));
+        for i in 0..70 {
+            let dlg = format!("1555000{:04}@s.whatsapp.net", i);
+            assert!(obs.observe(&dlg, TimerSignal::Setting { seconds: 0, at: 20 + i as i64 }).is_some());
+        }
+        assert!(!obs.archive_allowed("restricted@s.whatsapp.net"));
+        assert!(obs.observe("restricted@s.whatsapp.net", TimerSignal::Setting { seconds: 0, at: 200 }).is_some());
+        assert!(obs.archive_allowed("restricted@s.whatsapp.net"));
+
+        // Draft file corruption must return -2 without overwriting
+        let dir = std::env::temp_dir().join(format!("zfl-a04-draft-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let acct = b"15551112222@s.whatsapp.net";
+        let dlg = b"15559998888@s.whatsapp.net";
+        let fname = account_store_filename("drafts", "15551112222@s.whatsapp.net").unwrap();
+        let corrupt = b"{corrupt-not-json";
+        std::fs::write(dir.join(&fname), corrupt).unwrap();
+        let dir_s = dir.to_string_lossy().into_owned();
+        let mut out = vec![0u8; 512];
+        let mut n = 0u32;
+        assert_eq!(
+            unsafe {
+                zfl_live_draft_get(
+                    dir_s.as_bytes().as_ptr(),
+                    dir_s.len() as u32,
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    dlg.as_ptr(),
+                    dlg.len() as u32,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                    &mut n,
+                )
+            },
+            -2
+        );
+        assert_eq!(
+            unsafe {
+                zfl_live_draft_set(
+                    dir_s.as_bytes().as_ptr(),
+                    dir_s.len() as u32,
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    dlg.as_ptr(),
+                    dlg.len() as u32,
+                    b"new".as_ptr(),
+                    3,
+                )
+            },
+            -2
+        );
+        assert_eq!(std::fs::read(dir.join(&fname)).unwrap(), corrupt);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // op_id extraction & validation
+        assert_eq!(parse_ffi_send_op_id(Some(r#"{"op_id":"op-1-9"}"#)).as_deref(), Some("op-1-9"));
+        assert!(parse_ffi_send_op_id(Some(r#"{"op_id":"bad\nctrl"}"#)).is_none());
+    }
+
+    #[test]
+    fn a04_010_013_unicode_search_cursor_and_export_meta() {
+        use std::os::unix::fs::DirBuilderExt;
+        let root = std::env::temp_dir().join(format!("zfl-a04-search-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let arch_dir = root.join("ZapFastArchiveV1");
+        let exp_dir = root.join("export");
+        std::fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&exp_dir).unwrap();
+        let db_path = arch_dir.join("archive.sqlite");
+        let db_s = db_path.to_string_lossy().into_owned();
+        let master = [0x33u8; 32];
+        let ident = [0x44u8; 32];
+        let acct = b"15551112222@s.whatsapp.net";
+        let dlg1 = "15559990001@s.whatsapp.net";
+        let dlg_locked = "15559990002@s.whatsapp.net";
+        let mut arch: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db_s.as_bytes().as_ptr(),
+                    db_s.len() as u32,
+                    master.as_ptr(),
+                    ident.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    1,
+                    &mut arch,
+                )
+            },
+            0
+        );
+        let mut nb = 10u8;
+        let rows = [
+            (dlg1, "u1", 1700000100i64, "Café résumé morning"),
+            (dlg1, "u2", 1700000200i64, "CAFÉ NAÏVE afternoon"),
+            (dlg1, "u3", 1700000300i64, "Café revoked row"),
+            (dlg_locked, "u4", 1700000400i64, "Café secret locked"),
+            (dlg1, "u5", 1700000500i64, "Café protected secret"),
+        ];
+        for (idx, (d, id, ts, txt)) in rows.iter().enumerate() {
+            let mut ev = json!({"kind":"message","dialog":d,"id":id,"timestamp":ts,"outgoing":false,"text":txt,"archive_eligible":true});
+            if idx == 4 { ev["unsupported"] = json!(true); }
+            let b = serde_json::to_vec(&ev).unwrap();
+            nb += 1;
+            assert_eq!(unsafe { zfl_personal_archive_append(arch, b.as_ptr(), b.len() as u32, [nb; 12].as_ptr()) }, 0);
+        }
+        let rev_mut = serde_json::to_vec(&json!({"dialog":dlg1,"id":"u3","op":"revoke"})).unwrap();
+        assert_eq!(unsafe { zfl_personal_archive_mutate(arch, rev_mut.as_ptr(), rev_mut.len() as u32, [99u8; 12].as_ptr()) }, 0);
+
+        // Search page 1 (limit=1) with lowercase Unicode "café"
+        let mut out = vec![0u8; 32768];
+        let mut n = 0u32;
+        let q = "café";
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_search_ex(
+                    arch,
+                    std::ptr::null(),
+                    0,
+                    q.as_bytes().as_ptr(),
+                    q.len() as u32,
+                    dlg_locked.as_bytes().as_ptr(),
+                    dlg_locked.len() as u32,
+                    0,
+                    0,
+                    1,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                    &mut n,
+                )
+            },
+            0
+        );
+        let p1: Value = serde_json::from_slice(&out[..n as usize]).unwrap();
+        assert_eq!(p1["count"], 1);
+        assert_eq!(p1["more"], true);
+        assert_eq!(p1["truncated"], true);
+        assert_eq!(p1["rows"][0]["id"], "u2");
+
+        // Search page 2 via returned cursor
+        let next_ts = p1["next_before_timestamp"].as_i64().unwrap();
+        let next_seq = p1["next_before_seq"].as_i64().unwrap();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_search_ex(
+                    arch,
+                    std::ptr::null(),
+                    0,
+                    q.as_bytes().as_ptr(),
+                    q.len() as u32,
+                    dlg_locked.as_bytes().as_ptr(),
+                    dlg_locked.len() as u32,
+                    next_ts,
+                    next_seq,
+                    1,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                    &mut n,
+                )
+            },
+            0
+        );
+        let p2: Value = serde_json::from_slice(&out[..n as usize]).unwrap();
+        assert_eq!(p2["count"], 1);
+        assert_eq!(p2["more"], false);
+        assert_eq!(p2["rows"][0]["id"], "u1");
+
+        // Export dlg1 verifies revoked/protected excluded and completeness metadata present
+        let exp_s = exp_dir.to_string_lossy().into_owned();
+        let exp_fn = b"safe-meta.json";
+        assert_eq!(
+            unsafe {
+                zfl_live_export_chat(
+                    arch,
+                    dlg1.as_bytes().as_ptr(),
+                    dlg1.len() as u32,
+                    exp_s.as_bytes().as_ptr(),
+                    exp_s.len() as u32,
+                    exp_fn.as_ptr(),
+                    exp_fn.len() as u32,
+                    0,
+                    0,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                    &mut n,
+                )
+            },
+            0
+        );
+        let exp_path = std::str::from_utf8(&out[..n as usize]).unwrap();
+        let bundle: Value = serde_json::from_slice(&std::fs::read(exp_path).unwrap()).unwrap();
+        assert_eq!(bundle["count"], 2);
+        assert_eq!(bundle["omitted_protected"], 2);
+        assert_eq!(bundle["scanned"], 4);
+        assert_eq!(bundle["truncated"], false);
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut arch) }, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a05_001_002_004_ptv_large_media_archive_and_enrich_mutlog() {
+        use std::os::unix::fs::DirBuilderExt;
+        let dlg = "15559991111@s.whatsapp.net";
+        let grp = "120363000000000001@g.us";
+        let big_len = 40 * 1024 * 1024u64; // > 32 MiB, <= 128 MiB
+        let ptv_ev = json!({
+            "kind": "message",
+            "dialog": grp,
+            "id": "ptv-1",
+            "participant": "15552223333@s.whatsapp.net",
+            "outgoing": false,
+            "timestamp": 1700001000i64,
+            "text": "",
+            "media": {
+                "type": "ptv",
+                "ptv": true,
+                "gif_playback": false,
+                "width": 360,
+                "height": 360,
+                "mime": "video/mp4",
+                "download": {
+                    "path": "/v/t62.7118-24/fixture-ptv",
+                    "key": STANDARD.encode([4u8; 32]),
+                    "sha": STANDARD.encode([5u8; 32]),
+                    "enc": STANDARD.encode([6u8; 32]),
+                    "length": big_len,
+                    "mime": "video/mp4"
+                }
+            }
+        });
+        assert!(archive_message(&ptv_ev).is_some());
+
+        let root = std::env::temp_dir().join(format!("zfl-a05-enrich-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let arch_dir = root.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&root).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).unwrap();
+        let db_path = arch_dir.join("archive.sqlite");
+        let db_s = db_path.to_string_lossy().into_owned();
+        let master = [0x55u8; 32];
+        let ident = [0x66u8; 32];
+        let acct = b"15551112222@s.whatsapp.net";
+        let mut arch: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db_s.as_bytes().as_ptr(),
+                    db_s.len() as u32,
+                    master.as_ptr(),
+                    ident.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    1,
+                    &mut arch,
+                )
+            },
+            0
+        );
+        let initial = json!({
+            "kind": "message",
+            "dialog": dlg,
+            "id": "m-enrich-1",
+            "outgoing": false,
+            "timestamp": 1700001100i64,
+            "text": "Preview",
+            "archive_eligible": true
+        });
+        let b_init = serde_json::to_vec(&initial).unwrap();
+        assert_eq!(unsafe { zfl_personal_archive_append(arch, b_init.as_ptr(), b_init.len() as u32, [11u8; 12].as_ptr()) }, 0);
+
+        let enrich = json!({
+            "op": "enrich",
+            "dialog": dlg,
+            "id": "m-enrich-1",
+            "media": {
+                "type": "ptv",
+                "ptv": true,
+                "thumb": "QUJD",
+                "download": {
+                    "path": "/v/t62.7118-24/fixture-big",
+                    "key": STANDARD.encode([7u8; 32]),
+                    "sha": STANDARD.encode([8u8; 32]),
+                    "enc": STANDARD.encode([9u8; 32]),
+                    "length": big_len,
+                    "mime": "video/mp4"
+                }
+            },
+            "rich": {"kind": "link_preview", "title": "Docs", "description": "Summary", "url": "https://example.org"}
+        });
+        let b_en = serde_json::to_vec(&enrich).unwrap();
+        assert_eq!(unsafe { zfl_personal_archive_mutate(arch, b_en.as_ptr(), b_en.len() as u32, [12u8; 12].as_ptr()) }, 0);
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut arch) }, 0);
+
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db_s.as_bytes().as_ptr(),
+                    db_s.len() as u32,
+                    master.as_ptr(),
+                    ident.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    0,
+                    &mut arch,
+                )
+            },
+            0
+        );
+        let mut out = vec![0u8; 32768];
+        let mut n = 0u32;
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_page(
+                    arch,
+                    dlg.as_bytes().as_ptr(),
+                    dlg.len() as u32,
+                    -1,
+                    4_102_444_801,
+                    i64::MAX,
+                    out.as_mut_ptr(),
+                    out.len() as u32,
+                    &mut n,
+                )
+            },
+            0
+        );
+        let page: Value = serde_json::from_slice(&out[..n as usize]).unwrap();
+        let row = &page["rows"][0];
+        assert_eq!(row["media"]["type"], "ptv");
+        assert_eq!(row["media"]["thumb"], "QUJD");
+        assert_eq!(row["media"]["download"]["length"], big_len);
+        assert_eq!(row["rich"]["description"], "Summary");
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut arch) }, 0);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a05_003_006_008_009_disk_policy_webp_waveform_and_send_disk_op_id() {
+        // A05-003: real disk availability via from_path & checked MediaCacheBudget overflow/headroom
+        let pol = MediaReceivePolicy::from_path(&std::env::temp_dir());
+        assert!(pol.available_disk_bytes.is_some());
+        let mut budget = MediaCacheBudget::new_preview_default();
+        assert!(budget.reserve_expanded_output(u64::MAX, u64::MAX).is_none());
+        assert!(budget.reserve_expanded_output(1024, DISK_HEADROOM_MIN).is_none());
+
+        // A05-006: reject 30-byte header-only VP8X & bogus chunk containers
+        let header_only_vp8x = b"RIFF\x1e\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x02\x00\x00\x00\xff\x01\x00\xff\x01\x00";
+        assert!(disk_webp_meta(header_only_vp8x).is_none());
+        let junk_vp8x = b"RIFF\x28\x00\x00\x00WEBPVP8X\x0a\x00\x00\x00\x00\x00\x00\x00\xff\x01\x00\xff\x01\x00JUNK\x02\x00\x00\x00\x00\x00";
+        assert!(disk_webp_meta(junk_vp8x).is_none());
+
+        // A05-008: tail impulse at index 48 for N=49, bars=48 must not be dropped
+        let mut pcm = vec![0i16; 49];
+        pcm[48] = i16::MAX;
+        let wf = compute_pcm16_waveform(&pcm, 48).unwrap();
+        assert_eq!(wf.len(), 48);
+        assert_eq!(wf[47], 100);
+
+        // A05-009: SendDiskContext op_id validation
+        let dir = std::env::temp_dir().join(format!("zfl-a05-disk-op-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let in_p = dir.join("in.pdf");
+        let sp_p = dir.join("sp.bin");
+        std::fs::write(&in_p, b"%PDF-1.4 fixture").unwrap();
+        let f_in = std::fs::File::open(&in_p).unwrap();
+        let f_sp = {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            let f = std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(true).mode(0o600).open(&sp_p).unwrap();
+            let _ = std::fs::remove_file(&sp_p);
+            f
+        };
+        let disk = disk_attachment("a.pdf", 1, f_in, f_sp, json!({})).unwrap();
+        let bad = ChatActionCommand::SendDiskContext {
+            dialog: "self".into(),
+            disk,
+            context: MessageContextSpec::default(),
+            ephemeral: EphemeralPolicy::Disabled,
+            op_id: Some("bad\nop".into()),
+        };
+        assert!(!bad.valid(true));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 
