@@ -12,6 +12,8 @@
 ## Core Rust Engine & iOS 9.3 SDK Frameworks
 
 - **Upstream Engine (`whatsapp-rust`)**: pinned commit `c0d5bac823da23e23d0b749de947241fb5e67000` (MIT). Locked `Cargo.lock` with bundled `libsqlite3-sys` (`sqlite-storage-bundled`), `diesel` 2.4, `rustls`, `ring`/`RustCryptoProvider`, `zeroize`, `subtle`, `tokio`, `wacore`.
-- **UI Donor Base**: pinned in `.github/workflows/zapfast-p43.yml` (MIT), patched minimally via [patch-live-donor.py](file:///home/antigravity/LMhdez/zapfast-legacy-final-offline/native/ui/patch-live-donor.py).
+- **UI Donor Base**: pinned in `.github/workflows/zapfast-p43.yml` (MIT), patched minimally via `native/ui/patch-live-donor.py`.
+- **LLVM ARMv7 Toolchain Archive**: `iOSToolchain-x86_64.tar.xz` pinned to exact byte length `86163280` and SHA-256 `a72a7a577e2fbe2838b6b5e9c72034fa7d114af96f0e1d4b016f18730ce4056e`, verified before extraction via `scripts/verify-toolchain-archive.py` (`ZFL-A01-004`).
 - **Linked iOS 9.3 Frameworks**: `Foundation`, `UIKit`, `CoreGraphics`, `QuartzCore`, `AVFoundation`, `CoreMedia`, `CoreVideo`, `Security`, `CoreFoundation`, `ImageIO`, `Photos`, `AudioToolbox`, `VideoToolbox`.
-- **Entitlements**: No undocumented entitlements (`get-task-allow` / APNs / PushKit excluded cleanly). License notices copied inside IPA staging bundle via `build-codecs.sh`.
+- **Bundled SBOM & Notices (`ZFL-A01-003`)**: CI generates and embeds `SBOM.spdx.json` (SPDX 2.3 covering pinned C codecs and Cargo dependency graph via `scripts/generate-sbom.py`), `Rust-THIRD-PARTY-NOTICES.txt`, `whatsapp-rust-LICENSE.txt`, `Ninegram-LICENSE.txt`, and `Codec-Licenses/` inside `Payload/ZapFastPreview.app/`.
+- **Entitlements**: No undocumented entitlements (`get-task-allow` / APNs / PushKit excluded cleanly). License notices copied inside IPA staging bundle via `build-codecs.sh` and `zapfast-p43.yml`.

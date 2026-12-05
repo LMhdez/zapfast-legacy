@@ -10,6 +10,248 @@ const MAX_TEXT: usize = 4096;
 const MAX_EVENT: usize = 32768;
 const MAX_THUMB: usize = 12 * 1024;
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum AuthSignal {
+    Connected,
+    Failed {
+        stage: &'static str,
+        cause: String,
+        backoff_secs: Option<u64>,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreReadyDisconnectAction {
+    ContinuePairing { stage: &'static str },
+    StopSession,
+}
+
+#[inline]
+fn should_enable_auto_reconnect(pair: bool, connected: bool) -> bool {
+    pair && !connected
+}
+
+#[inline]
+fn handle_disconnected_during_auth(
+    pair: bool,
+    was_ready: bool,
+    pair_succeeded: bool,
+) -> PreReadyDisconnectAction {
+    if pair && !was_ready {
+        let stage = if pair_succeeded {
+            "reconnecting_after_515"
+        } else {
+            "pairing_transport_disconnected"
+        };
+        PreReadyDisconnectAction::ContinuePairing { stage }
+    } else {
+        PreReadyDisconnectAction::StopSession
+    }
+}
+
+fn sanitize_telemetry_token(raw: &str) -> String {
+    if raw.contains('@') {
+        return "redacted_jid".to_owned();
+    }
+    let mut out = String::with_capacity(48);
+    let mut digit_run = 0usize;
+    let mut prev_underscore = false;
+    for ch in raw.chars() {
+        if out.len() >= 48 {
+            break;
+        }
+        if ch.is_ascii_digit() {
+            digit_run += 1;
+            if digit_run >= 6 {
+                return "redacted_numeric".to_owned();
+            }
+            out.push(ch);
+            prev_underscore = false;
+        } else {
+            digit_run = 0;
+            if ch.is_ascii_alphanumeric() {
+                out.push(ch.to_ascii_lowercase());
+                prev_underscore = false;
+            } else if !out.is_empty() && !prev_underscore {
+                out.push('_');
+                prev_underscore = true;
+            }
+        }
+    }
+    while out.ends_with('_') {
+        out.pop();
+    }
+    if out.is_empty() {
+        "unknown".to_owned()
+    } else {
+        out
+    }
+}
+
+fn classify_pair_code_rejection(
+    rejection: Option<crate::pair_code::PairCodeRejection>,
+) -> String {
+    use crate::pair_code::PairCodeRejection;
+    match rejection {
+        Some(PairCodeRejection::BadRequest) => "pair_code_bad_request_or_throttled".to_owned(),
+        Some(PairCodeRejection::Forbidden) => "pair_code_forbidden".to_owned(),
+        Some(PairCodeRejection::RateOverlimit) => "pair_code_rate_overlimit".to_owned(),
+        Some(PairCodeRejection::FeatureNotAvailable) => "pair_code_feature_not_available".to_owned(),
+        Some(PairCodeRejection::InternalServerError) => "pair_code_server_error".to_owned(),
+        Some(PairCodeRejection::Unknown(code)) => format!("pair_code_rejection_{code}"),
+        None => "pair_code_request_failed".to_owned(),
+    }
+}
+
+fn classify_connect_failure_reason(reason: &crate::types::events::ConnectFailureReason) -> &'static str {
+    use crate::types::events::ConnectFailureReason;
+    match reason {
+        ConnectFailureReason::Generic => "generic",
+        ConnectFailureReason::LoggedOut => "unlinked",
+        ConnectFailureReason::TempBanned => "temp_banned",
+        ConnectFailureReason::AccountLocked => "account_locked",
+        ConnectFailureReason::UnknownLogout => "unknown_logout",
+        ConnectFailureReason::ClientOutdated => "client_outdated",
+        ConnectFailureReason::BadUserAgent => "bad_user_agent",
+        ConnectFailureReason::CatExpired => "cat_expired",
+        ConnectFailureReason::CatInvalid => "cat_invalid",
+        ConnectFailureReason::NotFound => "not_found",
+        ConnectFailureReason::ClientUnknown => "client_unknown",
+        ConnectFailureReason::InternalServerError => "internal_server_error",
+        ConnectFailureReason::Experimental => "experimental",
+        ConnectFailureReason::ServiceUnavailable => "service_unavailable",
+        ConnectFailureReason::Unknown(_) => "unknown",
+    }
+}
+
+fn classify_protocol_terminal_reason(reason: crate::ProtocolTerminalReason) -> String {
+    use crate::{ConflictKind, ProtocolTerminalReason};
+    match reason {
+        ProtocolTerminalReason::StreamErrorCode(code) => format!("stream_error_{code}"),
+        ProtocolTerminalReason::ConnectFailure(r) => {
+            format!("connect_failure_{}", classify_connect_failure_reason(&r))
+        }
+        ProtocolTerminalReason::InvalidPrimaryIdentity => "invalid_primary_identity".to_owned(),
+        ProtocolTerminalReason::Conflict(ConflictKind::Replaced) => "conflict_replaced".to_owned(),
+        ProtocolTerminalReason::Conflict(ConflictKind::DeviceRemoved) => "conflict_device_removed".to_owned(),
+        ProtocolTerminalReason::Conflict(_) => "conflict_unknown".to_owned(),
+    }
+}
+
+fn classify_run_outcome(
+    outcome: &crate::BotRunOutcome,
+    pair: bool,
+    pair_succeeded: bool,
+) -> (&'static str, String) {
+    use crate::{BotRunOutcome, ConnectError, RunCompletionReason};
+    let stage = if pair {
+        if pair_succeeded { "post_pair_reconnect" } else { "pairing" }
+    } else {
+        "session_connect"
+    };
+    let cause = match outcome {
+        BotRunOutcome::Completed(RunCompletionReason::ShutdownRequested) => "shutdown_requested".to_owned(),
+        BotRunOutcome::Completed(RunCompletionReason::AutoReconnectDisabled {
+            protocol_error: Some(pe),
+            ..
+        }) => classify_protocol_terminal_reason(*pe),
+        BotRunOutcome::Completed(RunCompletionReason::AutoReconnectDisabled {
+            connect_error: Some(ce),
+            ..
+        }) => match ce {
+            ConnectError::Timeout { .. } => "connect_timeout".to_owned(),
+            ConnectError::Transport(_) => "connect_transport".to_owned(),
+            ConnectError::Handshake(_) => "connect_handshake".to_owned(),
+            ConnectError::Version(_) => "connect_version".to_owned(),
+            ConnectError::InvalidSessionRole => "invalid_session_role".to_owned(),
+            ConnectError::Shutdown => "client_shutdown".to_owned(),
+            ConnectError::Paused => "client_paused".to_owned(),
+            ConnectError::AlreadyConnected => "already_connected".to_owned(),
+            ConnectError::NotActivated => "not_activated".to_owned(),
+            #[allow(unreachable_patterns)]
+            _ => "connect_error".to_owned(),
+        },
+        BotRunOutcome::Completed(RunCompletionReason::AutoReconnectDisabled {
+            connection: Some(disc),
+            ..
+        }) => {
+            use wacore::net::DisconnectReason;
+            match disc {
+                DisconnectReason::ServerClose { code: Some(c), .. } => format!("server_close_{c}"),
+                DisconnectReason::ServerClose { code: None, .. } => "server_close".to_owned(),
+                DisconnectReason::StreamEnded => "stream_ended".to_owned(),
+                DisconnectReason::ReadError(_) => "transport_read_error".to_owned(),
+                DisconnectReason::PrimaryAppStateInitializationFailed => {
+                    "app_state_init_failed".to_owned()
+                }
+                _ => "transport_disconnected".to_owned(),
+            }
+        }
+        BotRunOutcome::Completed(RunCompletionReason::AutoReconnectDisabled { .. }) => {
+            "auto_reconnect_disabled".to_owned()
+        }
+        BotRunOutcome::Completed(RunCompletionReason::Stopped) => "loop_stopped".to_owned(),
+        BotRunOutcome::Completed(RunCompletionReason::AlreadyRunning) => "already_running".to_owned(),
+        _ => "bot_terminated".to_owned(),
+    };
+    (stage, cause)
+}
+
+fn remove_unpaired_session_files(path: &Path) {
+    let base = path.as_os_str().to_string_lossy();
+    for suffix in ["", "-wal", "-shm", "-journal"] {
+        let candidate = if suffix.is_empty() {
+            path.to_path_buf()
+        } else {
+            std::path::PathBuf::from(format!("{base}{suffix}"))
+        };
+        let _ = std::fs::remove_file(candidate);
+    }
+}
+
+struct UnpairedSessionGuard<'a> {
+    path: &'a Path,
+    active: bool,
+}
+
+impl<'a> UnpairedSessionGuard<'a> {
+    fn new(path: &'a Path, active: bool) -> Self {
+        Self { path, active }
+    }
+    fn disarm(&mut self) {
+        self.active = false;
+    }
+}
+
+impl Drop for UnpairedSessionGuard<'_> {
+    fn drop(&mut self) {
+        if self.active {
+            remove_unpaired_session_files(self.path);
+        }
+    }
+}
+
+/// Non-mutating probe of an existing session SQLite file.
+/// Returns: 0 = missing, 1 = paired (`pn` present), 2 = incomplete/unpaired,
+/// -1 = invalid args, -2 = corrupt/orphaned sidecars/error.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_session_status(path: *const u8, n: u32) -> i32 {
+    if path.is_null() || n == 0 || n > 1024 {
+        return -1;
+    }
+    let Ok(path_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(path, n as usize) }) else {
+        return -1;
+    };
+    if path_str.contains('\0') {
+        return -1;
+    }
+    let p = Path::new(path_str);
+    if !p.is_absolute() || p.file_name().and_then(|s| s.to_str()) != Some("zfl-session.sqlite") {
+        return -1;
+    }
+    whatsapp_rust_sqlite_storage::zfl_archive_db::probe_session_db_status(p) as i32
+}
+
 fn thumbnail(data: Option<&[u8]>) -> Option<String> {
     let b=data?;
     if b.len()>MAX_THUMB {return None;}
@@ -2427,22 +2669,41 @@ struct LiveRegistrySlot {
 }
 static LIVE_REGISTRY: std::sync::OnceLock<std::sync::Mutex<Vec<Option<LiveRegistrySlot>>>> = std::sync::OnceLock::new();
 static LIVE_SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
+const MAX_HANDLE_SEQ: usize = (1usize << 24) - 1;
+
+fn next_nonwrapping_seq(
+    counter: &std::sync::atomic::AtomicUsize,
+    max_seq: usize,
+) -> Option<usize> {
+    counter
+        .fetch_update(Ordering::Relaxed, Ordering::Relaxed, |cur| {
+            (cur < max_seq).then_some(cur + 1)
+        })
+        .ok()
+}
 
 fn live_registry() -> &'static std::sync::Mutex<Vec<Option<LiveRegistrySlot>>> {
     LIVE_REGISTRY.get_or_init(|| std::sync::Mutex::new((0..LIVE_REGISTRY_SLOTS).map(|_| None).collect()))
 }
 
 fn live_register(inner: LiveInner) -> Option<*mut Live> {
-    let mut table = live_registry().lock().ok()?;
-    let idx = table.iter().position(Option::is_none)?;
-    let raw_seq = LIVE_SEQ.fetch_add(1, Ordering::Relaxed);
-    let seq = (raw_seq % ((1usize << 24) - 1)) + 1;
-    let token = (seq << 7) | ((idx & 0x3F) << 1) | 1;
-    table[idx] = Some(LiveRegistrySlot {
-        token,
-        inner: Arc::new(inner),
-    });
-    Some(token as *mut Live)
+    if let Ok(mut table) = live_registry().lock() {
+        if let Some(idx) = table.iter().position(Option::is_none) {
+            if let Some(seq) = next_nonwrapping_seq(&LIVE_SEQ, MAX_HANDLE_SEQ) {
+                let token = (seq << 7) | ((idx & 0x3F) << 1) | 1;
+                table[idx] = Some(LiveRegistrySlot {
+                    token,
+                    inner: Arc::new(inner),
+                });
+                return Some(token as *mut Live);
+            }
+        }
+    }
+    inner.stop.store(true, Ordering::Release);
+    if let Some(w) = inner.worker.lock().ok().and_then(|mut g| g.take()) {
+        let _ = w.join();
+    }
+    None
 }
 
 fn live_borrow(h: *mut Live) -> Option<Arc<LiveInner>> {
@@ -2491,13 +2752,29 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                  voip_cmds: async_channel::Receiver<VoipCommand>, voip_queues: Arc<VoipMediaQueues>,
                  older_cmds:async_channel::Receiver<OlderRequest>,media_cmds:async_channel::Receiver<MediaJob>,tx: Events, history_tx: Events, history_partial: Arc<AtomicBool>,
                  stop: Arc<AtomicBool>, ready: Arc<AtomicBool>) {
+    let mut unpaired_guard = UnpairedSessionGuard::new(Path::new(&path), phone.is_some());
     let pair = phone.is_some();
-    let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason}));
+    let fail = |reason: &str| emit(&tx, &stop, json!({"kind":"error","reason":reason,"cause":reason,"stage":if pair{"pairing"}else{"session_connect"}}));
     let Ok(Ok(store)) = tokio::time::timeout(Duration::from_secs(25), SqliteStore::open(&path)).await else {
         fail("store"); return;
     };
-    let (auth_tx,auth_rx)=async_channel::bounded::<bool>(4);
+    let (auth_tx,auth_rx)=async_channel::bounded::<AuthSignal>(8);
     let at=auth_tx.clone(); let lt=auth_tx.clone(); let qt=auth_tx.clone(); let et=auth_tx.clone();
+    let pair_succeeded = Arc::new(AtomicBool::new(false));
+    let ps_ev = pair_succeeded.clone();
+    let ps_disc = pair_succeeded.clone();
+    let ps_term = pair_succeeded.clone();
+    let pe_auth = auth_tx.clone();
+    let term_auth = auth_tx.clone();
+    let ps_tx = tx.clone(); let ps_s = stop.clone();
+    let pe_tx = tx.clone(); let pe_s = stop.clone();
+    let pc_tx = tx.clone(); let pc_s = stop.clone();
+    let pr_tx = tx.clone(); let pr_s = stop.clone();
+    let tf_tx = tx.clone(); let tf_s = stop.clone();
+    let client_weak: Arc<std::sync::OnceLock<std::sync::Weak<crate::Client>>> = Arc::new(std::sync::OnceLock::new());
+    let cw_pair = client_weak.clone();
+    let cw_code = client_weak.clone();
+    let cw_term = client_weak.clone();
     let ct=tx.clone(); let cs=stop.clone();
     let dt=tx.clone(); let ds=stop.clone(); let dr=ready.clone();
     let transport_hint=Arc::new(AtomicBool::new(false));let dh=transport_hint.clone();
@@ -2544,6 +2821,14 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let mut media_task:Option<tokio::task::JoinHandle<()>>=None;
     let mut names_task:Option<tokio::task::JoinHandle<std::collections::VecDeque<Vec<u8>>>>=None;
     let mut names_pending=std::collections::VecDeque::<Vec<u8>>::new();
+    let mut zfl_app_ver = waproto::whatsapp::device_props::AppVersion::default();
+    zfl_app_ver.primary = Some(2);
+    zfl_app_ver.secondary = Some(3000);
+    zfl_app_ver.tertiary = Some(0);
+    let zfl_device_props = wacore::store::DevicePropsOverride::new()
+        .with_os("ZapFast (iPad)")
+        .with_platform_type(waproto::whatsapp::device_props::PlatformType::SAFARI)
+        .with_version(zfl_app_ver);
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
@@ -2551,14 +2836,71 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         .with_http_client(crate::http::UreqHttpClient::new())
         .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
         .with_presence_policy(crate::features::PresencePolicy::Manual)
-        .on_qr_code(move |_,_| { let t=qt.clone(); async move { if !pair { let _=t.try_send(false); } } })
+        .with_device_props(zfl_device_props)
+        .on_qr_code(move |_,_| { let t=qt.clone(); async move { if !pair { let _=t.try_send(AuthSignal::Failed{stage:"session_connect",cause:"qr_required_unpaired".to_owned(),backoff_secs:None}); } } })
         .on_pair_code(move |code,ttl| {
             let t=ct.clone(); let s=cs.clone();
-            async move { if pair { emit(&t,&s,json!({"kind":"code","code":code,"ttl":ttl.as_secs()})); } }
+            async move { if pair { emit(&t,&s,json!({"kind":"pairing_stage","stage":"pair_code_issued"})); emit(&t,&s,json!({"kind":"code","code":code,"ttl":ttl.as_secs()})); } }
         })
-        .on_pair_code_error(move |_,_| { let t=et.clone(); async move { let _=t.try_send(false); } })
-        .on_connected(move |_| { let t=at.clone(); async move { let _=t.try_send(true); } })
-        .on_logged_out(move |_| { let t=lt.clone(); async move { let _=t.try_send(false); } })
+        .on_pair_code_error(move |err, client| {
+            let t = et.clone();
+            let tx_ev = pc_tx.clone();
+            let s_ev = pc_s.clone();
+            let cw = cw_code.clone();
+            async move {
+                client.set_auto_reconnect(false);
+                if let Some(c) = cw.get().and_then(|w| w.upgrade()) {
+                    c.set_auto_reconnect(false);
+                }
+                let cause = classify_pair_code_rejection(err.rejection);
+                let backoff = err.backoff.map(|d| d.as_secs());
+                emit(&tx_ev, &s_ev, json!({"kind":"pairing_error","stage":"request_pair_code","cause":cause,"backoff_secs":backoff}));
+                let _ = t.try_send(AuthSignal::Failed {
+                    stage: "request_pair_code",
+                    cause,
+                    backoff_secs: backoff,
+                });
+            }
+        })
+        .on_pair_code_refresh(move |force_manual, _| {
+            let tx_ev = pr_tx.clone();
+            let s_ev = pr_s.clone();
+            async move {
+                if pair {
+                    emit(&tx_ev, &s_ev, json!({"kind":"pairing_stage","stage":"pair_code_refresh","force_manual":force_manual}));
+                }
+            }
+        })
+        .on_event_for(&[EventKind::PairSuccess, EventKind::PairError], move |event, client| {
+            let ps = ps_ev.clone();
+            let tx_ps = ps_tx.clone(); let s_ps = ps_s.clone();
+            let tx_pe = pe_tx.clone(); let s_pe = pe_s.clone();
+            let auth_pe = pe_auth.clone();
+            let cw = cw_pair.clone();
+            async move {
+                match event.as_ref() {
+                    Event::PairSuccess(_) => {
+                        ps.store(true, Ordering::Release);
+                        emit(&tx_ps, &s_ps, json!({"kind":"pairing_stage","stage":"pair_success_awaiting_515"}));
+                    }
+                    Event::PairError(_) => {
+                        client.set_auto_reconnect(false);
+                        if let Some(c) = cw.get().and_then(|w| w.upgrade()) {
+                            c.set_auto_reconnect(false);
+                        }
+                        emit(&tx_pe, &s_pe, json!({"kind":"pairing_error","stage":"pair_finish","cause":"pair_error"}));
+                        let _ = auth_pe.try_send(AuthSignal::Failed {
+                            stage: "pair_finish",
+                            cause: "pair_error".to_owned(),
+                            backoff_secs: None,
+                        });
+                    }
+                    _ => {}
+                }
+            }
+        })
+        .on_connected(move |_| { let t=at.clone(); async move { let _=t.try_send(AuthSignal::Connected); } })
+        .on_logged_out(move |_| { let t=lt.clone(); async move { let _=t.try_send(AuthSignal::Failed{stage:"session",cause:"unlinked".to_owned(),backoff_secs:None}); } })
         .on_message(move |ctx| {
             use wacore::proto_helpers::MessageExt as _;
             let t=mt.clone(); let s=ms.clone(); let timers=timers.clone();
@@ -2638,7 +2980,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             async move {
                 if timer!=TimerSignal::NotSetting {
                     if s.load(Ordering::Acquire) {return;}
-                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".to_owned())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if timer==TimerSignal::UnknownSetting {
                             if let Ok(mut rows)=timers.lock(){rows.mark_unknown(&dialog);}
@@ -2651,7 +2993,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
                 if let Some(mut vo)=vo_placeholder {
                     if s.load(Ordering::Acquire) {return;}
-                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".to_owned())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         vo["dialog"]=json!(dialog);
                         vo["id"]=json!(id);
@@ -2664,7 +3006,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 }
                 if let Some(mut mut_ev)=mutation {
                     if s.load(Ordering::Acquire) {return;}
-                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if let Some((route,_))=group.as_ref(){Some(route.clone())}else if own {Some("self".to_owned())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         mut_ev["dialog"]=json!(dialog);
                         if let Some((_,p))=group.as_ref() {mut_ev["participant"]=json!(p);}
@@ -2696,7 +3038,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         }
                         return;
                     }
-                    let dialog=if own {Some("self".into())} else {direct_dialog(&client,&chat).await};
+                    let dialog=if own {Some("self".to_owned())} else {direct_dialog(&client,&chat).await};
                     if let Some(dialog)=dialog {
                         if dialog=="self" && !outgoing {return;}
                         if canonical_account(&dialog) {
@@ -2930,14 +3272,74 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             }
         })
         .on_event_for(&[EventKind::LoggedOut,EventKind::TemporaryBan,EventKind::ClientOutdated,
-            EventKind::StreamReplaced,EventKind::ConnectFailure,EventKind::StreamError],move |_,_| {
-            let fault=pf.clone();
-            async move { fault.store(true,Ordering::Release); }
+            EventKind::StreamReplaced,EventKind::ConnectFailure,EventKind::StreamError],move |event, client| {
+            let fault = pf.clone();
+            let ps = ps_term.clone();
+            let tx_ev = tf_tx.clone();
+            let s_ev = tf_s.clone();
+            let a_tx = term_auth.clone();
+            let cw = cw_term.clone();
+            async move {
+                let (stage, cause, backoff, terminal) = match event.as_ref() {
+                    Event::StreamError(se) => {
+                        let code = sanitize_telemetry_token(&se.code);
+                        if code == "515" && pair && ps.load(Ordering::Acquire) {
+                            emit(&tx_ev, &s_ev, json!({"kind":"pairing_stage","stage":"stream_515_restart"}));
+                            return;
+                        }
+                        let stg = if pair { "pairing_stream" } else { "session_stream" };
+                        (stg, format!("stream_error_{code}"), None, true)
+                    }
+                    Event::ConnectFailure(cf) => {
+                        let c = format!("connect_failure_{}", classify_connect_failure_reason(&cf.reason));
+                        let recoverable_during_pair = pair && !ps.load(Ordering::Acquire) && cf.reason.should_reconnect();
+                        let stg = if pair { "pairing_connect" } else { "session_connect" };
+                        if recoverable_during_pair {
+                            emit(&tx_ev, &s_ev, json!({"kind":"pairing_stage","stage":"connect_retry_scheduled","cause":c}));
+                            return;
+                        }
+                        (stg, c, None, true)
+                    }
+                    Event::LoggedOut(lo) => {
+                        let c = format!("logged_out_{}", classify_connect_failure_reason(&lo.reason));
+                        ("session", c, None, true)
+                    }
+                    Event::TemporaryBan(tb) => {
+                        let c = format!("temporary_ban_{}", tb.code.code());
+                        ("session", c, Some(tb.expire.as_secs()), true)
+                    }
+                    Event::ClientOutdated(_) => ("session", "client_outdated".to_owned(), None, true),
+                    Event::StreamReplaced(_) => ("session", "stream_replaced".to_owned(), None, true),
+                    _ => return,
+                };
+                if terminal {
+                    fault.store(true, Ordering::Release);
+                    client.set_auto_reconnect(false);
+                    if let Some(c) = cw.get().and_then(|w| w.upgrade()) {
+                        c.set_auto_reconnect(false);
+                    }
+                    emit(&tx_ev, &s_ev, json!({"kind":"terminal_fault","stage":stage,"cause":cause,"backoff_secs":backoff}));
+                    let _ = a_tx.try_send(AuthSignal::Failed {
+                        stage,
+                        cause,
+                        backoff_secs: backoff,
+                    });
+                }
+            }
         })
         .on_event_for(&[EventKind::Disconnected],move |event,_| {
             let t=dt.clone(); let s=ds.clone(); let r=dr.clone();let hint=dh.clone();
+            let ps = ps_disc.clone();
             async move {
                 let was_ready=r.swap(false,Ordering::AcqRel);
+                match handle_disconnected_during_auth(pair, was_ready, ps.load(Ordering::Acquire)) {
+                    PreReadyDisconnectAction::ContinuePairing { stage } => {
+                        let clean = matches!(event.as_ref(), Event::Disconnected(d) if d.reason.is_clean_shutdown());
+                        emit(&t, &s, json!({"kind":"pairing_stage","stage":stage,"clean":clean}));
+                        return;
+                    }
+                    PreReadyDisconnectAction::StopSession => {}
+                }
                 let was_stopped=s.swap(true,Ordering::AcqRel);
                 let retryable=!pair&&was_ready&&!was_stopped&&matches!(event.as_ref(),
                     Event::Disconnected(d) if retryable_transport(&d.reason));
@@ -2985,17 +3387,67 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     if let Some(phone_number)=phone {builder=builder.with_pair_code(crate::pair_code::PairCodeOptions{phone_number,..Default::default()});}
     let Ok(Ok(bot))=tokio::time::timeout(Duration::from_secs(25),builder.build()).await else {fail("build");return;};
     let client=bot.client();
-    client.set_auto_reconnect(false);
-    if stop.load(Ordering::Acquire) {return;}
-    let handle=bot.spawn();
+    let _ = client_weak.set(Arc::downgrade(&client));
+    client.set_auto_reconnect(should_enable_auto_reconnect(pair, false));
+    if stop.load(Ordering::Acquire) {
+        if pair && !pair_succeeded.load(Ordering::Acquire) {
+            unpaired_guard.disarm();
+            let released = client.store_release();
+            drop(client);
+            drop(bot);
+            let _ = tokio::time::timeout(Duration::from_secs(10), released.wait()).await;
+            remove_unpaired_session_files(Path::new(&path));
+        }
+        return;
+    }
+    let mut handle_fut = Some(bot.spawn());
+    let mut completed_outcome: Option<crate::BotRunOutcome> = None;
     emit(&tx,&stop,json!({"kind":"connecting"}));
+    if pair {
+        emit(&tx, &stop, json!({"kind":"pairing_stage","stage":"connecting"}));
+    }
     let deadline=tokio::time::Instant::now()+Duration::from_secs(if pair {240}else{150});
     let mut connected=false;
+    let mut auth_failure: Option<(&'static str, String, Option<u64>)> = None;
     while !stop.load(Ordering::Acquire) && tokio::time::Instant::now()<deadline {
-        match auth_rx.try_recv() {Ok(true)=>{connected=true;break;},Ok(false)=>break,_=>{}}
-        tokio::time::sleep(Duration::from_millis(50)).await;
+        if let Ok(sig) = auth_rx.try_recv() {
+            match sig {
+                AuthSignal::Connected => { connected = true; break; }
+                AuthSignal::Failed { stage, cause, backoff_secs } => {
+                    auth_failure = Some((stage, cause, backoff_secs));
+                    break;
+                }
+            }
+        }
+        tokio::select! {
+            sig = auth_rx.recv() => {
+                match sig {
+                    Ok(AuthSignal::Connected) => { connected = true; break; }
+                    Ok(AuthSignal::Failed { stage, cause, backoff_secs }) => {
+                        auth_failure = Some((stage, cause, backoff_secs));
+                        break;
+                    }
+                    Err(_) => break,
+                }
+            }
+            outcome = futures::future::poll_fn(|cx| {
+                match handle_fut.as_mut() {
+                    Some(h) => std::pin::Pin::new(h).poll(cx),
+                    None => std::task::Poll::Pending,
+                }
+            }) => {
+                handle_fut = None;
+                let (stg, cause) = classify_run_outcome(&outcome, pair, pair_succeeded.load(Ordering::Acquire));
+                completed_outcome = Some(outcome);
+                auth_failure = Some((stg, cause, None));
+                break;
+            }
+            _ = tokio::time::sleep(Duration::from_millis(50)) => {}
+        }
     }
     if connected && !stop.load(Ordering::Acquire) {
+        client.set_auto_reconnect(should_enable_auto_reconnect(pair, true));
+        unpaired_guard.disarm();
         ready.store(true,Ordering::Release);
         let account=client.persistence_manager().get_device_snapshot().pn.as_ref().and_then(pn_dialog);
         emit(&tx,&stop,json!({"kind":"connected","archive_account":account}));
@@ -3008,9 +3460,28 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                 group_name_batches(groups.into_iter().map(|g|(g.id.to_non_ad_string(),g.subject)))
             }));
         }
-    } else if !stop.load(Ordering::Acquire) {fail("authentication");}
+    } else if !stop.load(Ordering::Acquire) {
+        client.set_auto_reconnect(false);
+        let timed_out = auth_failure.is_none() && tokio::time::Instant::now() >= deadline;
+        let (stage, cause, backoff_secs) = auth_failure.unwrap_or_else(|| {
+            if timed_out {
+                (if pair { if pair_succeeded.load(Ordering::Acquire) { "post_pair_reconnect" } else { "pairing" } } else { "session_connect" },
+                 "auth_timeout".to_owned(),
+                 None)
+            } else {
+                (if pair { "pairing" } else { "session_connect" }, "authentication".to_owned(), None)
+            }
+        });
+        emit(&tx, &stop, json!({"kind":"error","reason":cause,"stage":stage,"cause":cause,"backoff_secs":backoff_secs}));
+    }
+    if pair_succeeded.load(Ordering::Acquire) {
+        unpaired_guard.disarm();
+    }
     while connected && !stop.load(Ordering::Acquire) {
-        if matches!(auth_rx.try_recv(),Ok(false)) {fail("unlinked");break;}
+        if let Ok(AuthSignal::Failed { stage, cause, backoff_secs }) = auth_rx.try_recv() {
+            emit(&tx, &stop, json!({"kind":"error","reason":cause,"stage":stage,"cause":cause,"backoff_secs":backoff_secs}));
+            break;
+        }
         if names_task.as_ref().is_some_and(|task|task.is_finished()){
             if let Some(task)=names_task.take(){if let Ok(rows)=task.await{names_pending=rows;}}
         }
@@ -4194,14 +4665,21 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     if let Some(task)=media_task.take(){task.abort();let _=task.await;}
     let released=client.store_release();
     drop(client);
-    let report=tokio::time::timeout(Duration::from_secs(30),handle.shutdown()).await;
+    let run_summary = if let Some(h) = handle_fut.take() {
+        tokio::time::timeout(Duration::from_secs(30), h.shutdown())
+            .await
+            .ok()
+            .map(|r| (r.is_clean(), r.shutdown.is_clean(), r.run))
+    } else {
+        completed_outcome.map(|run| (true, true, run))
+    };
     let storage_released=tokio::time::timeout(Duration::from_secs(10),released.wait()).await.is_ok();
-    let clean=storage_released&&report.as_ref().is_ok_and(|r|r.is_clean());
+    let clean=storage_released&&run_summary.as_ref().is_some_and(|(is_clean, _, _)| *is_clean);
     // Distinguish ordinary terminal shutdown from the supervisor having
     // stopped after transport failure. A clean flush alone is insufficient.
     let recovery_safe=storage_released&&transport_hint.load(Ordering::Acquire)&&
-        !protocol_fault.load(Ordering::Acquire)&&report.as_ref().is_ok_and(|r|
-            r.shutdown.is_clean()&&matches!(&r.run,
+        !protocol_fault.load(Ordering::Acquire)&&run_summary.as_ref().is_some_and(|(_, sd_clean, run)|
+            *sd_clean&&matches!(run,
                 crate::BotRunOutcome::Completed(crate::RunCompletionReason::AutoReconnectDisabled{
                     connection:Some(reason),connect_error:None,protocol_error:None
                 }) if retryable_transport(reason)));
@@ -4222,10 +4700,15 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
         if b[0]==b'0'|| !b.iter().all(u8::is_ascii_digit){return -1;}
         Some(String::from_utf8(b.to_vec()).expect("validated digits"))
     };
-    if phone.is_some() {
+    let created_for_pairing = phone.is_some();
+    if created_for_pairing {
         use std::os::unix::fs::OpenOptionsExt;
         if std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(p).is_err(){return -2;}
-    } else if !std::fs::symlink_metadata(p).is_ok_and(|x|x.file_type().is_file()){return -2;}
+    } else if whatsapp_rust_sqlite_storage::zfl_archive_db::probe_session_db_status(p)
+        != whatsapp_rust_sqlite_storage::zfl_archive_db::SessionDbStatus::Paired
+    {
+        return -2;
+    }
     let path=path.to_owned();
     let (ct,cr)=async_channel::bounded(1);
     let (at,ar)=async_channel::bounded(16);
@@ -4244,7 +4727,10 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
         if let Ok(rt)=tokio::runtime::Builder::new_current_thread().enable_all().max_blocking_threads(4).build(){
             rt.block_on(session(path,phone,allow_direct==1,cr,ar,vr,vq_worker,orx,media_rx,et,ht,hp,s,r));
         }else{emit(&et,&s,json!({"kind":"error","reason":"runtime"}));}
-    })else{return -3;};
+    })else{
+        if created_for_pairing { remove_unpaired_session_files(p); }
+        return -3;
+    };
     let inner = LiveInner {
         tx: ct, action_tx: at, voip_tx: vt, voip_queues: vq, media_tx, older_tx: ot,
         allow_direct: allow_direct == 1, rx: er, history_rx: hr, history_partial,
@@ -4253,7 +4739,7 @@ pub unsafe extern "C" fn zfl_live_open(path:*const u8,n:u32,phone:*const u8,m:u3
         pending: std::sync::Mutex::new(None),
     };
     let Some(handle) = live_register(inner) else {
-        stop.store(true, Ordering::Release);
+        if created_for_pairing { remove_unpaired_session_files(p); }
         return -3;
     };
     unsafe { *out = handle; }
@@ -4468,8 +4954,14 @@ pub unsafe extern "C" fn zfl_live_destroy(slot:*mut *mut Live)->i32{
     let inner={
         let Ok(mut table)=live_registry().lock()else{return -2;};
         let Some(entry_opt)=table.get_mut(idx)else{return -1;};
-        let Some(entry)=entry_opt.as_ref()else{return 0;};
-        if entry.token!=token{return 0;}
+        let Some(entry)=entry_opt.as_ref()else{
+            unsafe { *slot = std::ptr::null_mut(); }
+            return -1;
+        };
+        if entry.token!=token{
+            unsafe { *slot = std::ptr::null_mut(); }
+            return -1;
+        }
         let ready_to_destroy={
             let w_done=entry.inner.worker.lock().ok()
                 .is_some_and(|w|w.as_ref().is_some_and(|h|h.is_finished()));
@@ -4529,8 +5021,7 @@ fn archive_registry() -> &'static std::sync::Mutex<Vec<Option<ArchiveRegistrySlo
 fn archive_register(inner: PersonalArchiveInner) -> Option<*mut PersonalArchive> {
     let mut table = archive_registry().lock().ok()?;
     let idx = table.iter().position(Option::is_none)?;
-    let raw_seq = ARCHIVE_SEQ.fetch_add(1, Ordering::Relaxed);
-    let seq = (raw_seq % ((1usize << 24) - 1)) + 1;
+    let seq = next_nonwrapping_seq(&ARCHIVE_SEQ, MAX_HANDLE_SEQ)?;
     let token = (seq << 7) | ((idx & 0x1F) << 1) | 1;
     table[idx] = Some(ArchiveRegistrySlot {
         token,
@@ -4602,17 +5093,16 @@ impl PersonalArchiveInner {
     fn open(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,create:bool)->Option<Self>{
         Self::open_mode(path,master,id,account,if create{1}else{0})
     }
-    fn reconcile_anchor(
+    fn verify_anchor_db_consistency_readonly(
         db:&mut FixtureArchive,
         keys:&ArchiveKeys,
-        anchor_path:&Path,
-        mut anchor:crate::zfl_archive_identity::hardening::ProductionAnchor,
+        anchor:&crate::zfl_archive_identity::hardening::ProductionAnchor,
         master:&[u8;32],
         id:&[u8;32],
         account:&[u8],
-    )->Option<crate::zfl_archive_identity::hardening::ProductionAnchor>{
+    )->Option<()>{
         use crate::zfl_archive_identity::hardening::{
-            self,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
+            self,ANCHOR_FLAG_LEDGER_CHAIN_V2,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
         };
         let (cur_seq,cur_slot,tail)=db.watermarks_and_tail().ok()?;
         let (cur_seq,cur_slot)=(u64::try_from(cur_seq).ok()?,u64::try_from(cur_slot).ok()?);
@@ -4620,7 +5110,9 @@ impl PersonalArchiveInner {
             if cur_seq!=anchor.committed_seq || cur_slot!=anchor.committed_nonce_slot{
                 return None;
             }
-            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
+            hardening::verify_db_chain_for_flags(
+                db,master,id,account,anchor.flags,anchor.committed_seq,anchor.committed_nonce_slot,&anchor.committed_chain,false,
+            ).ok()?;
             if cur_seq>0{
                 let t=tail?;
                 let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
@@ -4629,42 +5121,42 @@ impl PersonalArchiveInner {
                     return None;
                 }
             }
-            return Some(anchor);
+            return Some(());
         }
         if anchor.pending_phase!=PENDING_PHASE_COMMIT{return None;}
-        // Crash Window B: aborted before SQLite reserve committed. Keep nonce counter burned.
+        // Crash Window B: aborted before SQLite reserve committed.
         if cur_seq==anchor.committed_seq && cur_slot==anchor.committed_nonce_slot{
-            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
-            anchor.generation=anchor.generation.checked_add(1)?;
-            anchor.pending_phase=PENDING_PHASE_CLEAN;
-            anchor.pending_nonce=[0u8;12];
-            anchor.pending_seq=0;
-            anchor.pending_nonce_slot=0;
-            anchor.pending_meta_tag=[0u8;32];
-            let sealed=hardening::ProductionAnchor::seal_new(
-                master,id,account,anchor.generation,anchor.nonce_epoch,anchor.reserved_counter,
-                anchor.flags,anchor.committed_seq,anchor.committed_nonce_slot,anchor.committed_chain,
-                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            hardening::verify_db_chain_for_flags(
+                db,master,id,account,anchor.flags,anchor.committed_seq,anchor.committed_nonce_slot,&anchor.committed_chain,false,
             ).ok()?;
-            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
-            return Some(sealed);
+            return Some(());
         }
-        // Crash Window C: SQLite reserve() committed, insert aborted/failed before commit.
+        // Crash Window C: SQLite reserve() committed (burned nonce slot), insert aborted.
         if cur_seq==anchor.committed_seq && cur_slot==anchor.pending_nonce_slot && db.has_nonce(&anchor.pending_nonce)==Ok(true){
-            hardening::verify_db_commit_chain_streaming(db,master,id,account,anchor.committed_seq,&anchor.committed_chain).ok()?;
-            let sealed=hardening::ProductionAnchor::seal_new(
-                master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
-                anchor.flags,anchor.committed_seq,anchor.pending_nonce_slot,anchor.committed_chain,
-                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
-            ).ok()?;
-            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
-            return Some(sealed);
+            if (anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2)!=0{
+                hardening::verify_db_ledger_prefix_chain_streaming(
+                    db,master,id,account,anchor.committed_seq,anchor.committed_nonce_slot,&anchor.committed_chain,
+                    anchor.committed_seq,anchor.pending_nonce_slot,&anchor.pending_nonce,
+                ).ok()?;
+            }else{
+                hardening::verify_db_commit_chain_streaming(
+                    db,master,id,account,anchor.committed_seq,&anchor.committed_chain,
+                ).ok()?;
+            }
+            return Some(());
         }
-        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify prefix chain & tail, then finalize.
+        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify prefix chain, tail AEAD, and pending_meta_tag.
         if cur_seq==anchor.pending_seq && cur_slot==anchor.pending_nonce_slot{
-            hardening::verify_db_prefix_commit_chain_streaming(
-                db,master,id,account,anchor.committed_seq,&anchor.committed_chain,anchor.pending_seq,
-            ).ok()?;
+            if (anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2)!=0{
+                hardening::verify_db_ledger_prefix_chain_streaming(
+                    db,master,id,account,anchor.committed_seq,anchor.committed_nonce_slot,&anchor.committed_chain,
+                    anchor.pending_seq,anchor.pending_nonce_slot,&anchor.pending_nonce,
+                ).ok()?;
+            }else{
+                hardening::verify_db_prefix_commit_chain_streaming(
+                    db,master,id,account,anchor.committed_seq,&anchor.committed_chain,anchor.pending_seq,
+                ).ok()?;
+            }
             let t=tail?;
             let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
             let msg:[u8;32]=t.message_token.as_slice().try_into().ok()?;
@@ -4676,13 +5168,74 @@ impl PersonalArchiveInner {
                 master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,&hardening::sha256_bytes(&plain),
             ).ok()?;
             if expected_meta!=anchor.pending_meta_tag{return None;}
-            let next_chain=hardening::logical_commit_step(
-                master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,
-                &hardening::sha256_bytes(&t.sealed),anchor.pending_seq,0,
+            return Some(());
+        }
+        None
+    }
+
+    fn reconcile_anchor(
+        db:&mut FixtureArchive,
+        keys:&ArchiveKeys,
+        anchor_path:&Path,
+        mut anchor:crate::zfl_archive_identity::hardening::ProductionAnchor,
+        master:&[u8;32],
+        id:&[u8;32],
+        account:&[u8],
+    )->Option<crate::zfl_archive_identity::hardening::ProductionAnchor>{
+        use crate::zfl_archive_identity::hardening::{
+            self,ANCHOR_FLAG_LEDGER_CHAIN_V2,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
+        };
+        let (cur_seq,cur_slot,tail)=db.watermarks_and_tail().ok()?;
+        let (cur_seq,cur_slot)=(u64::try_from(cur_seq).ok()?,u64::try_from(cur_slot).ok()?);
+        if (anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2)==0 && (cur_seq>0 || cur_slot>0 || anchor.committed_seq>0 || anchor.committed_nonce_slot>0){
+            return None;
+        }
+        Self::verify_anchor_db_consistency_readonly(db,keys,&anchor,master,id,account)?;
+        if anchor.pending_phase==PENDING_PHASE_CLEAN{
+            return Some(anchor);
+        }
+        if anchor.pending_phase!=PENDING_PHASE_COMMIT{return None;}
+        // Crash Window B: aborted before SQLite reserve committed. Keep nonce counter burned.
+        if cur_seq==anchor.committed_seq && cur_slot==anchor.committed_nonce_slot{
+            anchor.generation=anchor.generation.checked_add(1)?;
+            anchor.pending_phase=PENDING_PHASE_CLEAN;
+            anchor.pending_nonce=[0u8;12];
+            anchor.pending_seq=0;
+            anchor.pending_nonce_slot=0;
+            anchor.pending_meta_tag=[0u8;32];
+            let sealed=hardening::ProductionAnchor::seal_new(
+                master,id,account,anchor.generation,anchor.nonce_epoch,anchor.reserved_counter,
+                anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,anchor.committed_seq,anchor.committed_nonce_slot,anchor.committed_chain,
+                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            ).ok()?;
+            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
+            return Some(sealed);
+        }
+        // Crash Window C: SQLite reserve() committed (burned nonce slot), insert aborted/failed before commit.
+        if cur_seq==anchor.committed_seq && cur_slot==anchor.pending_nonce_slot && db.has_nonce(&anchor.pending_nonce)==Ok(true){
+            let burned_chain=hardening::logical_burned_nonce_step(
+                master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot,
             ).ok()?;
             let sealed=hardening::ProductionAnchor::seal_new(
                 master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
-                anchor.flags,anchor.pending_seq,anchor.pending_nonce_slot,next_chain,
+                anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,anchor.committed_seq,anchor.pending_nonce_slot,burned_chain,
+                PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+            ).ok()?;
+            hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
+            return Some(sealed);
+        }
+        // Crash Window D: SQLite insert committed cleanly before post-anchor write -> finalize using verified pending_nonce_slot.
+        if cur_seq==anchor.pending_seq && cur_slot==anchor.pending_nonce_slot{
+            let t=tail?;
+            let route:[u8;32]=t.route_token.as_slice().try_into().ok()?;
+            let msg:[u8;32]=t.message_token.as_slice().try_into().ok()?;
+            let next_chain=hardening::logical_commit_step(
+                master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&msg,t.timestamp,
+                &hardening::sha256_bytes(&t.sealed),anchor.pending_seq,anchor.pending_nonce_slot,
+            ).ok()?;
+            let sealed=hardening::ProductionAnchor::seal_new(
+                master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
+                anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,anchor.pending_seq,anchor.pending_nonce_slot,next_chain,
                 PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
             ).ok()?;
             hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
@@ -4693,7 +5246,7 @@ impl PersonalArchiveInner {
     fn open_mode(path:&Path,master:&[u8;32],id:&[u8;32],account:&str,mode:u32)->Option<Self>{
         use std::os::unix::fs::DirBuilderExt;
         use subtle::ConstantTimeEq;
-        use crate::zfl_archive_identity::hardening::{self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT};
+        use crate::zfl_archive_identity::hardening::{self,ANCHOR_FLAG_LEDGER_CHAIN_V2,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN};
         if !canonical_account(account)||mode>2{return None;}
         let tag=crate::zfl_archive_identity::identity_tag(master,id,account.as_bytes()).ok()?;
         let verify=|row:&whatsapp_rust_sqlite_storage::zfl_archive_db::IdentityRecord|
@@ -4712,7 +5265,7 @@ impl PersonalArchiveInner {
                 let db=FixtureArchive::create_personal(path,id,&tag).ok()?;
                 let seed=hardening::logical_chain_seed(master,id,account.as_bytes()).ok()?;
                 let anchor=hardening::ProductionAnchor::seal_new(
-                    master,id,account.as_bytes(),1,1,0,0,0,0,seed,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+                    master,id,account.as_bytes(),1,1,0,ANCHOR_FLAG_LEDGER_CHAIN_V2,0,0,seed,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
                 ).ok()?;
                 hardening::save_production_anchor_monotonic(&anchor_path,&anchor,master,id,account.as_bytes()).ok()?;
                 Some(Self{
@@ -4726,6 +5279,9 @@ impl PersonalArchiveInner {
                     return None;
                 }
                 hardening::verify_private_dir(&anchor_dir).ok()?;
+                if anchor_dir.join("promotion.active").symlink_metadata().is_ok(){
+                    return None;
+                }
                 let lease=hardening::WriterLease::acquire(&anchor_dir).ok()?;
                 let mut db=FixtureArchive::reopen_personal(path,verify).ok()?;
                 let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
@@ -4740,30 +5296,7 @@ impl PersonalArchiveInner {
                 let mut db=FixtureArchive::reopen_personal_readonly(path,verify).ok()?;
                 let anchor=if anchor_path.symlink_metadata().is_ok(){
                     let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
-                    let (cur_seq,cur_slot,_)=db.watermarks_and_tail().ok()?;
-                    let (cur_seq,cur_slot)=(u64::try_from(cur_seq).ok()?,u64::try_from(cur_slot).ok()?);
-                    if loaded.pending_phase==PENDING_PHASE_CLEAN{
-                        if cur_seq!=loaded.committed_seq || cur_slot!=loaded.committed_nonce_slot{
-                            return None;
-                        }
-                        hardening::verify_db_commit_chain_streaming(
-                            &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,
-                        ).ok()?;
-                    }else if loaded.pending_phase==PENDING_PHASE_COMMIT{
-                        if cur_seq==loaded.committed_seq{
-                            hardening::verify_db_commit_chain_streaming(
-                                &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,
-                            ).ok()?;
-                        }else if cur_seq==loaded.pending_seq{
-                            hardening::verify_db_prefix_commit_chain_streaming(
-                                &mut db,master,id,account.as_bytes(),loaded.committed_seq,&loaded.committed_chain,loaded.pending_seq,
-                            ).ok()?;
-                        }else{
-                            return None;
-                        }
-                    }else{
-                        return None;
-                    }
+                    Self::verify_anchor_db_consistency_readonly(&mut db,&keys,&loaded,master,id,account.as_bytes())?;
                     Some(loaded)
                 }else{None};
                 Some(Self{
@@ -4988,13 +5521,14 @@ pub unsafe extern "C" fn zfl_personal_archive_close(slot:*mut *mut PersonalArchi
     let token=h as usize;
     if (token & 1)==0{return -1;}
     let idx=(token >> 1) & 0x1F;
-    if let Ok(mut table)=archive_registry().lock(){
-        if let Some(entry)=table.get_mut(idx){
-            if entry.as_ref().is_some_and(|e|e.token==token){*entry=None;}
-        }
-    }
+    let Ok(mut table)=archive_registry().lock() else {return -2;};
+    let Some(entry)=table.get_mut(idx) else {
+        unsafe{*slot=std::ptr::null_mut();}
+        return -1;
+    };
+    let closed=if entry.as_ref().is_some_and(|e|e.token==token){*entry=None;true}else{false};
     unsafe{*slot=std::ptr::null_mut();}
-    0
+    if closed {0} else {-1}
 }
 
 pub(crate) fn offline_personal_history_contract(root:&Path)->bool{
@@ -5636,7 +6170,7 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
         let ro = crate::zfl_archive_identity::hardening::ProductionAnchor::seal_new(
             &new_master, &new_id, account.as_bytes(),
             cur.generation + 1, cur.nonce_epoch + 1, 0,
-            crate::zfl_archive_identity::hardening::ANCHOR_FLAG_RESTORED_READONLY,
+            cur.flags | crate::zfl_archive_identity::hardening::ANCHOR_FLAG_RESTORED_READONLY,
             cur.committed_seq, cur.committed_nonce_slot, cur.committed_chain,
             0, [0u8; 12], 0, 0, [0u8; 32],
         ).unwrap();
@@ -5848,12 +6382,43 @@ pub(crate) fn offline_archive_recovery_contract(root: &Path) -> bool {
     if open(h03_str, &large_master, &large_id, account, 2, &mut handle) != 0 || handle.is_null() {
         return false;
     }
+    let mut h03_pg = vec![0u8; 65536];
+    let mut h03_pg_len: u32 = 0;
+    let h03_pg_rc = unsafe {
+        zfl_personal_archive_page(
+            handle, b"self".as_ptr(), 4, -1, 4_102_444_801, i64::MAX,
+            h03_pg.as_mut_ptr(), h03_pg.len() as u32, &mut h03_pg_len,
+        )
+    };
+    if h03_pg_rc != 0
+        || !std::str::from_utf8(&h03_pg[..h03_pg_len as usize]).is_ok_and(|s| s.contains("big-after-reopen"))
+    {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
     let ro_append = br#"{"kind":"message","dialog":"self","id":"ro-blocked","timestamp":1700001111,"outgoing":true,"text":"must fail","archive_eligible":true}"#;
     if unsafe { zfl_personal_archive_append(handle, ro_append.as_ptr(), ro_append.len() as u32, [0x79u8; 12].as_ptr()) } != -2 {
         unsafe { zfl_personal_archive_close(&mut handle) };
         return false;
     }
     if unsafe { zfl_personal_archive_close(&mut handle) } != 0 { return false; }
+
+    // Tamper a ciphertext byte in a copy of the promoted archive -> anchored RO and RW opens must fail closed.
+    let Some(h03_tamper_db) = copy_archive_dir(h03_db.parent().unwrap().parent().unwrap(), "h03_tamper_ro") else { return false; };
+    let Some(h03_tamper_str) = h03_tamper_db.to_str() else { return false; };
+    if let Ok(mut fix_db) = FixtureArchive::reopen(&h03_tamper_db) {
+        if fix_db.corrupt_page_fixture(1).is_err() { return false; }
+    } else {
+        return false;
+    }
+    if open(h03_tamper_str, &large_master, &large_id, account, 2, &mut handle) != -2 || !handle.is_null() {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
+    if open(h03_tamper_str, &large_master, &large_id, account, 0, &mut handle) != -2 || !handle.is_null() {
+        unsafe { zfl_personal_archive_close(&mut handle) };
+        return false;
+    }
 
     true
 }
@@ -10397,6 +10962,17 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     let Some(mut job) = ChatExportJob::new(dialog, fname) else { return -1; };
     if cancelled == 1 {
         job.cancel();
+        return -2;
+    }
+    let dest_path_ref = Path::new(dest_str);
+    if dest_path_ref.components().any(|c| matches!(c, std::path::Component::ParentDir)) {
+        return -2;
+    }
+    let expected_path = dest_path_ref.join(&job.dest_filename);
+    let expected_bytes = expected_path.to_string_lossy().into_owned().into_bytes();
+    unsafe { *n = expected_bytes.len() as u32; }
+    if (cap as usize) < expected_bytes.len() {
+        return 2;
     }
     let Ok(mut h) = arc.lock() else { return -2; };
     let Ok(wm) = h.db.watermark() else { return -2; };
@@ -10900,17 +11476,22 @@ pub unsafe extern "C" fn zfl_live_voice_recorder_op(
             0
         }
         2 => { // finish recording with real PCM samples -> compute waveform & send_metadata
-            let Some(rec) = slot.as_mut() else { return -2; };
-            if samples.is_null() || sample_count == 0 {
+            if samples.is_null() || sample_count == 0 || out.is_null() || n.is_null() {
                 return -1;
             }
+            let Some(rec) = slot.as_mut() else { return -2; };
             let slice = unsafe { std::slice::from_raw_parts(samples, sample_count as usize) };
-            if !rec.finish(duration_seconds, slice) {
+            let mut candidate = rec.clone();
+            if !candidate.finish(duration_seconds, slice) {
                 return -2;
             }
-            let Some(meta) = rec.send_metadata() else { return -2; };
+            let Some(meta) = candidate.send_metadata() else { return -2; };
             let Ok(bytes) = serde_json::to_vec(&meta) else { return -2; };
-            copy_json_out(&bytes, out, cap, n)
+            let rc = copy_json_out(&bytes, out, cap, n);
+            if rc == 0 {
+                *rec = candidate;
+            }
+            rc
         }
         3 => { // cancel recording
             let Some(rec) = slot.as_mut() else { return -2; };
@@ -10935,7 +11516,7 @@ pub unsafe extern "C" fn zfl_live_batch_state_op(
     cap: u32,
     n: *mut u32,
 ) -> i32 {
-    if arg_len > 256 || (arg_len > 0 && arg.is_null()) {
+    if out.is_null() || n.is_null() || arg_len > 256 || (arg_len > 0 && arg.is_null()) {
         return -1;
     }
     let arg_str = if arg_len > 0 {
@@ -10946,25 +11527,30 @@ pub unsafe extern "C" fn zfl_live_batch_state_op(
     };
     let Ok(mut slot) = send_batch_lock().lock() else { return -2; };
     let Some(batch) = slot.as_mut() else { return -2; };
+    let mut candidate = batch.clone();
     let ok = match op_code {
         1 => true, // next_pending_index query
-        2 => batch.cancel_item(index as usize),
-        3 => batch.mark_submitted(index as usize, arg_str),
-        4 => batch.mark_failed(index as usize, arg_str),
+        2 => candidate.cancel_item(index as usize),
+        3 => candidate.mark_submitted(index as usize, arg_str),
+        4 => candidate.mark_failed(index as usize, arg_str),
         _ => return -1,
     };
     if !ok {
         return -2;
     }
-    let next_idx = batch.next_pending_index().map(|i| i as i64).unwrap_or(-1);
-    let states: Vec<Value> = batch.items.iter().map(|it| match &it.state {
+    let next_idx = candidate.next_pending_index().map(|i| i as i64).unwrap_or(-1);
+    let states: Vec<Value> = candidate.items.iter().map(|it| match &it.state {
         BatchItemState::Pending => json!({"index": it.index, "state": "pending"}),
         BatchItemState::Cancelled => json!({"index": it.index, "state": "cancelled"}),
         BatchItemState::Submitted { msg_id } => json!({"index": it.index, "state": "submitted", "msg_id": msg_id}),
         BatchItemState::Failed { reason } => json!({"index": it.index, "state": "failed", "reason": reason}),
     }).collect();
     let Ok(bytes) = serde_json::to_vec(&json!({"next_index": next_idx, "items": states})) else { return -2; };
-    copy_json_out(&bytes, out, cap, n)
+    let rc = copy_json_out(&bytes, out, cap, n);
+    if rc == 0 {
+        *batch = candidate;
+    }
+    rc
 }
 
 #[unsafe(no_mangle)]
@@ -11000,7 +11586,7 @@ pub unsafe extern "C" fn zfl_live_motion_photo_route(
     copy_json_out(route.as_bytes(), out, cap, n)
 }
 
-pub(crate) fn offline_ffi_integration_contract(root: &std::path::Path) -> bool {
+pub(crate) fn offline_ffi_integration_contract(root: &Path) -> bool {
     let dir_s = root.to_string_lossy().into_owned();
     let dir_b = dir_s.as_bytes();
     let acct1 = b"15551112222@s.whatsapp.net";
@@ -11308,6 +11894,404 @@ pub(crate) fn offline_ffi_integration_contract(root: &std::path::Path) -> bool {
 
     true
 }
+
+#[cfg(test)]
+mod agy_fix_01_tests {
+    use super::*;
+    use std::os::unix::fs::DirBuilderExt;
+
+    struct TempRoot(std::path::PathBuf);
+    impl TempRoot {
+        fn new(prefix: &str) -> Self {
+            static CNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "zfl-agy-fix-{prefix}-{}-{}",
+                std::process::id(),
+                CNT.fetch_add(1, Ordering::Relaxed)
+            ));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::DirBuilder::new().mode(0o700).recursive(true).create(&dir).unwrap();
+            Self(dir)
+        }
+    }
+    impl Drop for TempRoot {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn smoke_04_05_pairing_reconnect_session_probe_and_no_pii_telemetry() {
+        // 1. Pairing keeps auto_reconnect enabled until connected (prevents killing post-PairSuccess 515 restart).
+        assert!(should_enable_auto_reconnect(true, false));
+        assert!(!should_enable_auto_reconnect(true, true));
+        assert!(!should_enable_auto_reconnect(false, false));
+
+        // 2. Disconnected during pre-ready pairing does not abort the session wait loop.
+        assert_eq!(
+            handle_disconnected_during_auth(true, false, false),
+            PreReadyDisconnectAction::ContinuePairing {
+                stage: "pairing_transport_disconnected"
+            }
+        );
+        assert_eq!(
+            handle_disconnected_during_auth(true, false, true),
+            PreReadyDisconnectAction::ContinuePairing {
+                stage: "reconnecting_after_515"
+            }
+        );
+        assert_eq!(
+            handle_disconnected_during_auth(true, true, true),
+            PreReadyDisconnectAction::StopSession
+        );
+        assert_eq!(
+            handle_disconnected_during_auth(false, false, false),
+            PreReadyDisconnectAction::StopSession
+        );
+
+        // 3. Pair code rejections & telemetry sanitization strip all PII (phones/JIDs).
+        assert_eq!(
+            classify_pair_code_rejection(Some(crate::pair_code::PairCodeRejection::RateOverlimit)),
+            "pair_code_rate_overlimit"
+        );
+        assert_eq!(
+            classify_pair_code_rejection(Some(crate::pair_code::PairCodeRejection::BadRequest)),
+            "pair_code_bad_request_or_throttled"
+        );
+        assert_eq!(
+            classify_pair_code_rejection(Some(crate::pair_code::PairCodeRejection::FeatureNotAvailable)),
+            "pair_code_feature_not_available"
+        );
+        assert_eq!(classify_pair_code_rejection(None), "pair_code_request_failed");
+        assert_eq!(sanitize_telemetry_token("15551234567@s.whatsapp.net"), "redacted_jid");
+        assert_eq!(sanitize_telemetry_token("err-15551234567"), "redacted_numeric");
+        assert_eq!(sanitize_telemetry_token("515"), "515");
+
+        // 4. zfl_live_session_status accurately classifies Missing, Corrupt/Sidecars, Unpaired, Paired.
+        let tmp = TempRoot::new("sess");
+        let db = tmp.0.join("zfl-session.sqlite");
+        let db_s = db.to_str().unwrap();
+        assert_eq!(unsafe { zfl_live_session_status(b"rel/zfl-session.sqlite".as_ptr(), 22) }, -1);
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, 0);
+
+        // Empty 0-byte file or corrupt bytes -> -2, and resume zfl_live_open returns -2.
+        std::fs::write(&db, b"").unwrap();
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, -2);
+        let mut out_live: *mut Live = std::ptr::null_mut();
+        assert_eq!(
+            unsafe { zfl_live_open(db_s.as_ptr(), db_s.len() as u32, std::ptr::null(), 0, 0, &mut out_live) },
+            -2
+        );
+        assert!(out_live.is_null());
+
+        std::fs::write(&db, b"not-a-sqlite-file").unwrap();
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, -2);
+        std::fs::remove_file(&db).unwrap();
+
+        // Orphaned WAL sidecar without main DB -> -2.
+        let wal = tmp.0.join("zfl-session.sqlite-wal");
+        std::fs::write(&wal, b"orphan").unwrap();
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, -2);
+        std::fs::remove_file(&wal).unwrap();
+
+        // Valid SQLite DB with empty device.pn -> Unpaired (2), and resume rejected (-2).
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let store = SqliteStore::open(db_s).await.unwrap();
+            drop(store);
+        });
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, 2);
+        assert_eq!(
+            unsafe { zfl_live_open(db_s.as_ptr(), db_s.len() as u32, std::ptr::null(), 0, 0, &mut out_live) },
+            -2
+        );
+
+        // Populated device.pn -> Paired (1).
+        let rt2 = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt2.block_on(async {
+            let store = SqliteStore::open(db_s).await.unwrap();
+            let mut dev = wacore::store::Device::new();
+            dev.pn = "15550100999@s.whatsapp.net".parse().ok();
+            wacore::store::traits::DeviceStore::save(&store, &dev).await.unwrap();
+        });
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, 1);
+        // Check helper remove_unpaired_session_files deletes db and sidecars cleanly.
+        std::fs::write(&wal, b"w").unwrap();
+        remove_unpaired_session_files(&db);
+        assert!(!db.exists());
+        assert!(!wal.exists());
+        assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, 0);
+    }
+
+    #[test]
+    fn a01_001_handle_sequence_never_wraps_on_exhaustion() {
+        let counter = std::sync::atomic::AtomicUsize::new(MAX_HANDLE_SEQ - 2);
+        assert_eq!(next_nonwrapping_seq(&counter, MAX_HANDLE_SEQ), Some(MAX_HANDLE_SEQ - 2));
+        assert_eq!(next_nonwrapping_seq(&counter, MAX_HANDLE_SEQ), Some(MAX_HANDLE_SEQ - 1));
+        assert_eq!(next_nonwrapping_seq(&counter, MAX_HANDLE_SEQ), None);
+        assert_eq!(next_nonwrapping_seq(&counter, MAX_HANDLE_SEQ), None);
+    }
+
+    #[test]
+    fn a01_002_stale_double_destroy_and_close_return_error_without_touching_replacement() {
+        let tmp = TempRoot::new("stale");
+        let dir = tmp.0.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
+        let db1 = dir.join("archive.sqlite");
+        let master = [0x11u8; 32];
+        let id = [0x22u8; 32];
+        let acct = "15550000001@s.whatsapp.net";
+
+        // 1. PersonalArchive double-close + slot reuse protection.
+        let mut h_orig: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db1.to_str().unwrap().as_ptr(),
+                    db1.to_str().unwrap().len() as u32,
+                    master.as_ptr(),
+                    id.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    1,
+                    &mut h_orig,
+                )
+            },
+            0
+        );
+        let mut h_stale = h_orig;
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut h_orig) }, 0);
+        assert!(h_orig.is_null());
+        // Already-null close remains idempotent 0.
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut h_orig) }, 0);
+        // Non-null stale handle returns -1 and clears caller's copy.
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut h_stale) }, -1);
+        assert!(h_stale.is_null());
+
+        // Reopen in mode 2 (reuses empty slot with new token) -> stale token must fail -1 without killing live replacement!
+        let mut h_new: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    db1.to_str().unwrap().as_ptr(),
+                    db1.to_str().unwrap().len() as u32,
+                    master.as_ptr(),
+                    id.as_ptr(),
+                    acct.as_ptr(),
+                    acct.len() as u32,
+                    2,
+                    &mut h_new,
+                )
+            },
+            0
+        );
+        let mut stale_again = unsafe { std::ptr::read_volatile(&h_new) };
+        let fake_stale = ((stale_again as usize) ^ (1usize << 10)) as *mut PersonalArchive;
+        let mut fake_copy = fake_stale;
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut fake_copy) }, -1);
+        assert!(fake_copy.is_null());
+        // Live replacement h_new must still borrow cleanly!
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut h_new) }, 0);
+        let _ = &mut stale_again;
+
+        // 2. zfl_live_destroy stale handle protection.
+        let mk_inner = || {
+            let (tx, _rx) = async_channel::bounded(1);
+            let (atx, _arx) = async_channel::bounded(1);
+            let (vtx, _vrx) = async_channel::bounded(1);
+            let (mtx, _mrx) = async_channel::bounded(1);
+            let (otx, _orx) = async_channel::bounded(1);
+            let (_etx, erx) = async_channel::bounded(1);
+            let (_htx, hrx) = async_channel::bounded(1);
+            let stop = Arc::new(AtomicBool::new(true));
+            let ready = Arc::new(AtomicBool::new(false));
+            let w = thread::spawn(|| {});
+            LiveInner {
+                tx, action_tx: atx, voip_tx: vtx, voip_queues: Arc::new(VoipMediaQueues::new()),
+                media_tx: mtx, older_tx: otx, allow_direct: false, rx: erx, history_rx: hrx,
+                history_partial: Arc::new(AtomicBool::new(false)),
+                history_pending: std::sync::Mutex::new(None),
+                stop, ready, worker: std::sync::Mutex::new(Some(w)),
+                pending: std::sync::Mutex::new(None),
+            }
+        };
+        let mut l1 = live_register(mk_inner()).unwrap();
+        let mut l1_stale = l1;
+        // Wait for trivial worker thread exit so ready_to_destroy becomes true.
+        for _ in 0..50 {
+            if unsafe { zfl_live_destroy(&mut l1) } == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(l1.is_null());
+        assert_eq!(unsafe { zfl_live_destroy(&mut l1) }, 0);
+        let mut l2 = live_register(mk_inner()).unwrap();
+        assert_eq!(unsafe { zfl_live_destroy(&mut l1_stale) }, -1);
+        assert!(l1_stale.is_null());
+        // Replacement l2 must still be alive in registry until stopped/destroyed cleanly!
+        assert_eq!(unsafe { zfl_live_stop(l2) }, 0);
+        for _ in 0..50 {
+            if unsafe { zfl_live_destroy(&mut l2) } == 0 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        assert!(l2.is_null());
+    }
+
+    #[test]
+    fn a01_005_ffi_validates_capacity_before_file_or_state_mutation() {
+        let tmp = TempRoot::new("cap");
+        let arch_dir = tmp.0.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).unwrap();
+        let arch_db = arch_dir.join("archive.sqlite");
+        let export_dir = tmp.0.join("exports");
+        std::fs::DirBuilder::new().mode(0o700).create(&export_dir).unwrap();
+        let master = [0x31u8; 32];
+        let id = [0x32u8; 32];
+        let acct = "15550000001@s.whatsapp.net";
+
+        let mut arc: *mut PersonalArchive = std::ptr::null_mut();
+        assert_eq!(
+            unsafe {
+                zfl_personal_archive_open(
+                    arch_db.to_str().unwrap().as_ptr(), arch_db.to_str().unwrap().len() as u32,
+                    master.as_ptr(), id.as_ptr(), acct.as_ptr(), acct.len() as u32, 1, &mut arc,
+                )
+            },
+            0
+        );
+        let ev = br#"{"kind":"message","dialog":"self","id":"e1","timestamp":1700000001,"outgoing":true,"text":"hello","archive_eligible":true}"#;
+        assert_eq!(unsafe { zfl_personal_archive_append(arc, ev.as_ptr(), ev.len() as u32, [1u8; 12].as_ptr()) }, 0);
+
+        // 1. Export chat with tiny cap -> returns 2, writes ZERO files to disk, then retry with full cap succeeds!
+        let mut small = [0u8; 4];
+        let mut need: u32 = 0;
+        let dest_s = export_dir.to_str().unwrap();
+        assert_eq!(
+            unsafe {
+                zfl_live_export_chat(
+                    arc, b"self".as_ptr(), 4, dest_s.as_ptr(), dest_s.len() as u32,
+                    b"chat.json".as_ptr(), 9, 0, 0, small.as_mut_ptr(), small.len() as u32, &mut need,
+                )
+            },
+            2
+        );
+        assert!(need > 4);
+        assert_eq!(std::fs::read_dir(&export_dir).unwrap().count(), 0);
+        let mut big = vec![0u8; need as usize + 16];
+        let mut wrote: u32 = 0;
+        assert_eq!(
+            unsafe {
+                zfl_live_export_chat(
+                    arc, b"self".as_ptr(), 4, dest_s.as_ptr(), dest_s.len() as u32,
+                    b"chat.json".as_ptr(), 9, 0, 0, big.as_mut_ptr(), big.len() as u32, &mut wrote,
+                )
+            },
+            0
+        );
+        assert_eq!(wrote, need);
+        assert_eq!(std::fs::read_dir(&export_dir).unwrap().count(), 1);
+        assert_eq!(unsafe { zfl_personal_archive_close(&mut arc) }, 0);
+
+        // 2. Voice recorder op 2 with small buffer preserves Recording state so retry succeeds.
+        assert_eq!(
+            unsafe { zfl_live_voice_recorder_op(1, 1, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, std::ptr::null_mut()) },
+            0
+        );
+        let pcm = [500i16; 1600];
+        let mut v_small = [0u8; 4];
+        let mut v_need: u32 = 0;
+        assert_eq!(
+            unsafe { zfl_live_voice_recorder_op(2, 1, 3, pcm.as_ptr(), pcm.len() as u32, v_small.as_mut_ptr(), 4, &mut v_need) },
+            2
+        );
+        assert!(v_need > 4);
+        let mut v_big = vec![0u8; v_need as usize + 16];
+        let mut v_wrote: u32 = 0;
+        assert_eq!(
+            unsafe { zfl_live_voice_recorder_op(2, 1, 3, pcm.as_ptr(), pcm.len() as u32, v_big.as_mut_ptr(), v_big.len() as u32, &mut v_wrote) },
+            0
+        );
+        assert_eq!(v_wrote, v_need);
+
+        // 3. Batch state op with NULL out or small cap preserves Pending state so retry succeeds.
+        {
+            let mut slot = send_batch_lock().lock().unwrap();
+            *slot = MultiFileSendBatch::new("self", &["f1.jpg".into()], None, MessageContextSpec::default(), false);
+        }
+        assert_eq!(
+            unsafe { zfl_live_batch_state_op(2, 0, std::ptr::null(), 0, std::ptr::null_mut(), 0, &mut v_need) },
+            -1
+        );
+        assert_eq!(
+            unsafe { zfl_live_batch_state_op(2, 0, std::ptr::null(), 0, v_small.as_mut_ptr(), 4, &mut v_need) },
+            2
+        );
+        assert!(v_need > 4);
+        {
+            let slot = send_batch_lock().lock().unwrap();
+            assert_eq!(slot.as_ref().unwrap().next_pending_index(), Some(0));
+        }
+        let mut b_big = vec![0u8; v_need as usize + 16];
+        assert_eq!(
+            unsafe { zfl_live_batch_state_op(2, 0, std::ptr::null(), 0, b_big.as_mut_ptr(), b_big.len() as u32, &mut v_wrote) },
+            0
+        );
+        {
+            let slot = send_batch_lock().lock().unwrap();
+            assert_eq!(slot.as_ref().unwrap().next_pending_index(), None);
+        }
+    }
+
+    #[test]
+    fn a02_002_readonly_open_enforces_windows_c_and_d_and_rejects_tamper() {
+        let tmp = TempRoot::new("ro");
+        let parent_c = tmp.0.join("win_c");
+        let dir_c = parent_c.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&parent_c).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&dir_c).unwrap();
+        let db_c = dir_c.join("archive.sqlite");
+        let master = [0x41u8; 32];
+        let id = [0x42u8; 32];
+        let acct = "15550000001@s.whatsapp.net";
+
+        // 1. Trigger Crash Window C (burned nonce at slot=2, seq=1).
+        {
+            let mut inner = PersonalArchiveInner::open_mode(&db_c, &master, &id, acct, 1).unwrap();
+            let ok_ev = json!({"kind":"message","dialog":"self","id":"c1","timestamp":1700000001,"outgoing":true,"text":"one","archive_eligible":true});
+            assert_eq!(inner.append(ok_ev, &[1u8; 12]), FixtureWrite::Inserted);
+            let burn_ev = json!({"kind":"message","dialog":"self","id":"c2","timestamp":1700000002,"outgoing":true,"text":"burn","archive_eligible":true});
+            assert_eq!(inner.append_with_fault(burn_ev, &[2u8; 12], Some(AppendFault::DuringSealAfterReserve)), FixtureWrite::Rejected);
+        }
+        // RO mode=2 must validate Window C prefix+burned-nonce slot cleanly.
+        assert!(PersonalArchiveInner::open_mode(&db_c, &master, &id, acct, 2).is_some());
+
+        // 2. Trigger Crash Window D (inserted message at seq=1 before post-anchor write).
+        let parent_d = tmp.0.join("win_d");
+        let dir_d = parent_d.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&parent_d).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&dir_d).unwrap();
+        let db_d = dir_d.join("archive.sqlite");
+        {
+            let mut inner = PersonalArchiveInner::open_mode(&db_d, &master, &id, acct, 1).unwrap();
+            let ev_d = json!({"kind":"message","dialog":"self","id":"d1","timestamp":1700000003,"outgoing":true,"text":"tail-d","archive_eligible":true});
+            assert_eq!(
+                inner.append_with_fault(ev_d, &[3u8; 12], Some(AppendFault::AfterSqliteInsertBeforePostAnchor)),
+                FixtureWrite::Rejected
+            );
+        }
+        assert!(PersonalArchiveInner::open_mode(&db_d, &master, &id, acct, 2).is_some());
+
+        // Tamper Window D tail ciphertext -> RO mode=2 must reject!
+        let mut fix = FixtureArchive::reopen(&db_d).unwrap();
+        fix.corrupt_page_fixture(1).unwrap();
+        drop(fix);
+        assert!(PersonalArchiveInner::open_mode(&db_d, &master, &id, acct, 2).is_none());
+    }
+}
+
 
 
 

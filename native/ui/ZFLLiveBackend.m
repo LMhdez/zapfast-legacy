@@ -8,6 +8,7 @@
 #import "NGMessage.h"
 #import "NGMessageCell.h"
 #import "NGChatViewController.h"
+#import "NGTheme.h"
 #include <stdint.h>
 #include <mach/mach.h>
 #include <sys/stat.h>
@@ -41,6 +42,67 @@ extern int32_t zfl_live_request_older(zfl_live*,const uint8_t*,uint32_t,const ui
 extern int32_t zfl_live_request_media(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_stop(zfl_live*);
 extern int32_t zfl_live_destroy(zfl_live**);
+extern int32_t zfl_live_session_status(const uint8_t*,uint32_t);
+
+static NSString *ZFLSanitizedTelemetryToken(id value) {
+    if (![value isKindOfClass:[NSString class]]) return nil;
+    NSString *raw = (NSString *)value;
+    if (!raw.length || [raw containsString:@"@"]) return nil;
+    NSMutableString *out = [NSMutableString stringWithCapacity:48];
+    NSUInteger digitRun = 0;
+    for (NSUInteger i = 0; i < raw.length && out.length < 48; i++) {
+        unichar c = [raw characterAtIndex:i];
+        if (c >= '0' && c <= '9') {
+            digitRun++;
+            if (digitRun >= 6) return @"redacted_numeric";
+            [out appendFormat:@"%C", c];
+        } else {
+            digitRun = 0;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_') {
+                [out appendFormat:@"%C", (unichar)tolower((int)c)];
+            } else {
+                [out appendString:@"_"];
+            }
+        }
+    }
+    return out.length ? [out copy] : nil;
+}
+
+static NSString *ZFLUserFriendlyFaultMessage(NSString *stage, NSString *cause, NSNumber *backoff) {
+    if ([cause isEqual:@"pair_code_rate_overlimit"] || [cause isEqual:@"pair_code_bad_request_or_throttled"]) {
+        if (backoff && backoff.unsignedLongValue > 0) {
+            return [NSString stringWithFormat:@"Pairing rate-limited — wait %lus before retrying", backoff.unsignedLongValue];
+        }
+        return @"Pairing rate-limited or rejected — wait a moment before retrying";
+    }
+    if ([cause isEqual:@"pair_code_feature_not_available"]) {
+        return @"Phone-number pairing unavailable for this account — check primary device";
+    }
+    if ([cause isEqual:@"pair_code_forbidden"] || [cause isEqual:@"pair_error"]) {
+        return @"Pairing rejected or verification failed — request a new code";
+    }
+    if ([cause hasPrefix:@"logged_out_"] || [cause isEqual:@"unlinked"] || [cause isEqual:@"conflict_device_removed"]) {
+        return @"Session unlinked or revoked — quarantine & reset session to link again";
+    }
+    if ([cause isEqual:@"client_outdated"] || [cause isEqual:@"connect_failure_client_outdated"]) {
+        return @"Protocol version outdated — inspect build / update required";
+    }
+    if ([cause hasPrefix:@"temporary_ban_"]) {
+        return @"Account temporarily restricted — wait before reconnecting";
+    }
+    if ([cause isEqual:@"auth_timeout"]) {
+        return [stage isEqual:@"post_pair_reconnect"]
+            ? @"Timed out during post-link reconnect — use Quarantine & Reset or inspect logs"
+            : @"Pairing timed out before confirmation — request a new code";
+    }
+    if ([cause isEqual:@"qr_required_unpaired"]) {
+        return @"Session incomplete (not paired) — tap Quarantine & Reset Session and link again";
+    }
+    if (cause.length) {
+        return [NSString stringWithFormat:@"Connection failed (%@) — safe to retry", cause];
+    }
+    return @"Connection failed or unlinked — inspect linked devices";
+}
 extern int32_t zfl_live_mark_read(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_save_contact(zfl_live*,const uint8_t*,uint32_t,const uint8_t*,uint32_t);
 extern int32_t zfl_live_group_action(zfl_live*,const uint8_t*,uint32_t,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t);
@@ -1175,7 +1237,7 @@ NSString *ZFLDisplayText(NGMessage *message) {
         _backgroundTask=UIBackgroundTaskInvalid;
         _lifecycle.active=[UIApplication sharedApplication].applicationState==UIApplicationStateActive;
         _diagnostics=[@{@"presentation_contract":@(PresentationContract()&&ZFLArchiveKeyPolicyContract()&&ZFLArchivePageUIContract()&&[self offlineRoutingStoreContract]&&zfl_lifecycle_contract()),@"lifecycle_contract":@(zfl_lifecycle_contract()),@"startup_rss_bytes":ZFLDemoRSS(),@"launch_pid":@(getpid()),
-            @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"connected":@0,
+            @"started_at":@([[NSDate date] timeIntervalSince1970]),@"active":@NO,@"engine_active":@NO,@"connected":@0,
             @"submitted":@0,@"inbound_text":@0,@"inbound_media":@0,@"server_ack":@0,
             @"server_nack":@0,@"receipt_events":@0,@"clean_shutdown":@0,
             @"uncertain_send":@0,@"errors":@0,@"timer_observed":@0,@"timer_unknown":@0,@"timer_conflict":@0} mutableCopy];
@@ -1222,7 +1284,62 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (NSString*)code{return _code;}
 - (BOOL)connected{return _connected;}
 - (BOOL)active{return _engine!=NULL;}
-- (BOOL)hasSession{return _session && [[NSFileManager defaultManager] fileExistsAtPath:_session];}
+- (int32_t)sessionStatus {
+    if(!_session) return 0;
+    NSData *path=[_session dataUsingEncoding:NSUTF8StringEncoding];
+    if(!path||path.length==0||path.length>1024) return -1;
+    return zfl_live_session_status(path.bytes,(uint32_t)path.length);
+}
+- (BOOL)hasSession{return self.sessionStatus==1;}
+- (BOOL)hasQuarantinableSession{
+    int32_t st=self.sessionStatus;
+    return st==1||st==2||st==-2;
+}
+- (NSString*)lastTerminalSummary {
+    NSString *cause=[_diagnostics[@"last_terminal_cause"] isKindOfClass:[NSString class]]?_diagnostics[@"last_terminal_cause"]:nil;
+    NSString *stage=[_diagnostics[@"last_terminal_stage"] isKindOfClass:[NSString class]]?_diagnostics[@"last_terminal_stage"]:nil;
+    if(!cause.length) return nil;
+    return stage.length?[NSString stringWithFormat:@"%@ (%@)",cause,stage]:cause;
+}
+- (BOOL)quarantineAndResetSession {
+    if(_engine||_lifecycle.running||!_session) return NO;
+    NSFileManager *fm=[NSFileManager defaultManager];
+    NSString *baseDir=[_session stringByDeletingLastPathComponent];
+    NSString *quarantineParent=[baseDir stringByAppendingPathComponent:@"Quarantine"];
+    uint32_t r=0;
+    (void)SecRandomCopyBytes(kSecRandomDefault,sizeof(r),(uint8_t*)&r);
+    NSString *stamp=[NSString stringWithFormat:@"q-%.0f-%d-%08x",[[NSDate date] timeIntervalSince1970],getpid(),r];
+    NSString *destDir=[quarantineParent stringByAppendingPathComponent:stamp];
+    NSError *dirErr=nil;
+    if(![fm createDirectoryAtPath:destDir withIntermediateDirectories:YES
+            attributes:@{NSFilePosixPermissions:@0700,NSFileProtectionKey:NSFileProtectionCompleteUntilFirstUserAuthentication} error:&dirErr]){
+        return NO;
+    }
+    BOOL movedAny=NO;
+    for(NSString *suffix in @[@"",@"-wal",@"-shm",@"-journal"]){
+        NSString *src=[_session stringByAppendingString:suffix];
+        if([fm fileExistsAtPath:src]){
+            NSString *dst=[destDir stringByAppendingPathComponent:[src lastPathComponent]];
+            NSError *mvErr=nil;
+            if(![fm moveItemAtPath:src toPath:dst error:&mvErr]) return NO;
+            movedAny=YES;
+        }
+    }
+    if(!movedAny){
+        [fm removeItemAtPath:destDir error:nil];
+    }
+    zfl_lifecycle_disarm(&_lifecycle);
+    _connected=NO;_stopping=NO;_terminal=NO;_code=nil;_codeExpiry=nil;
+    [_diagnostics removeObjectForKey:@"last_terminal_cause"];
+    [_diagnostics removeObjectForKey:@"last_terminal_stage"];
+    [_diagnostics removeObjectForKey:@"last_backoff_secs"];
+    _diagnostics[@"last_pairing_stage"]=@"quarantined_reset";
+    _diagnostics[@"engine_active"]=@NO;
+    [self count:@"session_quarantined"];
+    [self setStatus:@"Previous session quarantined — ready to link new device"];
+    [self changed];
+    return YES;
+}
 - (BOOL)archiveReadOnly{return _archiveReadOnly;}
 - (zfl_live*)liveEngine{return _engine;}
 - (NSString*)supportDirectoryPath{return [_session stringByDeletingLastPathComponent];}
@@ -1599,18 +1716,40 @@ NSString *ZFLDisplayText(NGMessage *message) {
     NSAssert([NSThread isMainThread],@"main thread");
     if(_engine||_lifecycle.running||!_session||!_lifecycle.active||
         [UIApplication sharedApplication].applicationState!=UIApplicationStateActive)return;
-    if((phone.length>0)==self.hasSession) { [self setStatus:@"Session already exists or resume unavailable."]; return; }
+    int32_t st=self.sessionStatus;
+    if(phone.length>0 && st!=0){
+        [self setStatus:(st==1)?@"Session already linked — quarantine before linking another device":@"Incomplete or corrupt session found — tap Quarantine & Reset Session first"];
+        return;
+    }
+    if(phone.length==0 && st!=1){
+        [self setStatus:@"No linked session — tap Link new device or Quarantine & Reset incomplete session"];
+        return;
+    }
     NSData *path=[_session dataUsingEncoding:NSUTF8StringEncoding];
     NSData *number=[phone dataUsingEncoding:NSUTF8StringEncoding];
     if(path.length>1024||number.length>15){[self setStatus:@"Invalid input"];return;}
     int32_t rc=zfl_live_open(path.bytes,(uint32_t)path.length,number.bytes,(uint32_t)number.length,direct?1:0,&_engine);
-    if(rc!=0){zfl_lifecycle_disarm(&_lifecycle);[self setStatus:@"Could not open private session"];return;}
+    if(rc!=0){
+        zfl_lifecycle_disarm(&_lifecycle);
+        _diagnostics[@"engine_active"]=@NO;
+        _diagnostics[@"last_terminal_stage"]=phone.length?@"pairing":@"session_connect";
+        _diagnostics[@"last_terminal_cause"]=@"open_failed";
+        [self saveDiagnostics];
+        [self setStatus:@"Could not open private session"];
+        return;
+    }
     uint64_t nextGen=0;
     zfl_live_reconnect_gate(0,0,(reconnect&&phone.length==0)?1:0,self.hasSession?1:0,&nextGen);
     if(nextGen)_reconnectGen=nextGen;
     // Pairing is never automatically resumed. Only an explicit resume of an existing session opts in.
     BOOL started=zfl_lifecycle_start(&_lifecycle,reconnect&&phone.length==0,direct);
     NSAssert(started,@"single main-thread engine owner");(void)started;
+    _diagnostics[@"engine_active"]=@YES;
+    _diagnostics[@"last_pairing_stage"]=phone.length?@"starting":@"resuming";
+    [_diagnostics removeObjectForKey:@"last_terminal_cause"];
+    [_diagnostics removeObjectForKey:@"last_terminal_stage"];
+    [_diagnostics removeObjectForKey:@"last_backoff_secs"];
+    [self saveDiagnostics];
     _archiveGeneration++;[self finishAttachmentSelection];_archivePending=0;_historyImported=0;_historyPartial=NO;_historyUIChanged=NO;[self closePersonalArchive];
     _historyGeneration++;_historyCursor=nil;_historyAnchor=nil;[_olderRows removeAllObjects];_historyLoading=NO;_historyFailed=NO;
     _phoneHistoryDialog=nil;_phoneHistoryDeadline=nil;_phoneHistoryNotice=nil;
@@ -1978,15 +2117,47 @@ static BOOL ZFLValidSenderName(id name){
 }
 - (void)event:(NSDictionary*)event {
     NSString *kind=event[@"kind"];
-    if([kind isEqual:@"code"]){
+    if([kind isEqual:@"connecting"]){
+        [self setStatus:@"Connecting…"];
+    }else if([kind isEqual:@"pairing_stage"]){
+        NSString *stage=ZFLSanitizedTelemetryToken(event[@"stage"]);
+        if(stage.length){
+            _diagnostics[@"last_pairing_stage"]=stage;
+            [self saveDiagnostics];
+        }
+        if([stage isEqual:@"pair_success_awaiting_515"]||[stage isEqual:@"reconnecting_after_515"]||[stage isEqual:@"stream_515_restart"]){
+            _code=nil;_codeExpiry=nil;
+            [self setStatus:@"Link confirmed — finishing secure sign-in…"];
+        }else if([stage isEqual:@"pair_code_refresh"]&&[event[@"force_manual"] isEqual:@YES]){
+            _code=nil;_codeExpiry=nil;
+            [self setStatus:@"Pairing code expired — tap Disconnect and request a new code"];
+        }
+        [self changed];
+    }else if([kind isEqual:@"pairing_error"]||[kind isEqual:@"terminal_fault"]){
+        NSString *stage=ZFLSanitizedTelemetryToken(event[@"stage"])?:@"pairing";
+        NSString *cause=ZFLSanitizedTelemetryToken(event[@"cause"]?:event[@"reason"])?:@"unknown";
+        NSNumber *backoff=[event[@"backoff_secs"] isKindOfClass:[NSNumber class]]?event[@"backoff_secs"]:nil;
+        _diagnostics[@"last_terminal_stage"]=stage;
+        _diagnostics[@"last_terminal_cause"]=cause;
+        if(backoff)_diagnostics[@"last_backoff_secs"]=backoff;
+        [self saveDiagnostics];
+        [self count:@"errors"];
+        _code=nil;_codeExpiry=nil;
+        [self setStatus:ZFLUserFriendlyFaultMessage(stage,cause,backoff)];
+        [self changed];
+    }else if([kind isEqual:@"code"]){
         if(!_stopping && [event[@"code"] isKindOfClass:[NSString class]]){
             _code=[event[@"code"] copy];
             _codeExpiry=[NSDate dateWithTimeIntervalSinceNow:MIN(240,MAX(0,[event[@"ttl"] doubleValue]))];
+            _diagnostics[@"last_pairing_stage"]=@"pair_code_issued";
+            [self saveDiagnostics];
             [self setStatus:@"Enter code in WhatsApp on your phone"];
         }
     }else if([kind isEqual:@"connected"]){
         if(!_stopping){
-            zfl_lifecycle_connected(&_lifecycle);_connected=YES;_code=nil;_codeExpiry=nil;[self count:@"connected"];
+            zfl_lifecycle_connected(&_lifecycle);_connected=YES;_code=nil;_codeExpiry=nil;
+            _diagnostics[@"last_pairing_stage"]=@"connected";
+            [self count:@"connected"];
             [self setStatus:_allowDirect?@"Connected — chats and groups":@"Connected — self-chat only"];
             [self openPersonalArchive:event[@"archive_account"]];
             zfl_live_set_presence_prefs(_engine,_lifecycle.active?1:0,_privacyShowAlerts?1:0,_privacyRedactedAlerts?1:0,_privacyTyping?1:0,_privacyOnline?1:0);
@@ -2125,9 +2296,16 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"error"]){
         _notificationDrain=NO;
         zfl_lifecycle_stop(&_lifecycle);
+        NSString *stage=ZFLSanitizedTelemetryToken(event[@"stage"])?:@"session";
+        NSString *cause=ZFLSanitizedTelemetryToken(event[@"cause"]?:event[@"reason"])?:@"authentication";
+        NSNumber *backoff=[event[@"backoff_secs"] isKindOfClass:[NSNumber class]]?event[@"backoff_secs"]:nil;
+        _diagnostics[@"last_terminal_stage"]=stage;
+        _diagnostics[@"last_terminal_cause"]=cause;
+        if(backoff)_diagnostics[@"last_backoff_secs"]=backoff;
+        [self saveDiagnostics];
         [self count:@"errors"];
         _connected=NO;_code=nil;_terminal=YES;
-        [self setStatus:@"Connection failed or unlinked — inspect linked devices"];
+        [self setStatus:ZFLUserFriendlyFaultMessage(stage,cause,backoff)];
     }else if([kind isEqual:@"stopped"]){
         _notificationDrain=NO;
         BOOL recovered=_lifecycle.network_pending&&[event[@"transport_recovery"] isEqual:@YES];
@@ -2137,7 +2315,12 @@ static BOOL ZFLValidSenderName(id name){
         if(recovered)[self count:@"transport_cleanup_confirmed"];
         if([event[@"clean"] boolValue])[self count:@"clean_shutdown"];
         _connected=NO;_code=nil;_terminal=YES;
-        [self setStatus:recovered?@"Transport closed — recovering…":([event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices")];
+        NSString *existingFault=[self lastTerminalSummary];
+        if(existingFault.length&&![event[@"clean"] boolValue]){
+            [self setStatus:[NSString stringWithFormat:@"Stopped after fault: %@",existingFault]];
+        }else{
+            [self setStatus:recovered?@"Transport closed — recovering…":([event[@"clean"] boolValue]?@"Disconnected — connect manually":@"Shutdown uncertain — inspect linked devices")];
+        }
     }
 }
 - (void)tick:(NSTimer*)timer {
@@ -2193,7 +2376,7 @@ static BOOL ZFLValidSenderName(id name){
     [_timer invalidate];_timer=nil;_connected=NO;_code=nil;_codeExpiry=nil;_stopping=NO;
     NGMessageCompletion completion=_pending;_pending=nil;_pendingDialog=nil;[self clearLocalEarly];if(completion)completion(nil);
     if(!_terminal||rc!=0)[self setStatus:@"Engine stopped — outcome uncertain"];
-    _diagnostics[@"stopped_rss_bytes"]=ZFLDemoRSS();[self count:@"engine_teardowns"];
+    _diagnostics[@"engine_active"]=@NO;_diagnostics[@"stopped_rss_bytes"]=ZFLDemoRSS();[self count:@"engine_teardowns"];
     [self endBackground];[self changed];
     // Ensure account UI observes the handle becoming available.
     [self setStatus:_status];
@@ -2295,8 +2478,15 @@ static BOOL ZFLValidSenderName(id name){
     NSString *push=_senderNames[@[identifier]][@"name"];
     NSString *fallback=[(ValidGroup(identifier)?@"Group ":@"+" ) stringByAppendingString:routeName];
     NSString *name=own?@"Message yourself":(_groupNames[identifier]?:_historyNames[identifier]?:(push?[NSString stringWithFormat:@"%@ · %@",push,fallback]:fallback));
+    NSDate *dialogDate = nil;
+    if (summaryNewer) {
+        double ts = [summary[@"timestamp"] doubleValue];
+        if (ts > 0.0) dialogDate = [NSDate dateWithTimeIntervalSince1970:ts];
+    } else if (last.date && [last.date timeIntervalSince1970] > 0.0) {
+        dialogDate = last.date;
+    }
     return [[NGDialog alloc]initWithIdentifier:identifier title:name avatarLetters:own?@"ME":@"WA" accentColorHex:@"128C7E"
-        lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:summaryNewer?[NSDate dateWithTimeIntervalSince1970:[summary[@"timestamp"] doubleValue]]:(last?last.date:[NSDate dateWithTimeIntervalSince1970:0]) unreadCount:[_unread[identifier] unsignedIntegerValue]];
+        lastMessageText:summaryNewer?summary[@"text"]:(last?last.text:@"Self-chat · connect in Account") lastMessageDate:dialogDate unreadCount:[_unread[identifier] unsignedIntegerValue]];
 }
 - (void)fetchDialogsWithCompletion:(NGDialogsCompletion)completion {
     NSMutableArray *dialogs=[NSMutableArray array];
@@ -2313,8 +2503,11 @@ static BOOL ZFLValidSenderName(id name){
     }
     if(![seen containsObject:DialogID])[dialogs addObject:[self dialogFor:DialogID]];
     [dialogs sortUsingComparator:^NSComparisonResult(NGDialog *a,NGDialog *b){
-        NSComparisonResult order=[b.lastMessageDate compare:a.lastMessageDate];
-        return order==NSOrderedSame?[a.identifier compare:b.identifier]:order;
+        double ta = a.lastMessageDate ? [a.lastMessageDate timeIntervalSince1970] : -1.0;
+        double tb = b.lastMessageDate ? [b.lastMessageDate timeIntervalSince1970] : -1.0;
+        if (tb > ta) return NSOrderedDescending;
+        if (tb < ta) return NSOrderedAscending;
+        return [a.identifier compare:b.identifier];
     }];
     completion([dialogs copy]);
 }
@@ -5489,50 +5682,110 @@ static void ZFLSSHQualificationBegin(void){
 - (void)runDiagnosticWhenVisible:(NSUInteger)attempt;
 @end
 @implementation ZFLAccount {
+    UIScrollView *_scroll;
     UILabel *_label;
     UITextField *_phone;
-    UIButton *_pair,*_resume,*_stop,*_demo,*_qualify,*_keytest,*_notifications;
+    UIButton *_pair,*_resume,*_stop,*_reset,*_demo,*_qualify,*_keytest,*_notifications;
     UISwitch *_direct;
     UILabel *_directLabel;
 }
 - (void)viewDidLoad {
-    [super viewDidLoad];self.title=@"Account";self.view.backgroundColor=[UIColor whiteColor];
-    _label=[[UILabel alloc]initWithFrame:CGRectZero];_label.numberOfLines=0;_label.font=[UIFont systemFontOfSize:15];[self.view addSubview:_label];
+    [super viewDidLoad];
+    self.edgesForExtendedLayout=UIRectEdgeNone;
+    self.title=@"Account";
+    _scroll=[[UIScrollView alloc]initWithFrame:CGRectZero];
+    _scroll.alwaysBounceVertical=YES;
+    [self.view addSubview:_scroll];
+
+    _label=[[UILabel alloc]initWithFrame:CGRectZero];_label.numberOfLines=0;_label.font=[UIFont systemFontOfSize:14];[_scroll addSubview:_label];
     _phone=[[UITextField alloc]initWithFrame:CGRectZero];_phone.borderStyle=UITextBorderStyleRoundedRect;
     _phone.placeholder=@"Country code + number (digits only)";_phone.keyboardType=UIKeyboardTypePhonePad;
-    _phone.autocorrectionType=UITextAutocorrectionTypeNo;[self.view addSubview:_phone];
+    _phone.autocorrectionType=UITextAutocorrectionTypeNo;[_scroll addSubview:_phone];
     _pair=[self button:@"Link new device" selector:@selector(pair)];
     _resume=[self button:@"Resume linked device" selector:@selector(resume)];
     _stop=[self button:@"Disconnect" selector:@selector(stop)];
+    _reset=[self button:@"Quarantine & Reset Session" selector:@selector(quarantineSession)];
+    [_reset setTitleColor:[UIColor colorWithRed:0.80 green:0.18 blue:0.18 alpha:1.0] forState:UIControlStateNormal];
+    [_reset setTitleColor:[UIColor grayColor] forState:UIControlStateDisabled];
     _demo=[self button:@"Offline history demo" selector:@selector(openArchiveDemo)];
     _qualify=[self button:@"Qualify offline history" selector:@selector(qualifyArchiveDemo)];
     _keytest=[self button:@"Test isolated Keychain item" selector:@selector(confirmKeychainFixture)];
     _notifications=[self button:@"Enable local notifications" selector:@selector(enableNotifications)];
-    _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[self.view addSubview:_direct];
+    _direct=[[UISwitch alloc]initWithFrame:CGRectZero];[_scroll addSubview:_direct];
     _directLabel=[[UILabel alloc]initWithFrame:CGRectZero];_directLabel.font=[UIFont systemFontOfSize:14];
-    _directLabel.text=@"Enable chats and groups";[self.view addSubview:_directLabel];
+    _directLabel.text=@"Enable chats and groups";[_scroll addSubview:_directLabel];
     [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:StatusChanged object:nil];
+    [[NSNotificationCenter defaultCenter]addObserver:self selector:@selector(refreshNotification:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
+    [self applyTheme];
     [self refresh];
+}
+- (void)applyTheme {
+    self.view.backgroundColor=[NGTheme backgroundColor];
+    _scroll.backgroundColor=[NGTheme backgroundColor];
+    _label.textColor=[NGTheme primaryTextColor];
+    _directLabel.textColor=[NGTheme primaryTextColor];
+    _phone.backgroundColor=[NGTheme surfaceColor];
+    _phone.textColor=[NGTheme primaryTextColor];
+    UIColor *accent=[NGTheme accentColor];
+    for(UIButton *b in @[_pair,_resume,_stop,_demo,_qualify,_keytest,_notifications]){
+        [b setTitleColor:accent forState:UIControlStateNormal];
+        [b setTitleColor:[NGTheme secondaryTextColor] forState:UIControlStateDisabled];
+    }
 }
 - (UIButton*)button:(NSString*)title selector:(SEL)action {
     UIButton *b=[UIButton buttonWithType:UIButtonTypeSystem];[b setTitle:title forState:UIControlStateNormal];
-    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];[self.view addSubview:b];return b;
+    b.titleLabel.adjustsFontSizeToFitWidth=YES;
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];[_scroll addSubview:b];return b;
 }
 - (void)viewDidLayoutSubviews {
-    [super viewDidLayoutSubviews];CGFloat w=MAX(0,self.view.bounds.size.width-32);
-    _label.frame=CGRectMake(16,12,w,146);_phone.frame=CGRectMake(16,166,w,38);
-    _pair.frame=CGRectMake(16,212,w,44);_resume.frame=CGRectMake(16,258,w,44);_stop.frame=CGRectMake(16,304,w,44);
-    _direct.frame=CGRectMake(16,362,51,31);_directLabel.frame=CGRectMake(78,362,MAX(0,w-62),31);
-    _demo.frame=CGRectMake(16,405,w,44);
-    _qualify.frame=CGRectMake(16,451,w,44);
-    _keytest.frame=CGRectMake(16,497,w,44);
-    _notifications.frame=CGRectMake(16,543,w,44);
+    [super viewDidLayoutSubviews];
+    _scroll.frame=self.view.bounds;
+    CGFloat contentW=MIN(MAX(0,self.view.bounds.size.width-32),560.0);
+    CGFloat x=floor((self.view.bounds.size.width-contentW)*0.5);
+    CGSize labelFit=[_label sizeThatFits:CGSizeMake(contentW,CGFLOAT_MAX)];
+    CGFloat labelH=MAX(110.0,ceil(labelFit.height)+8.0);
+    _label.frame=CGRectMake(x,12,contentW,labelH);
+    CGFloat y=CGRectGetMaxY(_label.frame)+10.0;
+    _phone.frame=CGRectMake(x,y,contentW,38); y+=46;
+    _pair.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _resume.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _stop.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _reset.frame=CGRectMake(x,y,contentW,44); y+=54;
+    _direct.frame=CGRectMake(x,y,51,31);
+    _directLabel.frame=CGRectMake(x+62,y,MAX(0,contentW-62),31); y+=42;
+    _demo.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _qualify.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _keytest.frame=CGRectMake(x,y,contentW,44); y+=46;
+    _notifications.frame=CGRectMake(x,y,contentW,44); y+=60;
+    _scroll.contentSize=CGSizeMake(self.view.bounds.size.width,y);
 }
-- (void)refreshNotification:(NSNotification*)note { [self refresh]; }
+- (void)refreshNotification:(NSNotification*)note { [self applyTheme]; [self refresh]; }
 - (void)refresh {
     ZFLLiveBackend *b=[ZFLLiveBackend shared];
-    _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or chats and groups.\nEligible messages saved locally; history may be partial.\n%@%@",b.status,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
-    _phone.enabled=!b.active&&!b.hasSession;_pair.enabled=_phone.enabled;_resume.enabled=!b.active&&b.hasSession;_stop.enabled=b.active;_direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
+    int32_t st=b.sessionStatus;
+    NSString *sessionDesc=(st==1)?@"Session: Linked device stored":((st==2||st==-2)?@"Session: Incomplete or corrupt (Quarantine & Reset to link)":@"Session: Ready to link");
+    NSString *fault=[b lastTerminalSummary];
+    NSString *faultLine=fault.length?[NSString stringWithFormat:@"\nLast fault: %@",fault]:@"";
+    _label.text=[NSString stringWithFormat:@"Experimental native client. Self-chat or chats and groups.\nEligible messages saved locally; history may be partial.\n%@\n%@%@%@",sessionDesc,b.status,faultLine,b.code?[NSString stringWithFormat:@"\nCode: %@",b.code]:@""];
+    _phone.enabled=!b.active&&(st==0);
+    _pair.enabled=_phone.enabled;
+    _resume.enabled=!b.active&&(st==1);
+    _stop.enabled=b.active;
+    _reset.enabled=!b.active&&b.hasQuarantinableSession;
+    _direct.enabled=!b.active;_demo.enabled=!b.active;_qualify.enabled=!b.active;_keytest.enabled=!b.active;
+    [self.view setNeedsLayout];
+}
+- (void)quarantineSession {
+    ZFLLiveBackend *b=[ZFLLiveBackend shared];
+    if(b.active||!b.hasQuarantinableSession) return;
+    UIAlertController *a=[UIAlertController alertControllerWithTitle:@"Quarantine & Reset Session?"
+        message:@"Moves zfl-session.sqlite into a timestamped quarantine folder so you can link a device cleanly. Your encrypted local message archive and Keychain identity are preserved read-only."
+        preferredStyle:UIAlertControllerStyleAlert];
+    [a addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [a addAction:[UIAlertAction actionWithTitle:@"Quarantine & Reset" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x){
+        [b quarantineAndResetSession];
+    }]];
+    [self presentViewController:a animated:YES completion:nil];
 }
 - (void)enableNotifications {[[ZFLLiveBackend shared] requestNotificationPermission];}
 - (void)pair {
@@ -5680,10 +5933,19 @@ static void ZFLSSHQualificationBegin(void){
 @end
 
 id<NGMessagingBackend> ZFLApplicationBackend(void){return [ZFLLiveBackend shared];}
+NSString *ZFLBackendModeSummary(id backend) {
+    ZFLLiveBackend *live = [backend isKindOfClass:[ZFLLiveBackend class]] ? (ZFLLiveBackend *)backend : [ZFLLiveBackend shared];
+    int32_t st = live.sessionStatus;
+    if (live.connected) return @"Native Rust · Connected";
+    if (st == 1) return @"Native Rust · Session Saved";
+    if (st == 2 || st == -2) return @"Native Rust · Needs Session Reset";
+    return @"Native Rust · Ready to Link";
+}
 void ZFLAttachAccount(UITabBarController *tabs){
     ZFLAccount *account=[[ZFLAccount alloc]init];account.title=@"Account";
     UINavigationController *nav=[[UINavigationController alloc]initWithRootViewController:account];
-    nav.tabBarItem=[[UITabBarItem alloc]initWithTitle:@"Account" image:nil tag:2];
+    UIImage *icon=[[UIImage imageNamed:@"tab-account"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    nav.tabBarItem=[[UITabBarItem alloc]initWithTitle:@"Account" image:icon tag:2];
     tabs.viewControllers=[tabs.viewControllers arrayByAddingObject:nav];
     NSDictionary *request=ZFLConsumeDiagnosticRequest();
 #if ZFL_SSH_QUALIFICATION

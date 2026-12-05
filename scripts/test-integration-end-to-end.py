@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Static C/Rust/ObjC FFI symbol & donor-wiring contract test (not behavioral runtime proof)."""
 import pathlib
 import re
 import unittest
@@ -7,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
 class IntegrationWiringTests(unittest.TestCase):
+    """Static FFI/ObjC/CI wiring assertions; runtime behavior is tested in Rust/C/ObjC unit suites."""
     def test_all_new_rust_ffi_exports_called_by_objc_and_checked_in_p43(self):
         rust = (ROOT / "native/abi/zfl_live.rs").read_text()
         codecs = (ROOT / "native/media/zfl_codecs.c").read_text()
@@ -14,6 +16,7 @@ class IntegrationWiringTests(unittest.TestCase):
         p43 = (ROOT / ".github/workflows/zapfast-p43.yml").read_text()
 
         expected_ffi = [
+            "zfl_live_session_status",
             "zfl_live_mark_read",
             "zfl_live_save_contact",
             "zfl_live_group_action",
@@ -91,6 +94,7 @@ class IntegrationWiringTests(unittest.TestCase):
             "ZFLPersonalTypingChanged",
             "ZFLPersonalOpenSearch",
             "ZFLPersonalOpenControls",
+            "ZFLBackendModeSummary",
         ):
             self.assertIn(hook, patch_src)
             self.assertIn(hook, objc)

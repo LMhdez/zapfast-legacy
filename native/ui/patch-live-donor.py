@@ -16,7 +16,54 @@ patch("Core/Services/NGServiceContainer.m", [
 ])
 patch("App/NGAppCoordinator.m", [
     ('@interface NGAppCoordinator ()', 'extern void ZFLAttachAccount(UITabBarController *);\n\n@interface NGAppCoordinator ()'),
-    ('    self.window.rootViewController = self.tabBarController;', '    ZFLAttachAccount(self.tabBarController);\n    self.window.rootViewController = self.tabBarController;'),
+    ('    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:nil tag:1];',
+     '    UIImage *settingsIcon = [[UIImage imageNamed:@"tab-settings"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:settingsIcon tag:1];'),
+    ('        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
+     '        UIImage *chatsIcon = [[UIImage imageNamed:@"tab-chats"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:chatsIcon tag:0];\n        splitViewController.edgesForExtendedLayout = UIRectEdgeNone;\n        splitViewController.view.backgroundColor = [NGTheme backgroundColor];'),
+    ('        self.phoneChatsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
+     '        UIImage *chatsIcon = [[UIImage imageNamed:@"tab-chats"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n        self.phoneChatsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:chatsIcon tag:0];'),
+    ('    self.window.rootViewController = self.tabBarController;', '''    ZFLAttachAccount(self.tabBarController);
+    self.tabBarController.tabBar.barTintColor = [NGTheme surfaceColor];
+    self.tabBarController.tabBar.tintColor = [NGTheme accentColor];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
+    self.window.rootViewController = self.tabBarController;'''),
+    ('        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];\n    }\n}\n\n@end\n', '''        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];
+    }
+}
+
+- (void)zflAppearanceChanged:(NSNotification *)note {
+    [NGTheme applyGlobalAppearance];
+    self.window.backgroundColor = [NGTheme backgroundColor];
+    self.window.tintColor = [NGTheme accentColor];
+    self.tabBarController.view.backgroundColor = [NGTheme backgroundColor];
+    self.tabBarController.tabBar.barTintColor = [NGTheme surfaceColor];
+    self.tabBarController.tabBar.tintColor = [NGTheme accentColor];
+    for (UIViewController *vc in self.tabBarController.viewControllers) {
+        if ([vc isKindOfClass:[UINavigationController class]]) {
+            UINavigationBar *bar = ((UINavigationController *)vc).navigationBar;
+            bar.barTintColor = [NGTheme surfaceColor];
+            bar.tintColor = [NGTheme accentColor];
+            [bar setTitleTextAttributes:@{NSForegroundColorAttributeName:[NGTheme primaryTextColor], NSFontAttributeName:[NGTheme navigationTitleFont]}];
+        } else if ([vc isKindOfClass:[UISplitViewController class]]) {
+            vc.view.backgroundColor = [NGTheme backgroundColor];
+            for (UIViewController *sub in ((UISplitViewController *)vc).viewControllers) {
+                if ([sub isKindOfClass:[UINavigationController class]]) {
+                    UINavigationBar *bar = ((UINavigationController *)sub).navigationBar;
+                    bar.barTintColor = [NGTheme surfaceColor];
+                    bar.tintColor = [NGTheme accentColor];
+                    [bar setTitleTextAttributes:@{NSForegroundColorAttributeName:[NGTheme primaryTextColor], NSFontAttributeName:[NGTheme navigationTitleFont]}];
+                }
+            }
+        }
+    }
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+@end
+'''),
 ])
 patch("UI/Chats/NGChatsViewController.m", [
     ('static NSString * const NGDialogCellIdentifier = @"NGDialogCell";', '''extern BOOL ZFLPersonalIsBackend(id);
@@ -24,9 +71,13 @@ extern void ZFLPersonalChatsMenu(id,UIViewController *);
 extern void ZFLPersonalOpenSearch(id,UIViewController *,NSString *);
 
 static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
+    ('    self.view.backgroundColor = [NGTheme backgroundColor];', '    self.view.backgroundColor = [NGTheme surfaceColor];'),
+    ('    self.tableView.rowHeight = 72.0;', '    self.tableView.rowHeight = [NGTheme dialogRowHeight];\n    self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];'),
     ('    [self.view addSubview:self.tableView];', '''    [self.view addSubview:self.tableView];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
         name:@"ZFLLiveMessagesChanged" object:self.backend];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:)
+        name:@"ZFLAppearanceDidChangeNotification" object:nil];
     if(ZFLPersonalIsBackend(self.backend)){
         self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Menu"
             style:UIBarButtonItemStylePlain target:self action:@selector(zflChatsMenu)];
@@ -37,6 +88,13 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
 }
 
 - (void)liveChanged:(NSNotification *)note { [self reloadDialogs]; }
+- (void)zflAppearanceChanged:(NSNotification *)note {
+    self.view.backgroundColor = [NGTheme surfaceColor];
+    self.tableView.backgroundColor = [NGTheme surfaceColor];
+    self.tableView.separatorColor = [NGTheme separatorColor];
+    self.tableView.rowHeight = [NGTheme dialogRowHeight];
+    [self.tableView reloadData];
+}
 - (void)zflChatsMenu { ZFLPersonalChatsMenu(self.backend,self); }
 - (void)zflOpenSearch { ZFLPersonalOpenSearch(self.backend,self,nil); }
 
@@ -357,22 +415,212 @@ patch("UI/Chat/NGMessageCell.m", [
     ('[self.message.text boundingRectWithSize:', '[ZFLDisplayText(self.message) boundingRectWithSize:'),
 ])
 patch("UI/Settings/NGSettingsViewController.m", [
-    ('@interface NGSettingsViewController ()', 'extern void ZFLPersonalOpenControls(id,UIViewController *);\n\n@interface NGSettingsViewController ()'),
+    ('@interface NGSettingsViewController ()', 'extern void ZFLPersonalOpenControls(id,UIViewController *);\nextern NSString *ZFLBackendModeSummary(id);\n\n@interface NGSettingsViewController ()'),
+    ('    self.tableView.dataSource = self;\n    self.tableView.delegate = self;', '''    self.tableView.dataSource = self;
+    self.tableView.delegate = self;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflReloadSettings:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflReloadSettings:) name:@"ZFLLiveStatusChanged" object:nil];'''),
+    ('    NSString *bundleVersion = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];\n    NSString *version = bundleVersion != nil ? [bundleVersion copy] : @"0.1.0";',
+     '''    NSString *shortVer = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    NSString *buildVer = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
+    NSString *verBase = shortVer.length ? shortVer : @"2.0";
+    NSString *version = buildVer.length ? [NSString stringWithFormat:@"%@ (%@)", verBase, buildVer] : verBase;'''),
     ('@"Mock account"', '@"Manage in Account tab"'),
     ('@"+000 000 0000"', '@"Not displayed"'),
-    ('@"MockBackend"', '@"Native Rust · direct chat preview"'),
     ('@{@"title": @"Session", @"value": @"Manage in Account tab"},',
      '@{@"title": @"Session", @"value": @"Manage in Account tab"},\n                @{@"title": @"Privacy, Account & Calls", @"value": @"", @"action": @"zfl-controls"},'),
+    ('@{@"title": @"Theme", @"value": @"Classic Light"},',
+     '@{@"title": @"Theme", @"value": [NGTheme currentThemeName], @"action": @"pick-theme"},'),
+    ('@{@"title": @"Density", @"value": @"Compact"}',
+     '@{@"title": @"Density", @"value": [NGTheme currentDensityName], @"action": @"pick-density"}'),
+    ('@{@"title": @"Backend", @"value": @"MockBackend"}',
+     '@{@"title": @"Backend", @"value": ZFLBackendModeSummary(self.serviceContainer.backend)}'),
+    ('    cell.selectionStyle = row[@"action"] != nil ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;',
+     '''    BOOL interactive = (row[@"action"] != nil);
+    cell.backgroundColor = [NGTheme surfaceColor];
+    cell.selectionStyle = interactive ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+    cell.accessoryType = interactive ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;'''),
     ('    if (![row[@"action"] isEqualToString:@"clear-cache"]) {\n        return;\n    }',
-     '''    if ([row[@"action"] isEqualToString:@"zfl-controls"]) {
+     '''    NSString *action = row[@"action"];
+    if ([action isEqualToString:@"zfl-controls"]) {
         ZFLPersonalOpenControls(self.serviceContainer.backend, self);
         return;
     }
-    if (![row[@"action"] isEqualToString:@"clear-cache"]) {
+    if ([action isEqualToString:@"pick-theme"]) {
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Appearance Theme"
+                                                                       message:nil
+                                                                preferredStyle:UIAlertControllerStyleActionSheet];
+        for (NSString *themeName in [NGTheme availableThemeNames]) {
+            NSString *title = [themeName isEqualToString:[NGTheme currentThemeName]] ? [themeName stringByAppendingString:@" (Selected)"] : themeName;
+            [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [NGTheme setCurrentThemeName:themeName];
+                [self zflReloadSettings:nil];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        if (sheet.popoverPresentationController) {
+            sheet.popoverPresentationController.sourceView = tableView;
+            sheet.popoverPresentationController.sourceRect = [tableView rectForRowAtIndexPath:indexPath];
+        }
+        [self presentViewController:sheet animated:YES completion:nil];
+        return;
+    }
+    if ([action isEqualToString:@"pick-density"]) {
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:@"Chat List Density"
+                                                                       message:nil
+                                                                preferredStyle:UIAlertControllerStyleActionSheet];
+        for (NSString *density in @[@"Compact", @"Comfortable"]) {
+            NSString *title = [density isEqualToString:[NGTheme currentDensityName]] ? [density stringByAppendingString:@" (Selected)"] : density;
+            [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                [NGTheme setCurrentDensityName:density];
+                [self zflReloadSettings:nil];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        if (sheet.popoverPresentationController) {
+            sheet.popoverPresentationController.sourceView = tableView;
+            sheet.popoverPresentationController.sourceRect = [tableView rectForRowAtIndexPath:indexPath];
+        }
+        [self presentViewController:sheet animated:YES completion:nil];
+        return;
+    }
+    if (![action isEqualToString:@"clear-cache"]) {
         return;
     }'''),
+    ('    [self presentViewController:alertController animated:YES completion:nil];\n}\n\n@end\n', '''    [self presentViewController:alertController animated:YES completion:nil];
+}
+
+- (void)zflReloadSettings:(NSNotification *)note {
+    self.view.backgroundColor = [NGTheme backgroundColor];
+    self.tableView.backgroundColor = [NGTheme backgroundColor];
+    self.tableView.separatorColor = [NGTheme separatorColor];
+    self.sections = [self buildSections];
+    [self.tableView reloadData];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+@end
+'''),
+])
+patch("UI/Common/NGTheme.h", [
+    ('+ (void)applyGlobalAppearance;', '''+ (void)applyGlobalAppearance;
++ (NSString *)currentThemeName;
++ (void)setCurrentThemeName:(NSString *)themeName;
++ (NSArray<NSString *> *)availableThemeNames;
++ (NSString *)currentDensityName;
++ (void)setCurrentDensityName:(NSString *)densityName;
++ (CGFloat)dialogRowHeight;'''),
 ])
 patch("UI/Common/NGTheme.m", [
-    ('@"2795F0"', '@"128C7E"'), ('@"49A8F6"', '@"128C7E"'),
-    ('@"DDEFFF"', '@"DCF8C6"'), ('@"F2F5F7"', '@"EFEAE2"'),
+    ('@implementation NGTheme', '''static NSString * const ZFLThemeDefaultsKey = @"ZFLThemeMode";
+static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
+
+@implementation NGTheme
+
++ (NSArray<NSString *> *)availableThemeNames {
+    return @[@"Classic Light", @"Warm Sand", @"Midnight Dark"];
+}
+
++ (NSString *)currentThemeName {
+    NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLThemeDefaultsKey];
+    if (v && [[self availableThemeNames] containsObject:v]) return v;
+    return @"Classic Light";
+}
+
++ (void)setCurrentThemeName:(NSString *)themeName {
+    if (![[self availableThemeNames] containsObject:themeName]) return;
+    [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:ZFLThemeDefaultsKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [self applyGlobalAppearance];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAppearanceDidChangeNotification" object:nil];
+}
+
++ (NSString *)currentDensityName {
+    NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLDensityDefaultsKey];
+    if ([v isEqualToString:@"Comfortable"] || [v isEqualToString:@"Compact"]) return v;
+    return @"Compact";
+}
+
++ (void)setCurrentDensityName:(NSString *)densityName {
+    if (![densityName isEqualToString:@"Compact"] && ![densityName isEqualToString:@"Comfortable"]) return;
+    [[NSUserDefaults standardUserDefaults] setObject:densityName forKey:ZFLDensityDefaultsKey];
+    [[NSUserDefaults standardUserDefaults] synchronize];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAppearanceDidChangeNotification" object:nil];
+}
+
++ (CGFloat)dialogRowHeight {
+    return [[self currentDensityName] isEqualToString:@"Comfortable"] ? 80.0 : 64.0;
+}
+
++ (BOOL)zflIsDark { return [[self currentThemeName] isEqualToString:@"Midnight Dark"]; }
++ (BOOL)zflIsSand { return [[self currentThemeName] isEqualToString:@"Warm Sand"]; }'''),
+    ('+ (UIColor *)backgroundColor {\n    return [self colorWithHex:@"F2F5F7"];\n}',
+     '+ (UIColor *)backgroundColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"0F1419"];\n    if ([self zflIsSand]) return [self colorWithHex:@"EFEAE2"];\n    return [self colorWithHex:@"F2F5F7"];\n}'),
+    ('+ (UIColor *)surfaceColor {\n    return [UIColor whiteColor];\n}',
+     '+ (UIColor *)surfaceColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"18222D"];\n    return [UIColor whiteColor];\n}'),
+    ('+ (UIColor *)separatorColor {\n    return [self colorWithHex:@"E1E6EA"];\n}',
+     '+ (UIColor *)separatorColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2A3642"];\n    return [self colorWithHex:@"E1E6EA"];\n}'),
+    ('+ (UIColor *)accentColor {\n    return [self colorWithHex:@"2795F0"];\n}',
+     '+ (UIColor *)accentColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2AABEE"];\n    return [self colorWithHex:@"128C7E"];\n}'),
+    ('+ (UIColor *)primaryTextColor {\n    return [self colorWithHex:@"17212B"];\n}',
+     '+ (UIColor *)primaryTextColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"EAECEF"];\n    return [self colorWithHex:@"17212B"];\n}'),
+    ('+ (UIColor *)secondaryTextColor {\n    return [self colorWithHex:@"7F8A96"];\n}',
+     '+ (UIColor *)secondaryTextColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"8B98A5"];\n    return [self colorWithHex:@"6D7885"];\n}'),
+    ('+ (UIColor *)unreadBadgeColor {\n    return [self colorWithHex:@"49A8F6"];\n}',
+     '+ (UIColor *)unreadBadgeColor {\n    return [self accentColor];\n}'),
+    ('+ (UIColor *)incomingBubbleColor {\n    return [UIColor whiteColor];\n}',
+     '+ (UIColor *)incomingBubbleColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"1E2B38"];\n    return [UIColor whiteColor];\n}'),
+    ('+ (UIColor *)outgoingBubbleColor {\n    return [self colorWithHex:@"DDEFFF"];\n}',
+     '+ (UIColor *)outgoingBubbleColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"1A4E47"];\n    return [self colorWithHex:@"DCF8C6"];\n}'),
+    ('+ (UIColor *)bubbleBorderColor {\n    return [self colorWithHex:@"D9E1E7"];\n}',
+     '+ (UIColor *)bubbleBorderColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2A3B4C"];\n    return [self colorWithHex:@"D9E1E7"];\n}'),
+    ('+ (UIColor *)inputFieldBackgroundColor {\n    return [self colorWithHex:@"EEF2F5"];\n}',
+     '+ (UIColor *)inputFieldBackgroundColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"202C39"];\n    return [self colorWithHex:@"EEF2F5"];\n}'),
+])
+patch("UI/Common/NGChatPlaceholderViewController.m", [
+    ('    self.subtitleLabel.text = @"Ninegram keeps the first release simple and fast.";',
+     '    self.subtitleLabel.text = @"Select a conversation on the left or open Account to link this iPad.";\n    self.subtitleLabel.numberOfLines = 0;\n    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:) name:@"ZFLAppearanceDidChangeNotification" object:nil];'),
+    ('    self.subtitleLabel.frame = CGRectMake(originX, CGRectGetMaxY(self.titleLabel.frame) + 10.0, width, 20.0);',
+     '    self.subtitleLabel.frame = CGRectMake(originX, CGRectGetMaxY(self.titleLabel.frame) + 10.0, width, 44.0);'),
+    ('    self.subtitleLabel.frame = CGRectMake(originX, CGRectGetMaxY(self.titleLabel.frame) + 10.0, width, 44.0);\n}\n\n@end\n', '''    self.subtitleLabel.frame = CGRectMake(originX, CGRectGetMaxY(self.titleLabel.frame) + 10.0, width, 44.0);
+}
+
+- (void)zflAppearanceChanged:(NSNotification *)note {
+    self.view.backgroundColor = [NGTheme backgroundColor];
+    self.titleLabel.textColor = [NGTheme primaryTextColor];
+    self.subtitleLabel.textColor = [NGTheme secondaryTextColor];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+@end
+'''),
+])
+patch("Core/Utilities/NGDateFormatting.m", [
+    ('+ (NSString *)dialogListTimestampStringForDate:(NSDate *)date {',
+     '+ (NSString *)dialogListTimestampStringForDate:(NSDate *)date {\n    if (!date || [date timeIntervalSince1970] <= 0.0) {\n        return @"";\n    }'),
+    ('+ (NSString *)chatSectionTitleForDate:(NSDate *)date {',
+     '+ (NSString *)chatSectionTitleForDate:(NSDate *)date {\n    if (!date || [date timeIntervalSince1970] <= 0.0) {\n        return @"";\n    }'),
+])
+patch("UI/Chats/NGDialogCell.m", [
+    ('- (void)configureWithDialog:(NGDialog *)dialog avatarProvider:(id<NGAvatarProviding>)avatarProvider {',
+     '''- (void)configureWithDialog:(NGDialog *)dialog avatarProvider:(id<NGAvatarProviding>)avatarProvider {
+    self.backgroundColor = [NGTheme surfaceColor];
+    self.contentView.backgroundColor = [NGTheme surfaceColor];
+    self.titleLabel.textColor = [NGTheme primaryTextColor];
+    self.previewLabel.textColor = [NGTheme secondaryTextColor];
+    self.timestampLabel.textColor = [NGTheme secondaryTextColor];'''),
+    ('    self.avatarView.frame = CGRectMake(leftPadding, 10.0, avatarSize, avatarSize);',
+     '    CGFloat rowHeight = CGRectGetHeight(self.contentView.bounds);\n    CGFloat topY = MAX(6.0, floor((rowHeight - avatarSize) * 0.5));\n    self.avatarView.frame = CGRectMake(leftPadding, topY, avatarSize, avatarSize);'),
+    ('    self.timestampLabel.frame = CGRectMake(contentWidth - rightPadding - timestampWidth, 12.0, timestampWidth, 15.0);',
+     '    self.timestampLabel.frame = CGRectMake(contentWidth - rightPadding - timestampWidth, topY + 2.0, timestampWidth, 15.0);'),
+    ('        self.badgeView.frame = CGRectMake(contentWidth - rightPadding - badgeWidth, 39.0, badgeWidth, badgeHeight);',
+     '        self.badgeView.frame = CGRectMake(contentWidth - rightPadding - badgeWidth, topY + 29.0, badgeWidth, badgeHeight);'),
+    ('    self.titleLabel.frame = CGRectMake(textOriginX, 12.0, MAX(20.0, titleWidth), 19.0);\n    self.previewLabel.frame = CGRectMake(textOriginX, 37.0, MAX(20.0, previewWidth), 18.0);',
+     '    self.titleLabel.frame = CGRectMake(textOriginX, topY + 2.0, MAX(20.0, titleWidth), 19.0);\n    self.previewLabel.frame = CGRectMake(textOriginX, topY + 27.0, MAX(20.0, previewWidth), 18.0);'),
 ])

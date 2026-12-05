@@ -35,6 +35,12 @@ class GlobalCI(unittest.TestCase):
         self.meta["run"]["head_branch"]=self.branch
         self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
         self.assertEqual(self.verify()[0],self.log)
+    def test_fix_audit_branch_exact(self):
+        self.branch="fix/agy-audit-01"
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        self.assertEqual(self.verify()[0],self.log)
     def test_offline_branch_does_not_authorize_arbitrary_refs(self):
         self.branch="implementation/agy-final-offline-other"
         self.m["branch"]=self.branch

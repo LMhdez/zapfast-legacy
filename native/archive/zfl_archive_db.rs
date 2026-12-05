@@ -226,6 +226,12 @@ impl FixtureArchive {
             .bind::<BigInt,_>(after_seq).bind::<BigInt,_>(i64::from(limit))
             .load::<RecentArchiveRow>(&mut self.db).map_err(|_|())
     }
+    pub fn stream_nonces_after(&mut self,after_slot:i64,limit:u32)->Result<Vec<NonceLedgerRow>,()>{
+        if after_slot<0 || !(1..=64).contains(&limit){ return Err(()); }
+        diesel::sql_query("SELECT slot,nonce FROM zfl_nonce_v1 WHERE slot>? ORDER BY slot ASC LIMIT ?")
+            .bind::<BigInt,_>(after_slot).bind::<BigInt,_>(i64::from(limit))
+            .load::<NonceLedgerRow>(&mut self.db).map_err(|_|())
+    }
     // One scoped page from the same insertion watermark; not a durable
     // snapshot of deletes or edits. No OFFSET and no second connection.
     pub fn page(&mut self,route:&[u8;32],watermark:i64,before:(i64,i64),limit:u32)->Result<Vec<ArchivePageRow>,()>{
@@ -464,4 +470,161 @@ fn personal_identity(db:&mut SqliteConnection)->Result<IdentityRecord,()>{
 struct PersonalVersion {
     #[diesel(sql_type=BigInt)]
     user_version:i64,
+}
+
+#[derive(QueryableByName, Clone, Debug)]
+pub struct NonceLedgerRow {
+    #[diesel(sql_type = BigInt)]
+    pub slot: i64,
+    #[diesel(sql_type = Binary)]
+    pub nonce: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(i32)]
+pub enum SessionDbStatus {
+    Missing = 0,
+    Paired = 1,
+    Unpaired = 2,
+    Corrupt = -2,
+}
+
+#[derive(QueryableByName)]
+struct QuickCheckRow {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    quick_check: String,
+}
+
+#[derive(QueryableByName)]
+struct ProbeText {
+    #[diesel(sql_type = diesel::sql_types::Text)]
+    val: String,
+}
+
+fn session_ro_uri(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    let mut encoded = String::with_capacity(raw.len() + 16);
+    for ch in raw.chars() {
+        match ch {
+            '%' => encoded.push_str("%25"),
+            '?' => encoded.push_str("%3F"),
+            '#' => encoded.push_str("%23"),
+            c => encoded.push(c),
+        }
+    }
+    format!("file:{encoded}?mode=ro")
+}
+
+fn has_session_sidecars(path: &Path) -> bool {
+    let base = path.as_os_str().to_string_lossy();
+    ["-wal", "-shm", "-journal"]
+        .iter()
+        .any(|ext| Path::new(&format!("{base}{ext}")).symlink_metadata().is_ok())
+}
+
+/// Inspects a session SQLite file strictly read-only without creating files or
+/// running migrations. Distinguishes missing, paired (`device.pn` non-empty),
+/// incomplete/unpaired, and corrupt/orphaned-sidecar states.
+pub fn probe_session_db_status(path: &Path) -> SessionDbStatus {
+    let Ok(meta) = path.symlink_metadata() else {
+        return if has_session_sidecars(path) {
+            SessionDbStatus::Corrupt
+        } else {
+            SessionDbStatus::Missing
+        };
+    };
+    if !meta.file_type().is_file() || meta.len() == 0 {
+        return SessionDbStatus::Corrupt;
+    }
+    let uri = session_ro_uri(path);
+    let Ok(mut db) = SqliteConnection::establish(&uri) else {
+        return SessionDbStatus::Corrupt;
+    };
+    let Ok(qc) = diesel::sql_query("PRAGMA quick_check(1)")
+        .get_result::<QuickCheckRow>(&mut db)
+    else {
+        return SessionDbStatus::Corrupt;
+    };
+    if qc.quick_check != "ok" {
+        return SessionDbStatus::Corrupt;
+    }
+    let has_device = diesel::sql_query(
+        "SELECT name AS val FROM sqlite_master WHERE type='table' AND name='device' LIMIT 1",
+    )
+    .load::<ProbeText>(&mut db)
+    .map(|rows| !rows.is_empty())
+    .unwrap_or(false);
+    if !has_device {
+        return SessionDbStatus::Unpaired;
+    }
+    let Ok(rows) = diesel::sql_query("SELECT COALESCE(pn,'') AS val FROM device ORDER BY id ASC LIMIT 1")
+        .load::<ProbeText>(&mut db)
+    else {
+        return SessionDbStatus::Corrupt;
+    };
+    match rows.first() {
+        Some(row) if !row.val.trim().is_empty() => SessionDbStatus::Paired,
+        _ => SessionDbStatus::Unpaired,
+    }
+}
+
+#[cfg(test)]
+mod agy_fix_01_db_tests {
+    use super::*;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    static DB_CTR: AtomicUsize = AtomicUsize::new(0);
+
+    fn temp_db_path(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!(
+            "zfl_probe_db_{}_{}_{}",
+            tag,
+            std::process::id(),
+            DB_CTR.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir.join("zfl-session.sqlite")
+    }
+
+    #[test]
+    fn probe_session_db_status_covers_missing_unpaired_paired_sidecar_and_corrupt() {
+        use diesel::connection::SimpleConnection;
+
+        // Missing file -> Missing (0)
+        let missing = temp_db_path("missing");
+        assert_eq!(probe_session_db_status(&missing), SessionDbStatus::Missing);
+        let _ = fs::remove_dir_all(missing.parent().unwrap());
+
+        // Created empty device row -> Unpaired (2)
+        let db_path = temp_db_path("states");
+        let mut conn = SqliteConnection::establish(db_path.to_str().unwrap()).unwrap();
+        conn.batch_execute(
+            "CREATE TABLE device (id INTEGER PRIMARY KEY, pn TEXT NOT NULL);
+             INSERT INTO device (id, pn) VALUES (1, '');",
+        )
+        .unwrap();
+        assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Unpaired);
+
+        // Populated device.pn -> Paired (1)
+        conn.batch_execute("UPDATE device SET pn = '15550100999@s.whatsapp.net' WHERE id = 1;")
+            .unwrap();
+        drop(conn);
+        assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Paired);
+
+        // Corrupt bytes -> Corrupt (-2)
+        fs::write(&db_path, b"not a valid sqlite database header!!").unwrap();
+        assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Corrupt);
+
+        // Orphaned -wal sidecar without main DB -> Corrupt (-2)
+        fs::remove_file(&db_path).unwrap();
+        let wal = std::path::PathBuf::from(format!("{}-wal", db_path.display()));
+        fs::write(&wal, b"orphan-wal").unwrap();
+        assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Corrupt);
+        fs::remove_file(&wal).unwrap();
+        assert_eq!(probe_session_db_status(&db_path), SessionDbStatus::Missing);
+
+        let _ = fs::remove_dir_all(db_path.parent().unwrap());
+    }
 }

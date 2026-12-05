@@ -1,0 +1,260 @@
+{
+  "schema": 1,
+  "program": "AGY-FIX-01",
+  "audit_issue": "LMhdez/zapfast-legacy#5",
+  "audit_order_ref": "https://github.com/LMhdez/zapfast-legacy/issues/5#issuecomment-7438161108",
+  "repository": "LMhdez/zapfast-legacy",
+  "branch": "fix/agy-audit-01",
+  "baseline_commit": "d2dc087918cef0cab51aea4042774ad8ed7cca15",
+  "scope": "offline-fix-and-ci-qualification-only",
+  "h04_owner_decision": "approved_option_a",
+  "physical_acceptance": "PENDING_PHYSICAL",
+  "findings": {
+    "SMOKE-01": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist.",
+      "fix_files": [
+        "native/ui/assets/tab-chats.png",
+        "native/ui/assets/tab-chats@2x.png",
+        "native/ui/assets/tab-settings.png",
+        "native/ui/assets/tab-settings@2x.png",
+        "native/ui/assets/tab-account.png",
+        "native/ui/assets/tab-account@2x.png",
+        "native/ui/assets/AppIcon60x60@2x.png",
+        "native/ui/assets/AppIcon76x76~ipad.png",
+        "native/ui/assets/AppIcon76x76@2x~ipad.png",
+        "native/ui/assets/AppIcon83.5x83.5@2x~ipad.png",
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_png_assets_present_and_valid",
+        "scripts/verify_macho_ipa.py::verify_ipa_bundle_deep"
+      ]
+    },
+    "SMOKE-02": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings.",
+      "fix_files": [
+        "native/ui/patch-live-donor.py",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-integration-end-to-end.py",
+        "clean-clone patch-live-donor.py dry-run against IlyaBOT/ninegram@336fe613"
+      ]
+    },
+    "SMOKE-03": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view.",
+      "fix_files": [
+        "native/ui/patch-live-donor.py",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "SMOKE-04": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI.",
+      "fix_files": [
+        "native/archive/zfl_archive_db.rs",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust-sqlite-storage::agy_fix_01_db_tests",
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::smoke_04_05_pairing_reconnect_session_probe_and_no_pii_telemetry"
+      ]
+    },
+    "SMOKE-05": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError subscriptions left UI hung.",
+      "fix_files": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::smoke_04_05_pairing_reconnect_session_probe_and_no_pii_telemetry",
+        "scripts/test-session-signal.py"
+      ]
+    },
+    "ZFL-A00-001": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "docs/ssh-acceptance-runbook.md passed nonexistent --require-exact-sha flag to 8-arg verify-rehearsal-package.py and referenced wrong process name / ignored SSH errors.",
+      "fix_files": [
+        "docs/ssh-acceptance-runbook.md"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_ssh_runbook_uses_8_args_and_strict_ssh_checks"
+      ]
+    },
+    "ZFL-A00-002": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "No CI/unit regression test enforced strict duplicate-key rejection on agy/offline-engineering-evidence.json.",
+      "fix_files": [
+        "agy/test_readiness.py"
+      ],
+      "verification": [
+        "agy/test_readiness.py::Guard::test_repo_offline_engineering_evidence_has_no_duplicate_keys"
+      ]
+    },
+    "ZFL-A00-003": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Static FFI wiring test docstring did not clarify static vs behavioral scope.",
+      "fix_files": [
+        "scripts/test-integration-end-to-end.py"
+      ],
+      "verification": [
+        "scripts/test-integration-end-to-end.py"
+      ]
+    },
+    "ZFL-A01-001": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Handle sequence wrapped via modulo instead of saturating non-wrapping bounds.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a01_001_handle_sequence_never_wraps_on_exhaustion"
+      ]
+    },
+    "ZFL-A01-002": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Double destroy/close on stale non-null handle returned 0 instead of clearing caller pointer and returning -1.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a01_002_stale_double_destroy_and_close_return_error_without_touching_replacement"
+      ]
+    },
+    "ZFL-A01-003": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "IPA lacked SPDX 2.3 SBOM, Rust crate notices, and upstream whatsapp-rust LICENSE.",
+      "fix_files": [
+        "scripts/generate-sbom.py",
+        ".github/workflows/zapfast-p43.yml",
+        "docs/sbom-and-licenses.md"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_generate_sbom_and_notices_complete"
+      ]
+    },
+    "ZFL-A01-004": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "iOSToolchain-x86_64.tar.xz recorded SHA-256 after download instead of fail-closed verification before tar extraction.",
+      "fix_files": [
+        "scripts/verify-toolchain-archive.py",
+        ".github/workflows/zapfast-p43.yml",
+        "docs/sbom-and-licenses.md"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_toolchain_archive_pin_verification"
+      ]
+    },
+    "ZFL-A01-005": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "zfl_live_export_chat, zfl_live_voice_recorder_op, and zfl_live_batch_state_op created files or mutated state before checking output buffer pointers and capacity.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a01_005_ffi_validates_capacity_before_file_or_state_mutation"
+      ]
+    },
+    "ZFL-A02-001": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Chain omitted per-slot burned nonces and slot indices from zfl_nonce_v1.",
+      "fix_files": [
+        "native/archive/zfl_archive_db.rs",
+        "native/archive/zfl_archive_identity.rs",
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "zfl_archive_identity::hardening_fault_tests::a02_001_tampered_nonce_ledger_and_slot_mismatch_rejected"
+      ]
+    },
+    "ZFL-A02-002": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "mode=2 anchored read-only open bypassed Window C/D, tail AEAD, and pending_meta_tag reconciliation checks.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "whatsapp-rust::zfl_live::agy_fix_01_tests::a02_002_readonly_open_enforces_windows_c_and_d_and_rejects_tamper"
+      ]
+    },
+    "ZFL-A02-003": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Promotion journal ZFLPRM1 lacked MAC/tx_id/pre+post state binding, active marker exclusion, and stale replay checks.",
+      "fix_files": [
+        "native/archive/zfl_archive_identity.rs",
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "zfl_archive_identity::hardening_fault_tests::a02_003_forged_journal_active_marker_and_stale_replay_rejected"
+      ]
+    },
+    "ZFL-A02-004": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Obsolete bump_epoch_after_restore conflicted with permanent read-only restored archive invariant.",
+      "fix_files": [
+        "native/archive/zfl_archive_identity.rs"
+      ],
+      "verification": [
+        "zfl_archive_identity::hardening_fault_tests::h02_epoch_nonce_uniqueness_crash_and_restored_readonly_enforced"
+      ]
+    },
+    "ZFL-A02-005": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "stage_recovery_copy did not acquire WriterLease or validate the copied staging DB before sealing staged.manifest.",
+      "fix_files": [
+        "native/archive/zfl_archive_identity.rs"
+      ],
+      "verification": [
+        "zfl_archive_identity::hardening_fault_tests::a02_005_stage_recovery_acquires_lease_and_rejects_unauthenticated_non_v2"
+      ]
+    },
+    "ZFL-A10-001": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Offline evidence validator did not guard against duplicate keys and global/package branch policies excluded fix/agy-audit-01.",
+      "fix_files": [
+        "agy/ci_global.py",
+        "agy/verify-rehearsal-package.py",
+        "agy/test_readiness.py",
+        "agy/test_ci_global.py"
+      ],
+      "verification": [
+        "agy/test_readiness.py",
+        "agy/test_ci_global.py"
+      ]
+    },
+    "ZFL-A10-002": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "H03 recovery contract needed end-to-end zfl_personal_archive_page decryption assertion and ciphertext-tamper rejection on promoted archives.",
+      "fix_files": [
+        "native/abi/zfl_live.rs"
+      ],
+      "verification": [
+        "zfl_personal_history::archive_recovery"
+      ]
+    },
+    "ZFL-A10-003": {
+      "status": "FIXED_OFFLINE_CI",
+      "root_cause": "Package verifier did not inspect Mach-O segment bounds, entry point, symbol table, dylibs, CodeDirectory page hashes, or bundled SBOM/PNG assets.",
+      "fix_files": [
+        "scripts/verify_macho_ipa.py",
+        "scripts/preview-recovery-package.py",
+        "agy/verify-rehearsal-package.py",
+        "scripts/test-p7-security-packaging.py"
+      ],
+      "verification": [
+        "scripts/test-p7-security-packaging.py::test_macho_deep_codedirectory_and_ipa_bundle_verifier",
+        "scripts/preview-recovery-package.py --self-test"
+      ]
+    }
+  }
+}

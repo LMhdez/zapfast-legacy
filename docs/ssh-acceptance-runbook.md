@@ -4,28 +4,42 @@ This runbook governs physical `T26` device acceptance on the jailbroken iPad 2 (
 
 ## 1. Exact Artifact Selection & Pre-Verified Rollback Staging
 
-1. Pin exact offline-qualified commit `CANDIDATE_SHA` from `implementation/agy-final-offline` (never resolve floating branch tips at install time).
+1. Pin exact offline-qualified commit `CANDIDATE_SHA` from `fix/agy-audit-01` (or the qualified release commit under review; never resolve floating branch tips at install time).
 2. Download and hash-verify ALL three packages into a `0700` local directory (`umask 077`, outside git worktrees and shared temp paths) **before** touching the device:
-   - `candidate-normal.ipa` — built by `ZapFast Legacy P4.3` on exact `CANDIDATE_SHA` (`ZFL_SSH_QUALIFICATION=0`, normal build).
-   - `candidate-ssh-probe.ipa` — built by `ZapFast Legacy P4.3` via `workflow_dispatch` (`ssh_qualification=true`, `ZFL_SSH_QUALIFICATION=1`) on the SAME exact `CANDIDATE_SHA`.
+   - `candidate-normal/ZapFastPreview.ipa` — extracted from `zapfast-p43-evidence` (`ZFL_SSH_QUALIFICATION=0`, normal build) on exact `CANDIDATE_SHA`.
+   - `candidate-ssh-probe/ZapFastPreview.ipa` — extracted from `zapfast-p43-ssh-qualification-evidence` (`workflow_dispatch` with `ssh_qualification=true`, `ZFL_SSH_QUALIFICATION=1`) on the SAME exact `CANDIDATE_SHA`.
    - `rollback-compatible.ipa` — previously physical-accepted compatible normal IPA (pre-verified signature, bundle ID, and SHA-256 BEFORE candidate install so emergency rollback never depends on post-failure network downloads).
-3. Verify both candidate packages locally before deployment:
+3. Verify both candidate CI artifact ZIPs locally with all 8 required arguments (`archive metadata artifact_id digest head run branch mode`) before deployment (abort immediately on any non-zero exit code):
    ```bash
-   python3 agy/verify-rehearsal-package.py <package-dir> --require-exact-sha "$CANDIDATE_SHA"
+   set -euo pipefail
+   python3 -B agy/verify-rehearsal-package.py \
+     "$WORK_DIR/normal.zip" "$WORK_DIR/normal-meta.json" \
+     "$NORMAL_ARTIFACT_ID" "$NORMAL_ARTIFACT_DIGEST" \
+     "$CANDIDATE_SHA" "$NORMAL_RUN_ID" "$CANDIDATE_BRANCH" 0
+
+   python3 -B agy/verify-rehearsal-package.py \
+     "$WORK_DIR/ssh.zip" "$WORK_DIR/ssh-meta.json" \
+     "$SSH_ARTIFACT_ID" "$SSH_ARTIFACT_DIGEST" \
+     "$CANDIDATE_SHA" "$SSH_RUN_ID" "$CANDIDATE_BRANCH" 1
    ```
 
 ## 2. Pinned SSH Host Key & Quiescence Checks
 
 1. Verify SSH host key against a pinned `known_hosts` file (strict host-key verification required; disabling host-key checks is forbidden):
    ```bash
+   set -euo pipefail
    ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PINNED_KNOWN_HOSTS" "root@${IPAD_HOST}" 'uname -a'
    ```
-2. Terminate the running app on device and confirm complete process quiescence before inspecting containers or snapshots:
+2. Terminate the running app on device and confirm complete process quiescence before inspecting containers or snapshots (do not ignore non-zero SSH failures):
    ```bash
-   ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PINNED_KNOWN_HOSTS" "root@${IPAD_HOST}" '
-     killall -TERM ZapFast 2>/dev/null || true
-     sleep 2
-     ! pgrep -x ZapFast
+   set -euo pipefail
+   ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PINNED_KNOWN_HOSTS" "root@${IPAD_HOST}" '
+     set -eu
+     if pgrep -x ZapFastPreview >/dev/null 2>&1; then
+       killall -TERM ZapFastPreview
+       sleep 2
+     fi
+     ! pgrep -x ZapFastPreview >/dev/null 2>&1
    '
    ```
 3. Dynamically discover the active app bundle and sandbox data container on device (never reuse cached container UUIDs across installations):
@@ -33,9 +47,11 @@ This runbook governs physical `T26` device acceptance on the jailbroken iPad 2 (
    BUNDLE_DIR="..." # resolved dynamically via Info.plist CFBundleIdentifier
    DATA_DIR="..."   # resolved dynamically from current Mobile/Containers/Data/Application/*/
    ```
-4. Verify **zero SQLite sidecar files** remain anywhere inside the archive or session directories before snapshot or archive operations (fail closed if any sidecar is present):
+4. Verify **zero SQLite sidecar files** remain anywhere inside the archive or session directories before snapshot or archive operations (fail closed on any sidecar or SSH error):
    ```bash
-   ssh ... '
+   set -euo pipefail
+   ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$PINNED_KNOWN_HOSTS" "root@${IPAD_HOST}" '
+     set -eu
      for pat in "archive.sqlite-journal" "archive.sqlite-wal" "archive.sqlite-shm" "zfl-session.sqlite-journal" "zfl-session.sqlite-wal" "zfl-session.sqlite-shm"; do
        if find "$DATA_DIR" -name "$pat" | grep -q .; then
          echo "ABORT: active SQLite sidecar detected: $pat" >&2

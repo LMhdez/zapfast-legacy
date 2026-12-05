@@ -22,8 +22,10 @@ class SessionIsolationTests(unittest.TestCase):
         for snippet in (
             'p.file_name().and_then(|s|s.to_str())!=Some("zfl-session.sqlite")',
             "create_new(true).mode(0o600).open(p)",
-            "symlink_metadata(p).is_ok_and(|x|x.file_type().is_file())",
-            "if !pair { let _=t.try_send(false); }",
+            "probe_session_db_status(p)",
+            "SessionDbStatus::Paired",
+            'cause:"qr_required_unpaired"',
+            "should_enable_auto_reconnect",
             "client.set_auto_reconnect(false);",
             "NoiseCertPolicy::Strict",
         ):

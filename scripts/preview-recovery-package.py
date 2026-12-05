@@ -116,10 +116,11 @@ def codec_license_evidence(z):
             "missing required codec license")
     return entries
 
-def verify_ipa_members(z,licenses):
+def verify_ipa_members(z,licenses,extra_files=()):
     base=f"Payload/{APP}.app/"
     expected={base+"Info.plist",base+APP,base+"Ninegram-LICENSE.txt"}
     expected.update(base+"Codec-Licenses/"+rel for rel in licenses)
+    expected.update(base+rel for rel in extra_files)
     require(sorted(z.namelist())==sorted(expected),"unexpected IPA contents")
     for entry in z.infolist():
         require(0<entry.file_size<=LIMIT,"invalid IPA entry size")
@@ -201,7 +202,18 @@ def self_test():
         except RuntimeError:continue
         raise RuntimeError("negative fixture accepted")
     require(signed_entitlements(image(plistlib.dumps({"unexpected":True}),der))!=ENTITLEMENTS,"XML mismatch fixture failed")
-    print("PASS: synthetic XML/DER signature fixtures (1 positive, 4 negative)")
+    import importlib.util as _iu
+    _spec=_iu.spec_from_file_location("test_p7_security_packaging",Path(__file__).with_name("test-p7-security-packaging.py"))
+    _tp7=_iu.module_from_spec(_spec)
+    _spec.loader.exec_module(_tp7)
+    _vm=load_macho= _tp7.v_macho
+    good_macho=_tp7.build_synthetic_signed_arm_macho()
+    _vm.parse_macho_deep(good_macho)
+    bad_macho=_tp7.build_synthetic_signed_arm_macho(corrupt_page0=True)
+    try:_vm.parse_macho_deep(bad_macho)
+    except RuntimeError:pass
+    else:raise RuntimeError("corrupted code page accepted")
+    print("PASS: synthetic XML/DER signature + deep ARMv7 Mach-O/CodeDirectory fixtures")
 
 
 # No artifact ID or digest is guessed: operator supplies the independently
@@ -209,3 +221,12 @@ def self_test():
 def recovery_pin(artifact,digest):
     require(type(artifact) is int and artifact>0 and isinstance(digest,str) and re.fullmatch(r"sha256:[0-9a-f]{64}",digest),"invalid CI35 pin")
     return (NEW_RUN,NEW_HEAD,artifact,digest)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--self-test",action="store_true")
+    args=p.parse_args()
+    if args.self_test:
+        self_test()
+    else:
+        p.print_help()

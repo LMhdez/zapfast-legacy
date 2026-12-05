@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01]
     paths:
       - 'native/**'
       - 'scripts/**'
@@ -260,6 +260,7 @@ jobs:
           git -C "$THEOS" submodule update --init --recursive
           mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
           curl -fsSL --retry 3 https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz -o toolchain.tar.xz
+          python3 "$GITHUB_WORKSPACE/ui-source/scripts/verify-toolchain-archive.py" toolchain.tar.xz
           sha256sum toolchain.tar.xz > out/toolchain.sha256
           tar -xJf toolchain.tar.xz -C "$THEOS/toolchain"
           git init sdk-source
@@ -2052,10 +2053,22 @@ jobs:
           import subprocess
           # The pinned donor has a tracked Makefile; the explicit Theos wrapper
           # replaces it. Still require the exact set, not a broad exclusion.
-          expected={'Makefile','App/NGAppCoordinator.m','Core/Services/NGServiceContainer.m',
-              'UI/Chats/NGChatsViewController.m','UI/Chat/NGChatViewController.m',
-              'UI/Chat/NGChatInputBar.h','UI/Chat/NGChatInputBar.m',
-              'UI/Chat/NGMessageCell.m','UI/Settings/NGSettingsViewController.m','UI/Common/NGTheme.m'}
+          expected={
+              'Makefile',
+              'App/NGAppCoordinator.m',
+              'Core/Services/NGServiceContainer.m',
+              'Core/Utilities/NGDateFormatting.m',
+              'UI/Chat/NGChatInputBar.h',
+              'UI/Chat/NGChatInputBar.m',
+              'UI/Chat/NGChatViewController.m',
+              'UI/Chat/NGMessageCell.m',
+              'UI/Chats/NGChatsViewController.m',
+              'UI/Chats/NGDialogCell.m',
+              'UI/Common/NGChatPlaceholderViewController.m',
+              'UI/Common/NGTheme.h',
+              'UI/Common/NGTheme.m',
+              'UI/Settings/NGSettingsViewController.m',
+          }
           changed=set(subprocess.check_output(['git','diff','--name-only'],text=True).splitlines())
           assert changed==expected,(changed,expected)
           PY
@@ -2066,7 +2079,7 @@ jobs:
           else
             if grep -aqF ZFL_SSH_QUALIFICATION_STATUS_V1 "$bin" || grep -aqF zfl-ssh-qualification-request.plist "$bin"; then exit 1; fi
           fi
-          for sym in zfl_live_open zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_live_mark_read zfl_live_save_contact zfl_live_group_action zfl_live_create_group zfl_live_message_action zfl_live_send_with_context zfl_live_app_state_action zfl_live_vote_poll zfl_live_forward_text zfl_live_send_file_with_context zfl_live_set_presence_prefs zfl_live_send_chatstate zfl_live_account_control zfl_live_draft_set zfl_live_draft_get zfl_personal_archive_search zfl_live_classify_image_route zfl_live_motion_photo_route zfl_live_pcm16_waveform zfl_live_sticker_collection_op zfl_live_batch_send_preflight zfl_live_batch_state_op zfl_live_media_cache_op zfl_live_cleanup_temp zfl_live_export_chat zfl_live_reconnect_gate zfl_live_voice_recorder_op zfl_live_call_start zfl_live_call_action zfl_live_call_link_op zfl_live_call_state zfl_live_call_history zfl_live_voip_push_pcm zfl_live_voip_pull_pcm zfl_live_voip_push_opus zfl_live_voip_pull_opus zfl_live_voip_push_video zfl_live_voip_push_video_ex zfl_live_voip_pull_video zfl_live_voip_pull_video_ex zfl_voip_opus_encoder_create zfl_voip_opus_encode zfl_voip_opus_decoder_create zfl_voip_opus_decode zfl_voip_opus_destroy zfl_pcm16_to_ogg_opus zfl_h264_annexb_to_avcc zfl_avcc_to_annexb zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
+          for sym in zfl_live_open zfl_live_session_status zfl_live_send zfl_live_send_to zfl_live_send_media zfl_live_send_photo zfl_live_send_file zfl_live_poll zfl_live_poll_history zfl_live_request_older zfl_live_request_media zfl_live_stop zfl_live_destroy zfl_live_mark_read zfl_live_save_contact zfl_live_group_action zfl_live_create_group zfl_live_message_action zfl_live_send_with_context zfl_live_app_state_action zfl_live_vote_poll zfl_live_forward_text zfl_live_send_file_with_context zfl_live_set_presence_prefs zfl_live_send_chatstate zfl_live_account_control zfl_live_draft_set zfl_live_draft_get zfl_personal_archive_search zfl_live_classify_image_route zfl_live_motion_photo_route zfl_live_pcm16_waveform zfl_live_sticker_collection_op zfl_live_batch_send_preflight zfl_live_batch_state_op zfl_live_media_cache_op zfl_live_cleanup_temp zfl_live_export_chat zfl_live_reconnect_gate zfl_live_voice_recorder_op zfl_live_call_start zfl_live_call_action zfl_live_call_link_op zfl_live_call_state zfl_live_call_history zfl_live_voip_push_pcm zfl_live_voip_pull_pcm zfl_live_voip_push_opus zfl_live_voip_pull_opus zfl_live_voip_push_video zfl_live_voip_push_video_ex zfl_live_voip_pull_video zfl_live_voip_pull_video_ex zfl_voip_opus_encoder_create zfl_voip_opus_encode zfl_voip_opus_decoder_create zfl_voip_opus_decode zfl_voip_opus_destroy zfl_pcm16_to_ogg_opus zfl_h264_annexb_to_avcc zfl_avcc_to_annexb zfl_history_fixture zfl_archive_page_fixture zfl_archive_demo_page zfl_archive_persistence_fixture zfl_archive_identity_lab zfl_personal_archive_open zfl_personal_archive_append zfl_personal_archive_page zfl_personal_archive_dialogs zfl_personal_archive_close zfl_webp_first_rgba zfl_opus_to_wav zfl_webp_animation_open zfl_webp_animation_next zfl_webp_animation_close; do
             grep -Eq "[[:space:]]_${sym}$" ../out/preview-defined-symbols.txt
           done
           if grep -E '(_clock_gettime|_fclonefileat)$' ../out/preview-imports.txt; then exit 1; fi
@@ -2075,7 +2088,15 @@ jobs:
           mkdir -p "$dest"
           install -m755 "$bin" "$dest/ZapFastPreview"
           cp LICENSE "$dest/Ninegram-LICENSE.txt"
+          cp "$RUNNER_TEMP/p0/upstream/LICENSE" "$dest/whatsapp-rust-LICENSE.txt"
           cp -a ../codecs/licenses "$dest/Codec-Licenses"
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/assets"/*.png "$dest/"
+          python3 "$GITHUB_WORKSPACE/ui-source/scripts/generate-sbom.py" \
+            --manifest-path "$RUNNER_TEMP/p0/upstream/Cargo.toml" \
+            --out-sbom ../out/SBOM.spdx.json \
+            --out-notices ../out/Rust-THIRD-PARTY-NOTICES.txt
+          cp ../out/SBOM.spdx.json "$dest/SBOM.spdx.json"
+          cp ../out/Rust-THIRD-PARTY-NOTICES.txt "$dest/Rust-THIRD-PARTY-NOTICES.txt"
           python3 - "$dest" <<'PY'
           import pathlib,plistlib,struct,sys
           root=pathlib.Path(sys.argv[1])
@@ -2085,8 +2106,11 @@ jobs:
               NSPhotoLibraryUsageDescription="Choose a local original JPEG photo to send in an explicitly selected chat.",
               NSMicrophoneUsageDescription="Record voice notes and participate in audio or video calls when initiated.",
               NSCameraUsageDescription="Share camera video during video calls when explicitly enabled.",
-              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",
+              MinimumOSVersion="9.3",UIDeviceFamily=[1,2],CFBundleVersion="1",CFBundleShortVersionString="2.0",
+              CFBundleIconFiles=["AppIcon60x60@2x.png","AppIcon76x76~ipad.png","AppIcon76x76@2x~ipad.png","AppIcon83.5x83.5@2x~ipad.png"],
+              CFBundleIcons={"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon60x60@2x.png"],"UIPrerenderedIcon":True}},
               CFBundleURLTypes=[{"CFBundleURLName":"com.lmhdez.zapfast-legacy.offline-launch","CFBundleURLSchemes":["zfl-preview-offline-8f31"]}])
+          d["CFBundleIcons~ipad"]={"CFBundlePrimaryIcon":{"CFBundleIconFiles":["AppIcon76x76~ipad.png","AppIcon76x76@2x~ipad.png","AppIcon83.5x83.5@2x~ipad.png"],"UIPrerenderedIcon":True}}
           if __import__("os").environ["ZFL_SSH_QUALIFICATION"]=="1":
               d.update(CFBundleDisplayName="ZapFast SSH Lab",ZFLSSHQualification=True)
           (root/"Info.plist").write_bytes(plistlib.dumps(d,fmt=plistlib.FMT_XML))
@@ -2118,6 +2142,14 @@ jobs:
               for p in sorted(root.rglob("*")):
                   if p.is_file(): z.write(p,p.relative_to(root))
           PY
+          python3 - <<'PY'
+          import importlib.util, os, pathlib
+          spec=importlib.util.spec_from_file_location("verify_macho_ipa", pathlib.Path(os.environ["GITHUB_WORKSPACE"])/"ui-source/scripts/verify_macho_ipa.py")
+          vm=importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(vm)
+          res=vm.verify_ipa_bundle_deep(pathlib.Path("../out/ZapFastPreview.ipa").read_bytes(), "ZapFastPreview")
+          print("PASS: deep Mach-O/CodeDirectory/SBOM/assets:", res)
+          PY
           (cd ../out && sha256sum ZapFastPreview.ipa > PREVIEW-SHA256SUMS)
       - name: Preserve evidence regardless of outcome
         id: evidence
@@ -2130,7 +2162,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Verify uploaded rehearsal artifact bytes and exact Preview package
-        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-final-offline')
+        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-final-offline' || github.ref == 'refs/heads/fix/agy-audit-01')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

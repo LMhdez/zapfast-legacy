@@ -143,3 +143,5 @@ fn run(name:&str){
 RUST
 cd upstream
 cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_personal_history
+cargo +1.100.0 test --locked -p whatsapp-rust-sqlite-storage --lib agy_fix_01_db_tests
+cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --lib agy_fix_01_tests

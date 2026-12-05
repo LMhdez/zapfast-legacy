@@ -79,6 +79,11 @@ class Guard(unittest.TestCase):
         s = state()
         s["steps"][4].update(status="BLOCKED", reason="future")
         with self.assertRaises(ValueError): validate(s, lookup)
+    def test_repo_offline_engineering_evidence_has_no_duplicate_keys(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        data = load((root / "agy" / "offline-engineering-evidence.json").read_text())
+        self.assertIn("starting_commit", data)
 
 if __name__ == "__main__":
     unittest.main()

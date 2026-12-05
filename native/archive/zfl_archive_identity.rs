@@ -489,6 +489,7 @@ pub mod hardening {
     pub const STREAM_CHUNK_BYTES: usize = 65536;
     pub const MAX_SAFE_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
     pub const ANCHOR_FLAG_RESTORED_READONLY: u32 = 1;
+    pub const ANCHOR_FLAG_LEDGER_CHAIN_V2: u32 = 1 << 1;
     pub const PENDING_PHASE_CLEAN: u8 = 0;
     pub const PENDING_PHASE_COMMIT: u8 = 1;
 
@@ -671,7 +672,7 @@ pub mod hardening {
             .map_err(|_| HardeningError::AuthenticationFailed)
     }
 
-    pub fn logical_commit_step(
+    pub fn logical_commit_step_legacy_v4(
         master: &[u8; 32],
         id: &[u8; 32],
         prev_chain: &[u8; 32],
@@ -681,7 +682,6 @@ pub mod hardening {
         timestamp: i64,
         sealed_sha256: &[u8; 32],
         seq: u64,
-        _slot: u64,
     ) -> Result<[u8; 32], HardeningError> {
         let k = derive_subkey(master, id, b"zapfast-legacy/archive/v4/commit-chain")?;
         RustCryptoProvider
@@ -696,6 +696,37 @@ pub mod hardening {
                     &timestamp.to_be_bytes(),
                     sealed_sha256,
                     &seq.to_be_bytes(),
+                ],
+            )
+            .map_err(|_| HardeningError::AuthenticationFailed)
+    }
+
+    pub fn logical_commit_step(
+        master: &[u8; 32],
+        id: &[u8; 32],
+        prev_chain: &[u8; 32],
+        nonce: &[u8; 12],
+        route: &[u8; 32],
+        message: &[u8; 32],
+        timestamp: i64,
+        sealed_sha256: &[u8; 32],
+        seq: u64,
+        slot: u64,
+    ) -> Result<[u8; 32], HardeningError> {
+        let k = derive_subkey(master, id, b"zapfast-legacy/archive/v4/commit-chain")?;
+        RustCryptoProvider
+            .hmac_sha256(
+                &*k,
+                &[
+                    b"zfl/archive/commit/v4\0",
+                    prev_chain,
+                    nonce,
+                    route,
+                    message,
+                    &timestamp.to_be_bytes(),
+                    sealed_sha256,
+                    &seq.to_be_bytes(),
+                    &slot.to_be_bytes(),
                 ],
             )
             .map_err(|_| HardeningError::AuthenticationFailed)
@@ -1150,7 +1181,7 @@ pub mod hardening {
                     .and_then(|s| s.try_into().ok())
                     .ok_or(HardeningError::StructureInvalid)?;
                 let sh = sha256_bytes(&r.sealed);
-                chain = logical_commit_step(
+                chain = logical_commit_step_legacy_v4(
                     master,
                     id,
                     &chain,
@@ -1160,7 +1191,6 @@ pub mod hardening {
                     r.timestamp,
                     &sh,
                     r.seq as u64,
-                    0,
                 )?;
                 prev_seq = r.seq;
                 cursor = r.seq;
@@ -1222,7 +1252,7 @@ pub mod hardening {
                         .and_then(|s| s.try_into().ok())
                         .ok_or(HardeningError::StructureInvalid)?;
                     let sh = sha256_bytes(&r.sealed);
-                    chain = logical_commit_step(
+                    chain = logical_commit_step_legacy_v4(
                         master,
                         id,
                         &chain,
@@ -1232,7 +1262,6 @@ pub mod hardening {
                         r.timestamp,
                         &sh,
                         r_seq,
-                        0,
                     )?;
                     prev_seq = r.seq;
                     prefix_count = prefix_count.saturating_add(1);
@@ -1254,6 +1283,306 @@ pub mod hardening {
         Ok(())
     }
 
+    pub fn verify_db_ledger_chain_streaming(
+        db: &mut FixtureArchive,
+        master: &[u8; 32],
+        id: &[u8; 32],
+        account: &[u8],
+        expected_seq: u64,
+        expected_slot: u64,
+        expected_chain: &[u8; 32],
+    ) -> Result<(), HardeningError> {
+        let (wm_seq, wm_slot, _) = db.watermarks_and_tail().map_err(|_| HardeningError::StructureInvalid)?;
+        if u64::try_from(wm_seq).ok() != Some(expected_seq)
+            || u64::try_from(wm_slot).ok() != Some(expected_slot)
+            || expected_seq > expected_slot
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
+        let mut chain = logical_chain_seed(master, id, account)?;
+        let mut nonce_cursor = 0i64;
+        let mut msg_cursor = 0i64;
+        let mut prev_slot = 0u64;
+        let mut prev_seq = 0u64;
+        let mut msg_buf = std::collections::VecDeque::new();
+        let mut msg_eof = false;
+
+        loop {
+            let nbatch = db
+                .stream_nonces_after(nonce_cursor, 64)
+                .map_err(|_| HardeningError::StructureInvalid)?;
+            if nbatch.is_empty() {
+                break;
+            }
+            for nr in nbatch {
+                let slot = u64::try_from(nr.slot).map_err(|_| HardeningError::StructureInvalid)?;
+                if slot != prev_slot.saturating_add(1) || slot > expected_slot {
+                    return Err(HardeningError::AuthenticationFailed);
+                }
+                let nonce: [u8; 12] = nr
+                    .nonce
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| HardeningError::StructureInvalid)?;
+
+                if msg_buf.is_empty() && !msg_eof {
+                    let mb = db
+                        .stream_rows_after(msg_cursor, 64)
+                        .map_err(|_| HardeningError::StructureInvalid)?;
+                    if mb.is_empty() {
+                        msg_eof = true;
+                    } else {
+                        msg_cursor = mb.last().map(|r| r.seq).unwrap_or(msg_cursor);
+                        msg_buf.extend(mb);
+                    }
+                }
+
+                if let Some(mr) = msg_buf.front() {
+                    if mr.sealed.len() < 29 || mr.sealed[0] != 1 {
+                        return Err(HardeningError::AuthenticationFailed);
+                    }
+                }
+
+                let matches_head = msg_buf
+                    .front()
+                    .is_some_and(|mr| mr.sealed.get(1..13) == Some(nonce.as_slice()));
+
+                if matches_head {
+                    let mr = msg_buf.pop_front().expect("checked");
+                    let seq = u64::try_from(mr.seq).map_err(|_| HardeningError::StructureInvalid)?;
+                    if seq != prev_seq.saturating_add(1) || seq > expected_seq {
+                        return Err(HardeningError::AuthenticationFailed);
+                    }
+                    let route: [u8; 32] = mr
+                        .route_token
+                        .as_slice()
+                        .try_into()
+                        .map_err(|_| HardeningError::StructureInvalid)?;
+                    let msg: [u8; 32] = mr
+                        .message_token
+                        .as_slice()
+                        .try_into()
+                        .map_err(|_| HardeningError::StructureInvalid)?;
+                    let sh = sha256_bytes(&mr.sealed);
+                    chain = logical_commit_step(
+                        master,
+                        id,
+                        &chain,
+                        &nonce,
+                        &route,
+                        &msg,
+                        mr.timestamp,
+                        &sh,
+                        seq,
+                        slot,
+                    )?;
+                    prev_seq = seq;
+                } else {
+                    chain = logical_burned_nonce_step(master, id, &chain, &nonce, slot)?;
+                }
+                prev_slot = slot;
+                nonce_cursor = nr.slot;
+            }
+        }
+        if msg_buf.is_empty() && !msg_eof {
+            let tail_rows = db
+                .stream_rows_after(msg_cursor, 64)
+                .map_err(|_| HardeningError::StructureInvalid)?;
+            if !tail_rows.is_empty() {
+                return Err(HardeningError::AuthenticationFailed);
+            }
+        }
+        if !msg_buf.is_empty()
+            || prev_slot != expected_slot
+            || prev_seq != expected_seq
+            || !bool::from(chain.ct_eq(expected_chain))
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
+        Ok(())
+    }
+
+    pub fn verify_db_ledger_prefix_chain_streaming(
+        db: &mut FixtureArchive,
+        master: &[u8; 32],
+        id: &[u8; 32],
+        account: &[u8],
+        prefix_seq: u64,
+        prefix_slot: u64,
+        expected_prefix_chain: &[u8; 32],
+        pending_seq: u64,
+        pending_slot: u64,
+        pending_nonce: &[u8; 12],
+    ) -> Result<(), HardeningError> {
+        if pending_slot != prefix_slot.saturating_add(1)
+            || (pending_seq != prefix_seq && pending_seq != prefix_seq.saturating_add(1))
+        {
+            return Err(HardeningError::StructureInvalid);
+        }
+        let (wm_seq, wm_slot, _) = db.watermarks_and_tail().map_err(|_| HardeningError::StructureInvalid)?;
+        if u64::try_from(wm_seq).ok() != Some(pending_seq)
+            || u64::try_from(wm_slot).ok() != Some(pending_slot)
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
+        let mut chain = logical_chain_seed(master, id, account)?;
+        let mut nonce_cursor = 0i64;
+        let mut msg_cursor = 0i64;
+        let mut prev_slot = 0u64;
+        let mut prev_seq = 0u64;
+        let mut msg_buf = std::collections::VecDeque::new();
+        let mut msg_eof = false;
+        let mut saw_pending_slot = false;
+        let mut saw_pending_msg = pending_seq == prefix_seq;
+
+        loop {
+            let nbatch = db
+                .stream_nonces_after(nonce_cursor, 64)
+                .map_err(|_| HardeningError::StructureInvalid)?;
+            if nbatch.is_empty() {
+                break;
+            }
+            for nr in nbatch {
+                let slot = u64::try_from(nr.slot).map_err(|_| HardeningError::StructureInvalid)?;
+                if slot != prev_slot.saturating_add(1) || slot > pending_slot {
+                    return Err(HardeningError::AuthenticationFailed);
+                }
+                let nonce: [u8; 12] = nr
+                    .nonce
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| HardeningError::StructureInvalid)?;
+
+                if msg_buf.is_empty() && !msg_eof {
+                    let mb = db
+                        .stream_rows_after(msg_cursor, 64)
+                        .map_err(|_| HardeningError::StructureInvalid)?;
+                    if mb.is_empty() {
+                        msg_eof = true;
+                    } else {
+                        msg_cursor = mb.last().map(|r| r.seq).unwrap_or(msg_cursor);
+                        msg_buf.extend(mb);
+                    }
+                }
+
+                if slot <= prefix_slot {
+                    if let Some(mr) = msg_buf.front() {
+                        if mr.sealed.len() < 29 || mr.sealed[0] != 1 {
+                            return Err(HardeningError::AuthenticationFailed);
+                        }
+                    }
+                    let matches_head = msg_buf.front().is_some_and(|mr| {
+                        u64::try_from(mr.seq).ok().is_some_and(|s| s <= prefix_seq)
+                            && mr.sealed.get(1..13) == Some(nonce.as_slice())
+                    });
+                    if matches_head {
+                        let mr = msg_buf.pop_front().expect("checked");
+                        let seq = u64::try_from(mr.seq).map_err(|_| HardeningError::StructureInvalid)?;
+                        if seq != prev_seq.saturating_add(1) || seq > prefix_seq {
+                            return Err(HardeningError::AuthenticationFailed);
+                        }
+                        let route: [u8; 32] = mr
+                            .route_token
+                            .as_slice()
+                            .try_into()
+                            .map_err(|_| HardeningError::StructureInvalid)?;
+                        let msg: [u8; 32] = mr
+                            .message_token
+                            .as_slice()
+                            .try_into()
+                            .map_err(|_| HardeningError::StructureInvalid)?;
+                        let sh = sha256_bytes(&mr.sealed);
+                        chain = logical_commit_step(
+                            master,
+                            id,
+                            &chain,
+                            &nonce,
+                            &route,
+                            &msg,
+                            mr.timestamp,
+                            &sh,
+                            seq,
+                            slot,
+                        )?;
+                        prev_seq = seq;
+                    } else {
+                        chain = logical_burned_nonce_step(master, id, &chain, &nonce, slot)?;
+                    }
+                } else if slot == pending_slot && !saw_pending_slot {
+                    if !bool::from(nonce.ct_eq(pending_nonce)) {
+                        return Err(HardeningError::AuthenticationFailed);
+                    }
+                    saw_pending_slot = true;
+                    if pending_seq > prefix_seq {
+                        let Some(mr) = msg_buf.pop_front() else {
+                            return Err(HardeningError::AuthenticationFailed);
+                        };
+                        let seq = u64::try_from(mr.seq).map_err(|_| HardeningError::StructureInvalid)?;
+                        if seq != pending_seq
+                            || prev_seq != prefix_seq
+                            || mr.sealed.len() < 29
+                            || mr.sealed[0] != 1
+                            || mr.sealed.get(1..13) != Some(pending_nonce.as_slice())
+                        {
+                            return Err(HardeningError::AuthenticationFailed);
+                        }
+                        saw_pending_msg = true;
+                    }
+                } else {
+                    return Err(HardeningError::AuthenticationFailed);
+                }
+                prev_slot = slot;
+                nonce_cursor = nr.slot;
+            }
+        }
+        if msg_buf.is_empty() && !msg_eof {
+            let tail_rows = db
+                .stream_rows_after(msg_cursor, 64)
+                .map_err(|_| HardeningError::StructureInvalid)?;
+            if !tail_rows.is_empty() {
+                return Err(HardeningError::AuthenticationFailed);
+            }
+        }
+        if !saw_pending_slot
+            || !saw_pending_msg
+            || !msg_buf.is_empty()
+            || prev_slot != pending_slot
+            || prev_seq != prefix_seq
+            || !bool::from(chain.ct_eq(expected_prefix_chain))
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
+        Ok(())
+    }
+
+    pub fn verify_db_chain_for_flags(
+        db: &mut FixtureArchive,
+        master: &[u8; 32],
+        id: &[u8; 32],
+        account: &[u8],
+        flags: u32,
+        expected_seq: u64,
+        expected_slot: u64,
+        expected_chain: &[u8; 32],
+        require_v2: bool,
+    ) -> Result<(), HardeningError> {
+        if (flags & ANCHOR_FLAG_LEDGER_CHAIN_V2) != 0 {
+            verify_db_ledger_chain_streaming(
+                db,
+                master,
+                id,
+                account,
+                expected_seq,
+                expected_slot,
+                expected_chain,
+            )
+        } else if require_v2 && (expected_seq > 0 || expected_slot > 0) {
+            Err(HardeningError::AuthenticationFailed)
+        } else {
+            verify_db_commit_chain_streaming(db, master, id, account, expected_seq, expected_chain)
+        }
+    }
+
     pub fn verify_stage_db_and_chain_readonly(
         db_path: &Path,
         master: &[u8; 32],
@@ -1272,7 +1601,15 @@ pub mod hardening {
         if u64::try_from(cur_seq).ok() != Some(expected_seq) || u64::try_from(cur_slot).ok() != Some(expected_slot) {
             return Err(HardeningError::AuthenticationFailed);
         }
-        verify_db_commit_chain_streaming(&mut db, master, id, account, expected_seq, expected_chain)
+        verify_db_ledger_chain_streaming(
+            &mut db,
+            master,
+            id,
+            account,
+            expected_seq,
+            expected_slot,
+            expected_chain,
+        )
     }
 
     pub fn verify_private_dir(dir: &Path) -> Result<fs::Metadata, HardeningError> {
@@ -1302,7 +1639,7 @@ pub mod hardening {
         d.sync_all().map_err(|_| HardeningError::IoFailed)
     }
 
-    fn write_atomic_private(dir: &Path, target: &Path, bytes: &[u8]) -> Result<(), HardeningError> {
+    pub(super) fn write_atomic_private(dir: &Path, target: &Path, bytes: &[u8]) -> Result<(), HardeningError> {
         verify_private_dir(dir)?;
         let tmp = dir.join(format!(
             ".{}.tmp.{}",
@@ -1547,7 +1884,18 @@ pub mod hardening {
                     return Err(HardeningError::StructureInvalid);
                 }
             }
+            if anchor_parent.join("promotion.active").symlink_metadata().is_ok() {
+                return Err(HardeningError::ConcurrentWriter);
+            }
             let anchor = load_production_anchor(&anchor_path, master, id, account)?;
+            if (anchor.flags & ANCHOR_FLAG_RESTORED_READONLY) != 0 {
+                return Err(HardeningError::ReadOnlyRestored);
+            }
+            if (anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2) == 0
+                && (anchor.committed_seq > 0 || anchor.committed_nonce_slot > 0)
+            {
+                return Err(HardeningError::AuthenticationFailed);
+            }
             if anchor.pending_phase != PENDING_PHASE_CLEAN {
                 return Err(HardeningError::StructureInvalid);
             }
@@ -1566,38 +1914,6 @@ pub mod hardening {
                 lease,
                 anchor,
             })
-        }
-
-        pub fn bump_epoch_after_restore(
-            &mut self,
-            master: &[u8; 32],
-            id: &[u8; 32],
-            account: &[u8],
-        ) -> Result<(), HardeningError> {
-            let parent = self.db_path.parent().ok_or(HardeningError::InvalidInput)?;
-            let _ = verify_private_dir(parent)?;
-            let next_epoch = self.anchor.nonce_epoch.checked_add(1).ok_or(HardeningError::DowngradeRejected)?;
-            let next_gen = self.anchor.generation.checked_add(1).ok_or(HardeningError::DowngradeRejected)?;
-            let updated = ProductionAnchor::seal_new(
-                master,
-                id,
-                account,
-                next_gen,
-                next_epoch,
-                0,
-                self.anchor.flags & !ANCHOR_FLAG_RESTORED_READONLY,
-                self.anchor.committed_seq,
-                self.anchor.committed_nonce_slot,
-                self.anchor.committed_chain,
-                PENDING_PHASE_CLEAN,
-                [0u8; 12],
-                0,
-                0,
-                [0u8; 32],
-            )?;
-            save_production_anchor_monotonic(&self.anchor_path, &updated, master, id, account)?;
-            self.anchor = updated;
-            Ok(())
         }
 
         pub fn write_with_epoch_nonce<F>(
@@ -1636,7 +1952,7 @@ pub mod hardening {
                 self.anchor.generation.checked_add(1).ok_or(HardeningError::DowngradeRejected)?,
                 self.anchor.nonce_epoch,
                 next_counter,
-                self.anchor.flags,
+                self.anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,
                 self.anchor.committed_seq,
                 self.anchor.committed_nonce_slot,
                 self.anchor.committed_chain,
@@ -1661,6 +1977,18 @@ pub mod hardening {
             if res.is_err() {
                 if let Ok((_, cur_slot, _)) = wm {
                     if let Ok(cur_slot_u64) = u64::try_from(cur_slot) {
+                        let burned_chain = if cur_slot_u64 == pending_slot {
+                            logical_burned_nonce_step(
+                                master,
+                                id,
+                                &self.anchor.committed_chain,
+                                &nonce,
+                                cur_slot_u64,
+                            )
+                            .unwrap_or(self.anchor.committed_chain)
+                        } else {
+                            self.anchor.committed_chain
+                        };
                         if let Ok(cleaned) = ProductionAnchor::seal_new(
                             master,
                             id,
@@ -1668,10 +1996,10 @@ pub mod hardening {
                             self.anchor.generation.checked_add(1).ok_or(HardeningError::DowngradeRejected)?,
                             self.anchor.nonce_epoch,
                             next_counter,
-                            self.anchor.flags,
+                            self.anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,
                             self.anchor.committed_seq,
                             cur_slot_u64,
-                            self.anchor.committed_chain,
+                            burned_chain,
                             PENDING_PHASE_CLEAN,
                             [0u8; 12],
                             0,
@@ -1700,7 +2028,7 @@ pub mod hardening {
                 timestamp,
                 &sealed_sha,
                 cur_seq_u64,
-                0,
+                cur_slot_u64,
             )?;
             let post_anchor = ProductionAnchor::seal_new(
                 master,
@@ -1709,7 +2037,7 @@ pub mod hardening {
                 self.anchor.generation.checked_add(1).ok_or(HardeningError::DowngradeRejected)?,
                 self.anchor.nonce_epoch,
                 next_counter,
-                self.anchor.flags,
+                self.anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,
                 cur_seq_u64,
                 cur_slot_u64,
                 next_chain,
@@ -1722,6 +2050,163 @@ pub mod hardening {
             save_production_anchor_monotonic(&self.anchor_path, &post_anchor, master, id, account)?;
             self.anchor = post_anchor;
             Ok(nonce)
+        }
+    }
+
+    fn remove_file_strict(path: &Path, dir: &Path) -> Result<(), HardeningError> {
+        match fs::remove_file(path) {
+            Ok(()) => sync_dir(dir),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(_) => Err(HardeningError::IoFailed),
+        }
+    }
+
+    fn random_tx_id() -> [u8; 16] {
+        use rand::RngExt as _;
+        let mut rng = rand::rng();
+        let hi: u64 = rng.random();
+        let lo: u64 = rng.random();
+        let mut out = [0u8; 16];
+        out[0..8].copy_from_slice(&hi.to_be_bytes());
+        out[8..16].copy_from_slice(&lo.to_be_bytes());
+        out
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    pub struct PromotionIntent {
+        pub flags: u32,
+        pub tx_id: [u8; 16],
+        pub pre_generation: u64,
+        pub pre_nonce_epoch: u32,
+        pub pre_committed_seq: u64,
+        pub pre_committed_slot: u64,
+        pub pre_committed_chain: [u8; 32],
+        pub post_generation: u64,
+        pub post_nonce_epoch: u32,
+        pub orig_len: u64,
+        pub orig_digest: [u8; 32],
+        pub orig_anchor_digest: [u8; 32],
+        pub tag: [u8; 32],
+    }
+
+    impl PromotionIntent {
+        fn mac_for_body(
+            master: &[u8; 32],
+            id: &[u8; 32],
+            account: &[u8],
+            body: &[u8],
+        ) -> Result<[u8; 32], HardeningError> {
+            let k = derive_subkey(master, id, b"zapfast-legacy/archive/v4/promotion-intent")?;
+            let acct_len = u16::try_from(account.len()).map_err(|_| HardeningError::InvalidInput)?;
+            RustCryptoProvider
+                .hmac_sha256(
+                    &*k,
+                    &[
+                        b"zfl/archive/promotion-intent/v2\0",
+                        id,
+                        &acct_len.to_be_bytes(),
+                        account,
+                        body,
+                    ],
+                )
+                .map_err(|_| HardeningError::AuthenticationFailed)
+        }
+
+        pub fn seal(
+            master: &[u8; 32],
+            id: &[u8; 32],
+            account: &[u8],
+            tx_id: [u8; 16],
+            pre_anchor: &ProductionAnchor,
+            post_generation: u64,
+            post_nonce_epoch: u32,
+            orig_len: u64,
+            orig_digest: [u8; 32],
+            orig_anchor_digest: [u8; 32],
+        ) -> Result<Self, HardeningError> {
+            let mut body = [0u8; 172];
+            body[0..8].copy_from_slice(b"ZFLPRM2\0");
+            body[8..12].copy_from_slice(&1u32.to_be_bytes());
+            body[12..28].copy_from_slice(&tx_id);
+            body[28..36].copy_from_slice(&pre_anchor.generation.to_be_bytes());
+            body[36..40].copy_from_slice(&pre_anchor.nonce_epoch.to_be_bytes());
+            body[40..48].copy_from_slice(&pre_anchor.committed_seq.to_be_bytes());
+            body[48..56].copy_from_slice(&pre_anchor.committed_nonce_slot.to_be_bytes());
+            body[56..88].copy_from_slice(&pre_anchor.committed_chain);
+            body[88..96].copy_from_slice(&post_generation.to_be_bytes());
+            body[96..100].copy_from_slice(&post_nonce_epoch.to_be_bytes());
+            body[100..108].copy_from_slice(&orig_len.to_be_bytes());
+            body[108..140].copy_from_slice(&orig_digest);
+            body[140..172].copy_from_slice(&orig_anchor_digest);
+            let tag = Self::mac_for_body(master, id, account, &body)?;
+            Ok(Self {
+                flags: 1,
+                tx_id,
+                pre_generation: pre_anchor.generation,
+                pre_nonce_epoch: pre_anchor.nonce_epoch,
+                pre_committed_seq: pre_anchor.committed_seq,
+                pre_committed_slot: pre_anchor.committed_nonce_slot,
+                pre_committed_chain: pre_anchor.committed_chain,
+                post_generation,
+                post_nonce_epoch,
+                orig_len,
+                orig_digest,
+                orig_anchor_digest,
+                tag,
+            })
+        }
+
+        pub fn encode(&self) -> [u8; 204] {
+            let mut out = [0u8; 204];
+            out[0..8].copy_from_slice(b"ZFLPRM2\0");
+            out[8..12].copy_from_slice(&self.flags.to_be_bytes());
+            out[12..28].copy_from_slice(&self.tx_id);
+            out[28..36].copy_from_slice(&self.pre_generation.to_be_bytes());
+            out[36..40].copy_from_slice(&self.pre_nonce_epoch.to_be_bytes());
+            out[40..48].copy_from_slice(&self.pre_committed_seq.to_be_bytes());
+            out[48..56].copy_from_slice(&self.pre_committed_slot.to_be_bytes());
+            out[56..88].copy_from_slice(&self.pre_committed_chain);
+            out[88..96].copy_from_slice(&self.post_generation.to_be_bytes());
+            out[96..100].copy_from_slice(&self.post_nonce_epoch.to_be_bytes());
+            out[100..108].copy_from_slice(&self.orig_len.to_be_bytes());
+            out[108..140].copy_from_slice(&self.orig_digest);
+            out[140..172].copy_from_slice(&self.orig_anchor_digest);
+            out[172..204].copy_from_slice(&self.tag);
+            out
+        }
+
+        pub fn decode_and_verify(
+            raw: &[u8],
+            master: &[u8; 32],
+            id: &[u8; 32],
+            account: &[u8],
+        ) -> Result<Self, HardeningError> {
+            if raw.len() != 204 || &raw[0..8] != b"ZFLPRM2\0" {
+                return Err(HardeningError::AuthenticationFailed);
+            }
+            let expected = Self::mac_for_body(master, id, account, &raw[0..172])?;
+            if !bool::from(expected.ct_eq(&raw[172..204])) {
+                return Err(HardeningError::AuthenticationFailed);
+            }
+            let flags = u32::from_be_bytes(raw[8..12].try_into().map_err(|_| HardeningError::InvalidInput)?);
+            if flags != 1 {
+                return Err(HardeningError::AuthenticationFailed);
+            }
+            Ok(Self {
+                flags,
+                tx_id: raw[12..28].try_into().map_err(|_| HardeningError::InvalidInput)?,
+                pre_generation: u64::from_be_bytes(raw[28..36].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                pre_nonce_epoch: u32::from_be_bytes(raw[36..40].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                pre_committed_seq: u64::from_be_bytes(raw[40..48].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                pre_committed_slot: u64::from_be_bytes(raw[48..56].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                pre_committed_chain: raw[56..88].try_into().map_err(|_| HardeningError::InvalidInput)?,
+                post_generation: u64::from_be_bytes(raw[88..96].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                post_nonce_epoch: u32::from_be_bytes(raw[96..100].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                orig_len: u64::from_be_bytes(raw[100..108].try_into().map_err(|_| HardeningError::InvalidInput)?),
+                orig_digest: raw[108..140].try_into().map_err(|_| HardeningError::InvalidInput)?,
+                orig_anchor_digest: raw[140..172].try_into().map_err(|_| HardeningError::InvalidInput)?,
+                tag: raw[172..204].try_into().map_err(|_| HardeningError::InvalidInput)?,
+            })
         }
     }
 
@@ -1738,12 +2223,21 @@ pub mod hardening {
         let anchor_parent = source_anchor_path.parent().ok_or(HardeningError::InvalidInput)?;
         let src_meta = verify_private_dir(src_parent)?;
         verify_private_dir(anchor_parent)?;
+        let _lease = WriterLease::acquire(anchor_parent)?;
         for suffix in ["archive.sqlite-journal", "archive.sqlite-wal", "archive.sqlite-shm"] {
             if src_parent.join(suffix).symlink_metadata().is_ok() {
                 return Err(HardeningError::StructureInvalid);
             }
         }
+        if anchor_parent.join("promotion.active").symlink_metadata().is_ok() {
+            return Err(HardeningError::ConcurrentWriter);
+        }
         let anchor = load_production_anchor(source_anchor_path, master, id, account)?;
+        if (anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2) == 0
+            && (anchor.committed_seq > 0 || anchor.committed_nonce_slot > 0)
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
         if anchor.pending_phase != PENDING_PHASE_CLEAN {
             return Err(HardeningError::StructureInvalid);
         }
@@ -1769,7 +2263,43 @@ pub mod hardening {
                 .create(stage_dir)
                 .map_err(|_| HardeningError::IoFailed)?;
         }
-        verify_private_dir(stage_dir)?;
+        let stage_meta = verify_private_dir(stage_dir)?;
+        let staged_db = stage_dir.join("staged.sqlite");
+        let staged_manifest = stage_dir.join("staged.manifest");
+        stream_copy_atomic_private(source_db, stage_dir, &staged_db)?;
+
+        // Post-copy verification before sealing staged.manifest (detects copy tear/concurrent tamper).
+        let (copied_len, copied_digest) = compute_file_digest_stream(master, id, &staged_db, &stage_meta)?;
+        if copied_len != db_len || !bool::from(copied_digest.ct_eq(&db_digest)) {
+            return Err(HardeningError::AuthenticationFailed);
+        }
+        let verify_root = stage_dir.join(".verify-stage");
+        let _ = fs::remove_dir_all(&verify_root);
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&verify_root)
+            .map_err(|_| HardeningError::IoFailed)?;
+        let verify_lab = verify_root.join("ZapFastArchiveV1");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&verify_lab)
+            .map_err(|_| HardeningError::IoFailed)?;
+        let verify_db = verify_lab.join("archive.sqlite");
+        let copy_check = stream_copy_atomic_private(&staged_db, &verify_lab, &verify_db).and_then(|_| {
+            verify_stage_db_and_chain_readonly(
+                &verify_db,
+                master,
+                id,
+                account,
+                anchor.committed_seq,
+                anchor.committed_nonce_slot,
+                &anchor.committed_chain,
+            )
+        });
+        let cleanup_res = fs::remove_dir_all(&verify_root).map_err(|_| HardeningError::IoFailed);
+        copy_check?;
+        cleanup_res?;
+
         let manifest = RecoveryManifest::seal_precomputed(
             master,
             id,
@@ -1782,9 +2312,6 @@ pub mod hardening {
             anchor.committed_nonce_slot,
             anchor.committed_chain,
         )?;
-        let staged_db = stage_dir.join("staged.sqlite");
-        let staged_manifest = stage_dir.join("staged.manifest");
-        stream_copy_atomic_private(source_db, stage_dir, &staged_db)?;
         write_atomic_private(stage_dir, &staged_manifest, &manifest.encode())?;
         Ok((staged_db, staged_manifest))
     }
@@ -1801,7 +2328,9 @@ pub mod hardening {
         orig_anchor_raw: &[u8],
         master: &[u8; 32],
         id: &[u8; 32],
+        backup_dir: &Path,
         journal_path: &Path,
+        active_marker_path: &Path,
         force_rollback_io_error: bool,
     ) -> Result<(), HardeningError> {
         if force_rollback_io_error {
@@ -1820,7 +2349,10 @@ pub mod hardening {
         if rlen != orig_len || rdigest != *orig_digest || r_anchor != orig_anchor_raw || bak_anchor_read != orig_anchor_raw {
             return Err(HardeningError::RollbackFailedPreservedInBackup);
         }
-        let _ = fs::remove_file(journal_path);
+        remove_file_strict(active_marker_path, anchor_parent)
+            .map_err(|_| HardeningError::RollbackFailedPreservedInBackup)?;
+        remove_file_strict(journal_path, backup_dir)
+            .map_err(|_| HardeningError::RollbackFailedPreservedInBackup)?;
         Ok(())
     }
 
@@ -1854,6 +2386,9 @@ pub mod hardening {
         }
 
         let _lease = WriterLease::acquire(anchor_parent)?;
+        if anchor_parent.join("promotion.active").symlink_metadata().is_ok() {
+            return Err(HardeningError::ConcurrentWriter);
+        }
         let manifest_raw = read_verified_small_file(staged_manifest_path, &stage_meta, 512)?;
         let manifest = RecoveryManifest::decode(&manifest_raw)?;
         manifest.verify_stream(master, id, account, staged_db, &stage_meta)?;
@@ -1865,8 +2400,14 @@ pub mod hardening {
         let live_meta = verify_private_dir(live_parent)?;
         let (orig_len, orig_digest) = compute_file_digest_stream(master, id, live_db, &live_meta)?;
         let cur_anchor = load_production_anchor(live_anchor_path, master, id, account)?;
+        if (cur_anchor.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2) == 0
+            && (cur_anchor.committed_seq > 0 || cur_anchor.committed_nonce_slot > 0)
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
         let anchor_dir_meta = verify_private_dir(anchor_parent)?;
         let orig_anchor_raw = read_verified_small_file(live_anchor_path, &anchor_dir_meta, 1024)?;
+        let orig_anchor_digest = sha256_bytes(&orig_anchor_raw);
 
         if manifest.generation < cur_anchor.generation || manifest.nonce_epoch < cur_anchor.nonce_epoch {
             return Err(HardeningError::DowngradeRejected);
@@ -1880,7 +2421,7 @@ pub mod hardening {
         }
         verify_private_dir(backup_dir)?;
 
-        // Verify staged SQLite structure, identity, watermarks, and full logical chain in an isolated dir without touching live.
+        // Verify staged SQLite structure, identity, watermarks, and full logical lockstep chain in an isolated dir without touching live.
         let check_root = backup_dir.join("verify-stage");
         let _ = fs::remove_dir_all(&check_root);
         fs::DirBuilder::new()
@@ -1904,26 +2445,17 @@ pub mod hardening {
                 &manifest.committed_chain,
             )
         });
-        let _ = fs::remove_dir_all(&check_root);
+        let prep_cleanup = fs::remove_dir_all(&check_root).map_err(|_| HardeningError::IoFailed);
         prep_res?;
+        prep_cleanup?;
 
-        // Save recoverable pre-promotion backup copy + intent journal before mutating live.
+        // Save recoverable pre-promotion backup copy + authenticated intent journal + active marker before mutating live.
         let bak_db = backup_dir.join("pre-promote.sqlite");
         let bak_anchor = backup_dir.join("pre-promote.anchor");
         let journal_path = backup_dir.join("promotion.journal");
+        let active_marker_path = anchor_parent.join("promotion.active");
         stream_copy_atomic_private(live_db, backup_dir, &bak_db)?;
         write_atomic_private(backup_dir, &bak_anchor, &orig_anchor_raw)?;
-
-        let mut journal = [0u8; 48];
-        journal[0..8].copy_from_slice(b"ZFLPRM1\0");
-        journal[8..16].copy_from_slice(&orig_len.to_be_bytes());
-        journal[16..48].copy_from_slice(&orig_digest);
-        write_atomic_private(backup_dir, &journal_path, &journal)?;
-
-        if fault_point == PromotionFaultPoint::AfterBackupBeforeReplace {
-            let _ = fs::remove_file(&journal_path);
-            return Err(HardeningError::PromotionRolledBack);
-        }
 
         let next_gen = cur_anchor
             .generation
@@ -1935,6 +2467,29 @@ pub mod hardening {
             .max(manifest.nonce_epoch)
             .checked_add(1)
             .ok_or(HardeningError::DowngradeRejected)?;
+
+        let tx_id = random_tx_id();
+        let intent = PromotionIntent::seal(
+            master,
+            id,
+            account,
+            tx_id,
+            &cur_anchor,
+            next_gen,
+            next_epoch,
+            orig_len,
+            orig_digest,
+            orig_anchor_digest,
+        )?;
+        write_atomic_private(backup_dir, &journal_path, &intent.encode())?;
+        write_atomic_private(anchor_parent, &active_marker_path, &tx_id)?;
+
+        if fault_point == PromotionFaultPoint::AfterBackupBeforeReplace {
+            remove_file_strict(&active_marker_path, anchor_parent)?;
+            remove_file_strict(&journal_path, backup_dir)?;
+            return Err(HardeningError::PromotionRolledBack);
+        }
+
         let promoted_anchor = ProductionAnchor::seal_new(
             master,
             id,
@@ -1942,7 +2497,7 @@ pub mod hardening {
             next_gen,
             next_epoch,
             0,
-            ANCHOR_FLAG_RESTORED_READONLY,
+            ANCHOR_FLAG_RESTORED_READONLY | ANCHOR_FLAG_LEDGER_CHAIN_V2,
             manifest.committed_seq,
             manifest.committed_nonce_slot,
             manifest.committed_chain,
@@ -1957,7 +2512,7 @@ pub mod hardening {
             perform_verified_rollback(
                 live_parent, live_db, anchor_parent, live_anchor_path,
                 &bak_db, &bak_anchor, orig_len, &orig_digest, &orig_anchor_raw,
-                master, id, &journal_path, false,
+                master, id, backup_dir, &journal_path, &active_marker_path, false,
             )?;
             return Err(HardeningError::PromotionRolledBack);
         }
@@ -1966,7 +2521,7 @@ pub mod hardening {
             perform_verified_rollback(
                 live_parent, live_db, anchor_parent, live_anchor_path,
                 &bak_db, &bak_anchor, orig_len, &orig_digest, &orig_anchor_raw,
-                master, id, &journal_path, false,
+                master, id, backup_dir, &journal_path, &active_marker_path, false,
             )?;
             return Err(HardeningError::PromotionRolledBack);
         }
@@ -1975,7 +2530,7 @@ pub mod hardening {
             perform_verified_rollback(
                 live_parent, live_db, anchor_parent, live_anchor_path,
                 &bak_db, &bak_anchor, orig_len, &orig_digest, &orig_anchor_raw,
-                master, id, &journal_path, true,
+                master, id, backup_dir, &journal_path, &active_marker_path, true,
             )?;
         }
 
@@ -1983,12 +2538,13 @@ pub mod hardening {
             perform_verified_rollback(
                 live_parent, live_db, anchor_parent, live_anchor_path,
                 &bak_db, &bak_anchor, orig_len, &orig_digest, &orig_anchor_raw,
-                master, id, &journal_path, false,
+                master, id, backup_dir, &journal_path, &active_marker_path, false,
             )?;
             return Err(HardeningError::PromotionRolledBack);
         }
 
-        let _ = fs::remove_file(&journal_path);
+        remove_file_strict(&active_marker_path, anchor_parent)?;
+        remove_file_strict(&journal_path, backup_dir)?;
         Ok(promoted_anchor)
     }
 
@@ -2008,30 +2564,53 @@ pub mod hardening {
         let live_parent = live_db.parent().ok_or(HardeningError::InvalidInput)?;
         let anchor_parent = live_anchor_path.parent().ok_or(HardeningError::InvalidInput)?;
         verify_private_dir(live_parent)?;
-        verify_private_dir(anchor_parent)?;
+        let anchor_dir_meta = verify_private_dir(anchor_parent)?;
         let _lease = WriterLease::acquire(anchor_parent)?;
 
-        let jbytes = read_verified_small_file(&journal_path, &backup_meta, 128)?;
-        if jbytes.len() != 48 || &jbytes[0..8] != b"ZFLPRM1\0" {
-            return Err(HardeningError::AuthenticationFailed);
+        let jbytes = read_verified_small_file(&journal_path, &backup_meta, 512)?;
+        let intent = PromotionIntent::decode_and_verify(&jbytes, master, id, account)?;
+
+        let active_marker_path = anchor_parent.join("promotion.active");
+        if active_marker_path.symlink_metadata().is_ok() {
+            let marker = read_verified_small_file(&active_marker_path, &anchor_dir_meta, 64)?;
+            if marker.len() != 16 || !bool::from(marker.as_slice().ct_eq(&intent.tx_id)) {
+                return Err(HardeningError::AuthenticationFailed);
+            }
         }
-        let orig_len = u64::from_be_bytes(jbytes[8..16].try_into().map_err(|_| HardeningError::InvalidInput)?);
-        let orig_digest: [u8; 32] = jbytes[16..48].try_into().map_err(|_| HardeningError::InvalidInput)?;
+
+        let live_anchor = load_production_anchor(live_anchor_path, master, id, account)?;
+        if live_anchor.generation > intent.post_generation
+            || live_anchor.nonce_epoch > intent.post_nonce_epoch
+            || live_anchor.generation < intent.pre_generation
+        {
+            return Err(HardeningError::DowngradeRejected);
+        }
 
         let bak_db = backup_dir.join("pre-promote.sqlite");
         let bak_anchor = backup_dir.join("pre-promote.anchor");
         let (blen, bdigest) = compute_file_digest_stream(master, id, &bak_db, &backup_meta)?;
-        if blen != orig_len || bdigest != orig_digest {
+        if blen != intent.orig_len || !bool::from(bdigest.ct_eq(&intent.orig_digest)) {
             return Err(HardeningError::AuthenticationFailed);
         }
         let orig_anchor_raw = read_verified_small_file(&bak_anchor, &backup_meta, 1024)?;
+        if !bool::from(sha256_bytes(&orig_anchor_raw).ct_eq(&intent.orig_anchor_digest)) {
+            return Err(HardeningError::AuthenticationFailed);
+        }
         let decoded = ProductionAnchor::decode(&orig_anchor_raw)?;
         decoded.verify(master, id, account)?;
+        if decoded.generation != intent.pre_generation
+            || decoded.nonce_epoch != intent.pre_nonce_epoch
+            || decoded.committed_seq != intent.pre_committed_seq
+            || decoded.committed_nonce_slot != intent.pre_committed_slot
+            || !bool::from(decoded.committed_chain.ct_eq(&intent.pre_committed_chain))
+        {
+            return Err(HardeningError::AuthenticationFailed);
+        }
 
         perform_verified_rollback(
             live_parent, live_db, anchor_parent, live_anchor_path,
-            &bak_db, &bak_anchor, orig_len, &orig_digest, &orig_anchor_raw,
-            master, id, &journal_path, false,
+            &bak_db, &bak_anchor, intent.orig_len, &intent.orig_digest, &orig_anchor_raw,
+            master, id, backup_dir, &journal_path, &active_marker_path, false,
         )?;
         Ok(true)
     }
@@ -2045,7 +2624,7 @@ mod hardening_fault_tests {
     use std::os::unix::fs::DirBuilderExt;
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicUsize, Ordering};
-    use whatsapp_rust_sqlite_storage::zfl_archive_db::create_identity_lab;
+    use whatsapp_rust_sqlite_storage::zfl_archive_db::{FixtureArchive, create_identity_lab};
 
     const MASTER: [u8; 32] = [0x51; 32];
     const ID: [u8; 32] = [0x52; 32];
@@ -2080,7 +2659,7 @@ mod hardening_fault_tests {
             create_identity_lab(&db_path, &ID, &identity_tag(&MASTER, &ID, ACCOUNT).unwrap()).unwrap();
             let seed = logical_chain_seed(&MASTER, &ID, ACCOUNT).unwrap();
             let anchor = ProductionAnchor::seal_new(
-                &MASTER, &ID, ACCOUNT, 1, 1, 0, 0, 0, 0, seed, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+                &MASTER, &ID, ACCOUNT, 1, 1, 0, ANCHOR_FLAG_LEDGER_CHAIN_V2, 0, 0, seed, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
             ).unwrap();
             let anchor_path = anchor_dir.join("anchor.v4.bin");
             save_production_anchor_monotonic(&anchor_path, &anchor, &MASTER, &ID, ACCOUNT).unwrap();
@@ -2126,11 +2705,11 @@ mod hardening_fault_tests {
         );
 
         let a2 = ProductionAnchor::seal_new(
-            &MASTER, &ID, ACCOUNT, 2, 1, 1, 0, 0, 0, rec.committed_chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+            &MASTER, &ID, ACCOUNT, 2, 1, 1, ANCHOR_FLAG_LEDGER_CHAIN_V2, 0, 0, rec.committed_chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
         ).unwrap();
         save_production_anchor_monotonic(&lab.anchor_path, &a2, &MASTER, &ID, ACCOUNT).unwrap();
         let a_down = ProductionAnchor::seal_new(
-            &MASTER, &ID, ACCOUNT, 1, 1, 1, 0, 0, 0, rec.committed_chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+            &MASTER, &ID, ACCOUNT, 1, 1, 1, ANCHOR_FLAG_LEDGER_CHAIN_V2, 0, 0, rec.committed_chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
         ).unwrap();
         assert_eq!(
             save_production_anchor_monotonic(&lab.anchor_path, &a_down, &MASTER, &ID, ACCOUNT),
@@ -2186,7 +2765,7 @@ mod hardening_fault_tests {
             cur.generation + 1,
             cur.nonce_epoch + 1,
             0,
-            ANCHOR_FLAG_RESTORED_READONLY,
+            ANCHOR_FLAG_RESTORED_READONLY | ANCHOR_FLAG_LEDGER_CHAIN_V2,
             cur.committed_seq,
             cur.committed_nonce_slot,
             cur.committed_chain,
@@ -2199,17 +2778,35 @@ mod hardening_fault_tests {
         .unwrap();
         save_production_anchor_monotonic(&lab.anchor_path, &ro_anchor, &MASTER, &ID, ACCOUNT).unwrap();
 
-        let mut rw = EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).unwrap();
-        assert_eq!(
-            rw.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[4; 32], 103, dummy_seal),
+        // Option A: once RESTORED_READONLY is set, EpochWriter::open must fail closed permanently under that identity.
+        assert!(matches!(
+            EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT),
             Err(HardeningError::ReadOnlyRestored)
-        );
-        rw.bump_epoch_after_restore(&MASTER, &ID, ACCOUNT).unwrap();
-        let n_new_epoch = rw
-            .write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[4; 32], 103, dummy_seal)
+        ));
+
+        // Resuming writes requires provisioning a distinct new archive identity/key rather than reusing restored identity.
+        let rot_root = lab.root.join("rotated");
+        let rot_lab_dir = rot_root.join("ZFLArchiveIdentityLabV1");
+        let rot_anchor_dir = rot_root.join("anchor");
+        fs::DirBuilder::new().mode(0o700).create(&rot_root).unwrap();
+        fs::DirBuilder::new().mode(0o700).create(&rot_lab_dir).unwrap();
+        fs::DirBuilder::new().mode(0o700).create(&rot_anchor_dir).unwrap();
+        let rot_db = rot_lab_dir.join("archive.sqlite");
+        let rot_master = [0x61; 32];
+        let rot_id = [0x62; 32];
+        create_identity_lab(&rot_db, &rot_id, &identity_tag(&rot_master, &rot_id, ACCOUNT).unwrap()).unwrap();
+        let rot_seed = logical_chain_seed(&rot_master, &rot_id, ACCOUNT).unwrap();
+        let rot_anchor = ProductionAnchor::seal_new(
+            &rot_master, &rot_id, ACCOUNT, 1, 1, 0, ANCHOR_FLAG_LEDGER_CHAIN_V2, 0, 0, rot_seed, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+        ).unwrap();
+        let rot_anchor_path = rot_anchor_dir.join("anchor.v4.bin");
+        save_production_anchor_monotonic(&rot_anchor_path, &rot_anchor, &rot_master, &rot_id, ACCOUNT).unwrap();
+        let mut rot_w = EpochWriter::open(rot_db, rot_anchor_path, &rot_master, &rot_id, ACCOUNT).unwrap();
+        let n_new = rot_w
+            .write_with_epoch_nonce(&rot_master, &rot_id, ACCOUNT, &[1; 32], &[4; 32], 103, dummy_seal)
             .unwrap();
-        assert_eq!(&n_new_epoch[0..4], &3u32.to_be_bytes());
-        assert_eq!(&n_new_epoch[4..12], &1u64.to_be_bytes());
+        assert_eq!(&n_new[0..4], &1u32.to_be_bytes());
+        assert_eq!(&n_new[4..12], &1u64.to_be_bytes());
     }
 
     #[test]
@@ -2377,7 +2974,7 @@ mod hardening_fault_tests {
         let chain = logical_commit_step(&MASTER, &ID, &seed, &nonce, &route, &msg, 1_700_000_001, &sh, 1, 1).unwrap();
         {
             let tag = identity_tag(&MASTER, &ID, ACCOUNT).unwrap();
-            let mut db = whatsapp_rust_sqlite_storage::zfl_archive_db::FixtureArchive::create_personal(&prod_db, &ID, &tag).unwrap();
+            let mut db = FixtureArchive::create_personal(&prod_db, &ID, &tag).unwrap();
             db.write_once(&nonce, &route, &msg, 1_700_000_001, |_| Some(sealed.clone())).unwrap();
             db_bytes.extend_from_slice(&fs::read(&prod_db).unwrap());
         }
@@ -2385,7 +2982,7 @@ mod hardening_fault_tests {
         fs::DirBuilder::new().mode(0o700).create(&anchor_dir).unwrap();
         let anchor_file = anchor_file_for_id(&anchor_dir, &ID);
         let prod_anchor = ProductionAnchor::seal_new(
-            &MASTER, &ID, ACCOUNT, 1, 1, 1, 0, 1, 1, chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+            &MASTER, &ID, ACCOUNT, 1, 1, 1, ANCHOR_FLAG_LEDGER_CHAIN_V2, 1, 1, chain, PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
         ).unwrap();
         save_production_anchor_monotonic(&anchor_file, &prod_anchor, &MASTER, &ID, ACCOUNT).unwrap();
         let before_anchor = fs::read(&anchor_file).unwrap();
@@ -2407,6 +3004,134 @@ mod hardening_fault_tests {
             &MASTER, &ID, ACCOUNT, 10 * 1024 * 1024, PromotionFaultPoint::None,
         ).unwrap();
         assert_ne!(promoted.flags & ANCHOR_FLAG_RESTORED_READONLY, 0);
+        assert_ne!(promoted.flags & ANCHOR_FLAG_LEDGER_CHAIN_V2, 0);
         assert!(promoted.nonce_epoch > 1);
+    }
+
+    #[test]
+    fn a02_001_tampered_nonce_ledger_and_slot_mismatch_rejected() {
+        let lab = HardenedLab::new();
+        {
+            let mut w = EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).unwrap();
+            let _ = w.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[1; 32], 100, dummy_seal).unwrap();
+            assert_eq!(
+                w.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[2; 32], 101, |_| None),
+                Err(HardeningError::IoFailed)
+            );
+            let _ = w.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[3; 32], 102, dummy_seal).unwrap();
+        }
+
+        // Tamper the burned nonce in slot 2 at byte level inside SQLite -> EpochWriter & staging must reject.
+        {
+            let mut db = FixtureArchive::reopen(&lab.db_path).unwrap();
+            // Verify logical_commit_step depends on slot.
+            let s1 = logical_commit_step(&MASTER, &ID, &[0; 32], &[1; 12], &[2; 32], &[3; 32], 5, &[4; 32], 1, 1).unwrap();
+            let s2 = logical_commit_step(&MASTER, &ID, &[0; 32], &[1; 12], &[2; 32], &[3; 32], 5, &[4; 32], 1, 2).unwrap();
+            assert_ne!(s1, s2);
+            let rows = db.stream_nonces_after(1, 16).unwrap();
+            let target_nonce = rows.into_iter().find(|r| r.slot == 2).unwrap().nonce;
+            assert_eq!(target_nonce.len(), 12);
+            drop(db);
+            let mut raw_db = fs::read(&lab.db_path).unwrap();
+            let pos = raw_db.windows(12).position(|w| w == target_nonce.as_slice()).unwrap();
+            raw_db[pos] ^= 0xff;
+            fs::write(&lab.db_path, &raw_db).unwrap();
+        }
+        assert_eq!(
+            EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).err(),
+            Some(HardeningError::AuthenticationFailed)
+        );
+        assert_eq!(
+            stage_recovery_copy(&lab.db_path, &lab.anchor_path, &lab.stage_dir, &MASTER, &ID, ACCOUNT, 10 * 1024 * 1024),
+            Err(HardeningError::AuthenticationFailed)
+        );
+    }
+
+    #[test]
+    fn a02_003_forged_journal_active_marker_and_stale_replay_rejected() {
+        let lab = HardenedLab::new();
+        {
+            let mut w = EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).unwrap();
+            let _ = w.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[1; 32], 100, dummy_seal).unwrap();
+        }
+        let anchor_parent = lab.anchor_path.parent().unwrap();
+        let active_marker = anchor_parent.join("promotion.active");
+
+        // 1. Legacy unauthenticated 48-byte ZFLPRM1 journal rejected.
+        write_atomic_private(&lab.backup_dir, &lab.backup_dir.join("promotion.journal"), b"ZFLPRM1\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0").unwrap();
+        assert_eq!(
+            recover_interrupted_promotion(&lab.db_path, &lab.anchor_path, &lab.backup_dir, &MASTER, &ID, ACCOUNT),
+            Err(HardeningError::AuthenticationFailed)
+        );
+        let _ = fs::remove_file(lab.backup_dir.join("promotion.journal"));
+
+        // 2. promotion.active blocks concurrent RW open and staging.
+        write_atomic_private(anchor_parent, &active_marker, &[0xAAu8; 16]).unwrap();
+        assert!(matches!(
+            EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT),
+            Err(HardeningError::ConcurrentWriter)
+        ));
+        assert_eq!(
+            stage_recovery_copy(&lab.db_path, &lab.anchor_path, &lab.stage_dir, &MASTER, &ID, ACCOUNT, 10 * 1024 * 1024),
+            Err(HardeningError::ConcurrentWriter)
+        );
+        let _ = fs::remove_file(&active_marker);
+
+        // 3. Stale PromotionIntent replay rejected once live anchor moves strictly past post_generation.
+        let dir_meta = verify_private_dir(lab.db_path.parent().unwrap()).unwrap();
+        let (orig_len, orig_digest) = compute_file_digest_stream(&MASTER, &ID, &lab.db_path, &dir_meta).unwrap();
+        let orig_anchor_raw = fs::read(&lab.anchor_path).unwrap();
+        let cur = load_production_anchor(&lab.anchor_path, &MASTER, &ID, ACCOUNT).unwrap();
+        stream_copy_atomic_private(&lab.db_path, &lab.backup_dir, &lab.backup_dir.join("pre-promote.sqlite")).unwrap();
+        write_atomic_private(&lab.backup_dir, &lab.backup_dir.join("pre-promote.anchor"), &orig_anchor_raw).unwrap();
+        let stale_intent = PromotionIntent::seal(
+            &MASTER, &ID, ACCOUNT, [0x77; 16], &cur, cur.generation + 1, cur.nonce_epoch + 1,
+            orig_len, orig_digest, sha256_bytes(&orig_anchor_raw),
+        ).unwrap();
+        write_atomic_private(&lab.backup_dir, &lab.backup_dir.join("promotion.journal"), &stale_intent.encode()).unwrap();
+
+        let advanced = ProductionAnchor::seal_new(
+            &MASTER, &ID, ACCOUNT, cur.generation + 5, cur.nonce_epoch + 5, cur.reserved_counter,
+            cur.flags, cur.committed_seq, cur.committed_nonce_slot, cur.committed_chain,
+            PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+        ).unwrap();
+        save_production_anchor_monotonic(&lab.anchor_path, &advanced, &MASTER, &ID, ACCOUNT).unwrap();
+        assert_eq!(
+            recover_interrupted_promotion(&lab.db_path, &lab.anchor_path, &lab.backup_dir, &MASTER, &ID, ACCOUNT),
+            Err(HardeningError::DowngradeRejected)
+        );
+    }
+
+    #[test]
+    fn a02_005_stage_recovery_acquires_lease_and_rejects_unauthenticated_non_v2() {
+        let lab = HardenedLab::new();
+        {
+            let mut w = EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).unwrap();
+            let _ = w.write_with_epoch_nonce(&MASTER, &ID, ACCOUNT, &[1; 32], &[1; 32], 100, dummy_seal).unwrap();
+        }
+        // Holding WriterLease on anchor_parent blocks stage_recovery_copy.
+        let lease = WriterLease::acquire(lab.anchor_path.parent().unwrap()).unwrap();
+        assert_eq!(
+            stage_recovery_copy(&lab.db_path, &lab.anchor_path, &lab.stage_dir, &MASTER, &ID, ACCOUNT, 10 * 1024 * 1024),
+            Err(HardeningError::ConcurrentWriter)
+        );
+        drop(lease);
+
+        // Downgrading flags to omit ANCHOR_FLAG_LEDGER_CHAIN_V2 on a non-empty archive is rejected for staging/RW.
+        let cur = load_production_anchor(&lab.anchor_path, &MASTER, &ID, ACCOUNT).unwrap();
+        let non_v2 = ProductionAnchor::seal_new(
+            &MASTER, &ID, ACCOUNT, cur.generation + 1, cur.nonce_epoch + 1, cur.reserved_counter,
+            0, cur.committed_seq, cur.committed_nonce_slot, cur.committed_chain,
+            PENDING_PHASE_CLEAN, [0u8; 12], 0, 0, [0u8; 32],
+        ).unwrap();
+        save_production_anchor_monotonic(&lab.anchor_path, &non_v2, &MASTER, &ID, ACCOUNT).unwrap();
+        assert_eq!(
+            stage_recovery_copy(&lab.db_path, &lab.anchor_path, &lab.stage_dir, &MASTER, &ID, ACCOUNT, 10 * 1024 * 1024),
+            Err(HardeningError::AuthenticationFailed)
+        );
+        assert_eq!(
+            EpochWriter::open(lab.db_path.clone(), lab.anchor_path.clone(), &MASTER, &ID, ACCOUNT).err(),
+            Some(HardeningError::AuthenticationFailed)
+        );
     }
 }

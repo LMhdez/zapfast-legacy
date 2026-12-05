@@ -19,7 +19,7 @@ COMMAND="python3 scripts/host-regression.py global"
 CI_COMMAND="github-actions:"+COMMAND
 MARKER=b"PASS: global host (fast + identity + all native contracts + upstream crypto/stream + codecs)"
 LIMIT=64*1024*1024
-BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline"}
+BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
 require=ce.require
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()

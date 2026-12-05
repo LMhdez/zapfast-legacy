@@ -1,7 +1,7 @@
 name: P6.9A archive identity laboratory
 on:
   push:
-    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline]
+    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01]
     paths:
       - 'native/archive/**'
       - 'native/media/**'
@@ -190,6 +190,8 @@ jobs:
           RUST
           cd upstream
           cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --test zfl_personal_history
+          cargo +1.100.0 test --locked -p whatsapp-rust-sqlite-storage --lib agy_fix_01_db_tests
+          cargo +1.100.0 test --locked -p whatsapp-rust --no-default-features --features mobile-core,tokio-runtime,tokio-transport,ureq-client,sqlite-storage-bundled,voip-mlow,voip-relay-native --lib agy_fix_01_tests
 
 
   upstream-media:

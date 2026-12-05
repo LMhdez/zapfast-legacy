@@ -13,10 +13,14 @@ ROOT=Path(__file__).resolve().parents[1]
 spec=importlib.util.spec_from_file_location("preview_verifier",ROOT/"scripts/preview-recovery-package.py")
 v=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(v)
+spec_m=importlib.util.spec_from_file_location("verify_macho_ipa",ROOT/"scripts/verify_macho_ipa.py")
+vm=importlib.util.module_from_spec(spec_m)
+spec_m.loader.exec_module(vm)
 
 MARKERS=(b"ZFL_SSH_QUALIFICATION_STATUS_V1",b"zfl-ssh-qualification-request.plist",
          b"zfl-ssh-qualification-response.plist",b"zfl-ssh-qualification-ledger")
-ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline"}
+ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
+FIX_AUDIT_EXTRA_FILES={"SBOM.spdx.json","Rust-THIRD-PARTY-NOTICES.txt","whatsapp-rust-LICENSE.txt",*vm.EXPECTED_ASSETS}
 def verify_mode(info,binary,mode):
     v.require(mode in ("0","1"),"invalid qualification mode")
     lab=mode=="1"
@@ -59,8 +63,9 @@ def main(argv):
         v.require("libsqlite3" not in z.read("preview-dylibs.txt").decode(),"unexpected system SQLite")
         v.require(re.fullmatch(r"IPHONEOS_DEPLOYMENT_TARGET=9\.0(?:\.0)?",z.read("deployment-target.txt").decode().strip()),"Rust deployment mismatch")
     base=f"Payload/{v.APP}.app/"
+    extra_files=FIX_AUDIT_EXTRA_FILES if branch=="fix/agy-audit-01" else ()
     with zipfile.ZipFile(io.BytesIO(ipa)) as z:
-        v.verify_ipa_members(z,licenses)
+        v.verify_ipa_members(z,licenses,extra_files=extra_files)
         info=plistlib.loads(z.read(base+"Info.plist"))
         v.require(info["CFBundleIdentifier"]==v.BID and info["CFBundleExecutable"]==v.APP
                   and info["CFBundleVersion"]=="1" and info["MinimumOSVersion"]=="9.3"
@@ -71,13 +76,19 @@ def main(argv):
         binary=z.read(base+v.APP)
     lab=verify_mode(info,binary,mode)
     v.check_macho(binary)
+    macho_deep=vm.parse_macho_deep(binary)
+    deep_summary={}
+    if branch=="fix/agy-audit-01":
+        deep_summary=vm.verify_ipa_bundle_deep(ipa,app_name=v.APP)
     v.require(v.signed_entitlements(binary)==v.ENTITLEMENTS,"embedded entitlement mismatch")
     print(json.dumps(dict(run=run,head=head,artifact=artifact_id,artifact_digest="sha256:"+digest,
           ipa_sha256=v.sha(ipa),executable_sha256=v.sha(binary),executable_bytes=len(binary),
           deployment="9.3",rust_deployment="9.0",embedded_entitlements=v.ENTITLEMENTS,
           embedded_der_matches_xml=True,codec_license_sha256={k:v.sha(b) for k,b in sorted(licenses.items())},
           device_changed=False,qualification_mode="ssh" if lab else "normal",
-          ssh_markers_absent=not lab,ssh_markers_present=lab,branch=branch),sort_keys=True),flush=True)
-    print("PASS: uploaded artifact bytes, ARMv7 iOS 9.3, imports, XML/DER entitlements, licenses and mode separation",flush=True)
+          ssh_markers_absent=not lab,ssh_markers_present=lab,branch=branch,
+          macho_deep_verified=True,macho_undefined_symbols=macho_deep["undefined_symbols_count"],
+          bundle_deep=deep_summary),sort_keys=True),flush=True)
+    print("PASS: uploaded artifact bytes, ARMv7 iOS 9.3, deep Mach-O/CodeDirectory, SBOM/assets, imports, XML/DER entitlements, licenses and mode separation",flush=True)
 if __name__=="__main__":
     main(sys.argv[1:])
