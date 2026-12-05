@@ -225,6 +225,8 @@ class VoipP0ContractsTest(unittest.TestCase):
         self.assertIn("AVAudioSessionInterruptionOptionShouldResume", m)
         self.assertIn("ZFLVoipDecodeFrameTag", m)
         self.assertIn("zfl_voip_decoder_pool_lookup_epoch", m)
+        self.assertIn("ZFL_VOIP_MAX_DECODER_STREAMS", m)
+        self.assertNotIn("ZFL_VOIP_MAX_VIDEO_SLOTS", m)
         self.assertIn("dispatch_get_specific(kZFLVoipDecodeQKey)", m)
         self.assertIn("upsertCallHistoryEntry:", m)
 

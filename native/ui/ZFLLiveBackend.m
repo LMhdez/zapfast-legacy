@@ -5322,7 +5322,7 @@ static void ZFLVoipVTDecodeCB(void *decompressionOutputRefCon,void *sourceFrameR
         uint32_t vlen=0,vflags=0,ts90k=0,pid=0;uint64_t gen=0,streamKey=0;
         int32_t rc=zfl_live_voip_pull_video_v2(eng,b->_videoInBuf,512*1024,&vlen,&vflags,&ts90k,&gen,&pid,&streamKey);
         if(rc==2){
-            for(size_t si=0;si<ZFL_VOIP_MAX_VIDEO_SLOTS;si++){
+            for(size_t si=0;si<ZFL_VOIP_MAX_DECODER_STREAMS;si++){
                 if(b->_decoderPool.slots[si].in_use)b->_decoderPool.slots[si].waiting_for_idr=true;
             }
             [self requestPeerKeyframeOnDecodeQ:b immediate:YES];
