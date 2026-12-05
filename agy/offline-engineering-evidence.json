@@ -1190,5 +1190,7 @@
       "ci_target_qualification": "qualified_prior_ci_pending_final_sha_rerun",
       "formal_acceptance": "pending_physical_t26"
     }
-  }
+  },
+  "evidence_revision": 2,
+  "p43_objc_forward_decl_fix": "Declared presentRemoteImage:orientation: in @interface ZFLCallViewController () before ZFLVoipRenderPixelBuffer caller"
 }

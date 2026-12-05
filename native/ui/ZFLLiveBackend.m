@@ -4492,6 +4492,7 @@ static void ZFLVoipDisposeSlot(ZFLVoipDecoderSlot *slot,void *ctx){
 
 @interface ZFLCallViewController () <AVCaptureVideoDataOutputSampleBufferDelegate>
 - (void)requestPeerKeyframeThrottledOnMain:(BOOL)immediate;
+- (void)presentRemoteImage:(CGImageRef)img orientation:(uint32_t)rot;
 @end
 
 @implementation ZFLVoipMediaBridge
