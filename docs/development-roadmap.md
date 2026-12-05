@@ -1,5 +1,9 @@
 # ZapFast Legacy — development roadmap (P0–P8)
 
+## H04 — Owner architectural disposition approved (2026-12-05)
+
+Owner approved Option A on the active AGY final-offline branch: retain single-device local archive writer, kernel flock, authenticated ProductionAnchor, read-only restoration and fresh key/archive identity for new writable history. Optional B (manual device transfer) deferred; C (distributed coordination service) rejected for personal milestone. H04/P8-FINAL-04 disposition closed; no runtime code, dependency or device modification required. Simultaneous DB+anchor rollback cannot be detected locally; no cloned writable archive identities or old-key writable restore. Decision recorded in ADR 0008 and current offline-engineering-evidence manifest; pinned backlog/residual and oneshot evidence remain historical. H05 regression now checks owner decision consistency rather than stale pending state; CI pending at publication. T26 and all other applicable physical/live gates remain pending. No merge or release approval.
+
 Updated: 2026-12-02
 Status: proposed implementation roadmap; conditional engineering GO. No production release approval.
 Target: iPad 2, Apple A5 / ARMv7, 512 MB RAM, iOS 9.3.5.

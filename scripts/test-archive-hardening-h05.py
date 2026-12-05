@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Executable H01-H05 hardening qualification, SQL trigger/ledger fault tests, H04 ADR alignment, and C99 probe."""
 import fcntl
+import json
 import os
 import re
 import sqlite3
@@ -118,7 +119,23 @@ class HardeningH05ExecutableTests(unittest.TestCase):
     def test_h04_adr_scope_and_notification_probe_separate(self):
         adr8 = (ROOT / "docs/adr/0008-multi-device-coordination-h04.md").read_text()
         self.assertIn("P8-FINAL-04", adr8)
-        self.assertIn("pending", adr8.lower())
+        self.assertIn("Status: APPROVED", adr8)
+        self.assertIn("Owner decision `approved_option_a`", adr8)
+        self.assertIn("Option B, optional manual transfer", adr8)
+        self.assertIn("Rejected for this milestone", adr8)
+        evidence = json.loads((ROOT / "agy/offline-engineering-evidence.json").read_text())
+        self.assertEqual(evidence["h04_owner_decision"], "approved_option_a")
+        disposition = evidence["h04_disposition"]
+        self.assertEqual(disposition["selected"], "A")
+        self.assertEqual(disposition["deferred_optional"], ["B"])
+        self.assertEqual(disposition["rejected_for_personal_milestone"], ["C"])
+        self.assertIs(disposition["decision_closed"], True)
+        self.assertIs(disposition["runtime_changed"], False)
+        self.assertIs(disposition["physical_acceptance_granted"], False)
+        self.assertIs(evidence["final_implementation_accepted"], False)
+        self.assertEqual(evidence["tasks"]["H04"]["formal_acceptance"], "owner_decision_approved_option_a")
+        self.assertEqual(evidence["rows"]["P8-FINAL-04"]["formal_acceptance"], "owner_decision_approved_option_a")
+        self.assertNotEqual(evidence["tasks"]["T26"]["formal_acceptance"], "owner_decision_approved_option_a")
         self.assertIn("multi-device", adr8.lower())
         self.assertIn("flock", adr8.lower())
 

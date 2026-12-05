@@ -27,7 +27,7 @@
 1. **Before Physical T26 Acceptance**:
    - Keep `main` (`55984f88`), `implementation/agy-oneshot` (`a42411c7`), PR #3 (`86e7a1be`), and GO/diagnostic branches completely untouched and reachable.
    - Do **not** merge an offline-only candidate into `main`.
-2. **After Physical T26 Acceptance & Owner H04 Sign-Off**:
+2. **After Physical T26 Acceptance** (H04 owner sign-off recorded in ADR 0008 on 2026-12-05; no release acceptance implied):
    - Perform an explicit **non-fast-forward 3-way merge (`git merge --no-ff`)** via pull request from `implementation/agy-final-offline` into `main`, resolving only `docs/development-roadmap.md`.
    - **Mandatory Post-Merge Requalification**: If the merge commit modifies any file relative to the qualified commit tree, re-run `AGY global evidence`, `P6.9A`, and dual `ZapFast Legacy P4.3` workflows on the resulting `main` merge commit before declaring release closure.
    - Close PR #3 as superseded and prune historical working/diagnostic branches only after `main` merge CI succeeds and artifacts are archived.
