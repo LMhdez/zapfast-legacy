@@ -541,6 +541,7 @@ static BOOL RoutingContract(void) {
 @property(nonatomic,strong) NSMutableDictionary *pollTallies;
 @property(nonatomic,strong) NSMutableDictionary<NSString*,NSArray<NSString*>*> *pollVoterChoices;
 @property(nonatomic,assign) NSUInteger pollUnknownCount;
+@property(nonatomic,copy) NSString *enrichedText;
 @end
 @implementation ZFLLiveMessage
 @end
@@ -978,7 +979,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
         NSString *rev=@"This message was deleted";
         return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",rev,m.delivery] : rev;
     }
-    NSString *body=m.mediaReference?[message.text stringByAppendingString:@"\nTap to open attachment"]:message.text;
+    NSString *baseText=m.enrichedText.length?m.enrichedText:message.text;
+    NSString *body=m.mediaReference?[baseText stringByAppendingString:@"\nTap to open attachment"]:baseText;
     if(m.viewOnce&&![body containsString:@"View-once"]){
         body=@"[View-once message — protected content not cached]";
     }
@@ -1128,6 +1130,8 @@ NSString *ZFLDisplayText(NGMessage *message) {
 - (zfl_live*)liveEngine;
 - (uint32_t)ephemeralSecondsForDialog:(NSString*)dialog;
 - (void)cancelActiveVoiceCapture;
+- (NSString*)nextOpId;
+- (void)flushDiagnostics;
 @end
 
 @interface ZFLCallViewController : UIViewController
@@ -2298,7 +2302,7 @@ static BOOL ZFLValidSenderName(id name){
             if(!m.exportPlan&&[media[@"export_plan"] isKindOfClass:[NSDictionary class]])m.exportPlan=media[@"export_plan"];
             if(!m.renderRoute&&[media[@"render_route"] isKindOfClass:[NSString class]])m.renderRoute=media[@"render_route"];
             if(media&&text.length&&(!m.text.length||[m.text isEqual:@"Message"]||[m.text isEqual:@"Video"]||[m.text isEqual:@"Audio"]||[m.text isEqual:@"Sticker"])&&![text isEqual:m.text])
-                m.text=text;
+                m.enrichedText=text;
         }
     }
     if([event[@"revoked"] boolValue])m.revoked=YES;
@@ -2571,7 +2575,7 @@ static BOOL ZFLValidSenderName(id name){
             NSString *cs=st[@"chatstate"];
             NSString *on=st[@"online"];
             BOOL active=(cs.length&&![cs isEqual:@"paused"])||(on.length&&![on isEqual:@"unavailable"]);
-            BOOL sameState=((cs?:@"paused") isEqual:(prev[@"chatstate"]?:@"paused"))&&((on?:@"unavailable") isEqual:(prev[@"online"]?:@"unavailable"));
+            BOOL sameState=[(cs?:@"paused") isEqual:(prev[@"chatstate"]?:@"paused")]&&[(on?:@"unavailable") isEqual:(prev[@"online"]?:@"unavailable")];
             if(!active){
                 [_presenceByDialog removeObjectForKey:dlg];
             }else{
@@ -3275,7 +3279,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     NSData *metadata=[NSJSONSerialization dataWithJSONObject:meta?:@{} options:0 error:NULL];
     NSDictionary *replyCtx=_replyContext[_attachmentDialog];
     uint32_t eph=[_ephemeralSeconds[_attachmentDialog] unsignedIntValue];
-    NSString *opId=[self nextOpIdForKind:@"send"];
+    NSString *opId=[self nextOpId];
     NSMutableDictionary *spec=[NSMutableDictionary dictionary];
     spec[@"op_id"]=opId;
     NSString *stanzaId=[replyCtx[@"stanza_id"] isKindOfClass:[NSString class]]?replyCtx[@"stanza_id"]:@"";
@@ -3794,8 +3798,10 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         int32_t rc=zfl_live_forward_text_ex(eng,dlg.bytes,(uint32_t)dlg.length,txt.bytes,(uint32_t)txt.length,eph,opData.bytes,(uint32_t)opData.length);
         if(rc!=0){
             dispatch_async(dispatch_get_main_queue(),^{
-                [weakSelf->_pendingSendOps removeObjectForKey:opId];
-                [weakSelf setStatus:@"Forward refused — timer or route unavailable"];
+                ZFLLiveBackend *strongSelf=weakSelf;
+                if(!strongSelf)return;
+                [strongSelf->_pendingSendOps removeObjectForKey:opId];
+                [strongSelf setStatus:@"Forward refused — timer or route unavailable"];
             });
         }
     }];

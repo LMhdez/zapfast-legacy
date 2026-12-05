@@ -349,6 +349,75 @@ class VoipP0ContractsTest(unittest.TestCase):
         self.assertIn("RUSAGE_SELF", bench)
         self.assertIn("baseline_max_rss", bench)
 
+    def test_phase6_a09_runbook_fixes_present(self):
+        import os
+
+        rb = (ROOT / "docs" / "ssh-acceptance-runbook.md").read_text()
+
+        # A09-001: extract exact zfl_check_no_sidecars function from runbook and test in /bin/sh and bash
+        m = re.search(
+            r"(zfl_check_no_sidecars\(\)\s*\{.*?\n   \})",
+            rb,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(m, "Runbook missing zfl_check_no_sidecars POSIX helper")
+        fn_body = m.group(1)
+
+        def run_guard(shell_bin, data_expr):
+            script = f"set -eu\n{fn_body}\nzfl_check_no_sidecars {data_expr}\n"
+            return subprocess.run(
+                [shell_bin, "-c", script],
+                capture_output=True,
+                text=True,
+            )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            clean_dir = Path(tmp) / "clean"
+            clean_dir.mkdir()
+            (clean_dir / "archive.sqlite").write_bytes(b"ok")
+
+            wal_dir = Path(tmp) / "with_wal"
+            wal_dir.mkdir()
+            (wal_dir / "archive.sqlite-wal").write_bytes(b"wal")
+
+            shm_dir = Path(tmp) / "with_shm"
+            shm_dir.mkdir()
+            (shm_dir / "zfl-session.sqlite-shm").write_bytes(b"shm")
+
+            perm_dir = Path(tmp) / "perm_err"
+            perm_sub = perm_dir / "sub"
+            perm_sub.mkdir(parents=True)
+            perm_sub.chmod(0o000)
+            try:
+                missing_dir = Path(tmp) / "does_not_exist"
+                for sh in ("/bin/sh", "bash"):
+                    self.assertEqual(run_guard(sh, f'"{clean_dir}"').returncode, 0, f"{sh} clean_dir")
+                    self.assertNotEqual(run_guard(sh, f'"{wal_dir}"').returncode, 0, f"{sh} wal_dir")
+                    self.assertNotEqual(run_guard(sh, f'"{shm_dir}"').returncode, 0, f"{sh} shm_dir")
+                    self.assertNotEqual(run_guard(sh, f'"{missing_dir}"').returncode, 0, f"{sh} missing_dir")
+                    self.assertNotEqual(run_guard(sh, '"$UNSET_DATA_DIR"').returncode, 0, f"{sh} unset")
+                    self.assertNotEqual(run_guard(sh, '"relative/path"').returncode, 0, f"{sh} relative")
+                    if os.geteuid() != 0:
+                        self.assertNotEqual(run_guard(sh, f'"{perm_dir}"').returncode, 0, f"{sh} find perm_err")
+            finally:
+                perm_sub.chmod(0o700)
+
+        # A09-002: exact container/Keychain paths and prohibition on uninstalling personal container
+        self.assertIn("Library/Application Support/ZapFastArchiveV1/", rb)
+        self.assertIn("Library/Application Support/.zfl-archive-anchor-v3/anchor-v4-<hex8>.bin", rb)
+        self.assertIn("Library/Application Support/ZapFastSession/", rb)
+        self.assertIn("NSURLIsExcludedFromBackupKey", rb)
+        self.assertIn("kSecAttrAccessibleWhenUnlockedThisDeviceOnly", rb)
+        self.assertNotIn("Documents/ZapFastArchiveV1", rb)
+        self.assertIn("NEVER uninstall a personal installation", rb)
+        self.assertIn("RECOVERY_BLOCKED", rb)
+
+        # A09-003: cold-start order, p7-ssh-status.py CLI invocation, and separate RSS report
+        self.assertIn("scripts/p7-ssh-status.py prepare", rb)
+        self.assertIn("scripts/p7-ssh-status.py verify", rb)
+        self.assertIn("BEFORE cold-launching", rb)
+        self.assertIn("zfl-preview-report.plist", rb)
+
 
 if __name__ == "__main__":
     unittest.main()

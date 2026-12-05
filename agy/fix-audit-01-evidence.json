@@ -861,6 +861,40 @@
       "verification": [
         "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase5_a07_fixes_present"
       ]
+    },
+    "ZFL-A09-001": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "docs/ssh-acceptance-runbook.md used if find ... | grep -q ., which masks non-zero find failures (missing path, unset DATA_DIR, permission error) even under set -eu / pipefail.",
+      "fix_files": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase6_a09_runbook_fixes_present"
+      ]
+    },
+    "ZFL-A09-002": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Runbook misidentified Documents/ZapFastArchiveV1, left container discovery placeholders, lacked Keychain WhenUnlockedThisDeviceOnly and ZapFastSession backup-exclusion notes, and prescribed uninstall rather than disposable-sandbox isolation and non-destructive upgrade/RECOVERY_BLOCKED rules.",
+      "fix_files": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "verification": [
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase6_a09_runbook_fixes_present"
+      ]
+    },
+    "ZFL-A09-003": {
+      "status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "root_cause": "Runbook staged SSH status request after active foreground launch despite one-shot ZFLSSHQualificationStatus reading only once on activation, omitted scripts/p7-ssh-status.py prepare/verify, and conflated status response with RSS report.",
+      "fix_files": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "verification": [
+        "scripts/test-p7-ssh-status.py",
+        "scripts/test-voip-p0-contracts.py::VoipP0ContractsTest::test_phase6_a09_runbook_fixes_present"
+      ]
     }
   }
 }
