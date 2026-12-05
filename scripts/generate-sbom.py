@@ -32,7 +32,8 @@ def linker_objects(link_map):
     section = None
     for line in link_map.splitlines():
         if line.startswith("#"):
-            section = line
+            if line.endswith(":"):
+                section = line
             continue
         if section == "# Object files:":
             match = re.fullmatch(r"\[\s*(\d+)\]\s+(.+)", line)
@@ -105,11 +106,16 @@ def cargo_artifacts(log, target_release):
 
 
 def rust_inventory(log, target_release, members, features, upstream_license):
+    artifacts = list(cargo_artifacts(log, target_release))
+    rlib_ids = {
+        archive.stem.removeprefix("lib")
+        for _, _, libraries in artifacts for archive in libraries if archive.suffix == ".rlib"
+    }
     rows = {}
     texts = {}
     support = set()
     covered = set()
-    for scope, event, libraries in cargo_artifacts(log, target_release):
+    for scope, event, libraries in artifacts:
         if scope == "host-or-build":
             support.add((event["package_id"], ",".join(event["target"]["kind"])))
             continue
@@ -129,16 +135,24 @@ def rust_inventory(log, target_release, members, features, upstream_license):
         for archive in libraries:
             output = subprocess.check_output(["ar", "t", archive], text=True)
             raw_members.update(output.splitlines())
+        archive_ids = {archive.stem.removeprefix("lib") for archive in libraries if archive.suffix == ".rlib"}
+        # ThinLTO wraps dependency objects in the root staticlib's filename.
+        # Use the exact Cargo rlib identity embedded in that object name.
+        lto_members = {member for member in members if archive_ids.intersection(member.split("."))}
         if root:
             # The root staticlib includes dependency objects, not just its own CGUs.
             crate = event["target"]["name"].replace("-", "_")
-            raw_members = {name for name in raw_members if name.startswith((f"{crate}.", f"{crate}-"))}
-        matched = sorted(raw_members & members)
+            raw_members = {
+                name for name in raw_members
+                if name.startswith((f"{crate}.", f"{crate}-")) and not rlib_ids.intersection(name.split("."))
+            }
+        matched = sorted((raw_members & members) | lto_members)
         covered.update(matched)
         # Match rlib members where the linker still identifies them. ThinLTO
         # can inline crate code into a different compilation unit.
         key = event["package_id"]
-        item = row("rust", name, version, source, license, identity=key, cargo_id=key, cargo_features=sorted(event["features"]),
+        item = row("rust", name, version, source, license, identity=key, cargo_id=key,
+                   cargo_feature_sets=[sorted(event["features"])],
                    declared_license_source=package.get("license"), link_members=matched,
                    linkage="link-map-members" if matched else "target-staticlib-input-unresolved",
                    engine_root=root)
@@ -150,7 +164,13 @@ def rust_inventory(log, target_release, members, features, upstream_license):
         item["license_texts"] = {path: sha(data) for path, data in notices.items()}
         item["notice_gap"] = None if notices else "No license text located in the crate source package"
         if key in rows:
-            require(rows[key] == item, f"ambiguous target crate {key}")
+            earlier = rows[key]
+            merged = set(earlier["link_members"]) | set(item["link_members"])
+            feature_sets = sorted({tuple(features) for features in earlier["cargo_feature_sets"] + item["cargo_feature_sets"]})
+            evidence = dict(link_members=sorted(merged), cargo_feature_sets=[list(features) for features in feature_sets],
+                            linkage="link-map-members" if merged else "target-staticlib-input-unresolved")
+            item.update(evidence)
+            require(dict(earlier, **evidence) == item, f"ambiguous target crate {key}")
         rows[key] = item
         texts.update(notices)
     require(sum(item["engine_root"] for item in rows.values()) == 1 and covered, "missing Cargo/link-map reconciliation")
@@ -162,8 +182,10 @@ def generate(args):
     bundle, out = args.bundle, args.out
     exe = (bundle / "ZapFastPreview").read_bytes()
     target_hash = sha(args.target_spec.read_bytes())
-    link_map = args.link_map.read_text()
-    linked = linker_objects(link_map)
+    link_map = args.link_map.read_bytes()
+    # ld64 writes raw symbol bytes. Only the map headers, object names and
+    # numeric object references are needed for attribution.
+    linked = linker_objects(link_map.decode("utf-8", errors="surrogateescape"))
     packages = [
         row("app", "ZapFastPreview", "2.0", REPO, "NOASSERTION"),
         row("donor", "ninegram", DONOR, f"https://github.com/IlyaBOT/ninegram/tree/{DONOR}", "MIT"),
@@ -180,7 +202,7 @@ def generate(args):
         packages.append(row("codec", name, version, source, "BSD-3-Clause", archives=package_archives))
 
     upstream_license = (bundle / "whatsapp-rust-LICENSE.txt").read_bytes()
-    rust, texts, host, unmapped = rust_inventory(args.build_log.read_text(), args.target_release.resolve(),
+    rust, texts, host, unmapped = rust_inventory(args.build_log.read_text(errors="surrogateescape"), args.target_release.resolve(),
                                                   set(linked["engine.a"]), args.features.split(","), upstream_license)
     packages.extend(rust)
     snapshot = sha(exe)
@@ -224,7 +246,7 @@ def generate(args):
     inventory = dict(schema=1, profile=args.profile, commit=args.commit, build=args.run,
                      executable_sha256=snapshot, document_namespace=namespace,
                      cargo_package="whatsapp-rust", cargo_features=args.features.split(","), default_features=False,
-                     target=args.target_spec.stem, target_spec_sha256=target_hash, link_map_sha256=sha(link_map.encode()),
+                     target=args.target_spec.stem, target_spec_sha256=target_hash, link_map_sha256=sha(link_map),
                      engine_sha256=sha(args.engine.read_bytes()), codec_build_archives=archives,
                      packages=packages, host_or_build_units=host, unmapped_engine_members=unmapped,
                      distribution_sha256=distribution)

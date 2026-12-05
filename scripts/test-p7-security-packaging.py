@@ -244,19 +244,22 @@ class P7SecurityPackagingTests(unittest.TestCase):
                 artifacts.append(dict(reason="compiler-artifact", package_id=crate, manifest_path=str(manifest),
                                       target=dict(name=crate, kind=["proc-macro" if suffix==".so" else "lib"]),
                                       filenames=[str(compiled)], profile=dict(test=False), features=features))
+            variant = dict(artifacts[1], features=["build-std-variant"])
+            artifacts.append(variant)
             engine = release / "libwhatsapp-rust.a"
             build_log = root / "build.log"
             build_log.write_text("\n".join(json.dumps(artifact) for artifact in artifacts))
             target_spec = root / "armv7-apple-ios.json"
             target_spec.write_text('{"arch":"arm"}')
             link_map = root / "link-map.txt"
-            objects = [("engine.a", "whatsapp_rust.engine.o"), ("engine.a", "ring.compiled.o"), *archives]
-            link_map.write_text(
+            wrapped_ring = "whatsapp_rust-abcd.ring.ring.1234-cgu.0.rcgu.o.rcgu.o"
+            objects = [("engine.a", "whatsapp_rust.engine.o"), ("engine.a", wrapped_ring), *archives]
+            link_map.write_bytes((
                 "# Object files:\n"
                 + "".join(f"[ {i}] /link/{archive}({member})\n" for i, (archive, member) in enumerate(objects, 1))
-                + "# Sections:\n# Symbols:\n"
+                + "# Sections:\n# Symbols:\n# Address\tSize\tFile Name\n"
                 + "".join(f"0x{i:04x} 0x0004 [ {i}] _linked_{i}\n" for i in range(1, len(objects) + 1))
-            )
+            ).encode() + b"0x0001 0x0001 [ 1] _legacy_\xc0\n")
             args = SimpleNamespace(bundle=bundle, out=out, target_spec=target_spec, target_release=release,
                                    link_map=link_map, codec_lib=codec_lib, engine=engine, build_log=build_log,
                                    features="mobile-core", commit="a" * 40, run="10-1", profile="normal")
@@ -269,7 +272,8 @@ class P7SecurityPackagingTests(unittest.TestCase):
             self.assertEqual(inventory["host_or_build_units"], [("host-only", "proc-macro")])
             ring = next(row for row in inventory["packages"] if row["name"] == "ring")
             self.assertEqual(ring["license"], "MIT OR Apache-2.0")
-            self.assertEqual(ring["link_members"], ["ring.compiled.o"])
+            self.assertEqual(ring["link_members"], [wrapped_ring])
+            self.assertEqual(ring["cargo_feature_sets"], [[], ["build-std-variant"]])
             self.assertIn("ring 1.0.0 | MIT OR Apache-2.0", (out / policy.NOTICES).read_text())
             files = {path: ((out if (out / path).is_file() else bundle) / path).read_bytes()
                      for path in inventory["distribution_sha256"]}

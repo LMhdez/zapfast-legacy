@@ -26,7 +26,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: zapfast-p43-${{ github.sha }}
+  group: zapfast-p43-${{ github.sha }}-${{ inputs.ssh_qualification && 'ssh' || 'normal' }}
   queue: max
   cancel-in-progress: false
 jobs:
