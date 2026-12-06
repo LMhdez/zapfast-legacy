@@ -1737,41 +1737,55 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     NSMutableArray *probeSlots=[NSMutableArray arrayWithCapacity:_accountSlots.count];
     for(NSMutableDictionary *d in _accountSlots){
         NSString *sid=d[@"slot"]?:@"primary";
+        NSString *label=([d[@"label"] isKindOfClass:[NSString class]]&&[d[@"label"] length])?d[@"label"]:([sid isEqualToString:@"primary"]?@"Primary Account":@"Account");
         NSString *sdir=[self sessionDirectoryForSlot:sid];
         NSString *spath=[sdir stringByAppendingPathComponent:@"zfl-session.sqlite"];
         NSDictionary *probe=[self probeSessionAtPath:spath];
         int32_t st=[probe[@"status"] intValue];
-        NSString *pn=[probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil;
+        NSString *pn=[probe[@"account"] isKindOfClass:[NSString class]]?probe[@"account"]:([probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil);
         if(pn.length&&![d[@"subtitle"] isKindOfClass:[NSString class]]){
             d[@"subtitle"]=pn;
         }
         NSDictionary *prefs=[self readPrefsForSlot:sid];
         NSMutableDictionary *entry=[@{
             @"slot":sid,
+            @"label":label,
             @"active":@([d[@"active"] boolValue]),
-            @"has_session":@(st==1),
             @"session_status":@(st),
-            @"server_unlinked":@([prefs[@"server_unlinked"] boolValue])
+            @"direct_consent":@([prefs[@"direct_consent"] boolValue]),
+            @"auto_connect_authorized":@([prefs[@"auto_connect"] boolValue]),
+            @"unlinked_confirmed":@([prefs[@"server_unlinked"] boolValue])
         } mutableCopy];
-        if(pn.length)entry[@"identity"]=pn;
-        else if([d[@"subtitle"] isKindOfClass:[NSString class]]&&[d[@"subtitle"] length])entry[@"identity"]=d[@"subtitle"];
+        NSString *sub=pn.length?pn:([d[@"subtitle"] isKindOfClass:[NSString class]]&&[d[@"subtitle"] length]?d[@"subtitle"]:nil);
+        if(sub.length)entry[@"subtitle"]=sub;
         [probeSlots addObject:entry];
     }
     NSString *selectedSlot=nil;
     NSData *inJson=[NSJSONSerialization dataWithJSONObject:probeSlots options:0 error:nil];
-    uint8_t outBuf[1024];uint32_t outLen=0;
-    if(inJson.length&&zfl_core_reconcile_accounts_json(inJson.bytes,(uint32_t)inJson.length,outBuf,sizeof(outBuf),&outLen)==0&&outLen>0){
-        NSDictionary *rec=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:outBuf length:outLen] options:0 error:nil];
-        if([rec isKindOfClass:[NSDictionary class]]&&[rec[@"selected_slot"] isKindOfClass:[NSString class]]){
-            selectedSlot=rec[@"selected_slot"];
-            BOOL fellBack=[rec[@"fallback_from_empty_slot"] boolValue];
-            if(fellBack){
-                for(NSMutableDictionary *d in _accountSlots){
-                    d[@"active"]=@([d[@"slot"] isEqualToString:selectedSlot]);
-                }
-                [self saveAccountRoster];
-                _diagnostics[@"fallback_recovered_slot"]=@YES;
+    uint8_t outBuf[8192];uint32_t outLen=0;
+    int32_t recRc=inJson.length?zfl_core_reconcile_accounts_json(inJson.bytes,(uint32_t)inJson.length,outBuf,sizeof(outBuf),&outLen):-1;
+    NSData *recData=nil;
+    if(recRc==0&&outLen>0&&outLen<=sizeof(outBuf)){
+        recData=[NSData dataWithBytes:outBuf length:outLen];
+    }else if(recRc==2&&outLen>sizeof(outBuf)&&outLen<=65536){
+        NSMutableData *dyn=[NSMutableData dataWithLength:outLen];uint32_t dlen=0;
+        if(zfl_core_reconcile_accounts_json(inJson.bytes,(uint32_t)inJson.length,dyn.mutableBytes,(uint32_t)dyn.length,&dlen)==0&&dlen>0&&dlen<=dyn.length){
+            recData=[NSData dataWithBytes:dyn.bytes length:dlen];
+        }
+    }
+    if(recData.length){
+        NSDictionary *rec=[NSJSONSerialization JSONObjectWithData:recData options:0 error:nil];
+        if([rec isKindOfClass:[NSDictionary class]]&&[rec[@"active_slot"] isKindOfClass:[NSString class]]){
+            selectedSlot=rec[@"active_slot"];
+            BOOL fellBack=[rec[@"healed_from_empty_slot"] boolValue];
+            BOOL changedActive=NO;
+            for(NSMutableDictionary *d in _accountSlots){
+                BOOL want=[d[@"slot"] isEqualToString:selectedSlot];
+                if([d[@"active"] boolValue]!=want){changedActive=YES;}
+                d[@"active"]=@(want);
             }
+            if(changedActive||fellBack)[self saveAccountRoster];
+            if(fellBack)_diagnostics[@"fallback_recovered_slot"]=@YES;
         }
     }
     if(!selectedSlot.length){
@@ -1806,7 +1820,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (NSDictionary*)evaluateColdStartDecision {
     NSDictionary *probe=[self probeSessionAtPath:_session];
     int32_t st=[probe[@"status"] intValue];
-    NSString *pn=[probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil;
+    NSString *pn=[probe[@"account"] isKindOfClass:[NSString class]]?probe[@"account"]:([probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil);
     if(!pn.length){
         for(NSDictionary *slot in _accountSlots){
             if([slot[@"slot"] isEqualToString:_activeAccountSlot]&&[slot[@"subtitle"] isKindOfClass:[NSString class]]){
@@ -1814,18 +1828,17 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
             }
         }
     }
-    NSMutableDictionary *req=[@{
+    NSDictionary *req=@{
         @"app_locked":@(_appLock.isBlockingContent),
         @"session_status":@(st),
-        @"direct_consent":@(_allowDirect),
-        @"auto_connect_policy":@(_autoReconnectAuthorized),
         @"server_unlinked":@(_serverUnlinked),
-        @"had_linked_session":@(_hadLinkedSession),
-        @"network_available":@YES
-    } mutableCopy];
-    if(pn.length)req[@"identity"]=pn;
+        @"network_unavailable":@NO,
+        @"reconnecting":@(_engine!=NULL||_lifecycle.running),
+        @"auto_connect_authorized":@(_autoReconnectAuthorized),
+        @"direct_consent":@(_allowDirect)
+    };
     NSData *inJson=[NSJSONSerialization dataWithJSONObject:req options:0 error:nil];
-    uint8_t outBuf[1024];uint32_t outLen=0;
+    uint8_t outBuf[2048];uint32_t outLen=0;
     if(inJson.length&&zfl_core_evaluate_cold_start_json(inJson.bytes,(uint32_t)inJson.length,outBuf,sizeof(outBuf),&outLen)==0&&outLen>0){
         NSDictionary *dec=[NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:outBuf length:outLen] options:0 error:nil];
         if([dec isKindOfClass:[NSDictionary class]]){
@@ -1835,14 +1848,14 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
             return res;
         }
     }
-    return @{@"state":@"unlinked",@"status_label":@"Ready to link",@"session_status":@(st)};
+    return @{@"state":@"unlinked",@"status_text":@"Ready to link",@"session_status":@(st)};
 }
 - (void)evaluateAndRestoreColdStartIfIdle {
     _coldStartBootstrapped=YES;
     NSDictionary *dec=[self evaluateColdStartDecision];
     _coldStartInfo=dec;
     if(_appLock.isBlockingContent){
-        [self setStatus:dec[@"status_label"]?:@"Locked — unlock App Lock to access account"];
+        [self setStatus:dec[@"status_text"]?:@"Locked — unlock App Lock to access account"];
         return;
     }
     NSString *identity=[dec[@"probed_identity"] isKindOfClass:[NSString class]]?dec[@"probed_identity"]:nil;
@@ -1859,7 +1872,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
         }
     }
     if(!_engine&&!_lifecycle.running){
-        [self setStatus:dec[@"status_label"]?:@"Ready to link"];
+        [self setStatus:dec[@"status_text"]?:@"Ready to link"];
     }
     if(autoConnect&&!_engine&&!_lifecycle.running&&!_terminal&&!_stagedAccountSlot&&
        _lifecycle.active&&[UIApplication sharedApplication].applicationState==UIApplicationStateActive){
@@ -5064,7 +5077,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     }
     _serverPrivacy[category]=value;
     if([category isEqualToString:@"online"]){
-        _privacyOnline=![value isEqualToString:@"none"];
+        _privacyOnline=[value isEqualToString:@"all"];
     }else if([category isEqualToString:@"readreceipts"]||[category isEqualToString:@"read_receipts"]){
         _privacyReadReceipts=[value isEqualToString:@"all"];
     }
@@ -5420,12 +5433,19 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     if([message.rich[@"kind"] isEqual:@"poll"]){
         NSArray *opts=[message.rich[@"options"] isKindOfClass:[NSArray class]]?message.rich[@"options"]:nil;
         if(opts.count>0){
-            UIAlertController *sheet=[UIAlertController alertControllerWithTitle:message.rich[@"question"]?:@"Poll" message:@"Select an option to vote" preferredStyle:UIAlertControllerStyleActionSheet];
-            for(NSDictionary *opt in opts){
-                if(![opt isKindOfClass:[NSDictionary class]])continue;
-                NSString *nm=opt[@"name"]?:@"Option";
-                NSString *hash=opt[@"hash"]?:nm;
-                [sheet addAction:[UIAlertAction actionWithTitle:nm style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self votePollMessage:message optionHashes:@[hash]];}]];
+            NSString *q=[message.rich[@"title"] isKindOfClass:[NSString class]]?message.rich[@"title"]:
+                ([message.rich[@"question"] isKindOfClass:[NSString class]]?message.rich[@"question"]:@"Poll");
+            UIAlertController *sheet=[UIAlertController alertControllerWithTitle:q message:@"Select an option to vote" preferredStyle:UIAlertControllerStyleActionSheet];
+            for(id rawOpt in opts){
+                NSString *nm=nil;
+                if([rawOpt isKindOfClass:[NSDictionary class]]){
+                    NSDictionary *opt=(NSDictionary*)rawOpt;
+                    nm=[opt[@"name"] isKindOfClass:[NSString class]]?opt[@"name"]:nil;
+                }else if([rawOpt isKindOfClass:[NSString class]]){
+                    nm=(NSString*)rawOpt;
+                }
+                if(!nm.length)continue;
+                [sheet addAction:[UIAlertAction actionWithTitle:nm style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self votePollMessage:message optionHashes:@[nm]];}]];
             }
             [sheet addAction:[UIAlertAction actionWithTitle:@"More actions" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self presentMessageMenu:message dialog:message.dialogIdentifier presenter:presenter];}]];
             [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
@@ -5689,7 +5709,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
         BOOL isActive=[item.accountId isEqualToString:[self activeAccountSlotId]]&&!_stagedAccountSlot;
         NSDictionary *probe=[self probeSessionAtPath:[[self sessionDirectoryForSlot:item.accountId] stringByAppendingPathComponent:@"zfl-session.sqlite"]];
         int32_t st=[probe[@"status"] intValue];
-        NSString *pn=[probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil;
+        NSString *pn=[probe[@"account"] isKindOfClass:[NSString class]]?probe[@"account"]:([probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil);
         NSString *sub=pn.length?pn:([slot[@"subtitle"] isKindOfClass:[NSString class]]?slot[@"subtitle"]:nil);
         if(isActive&&self.archiveAccountKey.length)sub=self.archiveAccountKey;
         if(!sub.length){
@@ -5765,13 +5785,20 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
         if([d[@"slot"] isEqualToString:slotId]){target=d;break;}
     }
     if(!target)return NO;
+    NSString *prevSlot=[_activeAccountSlot copy];
+    NSString *prevSession=[_session copy];
+    if(![self configurePathsForSlot:slotId]){
+        if(prevSlot.length)[self configurePathsForSlot:prevSlot];
+        else _session=prevSession;
+        [self setStatus:@"Account switch failed — kept active account"];
+        return NO;
+    }
     [self closePersonalArchive];
     for(NSMutableDictionary *d in _accountSlots){
         d[@"active"]=@([d[@"slot"] isEqualToString:slotId]);
     }
     _activeAccountSlot=[slotId copy];
     [self saveAccountRoster];
-    if(![self configurePathsForSlot:_activeAccountSlot])return NO;
     [self applyPrefsForSlot:_activeAccountSlot];
     [self resetPerAccountTransientState:nil];
     _connected=NO;_terminal=NO;_stopping=NO;_code=nil;_codeExpiry=nil;_coldStartBootstrapped=NO;
@@ -5862,7 +5889,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     }
     NSDictionary *probe=[self probeSessionAtPath:_session];
     int32_t st=[probe[@"status"] intValue];
-    NSString *pn=[probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil;
+    NSString *pn=[probe[@"account"] isKindOfClass:[NSString class]]?probe[@"account"]:([probe[@"pn"] isKindOfClass:[NSString class]]?probe[@"pn"]:nil);
     NSString *identity=pn.length?pn:(_currentAccountKey?:activeSlot[@"subtitle"]);
     return @{
         @"label": activeSlot[@"label"] ?: @"Primary Account",

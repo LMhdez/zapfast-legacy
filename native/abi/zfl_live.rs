@@ -11513,18 +11513,14 @@ pub(crate) fn project_poll_creation(msg: &waproto::whatsapp::Message) -> Option<
         if !seen.insert(name.to_owned()) {
             return None;
         }
-        opts.push(name.to_owned());
+        opts.push(name);
     }
     if opts.len() < 2 {
         return None;
     }
     let selectable = poll.selectable_options_count.unwrap_or(1).min(opts.len() as u32);
-    Some(json!({
-        "kind": "poll",
-        "title": title,
-        "options": opts,
-        "selectable_count": selectable,
-    }))
+    let dto = zfl_core::dto::PollCreationDto::build(&title, &opts, selectable, None)?;
+    serde_json::to_value(&dto).ok()
 }
 
 pub(crate) fn project_interactive_card(msg: &waproto::whatsapp::Message) -> Option<Value> {

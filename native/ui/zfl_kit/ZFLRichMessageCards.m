@@ -1,7 +1,20 @@
 #import "ZFLRichMessageCards.h"
 #import "ZFLCoreBridge.h"
 #import "ZFLDesignTokens.h"
+#import <CommonCrypto/CommonDigest.h>
 #import <objc/runtime.h>
+
+static NSString *ZFLPollOptionSha256Hex(NSString *name) {
+    NSData *d = [name dataUsingEncoding:NSUTF8StringEncoding];
+    if (!d.length) return @"";
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(d.bytes, (CC_LONG)d.length, digest);
+    NSMutableString *hex = [NSMutableString stringWithCapacity:CC_SHA256_DIGEST_LENGTH * 2];
+    for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) {
+        [hex appendFormat:@"%02x", digest[i]];
+    }
+    return [hex copy];
+}
 
 @interface ZFLActionBinder : NSObject
 @property (nonatomic, copy) dispatch_block_t block;
@@ -92,7 +105,8 @@ static void ZFLBindTapBlock(UIView *view, dispatch_block_t block) {
     CGFloat width = MAX(180.0, MIN(maxWidth, ZFLMetricCardWidth));
 
     if ([kind isEqualToString:@"poll"]) {
-        NSString *title = [rich[@"title"] isKindOfClass:[NSString class]] ? rich[@"title"] : @"Poll";
+        NSString *title = [rich[@"title"] isKindOfClass:[NSString class]] ? rich[@"title"] :
+            ([rich[@"question"] isKindOfClass:[NSString class]] ? rich[@"question"] : @"Poll");
         NSArray *opts = [rich[@"options"] isKindOfClass:[NSArray class]] ? rich[@"options"] : @[];
         NSDictionary *votes = [rich[@"votes"] isKindOfClass:[NSDictionary class]] ? rich[@"votes"] : @{};
         UIView *card = [[UIView alloc] initWithFrame:CGRectMake(0, 0, width, 40.0)];
@@ -112,17 +126,41 @@ static void ZFLBindTapBlock(UIView *view, dispatch_block_t block) {
         [card addSubview:qLbl];
         y += CGRectGetHeight(qLbl.frame) + 6.0;
 
+        NSMutableArray<NSDictionary *> *normOpts = [NSMutableArray arrayWithCapacity:opts.count];
         NSUInteger totalVotes = 0;
-        for (NSDictionary *opt in opts) {
-            if (![opt isKindOfClass:[NSDictionary class]]) continue;
-            NSString *oname = [opt[@"name"] isKindOfClass:[NSString class]] ? opt[@"name"] : @"Option";
-            NSNumber *vc = [opt[@"votes"] isKindOfClass:[NSNumber class]] ? opt[@"votes"] : ([votes[oname] isKindOfClass:[NSNumber class]] ? votes[oname] : @0);
+        for (id rawOpt in opts) {
+            NSString *oname = nil;
+            NSString *ohash = nil;
+            NSNumber *directVotes = nil;
+            if ([rawOpt isKindOfClass:[NSDictionary class]]) {
+                NSDictionary *od = (NSDictionary *)rawOpt;
+                oname = [od[@"name"] isKindOfClass:[NSString class]] ? od[@"name"] : @"Option";
+                if ([od[@"sha256_hex"] isKindOfClass:[NSString class]] && [od[@"sha256_hex"] length]) {
+                    ohash = od[@"sha256_hex"];
+                } else if ([od[@"hash"] isKindOfClass:[NSString class]] && [od[@"hash"] length]) {
+                    ohash = od[@"hash"];
+                }
+                if ([od[@"votes"] isKindOfClass:[NSNumber class]]) directVotes = od[@"votes"];
+            } else if ([rawOpt isKindOfClass:[NSString class]]) {
+                oname = (NSString *)rawOpt;
+            } else {
+                continue;
+            }
+            if (!ohash.length && oname.length) ohash = ZFLPollOptionSha256Hex(oname);
+            NSNumber *vc = directVotes;
+            if (!vc && ohash.length && [votes[ohash] isKindOfClass:[NSNumber class]]) vc = votes[ohash];
+            if (!vc && oname.length) {
+                NSString *computed = ZFLPollOptionSha256Hex(oname);
+                if (computed.length && [votes[computed] isKindOfClass:[NSNumber class]]) vc = votes[computed];
+            }
+            if (!vc && oname.length && [votes[oname] isKindOfClass:[NSNumber class]]) vc = votes[oname];
+            if (!vc) vc = @0;
             totalVotes += vc.unsignedIntegerValue;
+            [normOpts addObject:@{@"name": oname ?: @"Option", @"votes": vc}];
         }
-        for (NSDictionary *opt in opts) {
-            if (![opt isKindOfClass:[NSDictionary class]]) continue;
-            NSString *oname = [opt[@"name"] isKindOfClass:[NSString class]] ? opt[@"name"] : @"Option";
-            NSNumber *vc = [opt[@"votes"] isKindOfClass:[NSNumber class]] ? opt[@"votes"] : ([votes[oname] isKindOfClass:[NSNumber class]] ? votes[oname] : @0);
+        for (NSDictionary *opt in normOpts) {
+            NSString *oname = opt[@"name"];
+            NSNumber *vc = opt[@"votes"];
             CGFloat ratio = totalVotes > 0 ? ((CGFloat)vc.unsignedIntegerValue / (CGFloat)totalVotes) : 0.0;
             UIButton *btn = [UIButton buttonWithType:UIButtonTypeCustom];
             btn.frame = CGRectMake(10.0, y, width - 20.0, 32.0);

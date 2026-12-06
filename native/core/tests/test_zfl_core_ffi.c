@@ -201,6 +201,36 @@ int main(void) {
     big[written] = '\0';
     assert(strstr((const char *)big, "15551234567@s.whatsapp.net") != NULL && strstr((const char *)big, "hello world") != NULL);
 
+    /* 13. A15 Objective-C <-> Rust schema enforcement (negative + positive + resize) */
+    const char *bad_roster = "[{\"slot\":\"primary\",\"active\":true,\"session_status\":1}]";
+    assert(zfl_core_reconcile_accounts_json((const uint8_t *)bad_roster, (uint32_t)strlen(bad_roster), buf, sizeof(buf), &written) == 1);
+
+    const char *objc_roster =
+        "[{\"slot\":\"primary\",\"label\":\"Primary Account\",\"active\":false,\"session_status\":1,"
+        "\"subtitle\":\"15551230000@s.whatsapp.net\",\"direct_consent\":true,\"auto_connect_authorized\":true,\"unlinked_confirmed\":false},"
+        "{\"slot\":\"slot-deadbeef\",\"label\":\"Account 2\",\"active\":true,\"session_status\":0,"
+        "\"direct_consent\":false,\"auto_connect_authorized\":false,\"unlinked_confirmed\":false}]";
+    uint8_t tiny[32];
+    uint32_t need = 0;
+    assert(zfl_core_reconcile_accounts_json((const uint8_t *)objc_roster, (uint32_t)strlen(objc_roster), tiny, sizeof(tiny), &need) == 2);
+    assert(need > sizeof(tiny));
+    assert(zfl_core_reconcile_accounts_json((const uint8_t *)objc_roster, (uint32_t)strlen(objc_roster), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"active_slot\":\"primary\"") != NULL);
+    assert(strstr((const char *)big, "\"healed_from_empty_slot\":true") != NULL);
+    assert(strstr((const char *)big, "\"selected_slot\"") == NULL);
+    assert(strstr((const char *)big, "\"fallback_from_empty_slot\"") == NULL);
+
+    const char *cs_objc =
+        "{\"app_locked\":false,\"session_status\":1,\"server_unlinked\":false,"
+        "\"network_unavailable\":false,\"reconnecting\":false,\"auto_connect_authorized\":true,\"direct_consent\":false}";
+    assert(zfl_core_evaluate_cold_start_json((const uint8_t *)cs_objc, (uint32_t)strlen(cs_objc), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"state\":\"stored_linked\"") != NULL);
+    assert(strstr((const char *)big, "\"status_text\":\"") != NULL);
+    assert(strstr((const char *)big, "\"status_label\"") == NULL);
+    assert(strstr((const char *)big, "\"allow_direct\":false") != NULL);
+
     printf("PASS: zfl_core C99 FFI positive and negative assertions\n");
     return 0;
 }
