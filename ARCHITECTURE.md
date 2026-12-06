@@ -72,6 +72,10 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 - **Alternatives**: Plain SQLCipher (rejected: lacks interior deletion detection & crash-window nonce burn).
 
 ### `DISP-02` — Auxiliary Stores (Drafts, Stickers, AppState, Call Log, Settings) (`REFACTOR`)
+
+Auxiliary rows written through `zfl_personal_archive_aux_put` now share the H01 nonce ledger. A SQLite transaction updates the encrypted row and inserts a witness for that nonce slot. The H01 chain binds the witness to its stable row sequence, store kind, keyed row token, timestamp and ciphertext digest. Open verifies the full witness history and rechecks the latest row for every key in bounded pages. It also checks for current rows that have no witness.
+
+The independent pending anchor authenticates the intended auxiliary write before SQLite reserves the nonce. Recovery can retain the old row and burn the reservation, or authenticate the committed row and finalize the anchor. H03 stage and promotion verify the same chain, and the recovered archive stays read-only. An older archive with an empty auxiliary table can open normally. An archive containing older unanchored auxiliary rows fails closed and leaves those rows on disk for an authenticated recovery path.
 - **Rationale**: Legacy auxiliary JSON/plist files bypass H01-H03 durability and risk silent data loss/desync (A13-076). Consolidate into encrypted archive SQLite tables + versioned settings JSON.
 - **Tradeoffs**: Requires clean schema migration.
 - **Risks**: Migration regression on existing lab DBs.

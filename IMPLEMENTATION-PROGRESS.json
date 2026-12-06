@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T15:52:00Z",
+  "updated_at_utc": "2026-12-06T16:04:00Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
@@ -65,7 +65,7 @@
       "COMPONENT_IMPLEMENTED": 10,
       "BLOCKED": 4
     },
-    "next_executable_task": "Authenticate auxiliary SQLite history in the H01 chain and exercise crash recovery. Continue canonical acceptance task-by-task.",
+    "next_executable_task": "Continue the incomplete canonical production paths and behavioral tests, including Chat Lock authentication, downloaded media export, persisted Starred, separate auxiliary files, messaging and VoIP.",
     "final_accepted": false
   },
   "verified_commits": [],
@@ -693,7 +693,10 @@
         "tests": [
           "TEST-0049"
         ],
-        "scope": "Host C99 positive/negative verifier and retry policy. Pinned ARMv7 Objective-C syntax in both profiles. Keychain/UI and unlink lifecycle require further qualification. Full TASK-0033 includes separate privacy criteria."
+        "scope": "Host C99 positive/negative verifier and retry policy. Pinned ARMv7 Objective-C syntax in both profiles. Keychain/UI and unlink lifecycle require further qualification. Full TASK-0033 includes separate privacy criteria.",
+        "defects": [
+          "DEF-0106"
+        ]
       },
       {
         "id": "IMP-018",
@@ -723,7 +726,10 @@
         "tests": [
           "TEST-0051"
         ],
-        "scope": "Authenticated keyset paging writes the UTF-8 UTC transcript directly into a ZIP entry. A second bounded pass handles optional backend media references. Publication is exclusive and cancellation removes incomplete output. UIKit exposes transcript export; connecting owned downloaded media to the export option remains pending."
+        "scope": "Authenticated keyset paging writes the UTF-8 UTC transcript directly into a ZIP entry. A second bounded pass handles optional backend media references. Publication is exclusive and cancellation removes incomplete output. UIKit exposes transcript export; connecting owned downloaded media to the export option remains pending.",
+        "defects": [
+          "DEF-0072"
+        ]
       },
       {
         "id": "IMP-015",
@@ -738,7 +744,10 @@
           "TEST-0017",
           "TEST-0020"
         ],
-        "scope": "Separate Chats, Calls, Archived, Starred, and Locked list destinations with Settings and Account routes. Lock metadata is redacted. Starred currently uses loaded rows and Locked still requires a separate folder-authentication flow."
+        "scope": "Separate Chats, Calls, Archived, Starred, and Locked list destinations with Settings and Account routes. Lock metadata is redacted. Starred currently uses loaded rows and Locked still requires a separate folder-authentication flow.",
+        "defects": [
+          "DEF-0050"
+        ]
       },
       {
         "id": "IMP-016",
@@ -746,16 +755,67 @@
           "TASK-0029"
         ],
         "requirements": [
-          "REQ-0066"
+          "REQ-0065",
+          "REQ-0095"
         ],
         "tests": [
           "TEST-0046"
         ],
-        "scope": "Pinned host core fixtures verify search, trending, bounds, transport policy, and rejected provider records. UIKit previews the downloaded low-resolution rendition and submits it through the real GIF attachment operation. Provider-account and device verification remain pending."
+        "scope": "Pinned host core fixtures verify search, trending, bounds, transport policy, and rejected provider records. UIKit previews the downloaded low-resolution rendition and submits it through the real GIF attachment operation. Provider-account and device verification remain pending.",
+        "defects": [
+          "DEF-0069"
+        ]
+      },
+      {
+        "id": "IMP-017",
+        "tasks": [
+          "TASK-0009",
+          "TASK-0010"
+        ],
+        "requirements": [
+          "REQ-0015",
+          "REQ-0017",
+          "REQ-0018",
+          "REQ-0019",
+          "REQ-0020",
+          "REQ-0021"
+        ],
+        "defects": [
+          "DEF-0094"
+        ],
+        "tests": [
+          "TEST-0013",
+          "TEST-0014",
+          "TEST-0015",
+          "TEST-0016",
+          "TEST-0055",
+          "TEST-0056"
+        ],
+        "scope": "Synthetic RED on 0708b02430cbf35f5dcccbfe199bf04afa0d29d0 accepted a deleted committed auxiliary row. GREEN on this implementation passed all 17 production adapter regressions including deletion, replacement, rollback, crash windows, read-only recovery, nonce epoch, and writer exclusion. Separate auxiliary files still need consolidation."
       }
     ],
     "executed_host_tour_fixtures": 21,
     "physical_tour_fixtures_executed": 0,
-    "canonical_statuses_revalidated": false
+    "canonical_statuses_revalidated": false,
+    "validated_intermediate": {
+      "sha": "0708b02430cbf35f5dcccbfe199bf04afa0d29d0",
+      "local": [
+        "43 fast host scripts",
+        "43 native core unit tests",
+        "C99 core ABI",
+        "21 executable tour core ABI fixtures",
+        "Production adapter integration including a 139-row ZIP, publication conflict and cancellation"
+      ],
+      "actions": {
+        "identity": 47669482012,
+        "global": 47669482010,
+        "normal": 47669481983,
+        "ssh": 47669482026
+      },
+      "actions_status_at_checkpoint": {
+        "identity": "success",
+        "normal": "failed at exact donor file inventory after linking the ARMv7 executable"
+      }
+    }
   }
 }

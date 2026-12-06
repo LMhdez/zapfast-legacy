@@ -2,7 +2,7 @@
 use diesel::{Connection, OptionalExtension, QueryableByName, RunQueryDsl};
 use diesel::connection::SimpleConnection;
 use diesel::sqlite::SqliteConnection;
-use diesel::sql_types::{BigInt,Binary};
+use diesel::sql_types::{BigInt,Binary,Nullable};
 use std::path::Path;
 #[derive(QueryableByName)]
 pub struct ArchiveRow {
@@ -53,6 +53,26 @@ struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
 }
+const AUX_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS zfl_archive_aux_v2 (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),
+        key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),
+        timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),
+        sealed BLOB NOT NULL CHECK(typeof(sealed)='blob' AND length(sealed) BETWEEN 29 AND 65536),
+        UNIQUE(aux_kind,key_token)
+    );
+    CREATE INDEX IF NOT EXISTS zfl_archive_aux_page_v2 ON zfl_archive_aux_v2(aux_kind,seq ASC);";
+const AUX_WITNESS_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS zfl_aux_witness_v1 (
+        slot INTEGER PRIMARY KEY REFERENCES zfl_nonce_v1(slot),
+        seq INTEGER NOT NULL CHECK(typeof(seq)='integer' AND seq>0),
+        aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),
+        key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),
+        timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),
+        digest BLOB NOT NULL CHECK(typeof(digest)='blob' AND length(digest)=32)
+    );
+    CREATE INDEX IF NOT EXISTS zfl_aux_witness_key_v1 ON zfl_aux_witness_v1(aux_kind,key_token,slot DESC);";
 pub struct FixtureArchive {db:SqliteConnection, read_only: bool}
 impl FixtureArchive {
     // Synthetic UI fixture only: never opens a file or session database.
@@ -160,17 +180,8 @@ impl FixtureArchive {
         a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
             db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
             db.batch_execute("CREATE INDEX zfl_archive_recent_v1 ON zfl_archive_v1(timestamp DESC,seq DESC);")?;
-            db.batch_execute(
-                "CREATE TABLE IF NOT EXISTS zfl_archive_aux_v2 (\
-                    seq INTEGER PRIMARY KEY AUTOINCREMENT,\
-                    aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),\
-                    key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),\
-                    timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),\
-                    sealed BLOB NOT NULL CHECK(typeof(sealed)='blob' AND length(sealed) BETWEEN 29 AND 65536),\
-                    UNIQUE(aux_kind,key_token)\
-                );\
-                CREATE INDEX IF NOT EXISTS zfl_archive_aux_page_v2 ON zfl_archive_aux_v2(aux_kind,seq ASC);"
-            )?;
+            db.batch_execute(AUX_SCHEMA)?;
+            db.batch_execute(AUX_WITNESS_SCHEMA)?;
             let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
                 .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice()).execute(db)?;
             if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
@@ -230,20 +241,14 @@ impl FixtureArchive {
         drop(ro);
         let mut db=SqliteConnection::establish(&identity_uri(path)?.replace("?mode=ro&","?mode=rw&")).map_err(|_|())?;
         db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
-        db.immediate_transaction::<_,diesel::result::Error,_>(|conn|{
-            conn.batch_execute(
-                "CREATE TABLE IF NOT EXISTS zfl_archive_aux_v2 (\
-                    seq INTEGER PRIMARY KEY AUTOINCREMENT,\
-                    aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),\
-                    key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),\
-                    timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),\
-                    sealed BLOB NOT NULL CHECK(typeof(sealed)='blob' AND length(sealed) BETWEEN 29 AND 65536),\
-                    UNIQUE(aux_kind,key_token)\
-                );\
-                CREATE INDEX IF NOT EXISTS zfl_archive_aux_page_v2 ON zfl_archive_aux_v2(aux_kind,seq ASC);"
-            )
-        }).map_err(|_|())?;
         Ok(Self{db, read_only: false})
+    }
+    pub fn ensure_aux_schema(&mut self)->Result<(),()>{
+        if self.read_only {return Err(());}
+        self.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
+            db.batch_execute(AUX_SCHEMA)?;
+            db.batch_execute(AUX_WITNESS_SCHEMA)
+        }).map_err(|_|())
     }
     pub fn watermark(&mut self)->Result<i64,()>{
         diesel::sql_query("SELECT COALESCE(MAX(seq),0) AS n FROM zfl_archive_v1")
@@ -279,7 +284,16 @@ impl FixtureArchive {
     }
     pub fn stream_nonces_after(&mut self,after_slot:i64,limit:u32)->Result<Vec<NonceLedgerRow>,()>{
         if after_slot<0 || !(1..=64).contains(&limit){ return Err(()); }
-        diesel::sql_query("SELECT slot,nonce FROM zfl_nonce_v1 WHERE slot>? ORDER BY slot ASC LIMIT ?")
+        let query = if self.has_table("zfl_aux_witness_v1")? {
+            "SELECT n.slot,n.nonce,w.seq AS aux_seq,w.aux_kind,w.timestamp AS aux_stamp,
+                CASE WHEN w.slot IS NULL OR length(w.key_token)=32 THEN w.key_token ELSE X'' END AS aux_key,
+                CASE WHEN w.slot IS NULL OR length(w.digest)=32 THEN w.digest ELSE X'' END AS aux_digest
+             FROM zfl_nonce_v1 n LEFT JOIN zfl_aux_witness_v1 w ON w.slot=n.slot WHERE n.slot>? ORDER BY n.slot ASC LIMIT ?"
+        } else {
+            "SELECT slot,nonce,NULL AS aux_seq,NULL AS aux_kind,NULL AS aux_stamp,NULL AS aux_key,NULL AS aux_digest
+             FROM zfl_nonce_v1 WHERE slot>? ORDER BY slot ASC LIMIT ?"
+        };
+        diesel::sql_query(query)
             .bind::<BigInt,_>(after_slot).bind::<BigInt,_>(i64::from(limit))
             .load::<NonceLedgerRow>(&mut self.db).map_err(|_|())
     }
@@ -302,40 +316,92 @@ impl FixtureArchive {
             .bind::<BigInt,_>(after.0).bind::<BigInt,_>(after.1).bind::<BigInt,_>(i64::from(limit))
             .load::<ArchivePageRow>(&mut self.db).map_err(|_|())
     }
-    pub fn write_aux_once<F>(&mut self,nonce:&[u8;12],aux_kind:i64,key_token:&[u8;32],timestamp:i64,seal:F)->Result<(),()>
-    where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
+    pub fn write_aux_once<F>(&mut self,nonce:&[u8;12],aux_kind:i64,key_token:&[u8;32],timestamp:i64,seal:F)->Result<i64,()>
+    where F:FnOnce(&[u8;12])->Option<(Vec<u8>,[u8;32])> {
         if self.read_only || !(1..=32).contains(&aux_kind) || !(1..=4102444800).contains(&timestamp) { return Err(()); }
         self.reserve(nonce)?;
-        let sealed=seal(nonce).ok_or(())?;
+        let (sealed,digest)=seal(nonce).ok_or(())?;
         if sealed.len()<29||sealed.len()>65536||sealed[0]!=1||sealed.get(1..13)!=Some(nonce.as_slice()){return Err(());}
-        let n=diesel::sql_query(
-            "INSERT INTO zfl_archive_aux_v2(aux_kind,key_token,timestamp,sealed) \
-             SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM zfl_nonce_v1 WHERE nonce=?) \
-             ON CONFLICT(aux_kind,key_token) DO UPDATE SET timestamp=excluded.timestamp,sealed=excluded.sealed"
-        )
-            .bind::<BigInt,_>(aux_kind)
-            .bind::<Binary,_>(key_token.as_slice())
-            .bind::<BigInt,_>(timestamp)
-            .bind::<Binary,_>(&sealed)
-            .bind::<Binary,_>(&sealed[1..13])
-            .execute(&mut self.db).map_err(|_|())?;
-        if n!=1{return Err(());}
-        Ok(())
+        self.db.immediate_transaction(|db| {
+            let seq=diesel::sql_query(
+                "INSERT INTO zfl_archive_aux_v2(aux_kind,key_token,timestamp,sealed) VALUES(?,?,?,?)
+                 ON CONFLICT(aux_kind,key_token) DO UPDATE SET timestamp=excluded.timestamp,sealed=excluded.sealed RETURNING seq AS n"
+            ).bind::<BigInt,_>(aux_kind).bind::<Binary,_>(key_token.as_slice())
+                .bind::<BigInt,_>(timestamp).bind::<Binary,_>(&sealed)
+                .get_result::<Count>(db)?.n;
+            let n=diesel::sql_query(
+                "INSERT INTO zfl_aux_witness_v1(slot,seq,aux_kind,key_token,timestamp,digest)
+                 SELECT slot,?,?,?,?,? FROM zfl_nonce_v1 WHERE nonce=?"
+            ).bind::<BigInt,_>(seq).bind::<BigInt,_>(aux_kind).bind::<Binary,_>(key_token.as_slice())
+                .bind::<BigInt,_>(timestamp).bind::<Binary,_>(digest.as_slice())
+                .bind::<Binary,_>(nonce.as_slice()).execute(db)?;
+            if n!=1 { return Err(diesel::result::Error::RollbackTransaction); }
+            Ok(seq)
+        }).map_err(|_: diesel::result::Error| ())
     }
-    fn has_aux_table(&mut self)->bool{
-        diesel::sql_query("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='zfl_archive_aux_v2'")
-            .get_result::<Count>(&mut self.db).is_ok_and(|c|c.n==1)
+    pub fn next_aux_seq(&mut self,kind:i64,key:&[u8;32])->Result<i64,()>{
+        diesel::sql_query(
+            "SELECT COALESCE((SELECT seq FROM zfl_archive_aux_v2 WHERE aux_kind=? AND key_token=?),
+                COALESCE((SELECT seq FROM sqlite_sequence WHERE name='zfl_archive_aux_v2'),0)+1) AS n"
+        ).bind::<BigInt,_>(kind).bind::<Binary,_>(key.as_slice())
+            .get_result::<Count>(&mut self.db).map_err(|_|()).and_then(|row| if row.n>0 {Ok(row.n)} else {Err(())})
+    }
+    fn has_table(&mut self,name:&str)->Result<bool,()>{
+        diesel::sql_query("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name=?")
+            .bind::<diesel::sql_types::Text,_>(name).get_result::<Count>(&mut self.db)
+            .map(|c|c.n==1).map_err(|_|())
+    }
+    pub fn verify_aux_projection(&mut self, hash:impl Fn(&[u8])->[u8;32])->Result<(),()>{
+        let has_rows=self.has_table("zfl_archive_aux_v2")?;
+        let has_witnesses=self.has_table("zfl_aux_witness_v1")?;
+        if !has_witnesses {
+            if !has_rows { return Ok(()); }
+            let present=diesel::sql_query("SELECT EXISTS(SELECT 1 FROM zfl_archive_aux_v2) AS n")
+                .get_result::<Count>(&mut self.db).map_err(|_|())?.n;
+            return if present==0 {Ok(())} else {Err(())};
+        }
+        if !has_rows { return Err(()); }
+        let invalid=diesel::sql_query(
+            "SELECT EXISTS(SELECT 1 FROM zfl_aux_witness_v1 w LEFT JOIN zfl_nonce_v1 n ON n.slot=w.slot WHERE n.slot IS NULL)
+                OR EXISTS(SELECT 1 FROM zfl_archive_aux_v2 a WHERE NOT EXISTS(
+                    SELECT 1 FROM zfl_aux_witness_v1 w WHERE w.aux_kind=a.aux_kind AND w.key_token=a.key_token)) AS n"
+        ).get_result::<Count>(&mut self.db).map_err(|_|())?.n;
+        if invalid!=0 { return Err(()); }
+        let mut after=0;
+        loop {
+            let rows=diesel::sql_query(
+                "SELECT w.slot,w.seq,w.timestamp,n.nonce,
+                    CASE WHEN length(w.digest)=32 THEN w.digest ELSE X'' END AS digest,
+                    a.seq AS row_seq,a.timestamp AS row_stamp,
+                    CASE WHEN length(a.sealed)<=65536 THEN a.sealed ELSE X'' END AS sealed
+                 FROM zfl_aux_witness_v1 w JOIN zfl_nonce_v1 n ON n.slot=w.slot
+                 LEFT JOIN zfl_archive_aux_v2 a ON a.aux_kind=w.aux_kind AND a.key_token=w.key_token
+                 WHERE w.slot>? AND w.slot=(SELECT MAX(t.slot) FROM zfl_aux_witness_v1 t
+                       WHERE t.aux_kind=w.aux_kind AND t.key_token=w.key_token)
+                 ORDER BY w.slot LIMIT 8"
+            ).bind::<BigInt,_>(after).load::<AuxProjection>(&mut self.db).map_err(|_|())?;
+            if rows.is_empty(){return Ok(());}
+            for record in rows {
+                let sealed=record.sealed.as_deref().ok_or(())?;
+                if record.row_seq!=Some(record.seq) || record.row_stamp!=Some(record.timestamp)
+                    || sealed.len()<29 || sealed[0]!=1 || sealed.get(1..13)!=Some(record.nonce.as_slice())
+                    || hash(sealed).as_slice()!=record.digest.as_slice() {
+                    return Err(());
+                }
+                after=record.slot;
+            }
+        }
     }
     pub fn read_aux(&mut self,aux_kind:i64,key_token:&[u8;32])->Result<Option<AuxArchiveRow>,()>{
         if !(1..=32).contains(&aux_kind){return Err(());}
-        if !self.has_aux_table(){return Ok(None);}
+        if !self.has_table("zfl_archive_aux_v2")?{return Ok(None);}
         diesel::sql_query("SELECT seq,aux_kind,key_token,timestamp,sealed FROM zfl_archive_aux_v2 WHERE aux_kind=? AND key_token=? AND length(sealed) BETWEEN 29 AND 65536")
             .bind::<BigInt,_>(aux_kind).bind::<Binary,_>(key_token.as_slice())
             .get_result::<AuxArchiveRow>(&mut self.db).optional().map_err(|_|())
     }
     pub fn page_aux(&mut self,aux_kind:i64,after_seq:i64,limit:u32)->Result<Vec<AuxArchiveRow>,()>{
         if !(1..=32).contains(&aux_kind)||after_seq<0||!(1..=64).contains(&limit){return Err(());}
-        if !self.has_aux_table(){return Ok(Vec::new());}
+        if !self.has_table("zfl_archive_aux_v2")?{return Ok(Vec::new());}
         diesel::sql_query("SELECT seq,aux_kind,key_token,timestamp,sealed FROM zfl_archive_aux_v2 WHERE aux_kind=? AND seq>? AND length(sealed) BETWEEN 29 AND 65536 ORDER BY seq ASC LIMIT ?")
             .bind::<BigInt,_>(aux_kind).bind::<BigInt,_>(after_seq).bind::<BigInt,_>(i64::from(limit))
             .load::<AuxArchiveRow>(&mut self.db).map_err(|_|())
@@ -575,6 +641,51 @@ pub struct NonceLedgerRow {
     pub slot: i64,
     #[diesel(sql_type = Binary)]
     pub nonce: Vec<u8>,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    pub aux_seq: Option<i64>,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    pub aux_kind: Option<i64>,
+    #[diesel(sql_type = Nullable<BigInt>)]
+    pub aux_stamp: Option<i64>,
+    #[diesel(sql_type = Nullable<Binary>)]
+    pub aux_key: Option<Vec<u8>>,
+    #[diesel(sql_type = Nullable<Binary>)]
+    pub aux_digest: Option<Vec<u8>>,
+}
+
+pub struct AuxWitness {
+    pub seq: i64,
+    pub kind: i64,
+    pub timestamp: i64,
+    pub key: [u8;32],
+    pub digest: [u8;32],
+}
+
+impl NonceLedgerRow {
+    pub fn aux_witness(&self)->Result<Option<AuxWitness>,()>{
+        match (self.aux_seq,self.aux_kind,self.aux_stamp,&self.aux_key,&self.aux_digest) {
+            (None,None,None,None,None) => Ok(None),
+            (Some(seq),Some(kind),Some(timestamp),Some(key),Some(digest))
+                if seq>0 && (1..=32).contains(&kind) && (1..=4102444800).contains(&timestamp) => {
+                Ok(Some(AuxWitness {seq,kind,timestamp,
+                    key:key.as_slice().try_into().map_err(|_|())?,
+                    digest:digest.as_slice().try_into().map_err(|_|())?}))
+            }
+            _ => Err(()),
+        }
+    }
+}
+
+#[derive(QueryableByName)]
+struct AuxProjection {
+    #[diesel(sql_type=BigInt)] slot:i64,
+    #[diesel(sql_type=BigInt)] seq:i64,
+    #[diesel(sql_type=BigInt)] timestamp:i64,
+    #[diesel(sql_type=Binary)] nonce:Vec<u8>,
+    #[diesel(sql_type=Binary)] digest:Vec<u8>,
+    #[diesel(sql_type=Nullable<BigInt>)] row_seq:Option<i64>,
+    #[diesel(sql_type=Nullable<BigInt>)] row_stamp:Option<i64>,
+    #[diesel(sql_type=Nullable<Binary>)] sealed:Option<Vec<u8>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

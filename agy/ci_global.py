@@ -26,6 +26,11 @@ PARITY_BRANCH="implementation/full-product-parity"
 PARITY_BASELINE="5717cff752685c9d0567b179ce270db50c76fced"
 PARITY_CORE=b"PASS: parity Rust unit tests and C99 core ABI"
 PARITY_TOUR=rb"PASS: parity tour executed ([1-9][0-9]*) core ABI fixtures"
+PARITY_INTEGRATION=(
+    b"test zfl_live::agy_fix_01_tests::imp_001_004_005_006_008_production_routes_integration ... ok",
+    b"test zfl_live::agy_fix_01_tests::imp_017_aux_deletion_replacement_and_rollback_fail_closed ... ok",
+    b"test zfl_live::agy_fix_01_tests::imp_017_aux_crash_windows_preserve_h02_h03_h04 ... ok",
+)
 require=ce.require
 
 def residual_required(branch,commit):
@@ -34,9 +39,11 @@ def residual_required(branch,commit):
 def parity_evidence(log):
     lines=log.splitlines()
     tour=[m for line in lines if (m:=re.fullmatch(PARITY_TOUR,line))]
-    require(lines.count(PARITY_CORE)==1 and len(tour)==1 and int(tour[0][1])>=21,
+    require(lines.count(PARITY_CORE)==1 and len(tour)==1 and int(tour[0][1])>=21
+            and all(lines.count(test)==1 for test in PARITY_INTEGRATION),
             "missing mandatory parity behavioral test results")
-    return {"core_unit_and_c99":True,"executed_core_tour_fixtures":int(tour[0][1])}
+    return {"core_unit_and_c99":True,"executed_core_tour_fixtures":int(tour[0][1]),
+            "production_integration_tests":len(PARITY_INTEGRATION)}
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 def canonical(value): return json.dumps(value,sort_keys=True,separators=(",",":")).encode()

@@ -80,11 +80,16 @@ class GlobalCI(unittest.TestCase):
         agy=AGY_MARKER+json.dumps(sorted(REQUIRED)).encode()+b"\n"
         self.log=agy+self.log
         self.m.update(schema=3,parity_baseline=g.PARITY_BASELINE,
-                      parity_behavior={"core_unit_and_c99":True,"executed_core_tour_fixtures":21},
+                      parity_behavior={"core_unit_and_c99":True,"executed_core_tour_fixtures":21,
+                                       "production_integration_tests":3},
                       required_agy_tests=sorted(REQUIRED),log_sha256=g.digest(self.log))
         with self.assertRaisesRegex(ValueError,"missing mandatory parity"):
             self.verify()
         self.log=g.PARITY_CORE+b"\nPASS: parity tour executed 21 core ABI fixtures\n"+self.log
+        self.m["log_sha256"]=g.digest(self.log)
+        with self.assertRaisesRegex(ValueError,"missing mandatory parity"):
+            self.verify()
+        self.log=b"\n".join(g.PARITY_INTEGRATION)+b"\n"+self.log
         self.m["log_sha256"]=g.digest(self.log)
         self.assertEqual(self.verify()[0],self.log)
         self.m["parity_baseline"]="b"*40

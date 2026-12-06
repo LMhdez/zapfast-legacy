@@ -6848,6 +6848,7 @@ impl PersonalArchiveInner {
                     db,master,id,account,anchor.committed_seq,&anchor.committed_chain,
                 ).ok()?;
             }
+            Self::pending_aux_witness(db,keys,anchor,master,id)?;
             return Some(());
         }
         // Crash Window D: SQLite insert committed cleanly before post-anchor write -> verify prefix chain, tail AEAD, and pending_meta_tag.
@@ -6876,6 +6877,33 @@ impl PersonalArchiveInner {
             return Some(());
         }
         None
+    }
+
+    fn pending_aux_witness(
+        db:&mut FixtureArchive,
+        keys:&ArchiveKeys,
+        anchor:&crate::zfl_archive_identity::hardening::ProductionAnchor,
+        master:&[u8;32],
+        id:&[u8;32],
+    )->Option<Option<whatsapp_rust_sqlite_storage::zfl_archive_db::AuxWitness>>{
+        use crate::zfl_archive_identity::hardening;
+        use subtle::ConstantTimeEq;
+        let rows=db.stream_nonces_after(i64::try_from(anchor.committed_nonce_slot).ok()?,1).ok()?;
+        let row=rows.first()?;
+        if u64::try_from(row.slot).ok()?!=anchor.pending_nonce_slot || row.nonce.as_slice()!=anchor.pending_nonce{
+            return None;
+        }
+        let Some(witness)=row.aux_witness().ok()? else {return Some(None);};
+        if anchor.pending_seq!=anchor.committed_seq {return None;}
+        let current=db.read_aux(witness.kind,&witness.key).ok()??;
+        let route=keys.tokens(&format!("zfl_aux_v2:{}",witness.kind),"any")?.0;
+        let plain=keys.open(&route,&witness.key,witness.timestamp,&current.sealed)?;
+        let expected=hardening::logical_pending_meta_tag(
+            master,id,&anchor.committed_chain,&anchor.pending_nonce,&route,&witness.key,
+            witness.timestamp,&hardening::aux_intent_digest(witness.seq,&plain),
+        ).ok()?;
+        if !bool::from(expected.ct_eq(&anchor.pending_meta_tag)){return None;}
+        Some(Some(witness))
     }
 
     fn reconcile_anchor(
@@ -6918,12 +6946,14 @@ impl PersonalArchiveInner {
         }
         // Crash Window C: SQLite reserve() committed (burned nonce slot), insert aborted/failed before commit.
         if cur_seq==anchor.committed_seq && cur_slot==anchor.pending_nonce_slot && db.has_nonce(&anchor.pending_nonce)==Ok(true){
-            let burned_chain=hardening::logical_burned_nonce_step(
-                master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot,
-            ).ok()?;
+            let chain=if let Some(witness)=Self::pending_aux_witness(db,keys,&anchor,master,id)? {
+                hardening::logical_aux_step(master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot,&witness).ok()?
+            }else{
+                hardening::logical_burned_nonce_step(master,id,&anchor.committed_chain,&anchor.pending_nonce,anchor.pending_nonce_slot).ok()?
+            };
             let sealed=hardening::ProductionAnchor::seal_new(
                 master,id,account,anchor.generation.checked_add(1)?,anchor.nonce_epoch,anchor.reserved_counter,
-                anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,anchor.committed_seq,anchor.pending_nonce_slot,burned_chain,
+                anchor.flags | ANCHOR_FLAG_LEDGER_CHAIN_V2,anchor.committed_seq,anchor.pending_nonce_slot,chain,
                 PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
             ).ok()?;
             hardening::save_production_anchor_monotonic(anchor_path,&sealed,master,id,account).ok()?;
@@ -6994,6 +7024,7 @@ impl PersonalArchiveInner {
                 let loaded=hardening::load_production_anchor(&anchor_path,master,id,account.as_bytes()).ok()?;
                 if (loaded.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0{return None;}
                 let anchor=Self::reconcile_anchor(&mut db,&keys,&anchor_path,loaded,master,id,account.as_bytes())?;
+                db.ensure_aux_schema().ok()?;
                 let mutations=ArchiveMutationLog::load(mutlog_path,&keys,id,account)?;
                 Some(Self{
                     db,keys,read_only:false,db_path:path.to_path_buf(),anchor_path,
@@ -7328,9 +7359,13 @@ impl PersonalArchiveInner {
         self.keys.tokens(&scope,key)
     }
     fn aux_put(&mut self,aux_kind:i64,key:&str,payload:&[u8],timestamp:i64)->Result<(),()>{
+        self.aux_put_with_fault(aux_kind,key,payload,timestamp,None)
+    }
+    fn aux_put_with_fault(&mut self,aux_kind:i64,key:&str,payload:&[u8],timestamp:i64,fault:Option<AppendFault>)->Result<(),()>{
         use crate::zfl_archive_identity::hardening::{
             self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
         };
+        use whatsapp_rust_sqlite_storage::zfl_archive_db::AuxWitness;
         if self.read_only||payload.len()>49152||!(1..=4_102_444_800).contains(&timestamp){return Err(());}
         if self.anchor.as_ref().is_none_or(|a|(a.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0 || a.pending_phase!=PENDING_PHASE_CLEAN){
             return Err(());
@@ -7349,35 +7384,53 @@ impl PersonalArchiveInner {
             return Err(());
         }
         let cur_anchor=self.anchor.clone().ok_or(())?;
+        let expected_seq=self.db.next_aux_seq(aux_kind,&key_tok)?;
         let next_counter=cur_anchor.reserved_counter.checked_add(1).ok_or(())?;
         let next_gen_pre=cur_anchor.generation.checked_add(1).ok_or(())?;
         let pending_slot=cur_anchor.committed_nonce_slot.checked_add(1).ok_or(())?;
         let mut epoch_nonce=[0u8;12];
         epoch_nonce[0..4].copy_from_slice(&cur_anchor.nonce_epoch.to_be_bytes());
         epoch_nonce[4..12].copy_from_slice(&next_counter.to_be_bytes());
+        let pending_tag=hardening::logical_pending_meta_tag(
+            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,&aux_route,&key_tok,
+            timestamp,&hardening::aux_intent_digest(expected_seq,&sealed_plain),
+        ).map_err(|_|())?;
         let pre_anchor=hardening::ProductionAnchor::seal_new(
             &self.master,&self.id,self.account.as_bytes(),
             next_gen_pre,cur_anchor.nonce_epoch,next_counter,cur_anchor.flags,
             cur_anchor.committed_seq,cur_anchor.committed_nonce_slot,cur_anchor.committed_chain,
-            PENDING_PHASE_COMMIT,epoch_nonce,cur_anchor.committed_seq,pending_slot,[0u8;32],
+            PENDING_PHASE_COMMIT,epoch_nonce,cur_anchor.committed_seq,pending_slot,pending_tag,
         ).map_err(|_|())?;
         hardening::save_production_anchor_monotonic(&self.anchor_path,&pre_anchor,&self.master,&self.id,self.account.as_bytes()).map_err(|_|())?;
         self.anchor=Some(pre_anchor.clone());
+        if fault==Some(AppendFault::BeforeSqliteReserve){return Err(());}
 
+        let mut digest=None;
         let write_res=self.db.write_aux_once(&epoch_nonce,aux_kind,&key_tok,timestamp,|reserved|{
-            self.keys.seal_fixture(reserved,&aux_route,&key_tok,timestamp,&sealed_plain)
+            if fault==Some(AppendFault::DuringSealAfterReserve){return None;}
+            let ciphertext=self.keys.seal_fixture(reserved,&aux_route,&key_tok,timestamp,&sealed_plain)?;
+            let hash=hardening::sha256_bytes(&ciphertext);
+            digest=Some(hash);
+            Some((ciphertext,hash))
         });
-        if write_res.is_err(){
-            let _=Self::reconcile_anchor(&mut self.db,&self.keys,&self.anchor_path,pre_anchor,&self.master,&self.id,self.account.as_bytes())
-                .map(|updated|{self.anchor=Some(updated);});
-            return Err(());
-        }
+        let seq=match write_res{
+            Ok(seq)=>seq,
+            Err(())=>{
+                if fault.is_none(){
+                    let _=Self::reconcile_anchor(&mut self.db,&self.keys,&self.anchor_path,pre_anchor,&self.master,&self.id,self.account.as_bytes())
+                        .map(|updated|{self.anchor=Some(updated);});
+                }
+                return Err(());
+            }
+        };
+        if fault==Some(AppendFault::AfterSqliteInsertBeforePostAnchor){return Err(());}
         let (cur_seq,cur_slot,_)=self.db.watermarks_and_tail()?;
-        if cur_seq as u64!=cur_anchor.committed_seq || cur_slot as u64!=pending_slot{
+        if seq!=expected_seq || cur_seq as u64!=cur_anchor.committed_seq || cur_slot as u64!=pending_slot{
             return Err(());
         }
-        let next_chain=hardening::logical_burned_nonce_step(
-            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,pending_slot,
+        let witness=AuxWitness {seq,kind:aux_kind,timestamp,key:key_tok,digest:digest.ok_or(())?};
+        let next_chain=hardening::logical_aux_step(
+            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,pending_slot,&witness,
         ).map_err(|_|())?;
         let next_gen_post=pre_anchor.generation.checked_add(1).ok_or(())?;
         let post_anchor=hardening::ProductionAnchor::seal_new(
@@ -7390,6 +7443,7 @@ impl PersonalArchiveInner {
         Ok(())
     }
     fn aux_get(&mut self,aux_kind:i64,key:&str)->Option<Vec<u8>>{
+        self.anchor.as_ref()?;
         let (aux_route,key_tok)=self.aux_tokens(aux_kind,key)?;
         let row=self.db.read_aux(aux_kind,&key_tok).ok()??;
         let plain=self.keys.open(&aux_route,&key_tok,row.timestamp,&row.sealed)?;
@@ -7397,6 +7451,7 @@ impl PersonalArchiveInner {
         Some(env.raw_protobuf)
     }
     fn aux_page(&mut self,aux_kind:i64,after_seq:i64,limit:u32)->Option<Vec<(i64,i64,Vec<u8>)>>{
+        self.anchor.as_ref()?;
         if !(1..=32).contains(&aux_kind)||after_seq<0{return None;}
         let rows=self.db.page_aux(aux_kind,after_seq,limit.clamp(1,64)).ok()?;
         let scope=format!("zfl_aux_v2:{aux_kind}");
@@ -14968,6 +15023,117 @@ mod agy_fix_01_tests {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn imp_017_aux_deletion_replacement_and_rollback_fail_closed() {
+        use diesel::{Connection, RunQueryDsl};
+        use diesel::sql_types::{BigInt, Binary};
+        use diesel::sqlite::SqliteConnection;
+        let tmp = TempRoot::new("aux-integrity");
+        let master = [0x51; 32];
+        let id = [0x52; 32];
+        let account = "15550000001@s.whatsapp.net";
+        for mutation in ["delete", "replace", "replay", "drop-witness", "rollback"] {
+            let parent = tmp.0.join(mutation).join("ZapFastArchiveV1");
+            std::fs::DirBuilder::new().mode(0o700).recursive(true).create(&parent).unwrap();
+            let path = parent.join("archive.sqlite");
+            let snapshot = parent.join("older.sqlite");
+            let prior;
+            {
+                let mut archive=PersonalArchiveInner::open_mode(&path,&master,&id,account,1).unwrap();
+                let message=json!({"kind":"message","dialog":"self","id":"m1","timestamp":1700000000,"outgoing":true,"text":"retained","archive_eligible":true});
+                assert_eq!(archive.append(message,&[0;12]),FixtureWrite::Inserted);
+                archive.aux_put(1,"draft",b"earlier",1700000001).unwrap();
+                let (_,token)=archive.aux_tokens(1,"draft").unwrap();
+                prior=archive.db.read_aux(1,&token).unwrap().unwrap();
+            }
+            std::fs::copy(&path,&snapshot).unwrap();
+            {
+                let mut archive=PersonalArchiveInner::open_mode(&path,&master,&id,account,0).unwrap();
+                archive.aux_put(1,"draft",b"current",1700000002).unwrap();
+            }
+            let mut valid=PersonalArchiveInner::open_mode(&path,&master,&id,account,2).unwrap();
+            assert_eq!(valid.aux_get(1,"draft").as_deref(),Some(b"current".as_slice()));
+            drop(valid);
+            if mutation=="rollback" {
+                std::fs::copy(&snapshot,&path).unwrap();
+            } else {
+                let mut db=SqliteConnection::establish(path.to_str().unwrap()).unwrap();
+                match mutation {
+                    "delete"=>{diesel::sql_query("DELETE FROM zfl_archive_aux_v2").execute(&mut db).unwrap();}
+                    "drop-witness"=>{diesel::sql_query("DROP TABLE zfl_aux_witness_v1").execute(&mut db).unwrap();}
+                    "replace" | "replay"=>{
+                        diesel::sql_query("UPDATE zfl_archive_aux_v2 SET timestamp=?,sealed=? WHERE seq=?")
+                            .bind::<BigInt,_>(prior.timestamp).bind::<Binary,_>(&prior.sealed)
+                            .bind::<BigInt,_>(prior.seq).execute(&mut db).unwrap();
+                        if mutation=="replay" {
+                            diesel::sql_query("DELETE FROM zfl_aux_witness_v1 WHERE slot=(SELECT MAX(slot) FROM zfl_aux_witness_v1)")
+                                .execute(&mut db).unwrap();
+                        }
+                    }
+                    _=>unreachable!(),
+                }
+            }
+            for mode in [0,2] {
+                assert!(PersonalArchiveInner::open_mode(&path,&master,&id,account,mode).is_none(),"accepted {mutation} in mode {mode}");
+            }
+        }
+    }
+
+    #[test]
+    fn imp_017_aux_crash_windows_preserve_h02_h03_h04() {
+        use crate::zfl_archive_identity::hardening;
+        let tmp=TempRoot::new("aux-crash");
+        let parent=tmp.0.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&parent).unwrap();
+        let path=parent.join("archive.sqlite");
+        let master=[0x61;32];
+        let id=[0x62;32];
+        let account="15550000001@s.whatsapp.net";
+        let mut archive=PersonalArchiveInner::open_mode(&path,&master,&id,account,1).unwrap();
+        archive.aux_put(1,"draft",b"stable",1700000001).unwrap();
+        let mut counter=1;
+        let mut slot=1;
+        for (window,uses_slot,payload) in [
+            (AppendFault::BeforeSqliteReserve,false,b"stable".as_slice()),
+            (AppendFault::DuringSealAfterReserve,true,b"stable".as_slice()),
+            (AppendFault::AfterSqliteInsertBeforePostAnchor,true,b"pending".as_slice()),
+        ] {
+            assert!(archive.aux_put_with_fault(1,"draft",b"pending",1700000002,Some(window)).is_err());
+            let path_anchor=archive.anchor_path.clone();
+            let bytes=std::fs::read(&path_anchor).unwrap();
+            assert!(PersonalArchiveInner::open_mode(&path,&master,&id,account,0).is_none());
+            let mut readonly=PersonalArchiveInner::open_mode(&path,&master,&id,account,2).unwrap();
+            assert_eq!(readonly.aux_get(1,"draft").as_deref(),Some(payload));
+            assert!(readonly.aux_put(1,"draft",b"must not write",1700000003).is_err());
+            assert_eq!(std::fs::read(&path_anchor).unwrap(),bytes);
+            drop(readonly);
+            drop(archive);
+            archive=PersonalArchiveInner::open_mode(&path,&master,&id,account,0).unwrap();
+            counter+=1;
+            if uses_slot {slot+=1;}
+            let anchor=archive.anchor.as_ref().unwrap();
+            assert_eq!(anchor.reserved_counter,counter);
+            assert_eq!(anchor.committed_nonce_slot,slot);
+            assert_eq!(anchor.pending_phase,hardening::PENDING_PHASE_CLEAN);
+            assert_eq!(archive.aux_get(1,"draft").as_deref(),Some(payload));
+        }
+        let anchor_path=archive.anchor_path.clone();
+        drop(archive);
+        let stage=tmp.0.join("stage");
+        let backup=tmp.0.join("backup");
+        let (staged,manifest)=hardening::stage_recovery_copy(
+            &path,&anchor_path,&stage,&master,&id,account.as_bytes(),64*1024*1024,
+        ).unwrap();
+        hardening::promote_recovery_copy(
+            &path,&anchor_path,&staged,&manifest,&backup,&master,&id,account.as_bytes(),
+            64*1024*1024,hardening::PromotionFaultPoint::None,
+        ).unwrap();
+        assert!(PersonalArchiveInner::open_mode(&path,&master,&id,account,0).is_none());
+        let mut recovered=PersonalArchiveInner::open_mode(&path,&master,&id,account,2).unwrap();
+        assert_eq!(recovered.aux_get(1,"draft").as_deref(),Some(b"pending".as_slice()));
+        assert!(recovered.aux_put(1,"draft",b"must not write",1700000004).is_err());
     }
 
     #[test]

@@ -484,7 +484,7 @@ pub mod hardening {
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
     use std::path::PathBuf;
-    use whatsapp_rust_sqlite_storage::zfl_archive_db::FixtureArchive;
+    use whatsapp_rust_sqlite_storage::zfl_archive_db::{AuxWitness, FixtureArchive};
 
     pub const STREAM_CHUNK_BYTES: usize = 65536;
     pub const MAX_SAFE_ARCHIVE_BYTES: u64 = 512 * 1024 * 1024;
@@ -746,6 +746,29 @@ pub mod hardening {
                 &[b"zfl/archive/burned/v4\0", prev_chain, nonce, &slot.to_be_bytes()],
             )
             .map_err(|_| HardeningError::AuthenticationFailed)
+    }
+
+    pub fn logical_aux_step(
+        master: &[u8; 32],
+        id: &[u8; 32],
+        prev_chain: &[u8; 32],
+        nonce: &[u8; 12],
+        slot: u64,
+        witness: &AuxWitness,
+    ) -> Result<[u8; 32], HardeningError> {
+        let k = derive_subkey(master, id, b"zapfast-legacy/archive/v4/commit-chain")?;
+        RustCryptoProvider.hmac_sha256(&*k, &[
+            b"zfl/archive/aux/v4\0", prev_chain, nonce, &slot.to_be_bytes(),
+            &witness.seq.to_be_bytes(), &witness.kind.to_be_bytes(), &witness.key,
+            &witness.timestamp.to_be_bytes(), &witness.digest,
+        ]).map_err(|_| HardeningError::AuthenticationFailed)
+    }
+
+    pub fn aux_intent_digest(seq: i64, plaintext: &[u8]) -> [u8; 32] {
+        let mut input = [0u8; 40];
+        input[..8].copy_from_slice(&seq.to_be_bytes());
+        input[8..].copy_from_slice(&sha256_bytes(plaintext));
+        sha256_bytes(&input)
     }
 
     fn anchor_mac(
@@ -1299,6 +1322,7 @@ pub mod hardening {
         {
             return Err(HardeningError::AuthenticationFailed);
         }
+        db.verify_aux_projection(sha256_bytes).map_err(|_| HardeningError::AuthenticationFailed)?;
         let mut chain = logical_chain_seed(master, id, account)?;
         let mut nonce_cursor = 0i64;
         let mut msg_cursor = 0i64;
@@ -1347,7 +1371,9 @@ pub mod hardening {
                     .front()
                     .is_some_and(|mr| mr.sealed.get(1..13) == Some(nonce.as_slice()));
 
+                let witness = nr.aux_witness().map_err(|_| HardeningError::StructureInvalid)?;
                 if matches_head {
+                    if witness.is_some() { return Err(HardeningError::AuthenticationFailed); }
                     let mr = msg_buf.pop_front().expect("checked");
                     let seq = u64::try_from(mr.seq).map_err(|_| HardeningError::StructureInvalid)?;
                     if seq != prev_seq.saturating_add(1) || seq > expected_seq {
@@ -1377,6 +1403,8 @@ pub mod hardening {
                         slot,
                     )?;
                     prev_seq = seq;
+                } else if let Some(witness) = witness {
+                    chain = logical_aux_step(master, id, &chain, &nonce, slot, &witness)?;
                 } else {
                     chain = logical_burned_nonce_step(master, id, &chain, &nonce, slot)?;
                 }
@@ -1425,6 +1453,7 @@ pub mod hardening {
         {
             return Err(HardeningError::AuthenticationFailed);
         }
+        db.verify_aux_projection(sha256_bytes).map_err(|_| HardeningError::AuthenticationFailed)?;
         let mut chain = logical_chain_seed(master, id, account)?;
         let mut nonce_cursor = 0i64;
         let mut msg_cursor = 0i64;
@@ -1465,6 +1494,7 @@ pub mod hardening {
                     }
                 }
 
+                let witness = nr.aux_witness().map_err(|_| HardeningError::StructureInvalid)?;
                 if slot <= prefix_slot {
                     if let Some(mr) = msg_buf.front() {
                         if mr.sealed.len() < 29 || mr.sealed[0] != 1 {
@@ -1476,6 +1506,7 @@ pub mod hardening {
                             && mr.sealed.get(1..13) == Some(nonce.as_slice())
                     });
                     if matches_head {
+                        if witness.is_some() { return Err(HardeningError::AuthenticationFailed); }
                         let mr = msg_buf.pop_front().expect("checked");
                         let seq = u64::try_from(mr.seq).map_err(|_| HardeningError::StructureInvalid)?;
                         if seq != prev_seq.saturating_add(1) || seq > prefix_seq {
@@ -1505,6 +1536,8 @@ pub mod hardening {
                             slot,
                         )?;
                         prev_seq = seq;
+                    } else if let Some(witness) = witness {
+                        chain = logical_aux_step(master, id, &chain, &nonce, slot, &witness)?;
                     } else {
                         chain = logical_burned_nonce_step(master, id, &chain, &nonce, slot)?;
                     }
@@ -1514,6 +1547,7 @@ pub mod hardening {
                     }
                     saw_pending_slot = true;
                     if pending_seq > prefix_seq {
+                        if witness.is_some() { return Err(HardeningError::AuthenticationFailed); }
                         let Some(mr) = msg_buf.pop_front() else {
                             return Err(HardeningError::AuthenticationFailed);
                         };
