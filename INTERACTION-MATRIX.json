@@ -1,0 +1,583 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "total_interactions": 64,
+  "interactions": [
+    {
+      "id": "UX-0001",
+      "area": "Shell",
+      "desktop_interaction": "Hover/Click Navigation Rail Tab",
+      "ipad_touch_and_keyboard_adaptation": "Tap Rail/Tab Icon + Cmd+1/2/3 Hardware Keys",
+      "primary_req": "REQ-0022",
+      "primary_task": "TASK-0012",
+      "primary_test": "TEST-0017"
+    },
+    {
+      "id": "UX-0002",
+      "area": "Shell",
+      "desktop_interaction": "Toggle Sidebar Collapse / Avatar-Only Compact Width",
+      "ipad_touch_and_keyboard_adaptation": "Split-View Drag / Toggle Button + Cmd+B",
+      "primary_req": "REQ-0022",
+      "primary_task": "TASK-0012",
+      "primary_test": "TEST-0017"
+    },
+    {
+      "id": "UX-0003",
+      "area": "Shell",
+      "desktop_interaction": "Back / Forward Chat History Mouse Buttons & Alt+Left/Right",
+      "ipad_touch_and_keyboard_adaptation": "Swipe Back Edge + Header History Arrows + Cmd+[/]",
+      "primary_req": "REQ-0025",
+      "primary_task": "TASK-0012",
+      "primary_test": "TEST-0020"
+    },
+    {
+      "id": "UX-0004",
+      "area": "Shell",
+      "desktop_interaction": "Switch Active Linked Account via Rail Avatar Menu",
+      "ipad_touch_and_keyboard_adaptation": "Tap Account Avatar -> Popover Switch (Isolated DB/Cache)",
+      "primary_req": "REQ-0014",
+      "primary_task": "TASK-0008",
+      "primary_test": "TEST-0012"
+    },
+    {
+      "id": "UX-0005",
+      "area": "Auth",
+      "desktop_interaction": "Scan QR Code or Enter 8-Char Phone Pairing Code",
+      "ipad_touch_and_keyboard_adaptation": "Full-Width Crisp Vector QR + Auto-Advancing PIN Field",
+      "primary_req": "REQ-0008",
+      "primary_task": "TASK-0014",
+      "primary_test": "TEST-0007"
+    },
+    {
+      "id": "UX-0006",
+      "area": "Auth",
+      "desktop_interaction": "Recover Pre-Ready 515 Stream Restart Silently",
+      "ipad_touch_and_keyboard_adaptation": "Non-Blocking Spinner w/ State Preservation",
+      "primary_req": "REQ-0009",
+      "primary_task": "TASK-0005",
+      "primary_test": "TEST-0007"
+    },
+    {
+      "id": "UX-0007",
+      "area": "Auth",
+      "desktop_interaction": "Explicit Unlink vs Non-Destructive Start-Over Action",
+      "ipad_touch_and_keyboard_adaptation": "Two-Option Destructive Sheet Preserving History Option",
+      "primary_req": "REQ-0013",
+      "primary_task": "TASK-0007",
+      "primary_test": "TEST-0011"
+    },
+    {
+      "id": "UX-0008",
+      "area": "Chat List",
+      "desktop_interaction": "Click Filter Chip (All, Unread, Favorites, Groups, Labels)",
+      "ipad_touch_and_keyboard_adaptation": "Tap Horizontal Filter Chip (Mutually Exclusive w/ Archive/Locked)",
+      "primary_req": "REQ-0024",
+      "primary_task": "TASK-0017",
+      "primary_test": "TEST-0019"
+    },
+    {
+      "id": "UX-0009",
+      "area": "Chat List",
+      "desktop_interaction": "Right-Click Chat Row Context Menu",
+      "ipad_touch_and_keyboard_adaptation": "Long-Press Context Sheet & Swipe-Left Actions (Mute/Pin/Archive)",
+      "primary_req": "REQ-0023",
+      "primary_task": "TASK-0017",
+      "primary_test": "TEST-0019"
+    },
+    {
+      "id": "UX-0010",
+      "area": "Chat List",
+      "desktop_interaction": "Keyboard Arrow Up/Down Selection + Enter to Open",
+      "ipad_touch_and_keyboard_adaptation": "Hardware Up/Down Arrow Support + Direct Tap",
+      "primary_req": "REQ-0089",
+      "primary_task": "TASK-0037",
+      "primary_test": "TEST-0053"
+    },
+    {
+      "id": "UX-0011",
+      "area": "Chat List",
+      "desktop_interaction": "Unlock Locked Chats Folder w/ Passcode",
+      "ipad_touch_and_keyboard_adaptation": "Passcode Prompt -> Isolated Unlocked Session Window",
+      "primary_req": "REQ-0080",
+      "primary_task": "TASK-0033",
+      "primary_test": "TEST-0049"
+    },
+    {
+      "id": "UX-0012",
+      "area": "Chat List",
+      "desktop_interaction": "Assign / Manage up to 20 Color Labels on Chat",
+      "ipad_touch_and_keyboard_adaptation": "Popover Checklist in Chat Actions / Settings",
+      "primary_req": "REQ-0024",
+      "primary_task": "TASK-0023",
+      "primary_test": "TEST-0019"
+    },
+    {
+      "id": "UX-0013",
+      "area": "Search",
+      "desktop_interaction": "In-Chat Search + Up/Down Match Stepping + Calendar Day Filter",
+      "ipad_touch_and_keyboard_adaptation": "Search Header Strip + Prev/Next Buttons + Date Picker Sheet",
+      "primary_req": "REQ-0044",
+      "primary_task": "TASK-0022",
+      "primary_test": "TEST-0035"
+    },
+    {
+      "id": "UX-0014",
+      "area": "Search",
+      "desktop_interaction": "Deep Link wa.me / whatsapp:// / Invite Link Handling",
+      "ipad_touch_and_keyboard_adaptation": "UIApplication openURL -> Safe Parse -> Confirm/Prefill Keeping Draft",
+      "primary_req": "REQ-0026",
+      "primary_task": "TASK-0017",
+      "primary_test": "TEST-0021"
+    },
+    {
+      "id": "UX-0015",
+      "area": "Search",
+      "desktop_interaction": "New Chat / Lookup Unknown Phone via libphonenumber",
+      "ipad_touch_and_keyboard_adaptation": "Modal Sheet w/ Live Country Formatting & Existence Check",
+      "primary_req": "REQ-0027",
+      "primary_task": "TASK-0024",
+      "primary_test": "TEST-0022"
+    },
+    {
+      "id": "UX-0016",
+      "area": "Conversation",
+      "desktop_interaction": "Per-Chat Scroll Position Save & Instant Jump-to-Bottom FAB",
+      "ipad_touch_and_keyboard_adaptation": "UITableView ContentOffset Anchor Map + Floating Down Pill",
+      "primary_req": "REQ-0047",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0020"
+    },
+    {
+      "id": "UX-0017",
+      "area": "Conversation",
+      "desktop_interaction": "Swipe / Double-Click / Menu Reply-to-Message",
+      "ipad_touch_and_keyboard_adaptation": "Swipe Right Bubble Gesture + Long-Press Reply Action",
+      "primary_req": "REQ-0035",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0028"
+    },
+    {
+      "id": "UX-0018",
+      "area": "Conversation",
+      "desktop_interaction": "Click Quoted Preview -> Scroll to Original & Briefly Flash Row",
+      "ipad_touch_and_keyboard_adaptation": "Tap Quoted Card -> Smooth Scroll + Pulse Accent Background Highlight",
+      "primary_req": "REQ-0035",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0028"
+    },
+    {
+      "id": "UX-0019",
+      "area": "Conversation",
+      "desktop_interaction": "Private Reply to Group Message -> Opens 1:1 w/ Source Quote",
+      "ipad_touch_and_keyboard_adaptation": "Long-Press Group Bubble -> Reply Privately -> 1:1 Composer Banner",
+      "primary_req": "REQ-0035",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0028"
+    },
+    {
+      "id": "UX-0020",
+      "area": "Conversation",
+      "desktop_interaction": "Tap Reaction Pill (Toggle Own Vote) or Hover '+' Quick React",
+      "ipad_touch_and_keyboard_adaptation": "Tap Pill Toggles Own Reaction; Tap/Long-Press Opens 6-Emoji Bar + All",
+      "primary_req": "REQ-0039",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0031"
+    },
+    {
+      "id": "UX-0021",
+      "area": "Conversation",
+      "desktop_interaction": "Inspect Reaction Reactor List Popover",
+      "ipad_touch_and_keyboard_adaptation": "Tap Existing Pill Cluster or Long-Press -> Reactor Breakdown Sheet",
+      "primary_req": "REQ-0039",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0031"
+    },
+    {
+      "id": "UX-0022",
+      "area": "Conversation",
+      "desktop_interaction": "Edit Sent Message Within Window (Restore Original on Failure)",
+      "ipad_touch_and_keyboard_adaptation": "Long-Press Own Bubble -> Edit -> Composer Mode -> Failure Restores Body",
+      "primary_req": "REQ-0036",
+      "primary_task": "TASK-0019",
+      "primary_test": "TEST-0029"
+    },
+    {
+      "id": "UX-0023",
+      "area": "Conversation",
+      "desktop_interaction": "Delete for Me vs Revoke for Everyone Confirmation",
+      "ipad_touch_and_keyboard_adaptation": "Eligible Window Check -> Two-Action Confirmation Sheet",
+      "primary_req": "REQ-0037",
+      "primary_task": "TASK-0020",
+      "primary_test": "TEST-0029"
+    },
+    {
+      "id": "UX-0024",
+      "area": "Conversation",
+      "desktop_interaction": "Ctrl-Click / Shift-Click Multi-Message Select + 400-Row Auto-Scroll",
+      "ipad_touch_and_keyboard_adaptation": "Select Action Bar + Tap-to-Check Rows + Range Select + Select-All",
+      "primary_req": "REQ-0043",
+      "primary_task": "TASK-0020",
+      "primary_test": "TEST-0034"
+    },
+    {
+      "id": "UX-0025",
+      "area": "Conversation",
+      "desktop_interaction": "Copy Formatted Multi-Message WhatsApp Transcript",
+      "ipad_touch_and_keyboard_adaptation": "Clipboard Formatted [DD/MM, HH:MM] Sender: Body",
+      "primary_req": "REQ-0043",
+      "primary_task": "TASK-0020",
+      "primary_test": "TEST-0034"
+    },
+    {
+      "id": "UX-0026",
+      "area": "Conversation",
+      "desktop_interaction": "Forward Selected Messages w/ 5-Recipient Cap & View-Once Filter",
+      "ipad_touch_and_keyboard_adaptation": "Forward Picker Excluding View-Once & Enforcing Limits",
+      "primary_req": "REQ-0038",
+      "primary_task": "TASK-0020",
+      "primary_test": "TEST-0030"
+    },
+    {
+      "id": "UX-0027",
+      "area": "Conversation",
+      "desktop_interaction": "Cycle Up to 3 Pinned Messages Banner & Jump/Unpin",
+      "ipad_touch_and_keyboard_adaptation": "Tap Banner Cycles Through Pinned IDs & Scrolls Conversation",
+      "primary_req": "REQ-0046",
+      "primary_task": "TASK-0023",
+      "primary_test": "TEST-0036"
+    },
+    {
+      "id": "UX-0028",
+      "area": "Conversation",
+      "desktop_interaction": "Open Message Info Per-Recipient Receipts",
+      "ipad_touch_and_keyboard_adaptation": "Long-Press -> Info -> Delivered/Read/Played Timestamps Sheet",
+      "primary_req": "REQ-0031",
+      "primary_task": "TASK-0018",
+      "primary_test": "TEST-0025"
+    },
+    {
+      "id": "UX-0029",
+      "area": "Composer",
+      "desktop_interaction": "Multiline Auto-Grow + Enter-to-Send Toggle vs Hardware Shift+Enter",
+      "ipad_touch_and_keyboard_adaptation": "UITextView Growth (1-6 Lines) + Setting Toggle + Hardware UIKeyCommand",
+      "primary_req": "REQ-0033",
+      "primary_task": "TASK-0019",
+      "primary_test": "TEST-0026"
+    },
+    {
+      "id": "UX-0030",
+      "area": "Composer",
+      "desktop_interaction": "Type '@' Inline Group Mention Completion (Accent-Insensitive + @all)",
+      "ipad_touch_and_keyboard_adaptation": "Live Floating Popover Filtering Participants + Admin-Only @all",
+      "primary_req": "REQ-0034",
+      "primary_task": "TASK-0019",
+      "primary_test": "TEST-0027"
+    },
+    {
+      "id": "UX-0031",
+      "area": "Composer",
+      "desktop_interaction": "Type ':' Inline Emoji Shortcode Autocomplete",
+      "ipad_touch_and_keyboard_adaptation": "Live Floating CLDR Grid Above Composer",
+      "primary_req": "REQ-0033",
+      "primary_task": "TASK-0019",
+      "primary_test": "TEST-0026"
+    },
+    {
+      "id": "UX-0032",
+      "area": "Composer",
+      "desktop_interaction": "Paste Image/Text + Clipboard Stage Preview + Undo/Redo (Ctrl+Z)",
+      "ipad_touch_and_keyboard_adaptation": "iOS Paste Intercept Staging Images Safely + Durable Per-Chat Draft Undo",
+      "primary_req": "REQ-0042",
+      "primary_task": "TASK-0019",
+      "primary_test": "TEST-0033"
+    },
+    {
+      "id": "UX-0033",
+      "area": "Composer",
+      "desktop_interaction": "Plus '+' Menu Attachment Actions (Photo, File, Poll, Contact, Sticker)",
+      "ipad_touch_and_keyboard_adaptation": "UIPopoverPresentationController Action Grid Above Composer",
+      "primary_req": "REQ-0057",
+      "primary_task": "TASK-0027",
+      "primary_test": "TEST-0042"
+    },
+    {
+      "id": "UX-0034",
+      "area": "Composer",
+      "desktop_interaction": "Hold / Tap Mic to Record PTT Voice Note (300s Cap, Cancel, Lock)",
+      "ipad_touch_and_keyboard_adaptation": "Press-Hold or Tap Mic -> Live 64-Bar Meter + Swipe/Tap Cancel or Send",
+      "primary_req": "REQ-0063",
+      "primary_task": "TASK-0028",
+      "primary_test": "TEST-0045"
+    },
+    {
+      "id": "UX-0035",
+      "area": "Composer",
+      "desktop_interaction": "Toggle View-Once Photo Staging & Warning Before Send",
+      "ipad_touch_and_keyboard_adaptation": "Tap (1) Pill on Staged Image Tile -> Sealed Envelope Preview",
+      "primary_req": "REQ-0057",
+      "primary_task": "TASK-0027",
+      "primary_test": "TEST-0042"
+    },
+    {
+      "id": "UX-0036",
+      "area": "Media",
+      "desktop_interaction": "Tap Photo/Album Tile -> Open Full-Window Viewer w/ Filmstrip",
+      "ipad_touch_and_keyboard_adaptation": "Animated Push/Fade Modal w/ Pinch Zoom & Bottom Filmstrip",
+      "primary_req": "REQ-0058",
+      "primary_task": "TASK-0027",
+      "primary_test": "TEST-0043"
+    },
+    {
+      "id": "UX-0037",
+      "area": "Media",
+      "desktop_interaction": "Edit / Crop / Rotate Staged Image Non-Destructively Before Send",
+      "ipad_touch_and_keyboard_adaptation": "Tap Pencil on Staging Tile -> 13pt Crop Handles + 90deg Rotate",
+      "primary_req": "REQ-0057",
+      "primary_task": "TASK-0027",
+      "primary_test": "TEST-0042"
+    },
+    {
+      "id": "UX-0038",
+      "area": "Media",
+      "desktop_interaction": "Tap In-Place Video / Round PTV Bubble -> Toggle Play & Expand",
+      "ipad_touch_and_keyboard_adaptation": "Tap Bubble Plays Inline Muted/Unmuted; Fullscreen Expands to Viewer",
+      "primary_req": "REQ-0059",
+      "primary_task": "TASK-0028",
+      "primary_test": "TEST-0043"
+    },
+    {
+      "id": "UX-0039",
+      "area": "Media",
+      "desktop_interaction": "Tap Motion Photo Badge -> Play Paired Video Clip Inline or Viewer",
+      "ipad_touch_and_keyboard_adaptation": "Tap Motion Badge Overlay Plays Clip Smoothly Over Still",
+      "primary_req": "REQ-0070",
+      "primary_task": "TASK-0030",
+      "primary_test": "TEST-0047"
+    },
+    {
+      "id": "UX-0040",
+      "area": "Media",
+      "desktop_interaction": "Tap Voice Message Play/Seek Bar & Cycle 1x -> 1.5x -> 2x Speed",
+      "ipad_touch_and_keyboard_adaptation": "Scrub Waveform Directly + Tap Speed Pill + Global Cross-Chat Bar",
+      "primary_req": "REQ-0064",
+      "primary_task": "TASK-0028",
+      "primary_test": "TEST-0045"
+    },
+    {
+      "id": "UX-0041",
+      "area": "Media",
+      "desktop_interaction": "Cancel In-Flight Streaming Media Upload/Download Cleanly",
+      "ipad_touch_and_keyboard_adaptation": "Tap 'X' Overlay Inside Progress Ring -> Aborts Transfer & Cleans Partial File",
+      "primary_req": "REQ-0054",
+      "primary_task": "TASK-0026",
+      "primary_test": "TEST-0040"
+    },
+    {
+      "id": "UX-0042",
+      "area": "Media",
+      "desktop_interaction": "Tap Document Card -> Download if Needed -> UIDocumentInteractionController",
+      "ipad_touch_and_keyboard_adaptation": "Progress Ring -> Open-In Sheet Retaining Original Filename",
+      "primary_req": "REQ-0060",
+      "primary_task": "TASK-0028",
+      "primary_test": "TEST-0044"
+    },
+    {
+      "id": "UX-0043",
+      "area": "Pickers",
+      "desktop_interaction": "Switch Picker Tabs (Emoji, GIFs, Stickers) & Search Dynamically",
+      "ipad_touch_and_keyboard_adaptation": "Popover Segmented Control w/ Debounced GIPHY & CLDR Queries",
+      "primary_req": "REQ-0065",
+      "primary_task": "TASK-0029",
+      "primary_test": "TEST-0046"
+    },
+    {
+      "id": "UX-0044",
+      "area": "Pickers",
+      "desktop_interaction": "Long-Press Sticker -> Add/Remove Favorite & Remove Recent",
+      "ipad_touch_and_keyboard_adaptation": "Long-Press Sticker Tile -> Star/Unstar (Synced) or Remove from Recents",
+      "primary_req": "REQ-0066",
+      "primary_task": "TASK-0029",
+      "primary_test": "TEST-0046"
+    },
+    {
+      "id": "UX-0045",
+      "area": "Pickers",
+      "desktop_interaction": "Import .wastickers / Signal Zip / Image into Custom Sticker Maker",
+      "ipad_touch_and_keyboard_adaptation": "UIDocumentPicker -> Validate & Crop Square Sticker Pack Locally",
+      "primary_req": "REQ-0067",
+      "primary_task": "TASK-0029",
+      "primary_test": "TEST-0046"
+    },
+    {
+      "id": "UX-0046",
+      "area": "Rich Content",
+      "desktop_interaction": "Submit Poll Vote, Toggle Selection, Open Voters Results Sheet",
+      "ipad_touch_and_keyboard_adaptation": "Tap Option Checkboxes (Single/Multi Cap) + Tap View Votes",
+      "primary_req": "REQ-0073",
+      "primary_task": "TASK-0030",
+      "primary_test": "TEST-0047"
+    },
+    {
+      "id": "UX-0047",
+      "area": "Rich Content",
+      "desktop_interaction": "Tap Interactive Card Quick Reply, List Picker Dialog or Copy Code",
+      "ipad_touch_and_keyboard_adaptation": "Opens Grouped Modal Picker / Sends Interactive Reply / Copies to Pasteboard",
+      "primary_req": "REQ-0074",
+      "primary_task": "TASK-0030",
+      "primary_test": "TEST-0047"
+    },
+    {
+      "id": "UX-0048",
+      "area": "Rich Content",
+      "desktop_interaction": "Copy Coordinates or Open Static Location Card Safely",
+      "ipad_touch_and_keyboard_adaptation": "Copies Lat/Lon or Opens Apple Maps URL Prompted Safely",
+      "primary_req": "REQ-0071",
+      "primary_task": "TASK-0030",
+      "primary_test": "TEST-0047"
+    },
+    {
+      "id": "UX-0049",
+      "area": "Rich Content",
+      "desktop_interaction": "Import vCard from Shared Contact Card",
+      "ipad_touch_and_keyboard_adaptation": "Tap Save Contact -> CNContactViewController / ABNewPersonViewController",
+      "primary_req": "REQ-0072",
+      "primary_task": "TASK-0030",
+      "primary_test": "TEST-0047"
+    },
+    {
+      "id": "UX-0050",
+      "area": "Groups/Info",
+      "desktop_interaction": "Create 2-Step New Group (Pick Members -> Set Photo & Subject)",
+      "ipad_touch_and_keyboard_adaptation": "Next Button Enables at >=1 Contact -> Async Group Creation Progress",
+      "primary_req": "REQ-0051",
+      "primary_task": "TASK-0025",
+      "primary_test": "TEST-0038"
+    },
+    {
+      "id": "UX-0051",
+      "area": "Groups/Info",
+      "desktop_interaction": "Edit Group Subject/Description Inline & Copy/Reset Invite Link",
+      "ipad_touch_and_keyboard_adaptation": "Pencil Toggle + Checkmark Commit (Shows Saving State & Rollback on Err)",
+      "primary_req": "REQ-0051",
+      "primary_task": "TASK-0025",
+      "primary_test": "TEST-0038"
+    },
+    {
+      "id": "UX-0052",
+      "area": "Groups/Info",
+      "desktop_interaction": "Change Group Permissions & Disappearing Timer w/ Server ACK",
+      "ipad_touch_and_keyboard_adaptation": "Toggle Switches Commit to Server & Update In-Chat System Notice",
+      "primary_req": "REQ-0052",
+      "primary_task": "TASK-0025",
+      "primary_test": "TEST-0039"
+    },
+    {
+      "id": "UX-0053",
+      "area": "VoIP Calls",
+      "desktop_interaction": "Accept Audio, Accept Video, Decline or Hangup Active Call",
+      "ipad_touch_and_keyboard_adaptation": "Prominent 56pt Buttons w/ Atomic State-Machine Guard",
+      "primary_req": "REQ-0075",
+      "primary_task": "TASK-0031",
+      "primary_test": "TEST-0048"
+    },
+    {
+      "id": "UX-0054",
+      "area": "VoIP Calls",
+      "desktop_interaction": "Switch Front/Back Camera Safely w/ Failure Rollback",
+      "ipad_touch_and_keyboard_adaptation": "Single In-Flight Toggle Lock; Reverts Camera Preview if Capture Fails",
+      "primary_req": "REQ-0076",
+      "primary_task": "TASK-0031",
+      "primary_test": "TEST-0048"
+    },
+    {
+      "id": "UX-0055",
+      "area": "VoIP Calls",
+      "desktop_interaction": "Drag Local PiP Preview & Minimize Call to Top Bar Pill",
+      "ipad_touch_and_keyboard_adaptation": "UIPanGestureRecognizer Corner Snap + Minimize Button Preserving Audio/Video",
+      "primary_req": "REQ-0077",
+      "primary_task": "TASK-0032",
+      "primary_test": "TEST-0048"
+    },
+    {
+      "id": "UX-0056",
+      "area": "VoIP Calls",
+      "desktop_interaction": "Switch Audio Output Route (Receiver / Speakerphone / Bluetooth)",
+      "ipad_touch_and_keyboard_adaptation": "MPVolumeView / AVAudioSession Route Sheet Avoiding Stale Reactivation",
+      "primary_req": "REQ-0075",
+      "primary_task": "TASK-0031",
+      "primary_test": "TEST-0048"
+    },
+    {
+      "id": "UX-0057",
+      "area": "Settings",
+      "desktop_interaction": "Search Across 8 Settings Sections Instantly",
+      "ipad_touch_and_keyboard_adaptation": "UISearchBar Filtering Section Rows Live by Keyword & Synonymous Terms",
+      "primary_req": "REQ-0083",
+      "primary_task": "TASK-0035",
+      "primary_test": "TEST-0050"
+    },
+    {
+      "id": "UX-0058",
+      "area": "Settings",
+      "desktop_interaction": "Select Built-In Theme or Import Custom JSON Palette",
+      "ipad_touch_and_keyboard_adaptation": "Live Theme Switch Updating Whole Split-View Hierarchy Immediately",
+      "primary_req": "REQ-0084",
+      "primary_task": "TASK-0011",
+      "primary_test": "TEST-0050"
+    },
+    {
+      "id": "UX-0059",
+      "area": "Settings",
+      "desktop_interaction": "Modify Any of 7 Server Privacy Categories w/ Server Readback",
+      "ipad_touch_and_keyboard_adaptation": "Picker Row -> Immediate Server IQ Write & Revert Toast on Error",
+      "primary_req": "REQ-0079",
+      "primary_task": "TASK-0033",
+      "primary_test": "TEST-0049"
+    },
+    {
+      "id": "UX-0060",
+      "area": "Settings",
+      "desktop_interaction": "Streaming Cancelable Chat Export (UTF-8 Text + Optional Media ZIP)",
+      "ipad_touch_and_keyboard_adaptation": "Progress Modal w/ Live Count & Cancel Button Cleaning Partial Archive",
+      "primary_req": "REQ-0086",
+      "primary_task": "TASK-0036",
+      "primary_test": "TEST-0051"
+    },
+    {
+      "id": "UX-0061",
+      "area": "Settings",
+      "desktop_interaction": "Export Redacted Diagnostic Logs via UIActivityViewController",
+      "ipad_touch_and_keyboard_adaptation": "Strips Phone/JID/Tokens Automatically Before Share Sheet",
+      "primary_req": "REQ-0091",
+      "primary_task": "TASK-0041",
+      "primary_test": "TEST-0054"
+    },
+    {
+      "id": "UX-0062",
+      "area": "Keyboard/A11y",
+      "desktop_interaction": "VoiceOver Navigation Through Bubbles, Composer & Calls",
+      "ipad_touch_and_keyboard_adaptation": "Accessible Grouping Labels w/o Concatenation + Lock-Safe Redaction",
+      "primary_req": "REQ-0088",
+      "primary_task": "TASK-0037",
+      "primary_test": "TEST-0053"
+    },
+    {
+      "id": "UX-0063",
+      "area": "Keyboard/A11y",
+      "desktop_interaction": "iPad Hardware Keyboard Shortcuts (Cmd+F, Cmd+N, Esc, Ctrl/Alt+2)",
+      "ipad_touch_and_keyboard_adaptation": "UIResponder keyCommands Exposed in Root & Chat Controllers",
+      "primary_req": "REQ-0089",
+      "primary_task": "TASK-0037",
+      "primary_test": "TEST-0053"
+    },
+    {
+      "id": "UX-0064",
+      "area": "Legacy Archive",
+      "desktop_interaction": "Inspect Encrypted Keychain Archive & Recover Anchor Error State",
+      "ipad_touch_and_keyboard_adaptation": "Read-Only Unlocked View + Clear Locked Keychain Unlock Prompt",
+      "primary_req": "REQ-0016",
+      "primary_task": "TASK-0009",
+      "primary_test": "TEST-0013"
+    }
+  ]
+}

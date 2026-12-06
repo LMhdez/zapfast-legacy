@@ -376,7 +376,10 @@
       ],
       "req_ids": [],
       "def_ids": [],
-      "test_ids": []
+      "test_ids": [
+        "TEST-0050",
+        "TEST-0057"
+      ]
     },
     {
       "id": "TASK-0012",

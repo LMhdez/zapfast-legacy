@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/VISUAL-INVENTORY.schema.json",
+  "title": "Visual Screens, States, Cards & Dialogs Inventory",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "total_visual_items",
+    "status_breakdown",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_visual_items": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "status_breakdown": {
+      "type": "object"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "area",
+          "name",
+          "desktop_source",
+          "legacy_visual_status",
+          "ios_target_pattern",
+          "requires_ios9_adaptation",
+          "reqs",
+          "defs",
+          "tasks",
+          "tests"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^VIS-\\d{4}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

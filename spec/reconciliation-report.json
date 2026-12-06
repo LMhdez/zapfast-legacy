@@ -1,0 +1,100 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:38:50Z",
+  "overall_status": "PASS",
+  "summary_counts": {
+    "deliverables": 25,
+    "schemas": 21,
+    "requirements": 102,
+    "exceptions": 12,
+    "defects": 123,
+    "tasks": 41,
+    "tests": 58,
+    "adrs": 14,
+    "evidence": 12,
+    "original_ids_mapped": 1141,
+    "visual_items": 76,
+    "interactions": 64,
+    "demo_entries_mapped": 261,
+    "engine_capabilities": 13,
+    "dispositions": 12
+  },
+  "checks": [
+    {
+      "check": "deliverable_files_present",
+      "passed": true,
+      "detail": "25 deliverables checked; missing=[]"
+    },
+    {
+      "check": "json_schemas_present",
+      "passed": true,
+      "detail": "21 JSON schemas checked; missing=[]"
+    },
+    {
+      "check": "schema_compliance",
+      "passed": true,
+      "detail": "Validated 21 JSONs against spec/schemas/*.schema.json; errors=[]"
+    },
+    {
+      "check": "canonical_id_uniqueness",
+      "passed": true,
+      "detail": "Duplicate IDs found=[]"
+    },
+    {
+      "check": "referential_integrity",
+      "passed": true,
+      "detail": "Dangling refs=[]"
+    },
+    {
+      "check": "requirement_coverage",
+      "passed": true,
+      "detail": "Uncovered REQs=[]"
+    },
+    {
+      "check": "defect_remediation_coverage",
+      "passed": true,
+      "detail": "Uncovered DEFs=[]"
+    },
+    {
+      "check": "task_dag_acyclic",
+      "passed": true,
+      "detail": "Topological sort visited 41/41 tasks"
+    },
+    {
+      "check": "original_id_completeness",
+      "passed": true,
+      "detail": "Mapped=1141, missing_expected=[], empty=[], bad_targets=[]"
+    },
+    {
+      "check": "zero_unexplained_exclusions",
+      "passed": true,
+      "detail": "Unexplained exclusions=[]"
+    },
+    {
+      "check": "dispositions_and_conflicts_resolved",
+      "passed": true,
+      "detail": "Unresolved conflicts=[], invalid dispositions=[]"
+    },
+    {
+      "check": "gpl_asset_rejection_enforced",
+      "passed": true,
+      "detail": "Rejected GPL sounds=['assets/sounds/alert.wav', 'assets/sounds/receive.wav']"
+    },
+    {
+      "check": "visual_and_demo_flag_coverage",
+      "passed": true,
+      "detail": "apply_flags=249, vis=76/76, ux=64/64, bad=[]"
+    },
+    {
+      "check": "upstream_module_census_complete",
+      "passed": true,
+      "detail": "modules=158, new_crefs=111, new_a13=22"
+    },
+    {
+      "check": "doc_to_json_consistency",
+      "passed": true,
+      "detail": "Doc mismatches=[]"
+    }
+  ],
+  "errors": []
+}

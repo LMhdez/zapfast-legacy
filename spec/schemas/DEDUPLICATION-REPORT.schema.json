@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/DEDUPLICATION-REPORT.schema.json",
+  "title": "Semantic Deduplication Audit Report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "original_counts",
+    "canonical_counts",
+    "deduplication_summary",
+    "defect_duplicate_groups",
+    "requirement_merge_groups",
+    "requirement_and_finding_splits",
+    "superseded_entries",
+    "unresolved_conflicts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "original_counts": {
+      "type": "object"
+    },
+    "canonical_counts": {
+      "type": "object"
+    },
+    "deduplication_summary": {
+      "type": "object"
+    },
+    "defect_duplicate_groups": {
+      "type": "array"
+    },
+    "requirement_merge_groups": {
+      "type": "array"
+    },
+    "requirement_and_finding_splits": {
+      "type": "array"
+    },
+    "superseded_entries": {
+      "type": "array"
+    },
+    "unresolved_conflicts": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

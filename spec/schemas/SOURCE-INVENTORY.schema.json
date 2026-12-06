@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/SOURCE-INVENTORY.schema.json",
+  "title": "Four-Repo Source & History Inventory",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "target_platform",
+    "revisions",
+    "counts",
+    "zapfast_desktop_src_modules",
+    "zapfast_desktop_post_c50a0d5_commits",
+    "zapfast_legacy_ffi_exports",
+    "zapfast_legacy_files",
+    "ninegram_files",
+    "evidence",
+    "a13_cp29_new_crefs",
+    "a13_cp29_new_findings"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "target_platform": {
+      "type": "object"
+    },
+    "revisions": {
+      "type": "object"
+    },
+    "counts": {
+      "type": "object"
+    },
+    "zapfast_desktop_src_modules": {
+      "type": "array",
+      "minItems": 158
+    },
+    "zapfast_desktop_post_c50a0d5_commits": {
+      "type": "array",
+      "minItems": 1
+    },
+    "zapfast_legacy_ffi_exports": {
+      "type": "array",
+      "minItems": 1
+    },
+    "zapfast_legacy_files": {
+      "type": "array",
+      "minItems": 1
+    },
+    "ninegram_files": {
+      "type": "array",
+      "minItems": 1
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1
+    },
+    "a13_cp29_new_crefs": {
+      "type": "array",
+      "minItems": 1
+    },
+    "a13_cp29_new_findings": {
+      "type": "array",
+      "minItems": 1
+    }
+  },
+  "additionalProperties": true
+}

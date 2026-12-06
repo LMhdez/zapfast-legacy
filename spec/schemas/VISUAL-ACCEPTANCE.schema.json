@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/VISUAL-ACCEPTANCE.schema.json",
+  "title": "Visual Parity Acceptance Gates",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "owner_requirement",
+    "overall_visual_signoff_status",
+    "blocked_physical_checks",
+    "visual_acceptance_criteria_count",
+    "criteria"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "blocked_physical_checks": {
+      "type": "array"
+    },
+    "visual_acceptance_criteria_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "criteria": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "vis_id",
+          "name",
+          "area",
+          "legacy_current_status",
+          "reference_spec_ready",
+          "automated_layout_test",
+          "physical_visual_parity_gate",
+          "physical_acceptance_status",
+          "pass_criteria"
+        ],
+        "properties": {
+          "vis_id": {
+            "type": "string",
+            "pattern": "^VIS-\\d{4}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

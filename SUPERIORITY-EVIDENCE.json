@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:30:00Z",
+  "demonstrated_superiority": [
+    {
+      "id": "SUP-01",
+      "claim": "Legacy H01-H03 cryptographic anchor (ZFLANC4), POSIX flock WriterLease, and streaming ZFLREC4 recovery surpass Desktop SQLCipher in crash/tamper safety.",
+      "basis": "Verified in native/archive/zfl_archive_identity.rs & 25 identity host tests + H05 fault suite (EVD-0002, EVD-0003).",
+      "qualification_status": "HOST_AND_CI_VERIFIED; PHYSICAL_POWER_LOSS_PENDING_H05"
+    },
+    {
+      "id": "SUP-02",
+      "claim": "Legacy LIVE_REGISTRY/ARCHIVE_REGISTRY & ZFLVoipMediaBridge eliminate FFI & CoreAudio RT pointer-aliasing races.",
+      "basis": "Verified in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m, and multi-threaded stress + C99 tests (EVD-0003).",
+      "qualification_status": "HOST_AND_CI_VERIFIED; DEVICE_AV_CALLBACKS_PENDING_T26"
+    },
+    {
+      "id": "SUP-03",
+      "claim": "Legacy pinned whatsapp-rust (c0d5bac) is 237 commits newer than Desktop 0.21.3 pin (719f294), removing chrono/anyhow and adding Signal cache cap, MediaRetryNotification, and MLow VoIP.",
+      "basis": "Direct git commit comparison between 719f294 and c0d5bac in oxidezap/whatsapp-rust (EVD-0009).",
+      "qualification_status": "SOURCE_VERIFIED; FFI_WIRING_PARTIAL"
+    },
+    {
+      "id": "SUP-04",
+      "claim": "Desktop pure-Rust modules (markup, bidi, mentions, geo, sticker_meta, sticker_search, timestretch, video_rate, safety, transcript, target, privacy, app_lock) provide tested, zero-UI-dep logic superior to Legacy ObjC shims.",
+      "basis": "Direct source inspection of crmne/zapfast @ c50a0d5 (EVD-0007).",
+      "qualification_status": "SOURCE_VERIFIED_IN_DESKTOP; TARGET_PORT_PENDING"
+    }
+  ],
+  "unvalidated_hypotheses": [
+    {
+      "id": "HYP-01",
+      "hypothesis": "VideoToolbox H.264 + 4-slot ZFLVoipDecoderPool + adaptive 480p/540p/720p fits comfortably within iPad2,4 A5 512MB RAM & thermal envelope during live calls.",
+      "status": "UNMEASURED_ON_A5",
+      "required_test": "TEST-0048, TEST-0052"
+    },
+    {
+      "id": "HYP-02",
+      "hypothesis": "Offscreen decoder pause + bounded image LRU keeps structured UIKit chat scrolling at smooth frame rates on A5 without OOM.",
+      "status": "UNMEASURED_ON_A5",
+      "required_test": "TEST-0005, TEST-0052"
+    },
+    {
+      "id": "HYP-03",
+      "hypothesis": "Upgrading whatsapp-rust from c0d5bac to f4eb3421+ yields measurable SQLite/pull-pacing gains on ARMv7 without introducing iOS 9 toolchain breakage.",
+      "status": "UNVALIDATED_PENDING_ADR_0013",
+      "required_test": "ADR-0013 evaluation"
+    },
+    {
+      "id": "HYP-04",
+      "hypothesis": "Autonomous iOS 9 inbox + Photo Library sticker import achieves 100% reliability where UIDocumentPickerViewController helper app failed.",
+      "status": "DESIGN_HYPOTHESIS_PENDING_IMPLEMENTATION",
+      "required_test": "TEST-0046"
+    }
+  ]
+}

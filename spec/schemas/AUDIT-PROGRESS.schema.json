@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/AUDIT-PROGRESS.schema.json",
+  "title": "Audit & Reconciliation Progress Checkpoint",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "checkpoint_id",
+    "updated_at_utc",
+    "branch",
+    "baseline_sha",
+    "owner_requirement",
+    "phase",
+    "completed_units",
+    "remaining_units",
+    "exact_source_revisions",
+    "unresolved_questions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "checkpoint_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "updated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1
+    },
+    "baseline_sha": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
+    "owner_requirement": {
+      "type": "string",
+      "minLength": 1
+    },
+    "phase": {
+      "type": "string",
+      "minLength": 1
+    },
+    "completed_units": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "remaining_units": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "exact_source_revisions": {
+      "type": "object"
+    },
+    "unresolved_questions": {
+      "type": "array"
+    }
+  },
+  "additionalProperties": true
+}

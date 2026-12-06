@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/DESIGN-TOKENS.schema.json",
+  "title": "ZapFast Design Tokens Specification",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "upstream_baseline",
+    "target_platform",
+    "palette_schema_roles",
+    "built_in_palettes",
+    "preset_themes_expected_count",
+    "legacy_current_palette",
+    "vibrancy_and_tints",
+    "typography",
+    "spacing_and_layout",
+    "contrast_and_wcag_rules"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "palette_schema_roles": {
+      "type": "array",
+      "minItems": 21
+    },
+    "built_in_palettes": {
+      "type": "object"
+    },
+    "typography": {
+      "type": "object"
+    },
+    "spacing_and_layout": {
+      "type": "object"
+    },
+    "contrast_and_wcag_rules": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

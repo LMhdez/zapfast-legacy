@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/ASSET-INVENTORY.schema.json",
+  "title": "Asset & License Clearance Inventory",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "summary",
+    "upstream_assets",
+    "desktop_icon_enum",
+    "legacy_assets",
+    "linked_ids"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "summary": {
+      "type": "object"
+    },
+    "upstream_assets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "path",
+          "category",
+          "size_bytes",
+          "sha256",
+          "license",
+          "disposition",
+          "rationale"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    },
+    "desktop_icon_enum": {
+      "type": "array",
+      "minItems": 90
+    },
+    "legacy_assets": {
+      "type": "array"
+    },
+    "linked_ids": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": true
+}

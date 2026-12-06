@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/DEFECT-INVENTORY.schema.json",
+  "title": "Canonical Defect Inventory",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "counts",
+    "non_defect_notes",
+    "defects"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "counts": {
+      "type": "object"
+    },
+    "non_defect_notes": {
+      "type": "array"
+    },
+    "defects": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "severity",
+          "domain",
+          "title",
+          "root_cause",
+          "symptoms",
+          "remediation_status",
+          "affected_reqs",
+          "remediation_tasks",
+          "verification_tests",
+          "evidence_ids",
+          "original_ids",
+          "legacy_locations",
+          "desktop_reference",
+          "deduplication_note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DEF-\\d{4}$"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "P0",
+              "P1",
+              "P2",
+              "P3"
+            ]
+          },
+          "domain": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "root_cause": {
+            "type": "string",
+            "minLength": 1
+          },
+          "symptoms": {
+            "type": "array",
+            "minItems": 1
+          },
+          "remediation_status": {
+            "type": "string",
+            "minLength": 1
+          },
+          "affected_reqs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^REQ-\\d{4}$"
+            },
+            "minItems": 1
+          },
+          "remediation_tasks": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^TASK-\\d{4}$"
+            },
+            "minItems": 1
+          },
+          "verification_tests": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^TEST-\\d{4}$"
+            },
+            "minItems": 1
+          },
+          "evidence_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^EVD-\\d{4}$"
+            },
+            "minItems": 1
+          },
+          "original_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/ARCHITECTURAL-DISPOSITIONS.schema.json",
+  "title": "Architectural Engineering Dispositions",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "allowed_dispositions",
+    "dispositions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "allowed_dispositions": {
+      "type": "array",
+      "minItems": 5
+    },
+    "dispositions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "subsystem",
+          "disposition",
+          "secondary_dispositions",
+          "source_revisions",
+          "evidence",
+          "rationale",
+          "alternatives",
+          "tradeoffs",
+          "risks",
+          "tests"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DISP-\\d{2}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

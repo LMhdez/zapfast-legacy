@@ -1,0 +1,1676 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "total_visual_items": 76,
+  "status_breakdown": {
+    "CRITICAL_PARITY_FAILURE": 4,
+    "DEGRADED": 24,
+    "LEGACY_ONLY_KEEP": 1,
+    "MISSING": 46,
+    "STRUCTURAL_GAP": 1
+  },
+  "items": [
+    {
+      "id": "VIS-0001",
+      "area": "Auth & Onboarding",
+      "name": "Welcome / Unlinked QR Pairing Screen",
+      "desktop_source": "src/ui/login.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "TaskCard+VectorQR",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0008"
+      ],
+      "defs": [
+        "DEF-0004"
+      ],
+      "tasks": [
+        "TASK-0014"
+      ],
+      "tests": [
+        "TEST-0007"
+      ]
+    },
+    {
+      "id": "VIS-0002",
+      "area": "Auth & Onboarding",
+      "name": "Phone Number Pairing Code Entry & 8-Char Display",
+      "desktop_source": "src/ui/login.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "Modal/Card",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0009"
+      ],
+      "defs": [
+        "DEF-0083"
+      ],
+      "tasks": [
+        "TASK-0014"
+      ],
+      "tests": [
+        "TEST-0007"
+      ]
+    },
+    {
+      "id": "VIS-0003",
+      "area": "Auth & Onboarding",
+      "name": "Initial History Sync Progress & Reconnect Banner",
+      "desktop_source": "src/ui/login.rs + mod.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "Banner+Progress",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0012",
+        "REQ-0040"
+      ],
+      "defs": [
+        "DEF-0085"
+      ],
+      "tasks": [
+        "TASK-0007",
+        "TASK-0014",
+        "TASK-0021"
+      ],
+      "tests": [
+        "TEST-0010",
+        "TEST-0032"
+      ]
+    },
+    {
+      "id": "VIS-0004",
+      "area": "Auth & Onboarding",
+      "name": "Offline / Sync Error / Retry Connection Banner",
+      "desktop_source": "src/ui/mod.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "TopBanner",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0011",
+        "REQ-0012"
+      ],
+      "defs": [
+        "DEF-0002"
+      ],
+      "tasks": [
+        "TASK-0007",
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0010"
+      ]
+    },
+    {
+      "id": "VIS-0005",
+      "area": "Auth & Onboarding",
+      "name": "Multi-Account Switcher Popover (280pt)",
+      "desktop_source": "src/ui/accounts.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "PopoverMenu",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0014"
+      ],
+      "defs": [
+        "DEF-0084"
+      ],
+      "tasks": [
+        "TASK-0008",
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0012"
+      ]
+    },
+    {
+      "id": "VIS-0006",
+      "area": "Auth & Onboarding",
+      "name": "Explicit Unlink vs Non-Destructive Start-Over Dialog",
+      "desktop_source": "src/ui/dialogs.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "ConfirmSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0013"
+      ],
+      "defs": [
+        "DEF-0004"
+      ],
+      "tasks": [
+        "TASK-0007"
+      ],
+      "tests": [
+        "TEST-0011"
+      ]
+    },
+    {
+      "id": "VIS-0007",
+      "area": "Security & Lock",
+      "name": "App Lock Full-Screen Blur/Solid Guard",
+      "desktop_source": "src/ui/lock.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "BlockingOverlay",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0081"
+      ],
+      "defs": [
+        "DEF-0114"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0008",
+      "area": "Security & Lock",
+      "name": "App Lock Wrong Password Backoff Countdown",
+      "desktop_source": "src/ui/lock.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "InlineErrorState",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0081"
+      ],
+      "defs": [
+        "DEF-0114"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0009",
+      "area": "Security & Lock",
+      "name": "App Lock Destructive Forgot Password Reset Dialog",
+      "desktop_source": "src/ui/lock.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "TwoStepConfirm",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0081"
+      ],
+      "defs": [
+        "DEF-0114"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0010",
+      "area": "Security & Lock",
+      "name": "App Lock Setup & Auto-Lock Timeout Picker",
+      "desktop_source": "src/ui/lock.rs + settings.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "SettingsModal",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0081"
+      ],
+      "defs": [
+        "DEF-0114"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0011",
+      "area": "Shell & Navigation",
+      "name": "iPad Landscape 3-Pane Split Layout (Rail + Chats + Conversation)",
+      "desktop_source": "src/ui/mod.rs + rail.rs",
+      "legacy_visual_status": "STRUCTURAL_GAP",
+      "ios_target_pattern": "SplitView",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0022"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0012",
+      "area": "Shell & Navigation",
+      "name": "iPad Portrait Narrow 1-Pane Navigation w/ Back Button",
+      "desktop_source": "src/ui/mod.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "StackPush",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0022"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0013",
+      "area": "Shell & Navigation",
+      "name": "Navigation Rail Compact Strip (52pt, Badges, Avatars, Settings)",
+      "desktop_source": "src/ui/rail.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "VerticalRail",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0022",
+        "REQ-0014"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0014",
+      "area": "Shell & Navigation",
+      "name": "Locked Chats Folder Entry & Unlock Passcode Sheet",
+      "desktop_source": "src/ui/chats.rs + lock.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "LockedSection",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0080"
+      ],
+      "defs": [
+        "DEF-0097"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0015",
+      "area": "Shell & Navigation",
+      "name": "Archived Chats Drawer & Keep-Archived Header",
+      "desktop_source": "src/ui/chats.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "SubView",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0024",
+        "REQ-0094"
+      ],
+      "defs": [
+        "DEF-0107"
+      ],
+      "tasks": [
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0019"
+      ]
+    },
+    {
+      "id": "VIS-0016",
+      "area": "Shell & Navigation",
+      "name": "Empty Conversation / Placeholder Selection Canvas",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "EmptyState",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0022",
+        "REQ-0084"
+      ],
+      "defs": [
+        "DEF-0002"
+      ],
+      "tasks": [
+        "TASK-0012"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0017",
+      "area": "Shell & Navigation",
+      "name": "Deep-Link Confirm / Invalid wa.me / Invite Sheet",
+      "desktop_source": "src/ui/dialogs.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ActionSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0026"
+      ],
+      "defs": [
+        "DEF-0113"
+      ],
+      "tasks": [
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0021"
+      ]
+    },
+    {
+      "id": "VIS-0018",
+      "area": "Shell & Navigation",
+      "name": "New Chat & New Contact / Number Lookup Modal",
+      "desktop_source": "src/ui/dialogs.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "FormSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0027"
+      ],
+      "defs": [
+        "DEF-0113"
+      ],
+      "tasks": [
+        "TASK-0024"
+      ],
+      "tests": [
+        "TEST-0022"
+      ]
+    },
+    {
+      "id": "VIS-0019",
+      "area": "Chat List",
+      "name": "Chat List Filter Chips (All, Unread, Favorites, Groups, Labels)",
+      "desktop_source": "src/ui/chats.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "HorizontalChipBar",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0024"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0019"
+      ]
+    },
+    {
+      "id": "VIS-0020",
+      "area": "Chat List",
+      "name": "Chat List Row (68pt): Avatar, Pin, Mute, Ticks, Draft/Typing Tint, Unread Pill",
+      "desktop_source": "src/ui/chats.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "CustomCell",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0023"
+      ],
+      "defs": [
+        "DEF-0068",
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0018"
+      ]
+    },
+    {
+      "id": "VIS-0021",
+      "area": "Chat List",
+      "name": "Folded Avatar-Only Compact Chat Sidebar (52pt)",
+      "desktop_source": "src/ui/chats.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "CompactList",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0022"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0012",
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0022",
+      "area": "Chat List",
+      "name": "Chat Context Menu (Pin, Mute, Read/Unread, Archive, Lock, Clear, Delete)",
+      "desktop_source": "src/ui/chats.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "LongPress/Popover",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0023",
+        "REQ-0080"
+      ],
+      "defs": [
+        "DEF-0107"
+      ],
+      "tasks": [
+        "TASK-0017"
+      ],
+      "tests": [
+        "TEST-0019"
+      ]
+    },
+    {
+      "id": "VIS-0023",
+      "area": "Chat List",
+      "name": "Labels Management & Assign Chat Labels Dialog (20 Tags)",
+      "desktop_source": "src/ui/labels.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ChecklistSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0024"
+      ],
+      "defs": [
+        "DEF-0090"
+      ],
+      "tasks": [
+        "TASK-0023"
+      ],
+      "tests": [
+        "TEST-0019"
+      ]
+    },
+    {
+      "id": "VIS-0024",
+      "area": "Chat List",
+      "name": "Global Search Results Panel (Chats, Contacts, Messages w/ Highlights)",
+      "desktop_source": "src/ui/pane.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "SearchResults",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0044"
+      ],
+      "defs": [
+        "DEF-0088"
+      ],
+      "tasks": [
+        "TASK-0022"
+      ],
+      "tests": [
+        "TEST-0035"
+      ]
+    },
+    {
+      "id": "VIS-0025",
+      "area": "Chat List",
+      "name": "Unread-Only / Starred Messages Collection View",
+      "desktop_source": "src/ui/chats.rs + pane.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "FilteredList",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0045"
+      ],
+      "defs": [
+        "DEF-0087"
+      ],
+      "tasks": [
+        "TASK-0023"
+      ],
+      "tests": [
+        "TEST-0036"
+      ]
+    },
+    {
+      "id": "VIS-0026",
+      "area": "Conversation",
+      "name": "Conversation Header Pill Bar (WhatsApp Solid vs Messages Frosted Tint)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "TopHeader",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0028",
+        "REQ-0084"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0012",
+        "TASK-0013"
+      ],
+      "tests": [
+        "TEST-0017"
+      ]
+    },
+    {
+      "id": "VIS-0027",
+      "area": "Conversation",
+      "name": "Pinned Messages Cycling Banner (44pt, 3-Pin Cap, Unpin)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "StickyBanner",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0046"
+      ],
+      "defs": [
+        "DEF-0087"
+      ],
+      "tasks": [
+        "TASK-0023"
+      ],
+      "tests": [
+        "TEST-0036"
+      ]
+    },
+    {
+      "id": "VIS-0028",
+      "area": "Conversation",
+      "name": "Floating Date Chip, Unread Divider & Scroll-to-Bottom/@Mention FAB",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "FloatingChips",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0047"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "tests": [
+        "TEST-0023"
+      ]
+    },
+    {
+      "id": "VIS-0029",
+      "area": "Conversation",
+      "name": "Multiline Composer Pill (Radius 24, Plus, Field, Emoji, Mic/Send)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "AdaptiveBar",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0033",
+        "REQ-0042"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0019"
+      ],
+      "tests": [
+        "TEST-0033"
+      ]
+    },
+    {
+      "id": "VIS-0030",
+      "area": "Conversation",
+      "name": "Composer Quoted Reply / Edit Message Top Strip",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "AttachedBanner",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0035",
+        "REQ-0036"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0019"
+      ],
+      "tests": [
+        "TEST-0028",
+        "TEST-0029"
+      ]
+    },
+    {
+      "id": "VIS-0031",
+      "area": "Conversation",
+      "name": "Inline Attachment Staging Strip (56pt Tiles, View-Once, Edit, Caption)",
+      "desktop_source": "src/ui/attachment_preview.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "HorizontalTray",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0057"
+      ],
+      "defs": [
+        "DEF-0110"
+      ],
+      "tasks": [
+        "TASK-0027"
+      ],
+      "tests": [
+        "TEST-0042"
+      ]
+    },
+    {
+      "id": "VIS-0032",
+      "area": "Conversation",
+      "name": "Composer Autocomplete Popover (@Mentions w/ @all, :Emoji:)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "FloatingPopover",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0034",
+        "REQ-0033"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0019"
+      ],
+      "tests": [
+        "TEST-0027"
+      ]
+    },
+    {
+      "id": "VIS-0033",
+      "area": "Conversation",
+      "name": "Live Voice Recording Waveform & Lock/Cancel Bar (44pt)",
+      "desktop_source": "src/ui/voice_bar.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "RecordingBar",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0063"
+      ],
+      "defs": [
+        "DEF-0040"
+      ],
+      "tasks": [
+        "TASK-0028"
+      ],
+      "tests": [
+        "TEST-0045"
+      ]
+    },
+    {
+      "id": "VIS-0034",
+      "area": "Conversation",
+      "name": "Cross-Chat Persistent Voice Playback Bar (Speed + Seek + Jump)",
+      "desktop_source": "src/ui/voice_bar.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "GlobalAudioBar",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0064"
+      ],
+      "defs": [
+        "DEF-0040"
+      ],
+      "tasks": [
+        "TASK-0028"
+      ],
+      "tests": [
+        "TEST-0045"
+      ]
+    },
+    {
+      "id": "VIS-0035",
+      "area": "Conversation",
+      "name": "Multi-Message Selection Toolbar (Forward, Star, Delete, Copy, Cancel)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "SelectionActionBar",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0037",
+        "REQ-0038",
+        "REQ-0043"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0020"
+      ],
+      "tests": [
+        "TEST-0034"
+      ]
+    },
+    {
+      "id": "VIS-0036",
+      "area": "Message Bubbles",
+      "name": "Text Bubble (WhatsApp Tail vs Messages Curled Gradient)",
+      "desktop_source": "src/ui/widgets.rs + conversation.rs",
+      "legacy_visual_status": "CRITICAL_PARITY_FAILURE",
+      "ios_target_pattern": "BubbleCell",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0028",
+        "REQ-0084"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0013"
+      ],
+      "tests": [
+        "TEST-0023"
+      ]
+    },
+    {
+      "id": "VIS-0037",
+      "area": "Message Bubbles",
+      "name": "Formatted Markup & Mixed RTL/Bidi Text Layout (*bold*, code, quote, table)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "AttributedTextView",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0032"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0018"
+      ],
+      "tests": [
+        "TEST-0026"
+      ]
+    },
+    {
+      "id": "VIS-0038",
+      "area": "Message Bubbles",
+      "name": "Group Bubble w/ Sender Name Color & 28pt Avatar",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "CRITICAL_PARITY_FAILURE",
+      "ios_target_pattern": "GroupedBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0028",
+        "REQ-0049"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0013"
+      ],
+      "tests": [
+        "TEST-0023"
+      ]
+    },
+    {
+      "id": "VIS-0039",
+      "area": "Message Bubbles",
+      "name": "Quoted Reply Jump Card Inside Bubble & Flash Highlight",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "CRITICAL_PARITY_FAILURE",
+      "ios_target_pattern": "NestedQuoteCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0035"
+      ],
+      "defs": [
+        "DEF-0081",
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "tests": [
+        "TEST-0028"
+      ]
+    },
+    {
+      "id": "VIS-0040",
+      "area": "Message Bubbles",
+      "name": "Anchored Emoji Reaction Pill Strip + Quick Bar + Reactor Popover",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "CRITICAL_PARITY_FAILURE",
+      "ios_target_pattern": "ReactionOverlay",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0039",
+        "REQ-0101"
+      ],
+      "defs": [
+        "DEF-0081",
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "tests": [
+        "TEST-0031"
+      ]
+    },
+    {
+      "id": "VIS-0041",
+      "area": "Message Bubbles",
+      "name": "Photo Bubble & Inline Multi-Photo Album Grid (Protocol & Loose)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "MediaGridBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0055",
+        "REQ-0056"
+      ],
+      "defs": [
+        "DEF-0110"
+      ],
+      "tasks": [
+        "TASK-0027"
+      ],
+      "tests": [
+        "TEST-0042"
+      ]
+    },
+    {
+      "id": "VIS-0042",
+      "area": "Message Bubbles",
+      "name": "In-Place Video & Round Video Note (PTV) Bubble w/ Controls",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "InlineVideoBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0059"
+      ],
+      "defs": [
+        "DEF-0099"
+      ],
+      "tasks": [
+        "TASK-0028"
+      ],
+      "tests": [
+        "TEST-0043"
+      ]
+    },
+    {
+      "id": "VIS-0043",
+      "area": "Message Bubbles",
+      "name": "Motion Photo Paired Still+Clip Bubble Badge & Playback",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "MotionPhotoBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0070"
+      ],
+      "defs": [
+        "DEF-0099"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0044",
+      "area": "Message Bubbles",
+      "name": "PTT Voice Bubble (64-Bar Waveform, 1x/1.5x/2x Speed Pill, Mic/Played Tick)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "VoiceBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0063",
+        "REQ-0064"
+      ],
+      "defs": [
+        "DEF-0040"
+      ],
+      "tasks": [
+        "TASK-0028"
+      ],
+      "tests": [
+        "TEST-0045"
+      ]
+    },
+    {
+      "id": "VIS-0045",
+      "area": "Message Bubbles",
+      "name": "Document Card (320pt Max, 2-Line Filename Wrap, Pages, Bytes, Progress/Open-In)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "DocCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0060",
+        "REQ-0054"
+      ],
+      "defs": [
+        "DEF-0099",
+        "DEF-0049"
+      ],
+      "tasks": [
+        "TASK-0026",
+        "TASK-0028"
+      ],
+      "tests": [
+        "TEST-0044"
+      ]
+    },
+    {
+      "id": "VIS-0046",
+      "area": "Message Bubbles",
+      "name": "Rich Link Preview Card (Thumbnail, Domain, Title, Subtitle, Clear)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "LinkCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0069",
+        "REQ-0100"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0047",
+      "area": "Message Bubbles",
+      "name": "Location Card (300pt Static Preview + Coordinate Copy + Live Fallback Marker)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "LocationCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0071"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0048",
+      "area": "Message Bubbles",
+      "name": "Shared Contact & Contact Array Card (vCard Import)",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ContactCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0072"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0049",
+      "area": "Message Bubbles",
+      "name": "Poll Bubble (Empty, Voted Checkmarks, View Votes Sheet)",
+      "desktop_source": "src/ui/polls.rs + conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "PollCard",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0073"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0050",
+      "area": "Message Bubbles",
+      "name": "Interactive Business Card, Grouped List & Horizontal Carousel",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "InteractiveCards",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0074"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0051",
+      "area": "Message Bubbles",
+      "name": "Sticker Bubble (180pt Still/Animated WebP) & Pack Card",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "StickerBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0067",
+        "REQ-0068"
+      ],
+      "defs": [
+        "DEF-0091",
+        "DEF-0093"
+      ],
+      "tasks": [
+        "TASK-0029"
+      ],
+      "tests": [
+        "TEST-0046"
+      ]
+    },
+    {
+      "id": "VIS-0052",
+      "area": "Message Bubbles",
+      "name": "In-Chat Call Event Bubble (Answered/Missed/Declined, Voice/Video, Call Again)",
+      "desktop_source": "src/ui/conversation.rs + calls.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "CallEventBubble",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0078"
+      ],
+      "defs": [
+        "DEF-0108"
+      ],
+      "tasks": [
+        "TASK-0032"
+      ],
+      "tests": [
+        "TEST-0048"
+      ]
+    },
+    {
+      "id": "VIS-0053",
+      "area": "Message Bubbles",
+      "name": "View-Once Sealed Pill, Deleted Tombstone & System Timer/Admin Notices",
+      "desktop_source": "src/ui/conversation.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "System/Tombstone",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0037",
+        "REQ-0052",
+        "REQ-0057"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0013",
+        "TASK-0025",
+        "TASK-0027"
+      ],
+      "tests": [
+        "TEST-0023",
+        "TEST-0039"
+      ]
+    },
+    {
+      "id": "VIS-0054",
+      "area": "Overlays & Pickers",
+      "name": "3-Tab Media Picker Popover (CLDR Emoji, GIPHY GIFs, Sticker Shelves)",
+      "desktop_source": "src/ui/picker.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "SegmentedPopover",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0065",
+        "REQ-0066",
+        "REQ-0095"
+      ],
+      "defs": [
+        "DEF-0093"
+      ],
+      "tasks": [
+        "TASK-0029"
+      ],
+      "tests": [
+        "TEST-0046"
+      ]
+    },
+    {
+      "id": "VIS-0055",
+      "area": "Overlays & Pickers",
+      "name": "Full-Window Media Viewer (56pt Header, Pinch Zoom, Arrows, 78pt Filmstrip)",
+      "desktop_source": "src/ui/image_preview.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "ModalViewer",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0058",
+        "REQ-0070"
+      ],
+      "defs": [
+        "DEF-0099"
+      ],
+      "tasks": [
+        "TASK-0027"
+      ],
+      "tests": [
+        "TEST-0043"
+      ]
+    },
+    {
+      "id": "VIS-0056",
+      "area": "Overlays & Pickers",
+      "name": "Image Crop & Rotate Editor Overlay",
+      "desktop_source": "src/ui/image_editor.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "CropModal",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0057"
+      ],
+      "defs": [
+        "DEF-0110"
+      ],
+      "tasks": [
+        "TASK-0027"
+      ],
+      "tests": [
+        "TEST-0042"
+      ]
+    },
+    {
+      "id": "VIS-0057",
+      "area": "Overlays & Pickers",
+      "name": "Sticker View (300pt), Pack Preview & Sticker Maker Flow",
+      "desktop_source": "src/ui/image_preview.rs + dialogs.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "StickerModals",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0067"
+      ],
+      "defs": [
+        "DEF-0092",
+        "DEF-0093"
+      ],
+      "tasks": [
+        "TASK-0029"
+      ],
+      "tests": [
+        "TEST-0046"
+      ]
+    },
+    {
+      "id": "VIS-0058",
+      "area": "Overlays & Pickers",
+      "name": "In-Chat Search Drawer w/ Calendar Day Picker Filter",
+      "desktop_source": "src/ui/pane.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "SideDrawer",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0044"
+      ],
+      "defs": [
+        "DEF-0088"
+      ],
+      "tasks": [
+        "TASK-0022"
+      ],
+      "tests": [
+        "TEST-0035"
+      ]
+    },
+    {
+      "id": "VIS-0059",
+      "area": "Overlays & Pickers",
+      "name": "Message Info Per-Recipient Receipts Popover/Sheet",
+      "desktop_source": "src/ui/message_info.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "DetailSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0031"
+      ],
+      "defs": [
+        "DEF-0081"
+      ],
+      "tasks": [
+        "TASK-0018"
+      ],
+      "tests": [
+        "TEST-0025"
+      ]
+    },
+    {
+      "id": "VIS-0060",
+      "area": "Overlays & Pickers",
+      "name": "Create Poll Dialog & Interactive Grouped List Picker Dialog",
+      "desktop_source": "src/ui/polls.rs + dialogs.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ModalSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0073",
+        "REQ-0074"
+      ],
+      "defs": [
+        "DEF-0098"
+      ],
+      "tasks": [
+        "TASK-0030"
+      ],
+      "tests": [
+        "TEST-0047"
+      ]
+    },
+    {
+      "id": "VIS-0061",
+      "area": "Overlays & Pickers",
+      "name": "Multi-Recipient Forward Picker w/ Review & Blocked/View-Once Warnings",
+      "desktop_source": "src/ui/dialogs.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "PickerModal",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0038"
+      ],
+      "defs": [
+        "DEF-0111"
+      ],
+      "tasks": [
+        "TASK-0020"
+      ],
+      "tests": [
+        "TEST-0030"
+      ]
+    },
+    {
+      "id": "VIS-0062",
+      "area": "Groups & Info",
+      "name": "Contact / Channel Info Drawer (Profile, Mute, Block, Common Groups, Shared Tabs)",
+      "desktop_source": "src/ui/info.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "RightDrawer",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0050",
+        "REQ-0093"
+      ],
+      "defs": [
+        "DEF-0086"
+      ],
+      "tasks": [
+        "TASK-0025"
+      ],
+      "tests": [
+        "TEST-0038"
+      ]
+    },
+    {
+      "id": "VIS-0063",
+      "area": "Groups & Info",
+      "name": "Group Info Panel (Editable Name/Desc, Saving, Locked State, Admin & Invite Controls)",
+      "desktop_source": "src/ui/info.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "RightDrawer",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0050",
+        "REQ-0051",
+        "REQ-0052"
+      ],
+      "defs": [
+        "DEF-0086"
+      ],
+      "tasks": [
+        "TASK-0025"
+      ],
+      "tests": [
+        "TEST-0038",
+        "TEST-0039"
+      ]
+    },
+    {
+      "id": "VIS-0064",
+      "area": "Groups & Info",
+      "name": "2-Step New Group Creator (Participant Search -> Group Identity)",
+      "desktop_source": "src/ui/new_group.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "TwoStepModal",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0051"
+      ],
+      "defs": [
+        "DEF-0086"
+      ],
+      "tasks": [
+        "TASK-0025"
+      ],
+      "tests": [
+        "TEST-0038"
+      ]
+    },
+    {
+      "id": "VIS-0065",
+      "area": "VoIP Calls",
+      "name": "Calls History Tab (Frequent 3-Card Row, Filters, Call Links, Call Again)",
+      "desktop_source": "src/ui/calls.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "MasterList",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0078"
+      ],
+      "defs": [
+        "DEF-0108"
+      ],
+      "tasks": [
+        "TASK-0032"
+      ],
+      "tests": [
+        "TEST-0048"
+      ]
+    },
+    {
+      "id": "VIS-0066",
+      "area": "VoIP Calls",
+      "name": "Incoming / Outgoing / Active 1:1 Voice & Video Call Surface (PiP + 56pt Dock)",
+      "desktop_source": "src/ui/call.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "FullCallStage",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0075",
+        "REQ-0076"
+      ],
+      "defs": [
+        "DEF-0108"
+      ],
+      "tasks": [
+        "TASK-0031",
+        "TASK-0032"
+      ],
+      "tests": [
+        "TEST-0048"
+      ]
+    },
+    {
+      "id": "VIS-0067",
+      "area": "VoIP Calls",
+      "name": "Group Call Multi-Tile Grid (Up to 12 Tiles), Add Participants & Minimized Call Pill",
+      "desktop_source": "src/ui/call.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "GroupCallGrid",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0077"
+      ],
+      "defs": [
+        "DEF-0108"
+      ],
+      "tasks": [
+        "TASK-0032"
+      ],
+      "tests": [
+        "TEST-0048"
+      ]
+    },
+    {
+      "id": "VIS-0068",
+      "area": "VoIP Calls",
+      "name": "Audio Route / Device Picker Sheet (Receiver, Speaker, Bluetooth)",
+      "desktop_source": "src/ui/call.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ActionSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0075",
+        "REQ-0077"
+      ],
+      "defs": [
+        "DEF-0064",
+        "DEF-0108"
+      ],
+      "tasks": [
+        "TASK-0031",
+        "TASK-0032"
+      ],
+      "tests": [
+        "TEST-0048"
+      ]
+    },
+    {
+      "id": "VIS-0069",
+      "area": "Settings & Privacy",
+      "name": "Searchable 8-Section Settings View (640pt Readable Column)",
+      "desktop_source": "src/ui/settings.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "SplitSettings",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0083"
+      ],
+      "defs": [
+        "DEF-0002"
+      ],
+      "tasks": [
+        "TASK-0035"
+      ],
+      "tests": [
+        "TEST-0050"
+      ]
+    },
+    {
+      "id": "VIS-0070",
+      "area": "Settings & Privacy",
+      "name": "Theme Swatches, Custom JSON Theme Import & Wallpaper Selector",
+      "desktop_source": "src/ui/settings.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "ThemeGallery",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0084"
+      ],
+      "defs": [
+        "DEF-0002",
+        "DEF-0095"
+      ],
+      "tasks": [
+        "TASK-0011",
+        "TASK-0035"
+      ],
+      "tests": [
+        "TEST-0050"
+      ]
+    },
+    {
+      "id": "VIS-0071",
+      "area": "Settings & Privacy",
+      "name": "7 Server Privacy Categories & Blocked Contacts Manager",
+      "desktop_source": "src/ui/settings.rs + dialogs.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "PrivacyDetail",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0079"
+      ],
+      "defs": [
+        "DEF-0097"
+      ],
+      "tasks": [
+        "TASK-0033"
+      ],
+      "tests": [
+        "TEST-0049"
+      ]
+    },
+    {
+      "id": "VIS-0072",
+      "area": "Settings & Privacy",
+      "name": "Account Profile Editor (Photo, Display Name, About) & Linked Devices List",
+      "desktop_source": "src/ui/settings.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "ProfileForm",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0085"
+      ],
+      "defs": [
+        "DEF-0002"
+      ],
+      "tasks": [
+        "TASK-0035"
+      ],
+      "tests": [
+        "TEST-0050"
+      ]
+    },
+    {
+      "id": "VIS-0073",
+      "area": "Settings & Privacy",
+      "name": "Streaming Chat Export Progress Modal & Redacted Diagnostic Log Export",
+      "desktop_source": "src/ui/dialogs.rs + settings.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "ProgressModal",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0086",
+        "REQ-0091"
+      ],
+      "defs": [
+        "DEF-0088"
+      ],
+      "tasks": [
+        "TASK-0036",
+        "TASK-0041"
+      ],
+      "tests": [
+        "TEST-0051",
+        "TEST-0054"
+      ]
+    },
+    {
+      "id": "VIS-0074",
+      "area": "Settings & Privacy",
+      "name": "Keyboard Shortcuts Cheat-Sheet Modal (iPad Hardware Keyboard + Touch Tips)",
+      "desktop_source": "src/ui/dialogs.rs + keys.rs",
+      "legacy_visual_status": "MISSING",
+      "ios_target_pattern": "TwoColumnSheet",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0089"
+      ],
+      "defs": [
+        "DEF-0095"
+      ],
+      "tasks": [
+        "TASK-0037"
+      ],
+      "tests": [
+        "TEST-0053"
+      ]
+    },
+    {
+      "id": "VIS-0075",
+      "area": "Legacy Exclusive",
+      "name": "Keychain Encrypted Archive Inspector & Recovery Banner (ZFLANC4 / ZFLREC4)",
+      "desktop_source": "native/ui/ZFLLiveBackend.m + ZFLSearchArchiveController",
+      "legacy_visual_status": "LEGACY_ONLY_KEEP",
+      "ios_target_pattern": "ArchiveBrowser",
+      "requires_ios9_adaptation": false,
+      "reqs": [
+        "REQ-0015",
+        "REQ-0016",
+        "REQ-0018",
+        "REQ-0020"
+      ],
+      "defs": [
+        "DEF-0018",
+        "DEF-0022"
+      ],
+      "tasks": [
+        "TASK-0009"
+      ],
+      "tests": [
+        "TEST-0013",
+        "TEST-0015"
+      ]
+    },
+    {
+      "id": "VIS-0076",
+      "area": "Accessibility",
+      "name": "VoiceOver Labels, Redacted Lock Speech & Focus Return Highlights",
+      "desktop_source": "src/theme.rs + ui/*.rs",
+      "legacy_visual_status": "DEGRADED",
+      "ios_target_pattern": "UIAccessibilityTree",
+      "requires_ios9_adaptation": true,
+      "reqs": [
+        "REQ-0088"
+      ],
+      "defs": [
+        "DEF-0095"
+      ],
+      "tasks": [
+        "TASK-0037"
+      ],
+      "tests": [
+        "TEST-0053"
+      ]
+    }
+  ]
+}

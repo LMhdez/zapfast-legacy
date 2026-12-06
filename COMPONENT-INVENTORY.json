@@ -1,0 +1,361 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "total_components": 13,
+  "components": [
+    {
+      "component_id": "CMP-001",
+      "name": "AppShellAndNavigationRail",
+      "desktop_source": "src/ui/mod.rs + src/ui/rail.rs",
+      "ninegram_donor": "App/NGAppCoordinator.m (UITabBarController)",
+      "legacy_current": "native/ui/ZFLLiveBackend.m (4-tab UITabBarController: Chats, Account, Controls, Archive)",
+      "legacy_fidelity": "STRUCTURAL_GAP",
+      "target_ios_component": "ZFLRootSplitViewController + ZFLNavigationRailView (Landscape 52pt vertical rail) / compact bottom switcher (Portrait)",
+      "key_subcomponents": [
+        "Chats badge",
+        "Calls badge",
+        "Settings gear",
+        "Account switcher avatars + bell badges",
+        "Lock quick button",
+        "Archive access"
+      ],
+      "reqs": [
+        "REQ-0014",
+        "REQ-0022",
+        "REQ-0078",
+        "REQ-0083"
+      ],
+      "tasks": [
+        "TASK-0008",
+        "TASK-0012",
+        "TASK-0032",
+        "TASK-0035"
+      ]
+    },
+    {
+      "component_id": "CMP-002",
+      "name": "ChatListPanelAndRows",
+      "desktop_source": "src/ui/chats.rs + src/ui/mod.rs",
+      "ninegram_donor": "UI/Chats/NGChatsViewController.m + UI/Chats/NGDialogCell.m",
+      "legacy_current": "NGChatsViewController + NGDialogCell (plain title, snippet, timestamp, blue unread pill)",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLChatListViewController + ZFLChatRowCell (68pt height) + ZFLFilterChipBar",
+      "key_subcomponents": [
+        "Filter chips (All, Unread, Favorites, Groups, Labels, Archived, Locked)",
+        "Global search bar",
+        "Draft prefix in danger/accent",
+        "Delivery ticks inline on last own msg",
+        "Typing/Recording live preview",
+        "Pin/Mute/Unread count badge",
+        "Hover/long-press context menu"
+      ],
+      "reqs": [
+        "REQ-0023",
+        "REQ-0024",
+        "REQ-0094"
+      ],
+      "tasks": [
+        "TASK-0017",
+        "TASK-0023"
+      ]
+    },
+    {
+      "component_id": "CMP-003",
+      "name": "ConversationHeaderAndOverlays",
+      "desktop_source": "src/ui/conversation.rs (header, pin banner, search strip, unread divider)",
+      "ninegram_donor": "UI/Chat/NGChatViewController.m (standard UINavigationBar)",
+      "legacy_current": "NGChatViewController UINavigationBar + text title + basic buttons",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLConversationHeaderView (60pt translucent tint header + avatar + online/last-seen/typing subtitle + search/call/info pills) + ZFLPinnedBannerView (44pt cycling up to 3 pins) + ZFLUnreadDividerView",
+      "key_subcomponents": [
+        "Presence/Typing subtitle",
+        "Encrypted/Disappearing subtitle badge",
+        "Sticky 3-pin banner w/ cycle & unpin",
+        "Floating date chip while scrolling",
+        "Jump-to-bottom & unread @mention pill"
+      ],
+      "reqs": [
+        "REQ-0022",
+        "REQ-0035",
+        "REQ-0046",
+        "REQ-0047",
+        "REQ-0052"
+      ],
+      "tasks": [
+        "TASK-0012",
+        "TASK-0018",
+        "TASK-0023"
+      ]
+    },
+    {
+      "component_id": "CMP-004",
+      "name": "StructuredMessageBubbleCell",
+      "desktop_source": "src/ui/conversation.rs + src/ui/widgets.rs (Whatsapp/Messages bubble shapes & tails)",
+      "ninegram_donor": "UI/Chat/NGMessageCell.m (90 lines, single UIView bubble + single UILabel)",
+      "legacy_current": "ZFLLiveBackend.m L974-1056 ZFLDisplayText concatenates quote+mentions+body+rich+reactions+ticks into 1 string",
+      "legacy_fidelity": "CRITICAL_PARITY_FAILURE",
+      "target_ios_component": "ZFLMessageCell hierarchy with separate UIViews/CALayers: SenderNameHeader (28pt group avatar), ForwardedHeader, QuotedReplyCard (left accent bar), FormattedBodyTextView (CoreText NSAttributedString clickable links/mentions/spoilers), RichAttachmentSlot, FooterStack (Edited label, Timestamp, Graphical Tick UIImageView), AnchoredReactionStrip",
+      "key_subcomponents": [
+        "Top/bottom tail path per BubbleStyle",
+        "Same-sender run spacing (RUN_GAP=5pt)",
+        "Selection gutter checkbox (SELECT_BOX=18pt)",
+        "View-once badge",
+        "Deleted tombstone",
+        "Unsupported interactive marker"
+      ],
+      "reqs": [
+        "REQ-0028",
+        "REQ-0030",
+        "REQ-0032",
+        "REQ-0035",
+        "REQ-0039"
+      ],
+      "tasks": [
+        "TASK-0013",
+        "TASK-0018",
+        "TASK-0020"
+      ]
+    },
+    {
+      "component_id": "CMP-005",
+      "name": "RichBubbleContentCards",
+      "desktop_source": "src/ui/conversation.rs + src/ui/attachment_preview.rs + src/ui/polls.rs",
+      "ninegram_donor": "None (text fallback only)",
+      "legacy_current": "Flattened text labels via ZFLDisplayText; basic ZFLAttachmentPlayer modal on tap",
+      "legacy_fidelity": "MISSING",
+      "target_ios_component": "Dedicated bubble body renderers: ZFLMediaAlbumGridView (protocol + loose 2-4+ grid), ZFLInlineVideoPlayerView, ZFLRoundPTVView (220pt circle), ZFLVoiceWaveformView (64-bar seekable + 1x/1.5x/2x speed pill), ZFLDocumentCardView (2-line wrap, page count, bytes), ZFLLinkPreviewCard, ZFLMotionPhotoView, ZFLLocationCard (300pt map preview), ZFLContactCardView (vCard), ZFLPollCardView (interactive options + View Votes), ZFLInteractiveCarouselView (280pt cards), ZFLCallEventBubbleView",
+      "key_subcomponents": [
+        "Progress ring & cancel overlay on download/upload",
+        "Offscreen decoder pause (REQ-0005)"
+      ],
+      "reqs": [
+        "REQ-0056",
+        "REQ-0059",
+        "REQ-0060",
+        "REQ-0062",
+        "REQ-0063",
+        "REQ-0064",
+        "REQ-0069",
+        "REQ-0070",
+        "REQ-0071",
+        "REQ-0072",
+        "REQ-0073",
+        "REQ-0074",
+        "REQ-0078"
+      ],
+      "tasks": [
+        "TASK-0027",
+        "TASK-0028",
+        "TASK-0030",
+        "TASK-0032"
+      ]
+    },
+    {
+      "component_id": "CMP-006",
+      "name": "MultilineComposerAndOverlays",
+      "desktop_source": "src/ui/conversation.rs + src/ui/voice_bar.rs + src/ui/attachment_preview.rs",
+      "ninegram_donor": "UI/Chat/NGChatInputBar.m (79 lines single UITextField + Send)",
+      "legacy_current": "NGChatInputBar + basic alert menu on '+' / mic button",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLComposerContainerView (COMPOSER_RADIUS=24, auto-growing UITextView 1-6 lines): TopBannerSlot (QuotedReply / EditingBanner / SelectionToolbar / ReadOnlyChannelOrBlockedBanner), InlineStagingStrip (56pt attachment tiles + ViewOnce toggle + Edit/Crop), AutocompletePopover (@mention w/ @all guard, :emoji:), PlusAttachmentMenu (Photo/Video, Document, Camera, Poll, Contact, StickerMaker, Location), VoiceRecordingBar (44pt live waveform, slide/cancel, lock), Send/Mic primary morph button",
+      "key_subcomponents": [
+        "Cross-chat persistent VoicePlaybackBar (44pt) pinned above/below header"
+      ],
+      "reqs": [
+        "REQ-0033",
+        "REQ-0034",
+        "REQ-0035",
+        "REQ-0036",
+        "REQ-0042",
+        "REQ-0057",
+        "REQ-0063",
+        "REQ-0064"
+      ],
+      "tasks": [
+        "TASK-0019",
+        "TASK-0022",
+        "TASK-0027",
+        "TASK-0028"
+      ]
+    },
+    {
+      "component_id": "CMP-007",
+      "name": "UnifiedEmojiGifStickerPickerAndMaker",
+      "desktop_source": "src/ui/picker.rs + src/ui/image_preview.rs (sticker maker)",
+      "ninegram_donor": "None",
+      "legacy_current": "ZFLStickerViewController text list + basic import",
+      "legacy_fidelity": "MISSING",
+      "target_ios_component": "ZFLMediaPickerPopoverController (420x400 iPad UIPopoverController / bottom sheet in compact width): 3 segmented tabs (CLDR Searchable Emoji w/ skin tones, GIPHY Searchable Animated Grid, Sticker Shelves [Recents, Favorites, Pack shelves, Search, Import .wastickers/Signal/Photos + Sticker Maker crop/outline preview])",
+      "key_subcomponents": [
+        "Bidirectional favorite sync star/unstar",
+        "Recents removal"
+      ],
+      "reqs": [
+        "REQ-0065",
+        "REQ-0066",
+        "REQ-0067",
+        "REQ-0068",
+        "REQ-0095",
+        "REQ-0099"
+      ],
+      "tasks": [
+        "TASK-0029"
+      ]
+    },
+    {
+      "component_id": "CMP-008",
+      "name": "FullMediaViewerAndImageEditor",
+      "desktop_source": "src/ui/image_preview.rs + src/ui/image_editor.rs",
+      "ninegram_donor": "None",
+      "legacy_current": "ZFLAttachmentPlayer basic modal",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLMediaViewerViewController (56pt header w/ sender+timestamp+share/save/star/forward, UIScrollView pinch/double-tap zoom, prev/next arrows, 78pt bottom filmstrip STRIP w/ 56pt thumbs, View-Once burn-on-close notice, Motion Photo inline play toggle) + ZFLImageEditorViewController (non-destructive crop handles HANDLE=13pt, 90deg rotate, undo/reset)",
+      "key_subcomponents": [
+        "Sticker view modal (300pt) & Pack preview grid"
+      ],
+      "reqs": [
+        "REQ-0057",
+        "REQ-0058",
+        "REQ-0070"
+      ],
+      "tasks": [
+        "TASK-0027"
+      ]
+    },
+    {
+      "component_id": "CMP-009",
+      "name": "InfoSearchAndMessageInfoDrawers",
+      "desktop_source": "src/ui/info.rs + src/ui/pane.rs + src/ui/message_info.rs",
+      "ninegram_donor": "None",
+      "legacy_current": "Partial info alerts/controllers",
+      "legacy_fidelity": "MISSING",
+      "target_ios_component": "ZFLChatInfoViewController (Avatar hero, editable Group Subject & Multiline Description w/ saving/locked states, Mute/Disappearing/ChatLock switches, Invite Link copy/reset/revoke, Permissions editor, Participant admin menu, Shared Media/Docs/Links 3-tab pager, Common Groups, Block/Leave/Clear/Delete actions) + ZFLSearchPaneViewController (global/in-chat query, Calendar day filter) + ZFLMessageInfoViewController (Read/Played/Delivered timestamps)",
+      "key_subcomponents": [
+        "2-Step New Group creator (Member multi-select w/ chips -> Group name & photo)",
+        "Forward picker w/ review footer & 5-recipient enforcement"
+      ],
+      "reqs": [
+        "REQ-0031",
+        "REQ-0038",
+        "REQ-0044",
+        "REQ-0050",
+        "REQ-0051",
+        "REQ-0052"
+      ],
+      "tasks": [
+        "TASK-0018",
+        "TASK-0020",
+        "TASK-0022",
+        "TASK-0025"
+      ]
+    },
+    {
+      "component_id": "CMP-010",
+      "name": "AuthLockAndSecurityModals",
+      "desktop_source": "src/ui/login.rs + src/ui/lock.rs + src/ui/accounts.rs + src/ui/overlay.rs",
+      "ninegram_donor": "None",
+      "legacy_current": "QR/Pairing alerts + partial Lock prompt in ZFLLiveBackend.m",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLLoginLinkingViewController (vector UIImage QR from raw matrix w/ dark/light quiet zone, 8-char Phone Linking Code entry/display, Syncing progress gauge & diagnostic banner, Unlink/Start-Over confirmation) + ZFLAppLockScreenViewController (obscured password entry, wrong-password backoff timer, destructive Forgot Password double-confirm) + ZFLChatLockCodeSheet",
+      "key_subcomponents": [
+        "Linked Devices list & Account Switcher popover (280pt width)"
+      ],
+      "reqs": [
+        "REQ-0008",
+        "REQ-0009",
+        "REQ-0013",
+        "REQ-0014",
+        "REQ-0080",
+        "REQ-0081",
+        "REQ-0085"
+      ],
+      "tasks": [
+        "TASK-0005",
+        "TASK-0007",
+        "TASK-0008",
+        "TASK-0014",
+        "TASK-0033"
+      ]
+    },
+    {
+      "component_id": "CMP-011",
+      "name": "VoipCallsTabAndCallStage",
+      "desktop_source": "src/ui/calls.rs + src/ui/call.rs",
+      "ninegram_donor": "None",
+      "legacy_current": "ZFLCallViewController basic audio/video overlay & partial log",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLCallsViewController (Frequent 3-slot strip, Call History rows w/ Voice/Video & Missed tint, Create Call Link card, Call Again) + ZFLCallStageViewController (Incoming ring banner w/ Accept Audio / Accept Video / Decline, Active 1:1 & Group up to 12 tiles aspect 3:4..16:9, Draggable PiP PREVIEW_SHARE=0.24, 56pt Control Dock [Mute, Camera, Switch Camera, Speaker/Audio Route Picker, Add/Participants, Hangup], Minimized floating call pill)",
+      "key_subcomponents": [
+        "Offline/Failed call retry & permission prompt sheet"
+      ],
+      "reqs": [
+        "REQ-0075",
+        "REQ-0076",
+        "REQ-0077",
+        "REQ-0078"
+      ],
+      "tasks": [
+        "TASK-0031",
+        "TASK-0032"
+      ]
+    },
+    {
+      "component_id": "CMP-012",
+      "name": "SettingsThemesPrivacyAndExport",
+      "desktop_source": "src/ui/settings.rs + src/ui/labels.rs + src/ui/dialogs.rs",
+      "ninegram_donor": "UI/Settings/NGSettingsViewController.m",
+      "legacy_current": "Settings UITableView w/ footer background gaps (DEF-0002)",
+      "legacy_fidelity": "DEGRADED",
+      "target_ios_component": "ZFLSettingsSplitViewController (640pt readable column + live search `settings-search`, 8 sections: Account & Profile, Chats & Themes/Wallpaper swatches + Custom JSON theme picker, Privacy [7 server categories + Blocked Contacts + Read Receipts], Notifications [Previews, Repeat Throttle 10min, Sound toggle], App Lock, Media/Cache/Storage Quota & Export, Linked Devices & Proxy, Keyboard Shortcuts & Diagnostic Log Export)",
+      "key_subcomponents": [
+        "Labels manager (up to 20 colored tags)",
+        "Streaming Chat Export progress modal"
+      ],
+      "reqs": [
+        "REQ-0011",
+        "REQ-0079",
+        "REQ-0082",
+        "REQ-0083",
+        "REQ-0084",
+        "REQ-0085",
+        "REQ-0086",
+        "REQ-0089",
+        "REQ-0091",
+        "REQ-0098"
+      ],
+      "tasks": [
+        "TASK-0006",
+        "TASK-0011",
+        "TASK-0033",
+        "TASK-0034",
+        "TASK-0035",
+        "TASK-0036",
+        "TASK-0037",
+        "TASK-0041"
+      ]
+    },
+    {
+      "component_id": "CMP-013",
+      "name": "LegacySuperiorPersonalArchiveAndControls",
+      "desktop_source": "None (ZapFast Legacy Original Advantage)",
+      "ninegram_donor": "None",
+      "legacy_current": "ZFLArchiveDemoBackend + ZFLSearchArchiveController + ZFLBatchComposerController + ZFLControlsViewController",
+      "legacy_fidelity": "LEGACY_ONLY_KEEP",
+      "target_ios_component": "Retain & align visually with Palette tokens: ZFLArchiveBrowserViewController (read-only encrypted snapshot inspection, restore status mode=2, integrity indicator ZFLANC4/ZFLREC4) + ZFLDiagnosticsController (replacing ad-hoc Controls clutter inside Settings > Diagnostics).",
+      "key_subcomponents": [
+        "Keychain locked vs missing explicit recovery prompt"
+      ],
+      "reqs": [
+        "REQ-0015",
+        "REQ-0016",
+        "REQ-0018",
+        "REQ-0020",
+        "REQ-0096"
+      ],
+      "tasks": [
+        "TASK-0009",
+        "TASK-0010"
+      ]
+    }
+  ]
+}

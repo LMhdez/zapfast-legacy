@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:30:00Z",
+  "subsystems": [
+    {
+      "subsystem": "Protocol Engine (whatsapp-rust)",
+      "desktop_0_21_3": "719f294 (older)",
+      "legacy": "c0d5bac (+237 commits)",
+      "ninegram": "None (mock)",
+      "native_ios": "N/A",
+      "assessment": "Legacy pins a meaningfully newer, leaner engine (zero chrono, zero anyhow, Signal cache cap, MediaRetryNotification, MLow VoIP), but zfl_live.rs fails to expose many of its features."
+    },
+    {
+      "subsystem": "Transport & Proxy",
+      "desktop_0_21_3": "transport.rs Happy Eyeballs + proxy.rs SOCKS5/HTTP",
+      "legacy": "Unconfigured TokioWebSocketTransportFactory; plan-only proxy",
+      "ninegram": "None",
+      "native_ios": "NSURLSession / NWConnection (iOS 12+ unavailable on 9.3.5)",
+      "assessment": "Desktop transport.rs + proxy.rs is strictly superior to Legacy's plan-only SetProxySafe."
+    },
+    {
+      "subsystem": "FFI & Memory Safety",
+      "desktop_0_21_3": "Single-process Rust (no C ABI)",
+      "legacy": "79 C ABI exports via LIVE_REGISTRY/ARCHIVE_REGISTRY + ZFLVoipMediaBridge; 14.8kL monolithic zfl_live.rs",
+      "ninegram": "ObjC NGMessagingBackend protocol",
+      "native_ios": "Objective-C / C99 ABI",
+      "assessment": "Legacy's opaque token registries & ZFLVoipMediaBridge are critical iOS safety wins, but 71 ad-hoc JSON FFI functions in one 14.8kL file cause schema drift."
+    },
+    {
+      "subsystem": "Encrypted Archive & Recovery",
+      "desktop_0_21_3": "SQLCipher per account + standard backup",
+      "legacy": "H01 ProductionAnchor ZFLANC4 + H02 flock WriterLease + H03 ZFLREC4 streaming recovery + Keychain AEAD format=2; aux JSONs bypass H01",
+      "ninegram": "In-memory mock",
+      "native_ios": "SQLite3 + Keychain SecItem",
+      "assessment": "Legacy H01-H03 cryptographic durability is strictly superior to Desktop for single-device crash/tamper safety, except Legacy leaked aux stores (drafts/stickers/calls/settings) into unauthenticated JSON/plists."
+    },
+    {
+      "subsystem": "Domain Logic (Markup, Bidi, Geo, Mentions, Rate, WSOLA, Safety)",
+      "desktop_0_21_3": "Pure-Rust tested modules (markup.rs, bidi.rs, geo.rs, mentions.rs, video_rate.rs, timestretch.rs, safety.rs, transcript.rs, target.rs, sticker_meta.rs, sticker_search.rs, app_lock.rs)",
+      "legacy": "Mostly absent or reimplemented poorly in ObjC string concatenation",
+      "ninegram": "None",
+      "native_ios": "NSDataDetector / CoreText / UITextView",
+      "assessment": "Desktop's pure-Rust portable modules have zero egui dependency and MIT license; directly reusable inside Legacy Rust core!"
+    },
+    {
+      "subsystem": "Message & Conversation UI",
+      "desktop_0_21_3": "egui structured bubbles, 21-role palettes, ticks, reactions, albums, markup, composer pills, 3-tab picker",
+      "legacy": "Ninegram 90L single-UILabel NGMessageCell + ZFLDisplayText concatenation + 79L UITextField NGChatInputBar",
+      "ninegram": "Minimal Telegram-style MVP (90L cell, 79L input bar)",
+      "native_ios": "Custom UIKit UITableView/UICollectionView cells + CoreText/UITextView + UIVisualEffectView",
+      "assessment": "Ninegram + ZFLDisplayText is structurally inadequate for FULL_PRODUCT_PARITY and must be replaced with typed structured UIKit components."
+    },
+    {
+      "subsystem": "Media Codecs & AV",
+      "desktop_0_21_3": "mp4/opus/image/resvg/nokhwa/cpal/egui textures",
+      "legacy": "Static libwebp 1.6.0 + opus 1.6.1 + opusfile + AudioQueue + VideoToolbox H.264 + AVFoundation",
+      "ninegram": "None",
+      "native_ios": "ImageIO, AVFoundation, AudioQueue, VideoToolbox",
+      "assessment": "Legacy's hardware VideoToolbox + AudioQueue + static libwebp/opus stack is well-suited for A5 512MB, needing fixes for camera rollback, bitrate adaptation, WSOLA, and viewport pause."
+    },
+    {
+      "subsystem": "Stickers Import & Maker",
+      "desktop_0_21_3": "sticker_import.rs (.wastickers/Signal/APNG/GIF), sticker_maker.rs, sticker_meta.rs",
+      "legacy": "UIDocumentPickerViewController (fails w/ helper app on iOS 9.3.5), read-only sticker_adapter.rs",
+      "ninegram": "None",
+      "native_ios": "ALAssetsLibrary/Photos + App Sandbox Inbox + UIImage cropper",
+      "assessment": "Replace helper-dependent picker with autonomous iOS 9 inbox/Photo Library + Desktop's pure-Rust sticker_meta/maker/import pipeline."
+    }
+  ]
+}

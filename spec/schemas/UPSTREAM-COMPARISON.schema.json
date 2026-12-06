@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/UPSTREAM-COMPARISON.schema.json",
+  "title": "Four-Way Upstream vs Legacy Subsystem Comparison",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "subsystems"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "subsystems": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "subsystem",
+          "desktop_0_21_3",
+          "legacy",
+          "ninegram",
+          "native_ios",
+          "assessment"
+        ],
+        "properties": {
+          "subsystem": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

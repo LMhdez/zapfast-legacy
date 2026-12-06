@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/VISUAL-DIFF-REPORT.schema.json",
+  "title": "Desktop vs Legacy Visual Diff Report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "physical_device_baseline",
+    "automated_screenshot_comparison_status",
+    "total_structural_visual_diffs",
+    "diffs"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_structural_visual_diffs": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "diffs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "diff_id",
+          "surface",
+          "severity",
+          "desktop_reference",
+          "legacy_observed",
+          "root_cause",
+          "disposition",
+          "reqs",
+          "defs",
+          "tasks",
+          "tests"
+        ],
+        "properties": {
+          "diff_id": {
+            "type": "string",
+            "pattern": "^VDIFF-\\d{2}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

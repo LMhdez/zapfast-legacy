@@ -1,0 +1,192 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:30:00Z",
+  "revisions": {
+    "desktop_0_21_3_pin": "719f29498124acaede51c555c8f1c7a1c423fb3d",
+    "legacy_pin": "c0d5bac823da23e23d0b749de947241fb5e67000",
+    "upstream_head": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
+    "delta_legacy_ahead_of_desktop": 237,
+    "delta_head_ahead_of_legacy": 21
+  },
+  "capabilities": [
+    {
+      "id": "ENG-001",
+      "area": "Memory/Cache",
+      "commit": "acdd6dc6 (#1936)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Configurable Signal cache capacity for constrained hosts",
+      "impact": "Directly targets 512MB A5 memory bounds without custom fork.",
+      "recommended_action": "EXTEND / wire capacity tuning in zfl_live.rs"
+    },
+    {
+      "id": "ENG-002",
+      "area": "Footprint/Time",
+      "commit": "36056900 (#1926)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": true,
+      "title": "Remove chrono dependency; use compact Unix timestamps",
+      "impact": "Reduces binary footprint and timestamp conversion overhead on ARMv7.",
+      "recommended_action": "PRESERVE_LEGACY"
+    },
+    {
+      "id": "ENG-003",
+      "area": "Media/Retry",
+      "commit": "e4322e8f (#2135)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Expose MediaRetryNotification.messageSecret & support reupload downloads",
+      "impact": "Enables REQ-0054 expired media & sticker re-upload from phone natively via engine.",
+      "recommended_action": "EXTEND / wire through FFI"
+    },
+    {
+      "id": "ENG-004",
+      "area": "Media/Upload",
+      "commit": "4e3d19c4 (#1922), 7210fb3d (#2016), c550dddc (#2014)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": "PARTIAL",
+      "title": "Native streaming sidecar, async streaming memory, CDN-reuse caption helper",
+      "impact": "Eliminates custom sidecar workarounds and supports zero-reupload forwarding captions.",
+      "recommended_action": "ADOPT_UPSTREAM / wire CDN reuse"
+    },
+    {
+      "id": "ENG-005",
+      "area": "Security/Crypto",
+      "commit": "fee3933a (#2106)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": true,
+      "title": "Zeroize key material, guard empty slice views, bound shutdown sends",
+      "impact": "Strengthens key memory hygiene and shutdown safety.",
+      "recommended_action": "PRESERVE_LEGACY"
+    },
+    {
+      "id": "ENG-006",
+      "area": "Signal/Durability",
+      "commit": "e5584d54 (#2128)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": true,
+      "title": "Separate Signal flush snapshots from storage writes",
+      "impact": "Prevents lock contention and partial flush corruption.",
+      "recommended_action": "PRESERVE_LEGACY"
+    },
+    {
+      "id": "ENG-007",
+      "area": "VoIP",
+      "commit": "53a7e99e (#2067), 0b5e92fa (#2162), 4f233642 (#2161)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": "PARTIAL",
+      "title": "MLow low-rate audio decode, shared video frame timestamps & signaling orientation",
+      "impact": "Improves low-bandwidth VoIP audio and video orientation correctness.",
+      "recommended_action": "EXTEND / align ZFLLiveBackend orientation"
+    },
+    {
+      "id": "ENG-008",
+      "area": "Identity/Groups",
+      "commit": "60bfe79f (#1925), 6f5d8674 (#2114)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": "PARTIAL",
+      "title": "LID peer_recipient_pn & prevent mass ban on group participant change",
+      "impact": "Fixes LID-addressed DM peer number display and group admin safety.",
+      "recommended_action": "EXTEND / expose peer_recipient_pn"
+    },
+    {
+      "id": "ENG-009",
+      "area": "AppState/Labels",
+      "commit": "90fd737c (#2155), fe8a00a8 (#2168)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Recoverable chat labels & memberships + connection-bound label writes",
+      "impact": "Available in engine if remote labels ever requested; currently Desktop uses local-only labels per CP14.",
+      "recommended_action": "INVESTIGATE (retain local-only labels per REF-207)"
+    },
+    {
+      "id": "ENG-010",
+      "area": "Runtime/Binary",
+      "commit": "287e5344 (#2122), d602a699 (#2121), 6e89a564 (#2119)",
+      "available_in": [
+        "c0d5bac",
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": true,
+      "title": "Decoupled protobuf API (zero Buffa runtime), zero anyhow in runtime",
+      "impact": "Smaller ARMv7 binary and leaner error types.",
+      "recommended_action": "PRESERVE_LEGACY"
+    },
+    {
+      "id": "ENG-011",
+      "area": "PDO/HistorySync",
+      "commit": "eef32ab6 (#2192)",
+      "available_in": [
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Request full history sync on demand via PDO",
+      "impact": "Could strengthen on-demand older history sync beyond c0d5bac; requires authorized ADR-0013 pin upgrade.",
+      "recommended_action": "INVESTIGATE (ADR-0013)"
+    },
+    {
+      "id": "ENG-012",
+      "area": "Receive/Pacing",
+      "commit": "efad30bc (#2194)",
+      "available_in": [
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Pace offline pulls on transport ACK completion",
+      "impact": "Prevents burst overload on 512MB RAM A5 during reconnect offline sync.",
+      "recommended_action": "INVESTIGATE (ADR-0013)"
+    },
+    {
+      "id": "ENG-013",
+      "area": "SQLite Perf",
+      "commit": "559e7679 (#2187), a797e389 (#2186)",
+      "available_in": [
+        "f4eb3421"
+      ],
+      "absent_in_desktop_pin": true,
+      "legacy_wired": false,
+      "title": "Pack pending journal lookup keys & avoid repreparing Signal lookups",
+      "impact": "Reduces SQLite query CPU overhead on A5 ARMv7.",
+      "recommended_action": "INVESTIGATE (ADR-0013)"
+    }
+  ]
+}

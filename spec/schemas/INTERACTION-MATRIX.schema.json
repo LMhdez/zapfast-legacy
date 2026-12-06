@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/INTERACTION-MATRIX.schema.json",
+  "title": "Desktop-to-iPad Interaction Matrix",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "total_interactions",
+    "interactions"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "total_interactions": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "interactions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "area",
+          "desktop_interaction",
+          "ipad_touch_and_keyboard_adaptation",
+          "primary_req",
+          "primary_task",
+          "primary_test"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^UX-\\d{4}$"
+          }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

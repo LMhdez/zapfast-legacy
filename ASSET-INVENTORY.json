@@ -1,0 +1,1820 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "summary": {
+    "upstream_total_files": 116,
+    "upstream_icon_enum_variants": 95,
+    "legacy_total_files": 10,
+    "rejected_gpl_assets": [
+      "assets/sounds/alert.wav",
+      "assets/sounds/receive.wav"
+    ],
+    "excluded_i18n_files": 17,
+    "demo_only_files": 37
+  },
+  "upstream_assets": [
+    {
+      "path": "assets/demo/SOURCES.md",
+      "category": "demo",
+      "size_bytes": 5487,
+      "sha256": "979f5738502577dca5950a68704fb3cafb7e9e9462ff66639bf7e35a934fdef7",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/ada.jpg",
+      "category": "demo",
+      "size_bytes": 11650,
+      "sha256": "3928cd7135e6360f3297927119a18ec1c2234f64b80cf2dfff9876a853417419",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/astronaut.jpg",
+      "category": "demo",
+      "size_bytes": 12866,
+      "sha256": "c8aac6324ce90d652abe896ea1de774ef348e3b7fc73abd3516e58c1ab5c5910",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/bar.jpg",
+      "category": "demo",
+      "size_bytes": 6600,
+      "sha256": "808c770d22be10c45c830ed0d13fc5c354e7634c4e4889758f053bb0db401cd8",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/berlin.jpg",
+      "category": "demo",
+      "size_bytes": 1899,
+      "sha256": "6144a864d49de272c860c603c7e31e464bd2d2db23abb2f1c934fdf0bcdc1c5c",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/bread.jpg",
+      "category": "demo",
+      "size_bytes": 11580,
+      "sha256": "7bec28ccd1afcc2a9e80dafaa58defb18fa52a08f99dd0996dfe60278c32ca1b",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/cat.jpg",
+      "category": "demo",
+      "size_bytes": 6338,
+      "sha256": "55c9a59c9ed615dedbb4783a80ddf6d5fbb6d330c54eedfcc169e7010168e80c",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/crab.jpg",
+      "category": "demo",
+      "size_bytes": 6784,
+      "sha256": "0cea3fc2d667bca74b14f0b9598d53ddab6ab0daa85b37d51fda2bef1224b048",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/dorothy.jpg",
+      "category": "demo",
+      "size_bytes": 7443,
+      "sha256": "dc2b70842b29bd551d6ae394e104a4b7c6bb50c9ed03287cb189380a92e86988",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/earthrise.jpg",
+      "category": "demo",
+      "size_bytes": 2013,
+      "sha256": "019d5a6b8d558f60f17331e098921699bc02885d823a375f42febd619af99af3",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/goat.jpg",
+      "category": "demo",
+      "size_bytes": 5077,
+      "sha256": "c2bb364fe5b458170105d1df25d9f773ee0f02f79748775fcf82d15089b5eca6",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/grace.jpg",
+      "category": "demo",
+      "size_bytes": 9274,
+      "sha256": "7ead75380309636ad39ade7440a225d8720511c6b5c80ef6504ab89384d634f4",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/katherine.jpg",
+      "category": "demo",
+      "size_bytes": 6966,
+      "sha256": "526ec6ebfed0da9e41a395594c3f53bd289ff8598e9d258d6f26c25fdd843300",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/owl.jpg",
+      "category": "demo",
+      "size_bytes": 14293,
+      "sha256": "00d6f2337d07f6aee2a487e40ad55d39149e6e89f5c7df35ef2d97836e6f362a",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/avatars/pug.jpg",
+      "category": "demo",
+      "size_bytes": 7039,
+      "sha256": "5ef154eb6eb90fd2008b140651c02340c5afb9ca051f7f664530c1ac31e187c8",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/fireworks.jpg",
+      "category": "demo",
+      "size_bytes": 16365,
+      "sha256": "61f7bcddb3e401a34bef09d3747dfbc9a8ed0575e5f46d2a00ed37bf04fd0e00",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/frog.jpg",
+      "category": "demo",
+      "size_bytes": 15870,
+      "sha256": "a8646dfc18bd0a0b852f73b0ff3e5a770cb66a3c338c5c8861a203a6a7ca1dd4",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/goat.jpg",
+      "category": "demo",
+      "size_bytes": 8848,
+      "sha256": "4b22d90dac013d47cc42d5a34870a88628f24429c19fd21f43af7b5ed5cc6d6d",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/launch.jpg",
+      "category": "demo",
+      "size_bytes": 7720,
+      "sha256": "09ba5b098883eb9fcaef25dc5c85b9af5585aa63ba102118ea06dd908f057e29",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/pug.jpg",
+      "category": "demo",
+      "size_bytes": 10965,
+      "sha256": "020b1cc1ee0793e19ea2104a4531190a17d541b43da7ab27e6b2e4c0cd4696ce",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/gifs/raccoon.jpg",
+      "category": "demo",
+      "size_bytes": 15651,
+      "sha256": "0b6f995780cd47da25057e7650066ff0edc5d880227d97c6be30a04a9a5e3618",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/dusk.jpg",
+      "category": "demo",
+      "size_bytes": 79162,
+      "sha256": "ec0b0d9ea0518c834012b64125e6feb1b8e1b1e86e6b9a617d9f0bc9014103a4",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/engine.jpg",
+      "category": "demo",
+      "size_bytes": 148380,
+      "sha256": "efdfdcc46cc43a20a795b46c4a1649784e7cfc09c0274854979deecd0ea7cb78",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/launch.jpg",
+      "category": "demo",
+      "size_bytes": 58298,
+      "sha256": "e31aa4df8456dd6f221efdc89be6c94bbe2614c96e231eaf54e618bdeceedc10",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/spacewalk.jpg",
+      "category": "demo",
+      "size_bytes": 194538,
+      "sha256": "b09f0ee04b6374f5a6dfdf540abe0e5c089b2f8733396ef89a23d204a9b0fa22",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/spotifast.png",
+      "category": "demo",
+      "size_bytes": 11870,
+      "sha256": "67b528a3961f638394ff8c220d8b8e2693d399af141b5d0811509112bf5a2069",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/photos/venue.jpg",
+      "category": "demo",
+      "size_bytes": 70379,
+      "sha256": "ab56c4f57df3e53ee3711a1ca3fc39435a288f2dec49e892603942d355272c5d",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/astronaut-float.webp",
+      "category": "demo",
+      "size_bytes": 146734,
+      "sha256": "bdaf0b90713f019eef468aace994c8d81bbea9bac3156006efd05bc5a102f603",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/astronaut.webp",
+      "category": "demo",
+      "size_bytes": 21004,
+      "sha256": "14f35cabef07781c10732d464d3bc79dc141052be1dbe7d0cf7ed28bf3748a1b",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/cat.webp",
+      "category": "demo",
+      "size_bytes": 16688,
+      "sha256": "20e671fe0e1838d91d3326b5dadb2aa16cac3908c23d1096f622ce359f333446",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/frog.webp",
+      "category": "demo",
+      "size_bytes": 18188,
+      "sha256": "bb1bb978f2d53e00a8a92c2432c519c4214b7eddf8b65304444c9fcac58fc3d6",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/goat.webp",
+      "category": "demo",
+      "size_bytes": 13774,
+      "sha256": "16f81348a7c42dc713985a6fbf54a6c6551ea71a350fd3b6ecaa4a68ffcda684",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/owl.webp",
+      "category": "demo",
+      "size_bytes": 41890,
+      "sha256": "41b17b768cb91026919aeb2365565c9f6ad0c2c97dc6943ae511f5d9a3134031",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/pug.webp",
+      "category": "demo",
+      "size_bytes": 25832,
+      "sha256": "753d4909eef84b985b73948727448a2769ebfd9cbe15a04759f568d7430c25df",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/stickers/raccoon.webp",
+      "category": "demo",
+      "size_bytes": 25354,
+      "sha256": "d5f0a07c2c5bfd2e1ba8147ca78943692d0ebfa02f45b5556e354fe7040152e4",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/videos/launch.mp4",
+      "category": "demo",
+      "size_bytes": 93026,
+      "sha256": "72be0d260a4a0882c4f24ecd5627e877975507be7a9aa13d34d5a7ec91a99d2c",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/demo/videos/note.mp4",
+      "category": "demo",
+      "size_bytes": 127841,
+      "sha256": "a6311c2f80b77791b826b7334d86628422a866a1430fb4f091ca3f3edd82efa5",
+      "license": "CC0 / Public Domain per assets/demo/SOURCES.md",
+      "disposition": "EXCLUDED_DEMO_ONLY",
+      "rationale": "Seed media for --demo builds only; excluded from normal release IPA, permitted only in synthetic test harness."
+    },
+    {
+      "path": "assets/fonts/Inter-LICENSE.txt",
+      "category": "fonts",
+      "size_bytes": 4380,
+      "sha256": "262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a",
+      "license": "Verify license file",
+      "disposition": "PORT",
+      "rationale": "Standard supporting license/font notice."
+    },
+    {
+      "path": "assets/fonts/NotoColorEmoji-LICENSE.txt",
+      "category": "fonts",
+      "size_bytes": 4330,
+      "sha256": "500bb1ccf43df7bbb522112f9133a52b16e1c35e809632f5d8609b179152de5b",
+      "license": "Verify license file",
+      "disposition": "PORT",
+      "rationale": "Standard supporting license/font notice."
+    },
+    {
+      "path": "assets/fonts/NotoColorEmoji.ttf",
+      "category": "fonts",
+      "size_bytes": 10730124,
+      "sha256": "15671215ab769fdc7162a045d56fd7d7e477c51b04e6b3c761d914d8fdd6cc44",
+      "license": "Apache-2.0 / OFL per assets/fonts/NotoColorEmoji-LICENSE.txt",
+      "disposition": "CONDITIONAL_PORT",
+      "rationale": "iOS 9 lacks newer Unicode emoji glyphs; pre-render sticker/fallback bitmaps or bundle subsetted font if needed without breaking 512MB RSS."
+    },
+    {
+      "path": "assets/i18n/POTFILES",
+      "category": "i18n",
+      "size_bytes": 588,
+      "sha256": "79cdbf1945723c50f761f5ffbd8b2e6bae5a6e786290787a508c33759a01029d",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/de.po",
+      "category": "i18n",
+      "size_bytes": 97958,
+      "sha256": "45d3fc7895da89cc61913d19925db1a3a96c94a859789b1ab4bd8e907cbdff16",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/es.po",
+      "category": "i18n",
+      "size_bytes": 96811,
+      "sha256": "b838a3e7ddd140edd2a128fc2731c2eff64f958546bb0a9391939397271eddd3",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/fr.po",
+      "category": "i18n",
+      "size_bytes": 98940,
+      "sha256": "27c0994974a8fc0e0cd55ef5e93f6cb38a252ee35f718328c80e1ffddf2e15ea",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/id.po",
+      "category": "i18n",
+      "size_bytes": 100156,
+      "sha256": "d100fdbabacc4c7ce5e8b714d7c54998ac9490822e7a60fbac9cff9dd8065caf",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/it.po",
+      "category": "i18n",
+      "size_bytes": 96690,
+      "sha256": "e6b2edc7f364693f8d5be95d4925f14f04b6b8054d91afbd5716babc79b49e0b",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/jv.po",
+      "category": "i18n",
+      "size_bytes": 97715,
+      "sha256": "b4b624990a8b175d9ee3ae400599bad5e038972ddc07550fddc23adb17def4db",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/nl.po",
+      "category": "i18n",
+      "size_bytes": 101891,
+      "sha256": "9b97a783dd91631fdcd36a76b1ea89d99adc3b07de5ef7b23ee23e2304e5c877",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/pl.po",
+      "category": "i18n",
+      "size_bytes": 109461,
+      "sha256": "3f4e1a2a0c1a3750218e1c4752ffa01bf80dadf3b2b2774d6a7588ee6665864b",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/pt-BR.po",
+      "category": "i18n",
+      "size_bytes": 97013,
+      "sha256": "31607a6b0d758ff37ddbbe3a6e766f35151e368de2e28d1cd06ace0e9a9e4ade",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/pt-PT.po",
+      "category": "i18n",
+      "size_bytes": 102681,
+      "sha256": "8ff43f48b0ff3c51050d64cf17af62ad9e69febb27bdf12f4e3404c00feaa732",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/ru.po",
+      "category": "i18n",
+      "size_bytes": 113281,
+      "sha256": "dfee50eddde951f253c1efd6a8bfcd19f1225260d9307b776be84677a3a4c92d",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/su.po",
+      "category": "i18n",
+      "size_bytes": 97975,
+      "sha256": "0607c6b99cadc70386741817f9a40ceb1337cfd0acb60cac8de2b3c640a294fa",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/tr.po",
+      "category": "i18n",
+      "size_bytes": 101121,
+      "sha256": "a6d7b9bf60dd64879cceb1726a10f5f2cf5aefe753708581e31dd5a0c6648d8d",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/zapfast.pot",
+      "category": "i18n",
+      "size_bytes": 73529,
+      "sha256": "c7937e174b5193b1597e777a37ea5110114cb05f055b93d39e61c1f2f44eb2bb",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/zh-Hans.po",
+      "category": "i18n",
+      "size_bytes": 92288,
+      "sha256": "1ca7ec3bb84cddf7c788997a4058cb199e2e3073a307b899ca940b56a1dcfeb6",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/i18n/zh-Hant.po",
+      "category": "i18n",
+      "size_bytes": 92945,
+      "sha256": "5909d94c9abb10d5ccabee6848e6ef2c23fea3d13e84da959af2b792221b35f7",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_BY_CONTRACT",
+      "rationale": "English UI Baseline mandate (EXC-0001 / AGENTS.md); 15 non-English .po files excluded unless owner flips scope."
+    },
+    {
+      "path": "assets/icons/LICENSE.txt",
+      "category": "icons",
+      "size_bytes": 3208,
+      "sha256": "b495047bd93a9b06913511076f504daba17d5bbeb3e0650f3bb53a4220329c57",
+      "license": "ISC (Lucide Icons)",
+      "disposition": "PORT_LICENSE_NOTICE",
+      "rationale": "Include Lucide ISC attribution in SBOM / THIRD-PARTY-NOTICES."
+    },
+    {
+      "path": "assets/icons/archive.svg",
+      "category": "icons",
+      "size_bytes": 335,
+      "sha256": "afda9ea152ce87a34acc285bab7d9360c2cd55af9418380cc19ff2726ab68dd4",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/arrow-down.svg",
+      "category": "icons",
+      "size_bytes": 257,
+      "sha256": "f61fcc08a9909222a9ae310088e1290154170e062b6b6d78d5e5696e63a5330c",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/ban.svg",
+      "category": "icons",
+      "size_bytes": 273,
+      "sha256": "f2050e808cf9a01a09a9765e90d584870b098e1f0132118566ae6f434df8d175",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/bell-off.svg",
+      "category": "icons",
+      "size_bytes": 388,
+      "sha256": "372b9fa4c719f7b017b4496a3e901872ed9d78a70162f16892d429da23c3cca7",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/bell.svg",
+      "category": "icons",
+      "size_bytes": 388,
+      "sha256": "8b77c3a772ea639beecce8d072054d39856b6b5a5d6aa7830e24a1e32498da1b",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/calendar.svg",
+      "category": "icons",
+      "size_bytes": 416,
+      "sha256": "856e1245553343fd8fce010283787a87dc2ff7530eedce51b9e1fbcfa700dfb2",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/check-check.svg",
+      "category": "icons",
+      "size_bytes": 270,
+      "sha256": "b94531d09f1ed245e75a9a42cd68da6c91d79bfa05bf49ec425bf6fd10a77a0d",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/contact.svg",
+      "category": "icons",
+      "size_bytes": 392,
+      "sha256": "cd0d16e82a77d9fe81e1405622ed0da5f29b629d4603e8ca73cd082aa18f2558",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/delivery-tick.svg",
+      "category": "icons",
+      "size_bytes": 247,
+      "sha256": "7c16db19832eda222f304ab1d070b27bf9f89796a755a6e804b047c15fb1b4d4",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/delivery-ticks.svg",
+      "category": "icons",
+      "size_bytes": 285,
+      "sha256": "d1043df2a4099a56333f1615cfcc8516d2d484c789cfa575f420eb7243de3e5a",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/download.svg",
+      "category": "icons",
+      "size_bytes": 313,
+      "sha256": "aa9a37f6e91dd4acb98fe7ffeccb7f1cb4a82f4ed8ad6209da16d4c220f825ce",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/eraser.svg",
+      "category": "icons",
+      "size_bytes": 352,
+      "sha256": "181ba49d5378562a0b512597e5db4887a081f05ed357fb812ce48239532d0c37",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/file-text.svg",
+      "category": "icons",
+      "size_bytes": 387,
+      "sha256": "ef70506b75a76a9070e12c0c01af398199850043809b52d4f642bedb09baa1e5",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/forward.svg",
+      "category": "icons",
+      "size_bytes": 285,
+      "sha256": "e204d296562e8a05fcf9e36141e01b4a776d8fe3e6b16bdd0fba079c324d70b5",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/gif.svg",
+      "category": "icons",
+      "size_bytes": 404,
+      "sha256": "3a0415e0ad606b8f9a923147ed30e4ce60c1d7fbfc9375cdd9c1ea7a6cb119ae",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/heart.svg",
+      "category": "icons",
+      "size_bytes": 355,
+      "sha256": "ba9207dd14c7e2483b89606808508c378b44cf919f89feda2a9f1ea82fd37412",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/image.svg",
+      "category": "icons",
+      "size_bytes": 353,
+      "sha256": "5336babfc6efa76670354ce120e115a5bb60e7237f9cd90099f2dc4761afa28b",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/keyboard.svg",
+      "category": "icons",
+      "size_bytes": 456,
+      "sha256": "e9d7e0695bfd1fcfd8f964be48feff4404312c2d08f28b6aba9fd35a0193b840",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/link.svg",
+      "category": "icons",
+      "size_bytes": 354,
+      "sha256": "110024cf0b242400dbbfff072d15c02b0b4ce561b6f6a4167de801e8e7356c3d",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/list-checks.svg",
+      "category": "icons",
+      "size_bytes": 331,
+      "sha256": "2d6e37981bf4a331e35f31adf4f17c0807f1861493d3dad19bbec95836d0db0a",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/lock-open.svg",
+      "category": "icons",
+      "size_bytes": 303,
+      "sha256": "f999c4ac4994c59696d7a7c37f14e7e42bcbcf10aacec5517e7bc15169018f65",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/map-pin.svg",
+      "category": "icons",
+      "size_bytes": 354,
+      "sha256": "1c51790abe3021cec0229bebe779f9b820563b355c1cd543499b9af55ca54771",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/message-circle.svg",
+      "category": "icons",
+      "size_bytes": 249,
+      "sha256": "472099480451ef54169829fa38ecf0ba531ff2f5c8467d57d5ac9e274c4ebe74",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/mic-off.svg",
+      "category": "icons",
+      "size_bytes": 434,
+      "sha256": "b409e441b59736767c0bac40121ce8a8b0cfed0b8f4d648c845f814ca0ac11a1",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/music.svg",
+      "category": "icons",
+      "size_bytes": 284,
+      "sha256": "a8b16d4e7b90ef055b690cb429c7fb39e344e3f6145136921865a0f95e83a906",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/paperclip.svg",
+      "category": "icons",
+      "size_bytes": 330,
+      "sha256": "216ac159cd65da817fcd2eba641fe77a1f1ff20f6d30fd6593441b2525d1229a",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone-incoming.svg",
+      "category": "icons",
+      "size_bytes": 554,
+      "sha256": "7f525016f3a287bdc2465a709b1a6a3f6832f75d4ea49c048139276fe63d266c",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone-missed.svg",
+      "category": "icons",
+      "size_bytes": 554,
+      "sha256": "2aa5dc51977cb9746e2eeb0013396f8f4a21996b2f6de99f56c7d85fe3a22bf0",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone-off.svg",
+      "category": "icons",
+      "size_bytes": 569,
+      "sha256": "e03cd1ad10a73851f90971a3b8524c98bded2358f81ac2b31968ae0bca5fb9ee",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone-outgoing.svg",
+      "category": "icons",
+      "size_bytes": 555,
+      "sha256": "0f5df0b7462d9dfb68baa3dcdc23d9d1e28a8b154e497c19a5af2cf917f446dd",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone-plus.svg",
+      "category": "icons",
+      "size_bytes": 550,
+      "sha256": "b89e6fbb5ebacd5f49d9ca46ec94208b1cebbdc59107a6fd7932d4231a81f860",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/phone.svg",
+      "category": "icons",
+      "size_bytes": 504,
+      "sha256": "e4db7e44dc1d6d8017331f262c5e2a073547939a0f33f92569212dbcfad8e578",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/qr-code.svg",
+      "category": "icons",
+      "size_bytes": 615,
+      "sha256": "129799a269a1494f28a13ff4457953a269b3ce2eaecaa05b8b48945bfc33ebe3",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/reply.svg",
+      "category": "icons",
+      "size_bytes": 282,
+      "sha256": "637e13e15f457543b77b2b5ed951d3a58be644c0b4dab23dfbd4b3d6c316c009",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/rotate-ccw.svg",
+      "category": "icons",
+      "size_bytes": 292,
+      "sha256": "3023b6ee1ab0b9bbbcb6ec0e4456a9c6c0cea3f03e1dfcb70000c792b079c2b8",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/rotate-cw.svg",
+      "category": "icons",
+      "size_bytes": 294,
+      "sha256": "6dda367ef50650b9cb0142fab68477acbe4287d84201a26553698f75b259878c",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/send.svg",
+      "category": "icons",
+      "size_bytes": 388,
+      "sha256": "a5153ead77629be170b43a4a0ac243c7884030e5add36f693e91afeec77cbd77",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/shield-off.svg",
+      "category": "icons",
+      "size_bytes": 479,
+      "sha256": "fd41c35080fd437f0b9d3e8d9cf0cefe03c6bc4caacc45d3a877e1df14f362e4",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/shield.svg",
+      "category": "icons",
+      "size_bytes": 381,
+      "sha256": "4df706831d2592ca059eb5c9bcfa3078c1f3f4d6e953d0d813eccfdcd1138d6a",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/smile.svg",
+      "category": "icons",
+      "size_bytes": 364,
+      "sha256": "606bb5077cc79d927e9219dbe66ccbd3220c3b16059b9f82f9c26a3a50908aac",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/star-fill.svg",
+      "category": "icons",
+      "size_bytes": 561,
+      "sha256": "38f519a380d8285f5731ec80a432040573062e13d63da62d6d6648df9196418b",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/star-off.svg",
+      "category": "icons",
+      "size_bytes": 380,
+      "sha256": "912482072af22a9200f2fa3fd1d4ef590aa4d05ced9f6af2688583135a3fad17",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/star.svg",
+      "category": "icons",
+      "size_bytes": 583,
+      "sha256": "73e057ae2fee3ad2adef65bb8b7ac28689cb99dd5b7de7303bee7771457f4f99",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/sticker.svg",
+      "category": "icons",
+      "size_bytes": 423,
+      "sha256": "024c400a50aee76ae10f07b8acc4990698510cad097cfc3eced7d0eb6cbf8d3c",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/tag.svg",
+      "category": "icons",
+      "size_bytes": 420,
+      "sha256": "14a9600e71124f9f784b901736deb2160c974260425ea3a40d08bf43fa9cffd2",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/timer.svg",
+      "category": "icons",
+      "size_bytes": 322,
+      "sha256": "8439c68855c37e916b24319da5be5fcd2c8777b2bd15b1715d5fbbf3a9cc303f",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/user-minus.svg",
+      "category": "icons",
+      "size_bytes": 336,
+      "sha256": "82beefac1a171651f71506ce348a1828b4c008b6cbc3301f6310d6ea857b590b",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/user-plus.svg",
+      "category": "icons",
+      "size_bytes": 378,
+      "sha256": "f2b942c026bab36d93e4f42efb0d0c2561a898e8b19a9f96baa0423e679874c9",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/video-off.svg",
+      "category": "icons",
+      "size_bytes": 371,
+      "sha256": "e5cfc1853b557341d20ebbe328b3e8578baaf30833175ab87bda96aec0d9e12c",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/video.svg",
+      "category": "icons",
+      "size_bytes": 345,
+      "sha256": "3f33c109ef98f94f63afe3b3238f9f99cd144bd7e90a1ad1a353eb01d7bba113",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/view-once.svg",
+      "category": "icons",
+      "size_bytes": 465,
+      "sha256": "c0adf7c65f6da0e7da8961000c57c85299f87bcd5a3874b353d0cf67fa89f763",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/icons/wifi-off.svg",
+      "category": "icons",
+      "size_bytes": 489,
+      "sha256": "3e408eb882b366c1f2d452a02d65b26c07260fd97543a15af3e146ec7127b929",
+      "license": "ISC / MIT (crmne/zapfast + Lucide)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Convert all SVG icons to crisp @1x/@2x PDF/PNG template images for UIImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate."
+    },
+    {
+      "path": "assets/sounds/README.md",
+      "category": "sounds",
+      "size_bytes": 502,
+      "sha256": "46042ebae2d8a071c37edb14f60f43a62c3bba2b7c9160f51784ddfef151a70c",
+      "license": "Upstream documentation",
+      "disposition": "DO_NOT_SHIP",
+      "rationale": "Documents GPL-2.0 sound provenance; must not bundle GPL sounds."
+    },
+    {
+      "path": "assets/sounds/alert.wav",
+      "category": "sounds",
+      "size_bytes": 23314,
+      "sha256": "22e8099ccab82c1a4e6618ffcc04f7ad6b546d6f225971f6c3b3d813e4589d76",
+      "license": "GPL-2.0-only (Pidgin sound effects per assets/sounds/README.md)",
+      "disposition": "REJECT_LICENSE",
+      "rationale": "Pidgin GPL-2.0 incompatible with MIT / static iOS binary distribution (DISP-11). Replace with clean-room CC0/MIT CAF/WAV or iOS AudioServicesPlaySystemSound."
+    },
+    {
+      "path": "assets/sounds/receive.wav",
+      "category": "sounds",
+      "size_bytes": 55008,
+      "sha256": "4703404c634950f2b81785d24f2ba1ae527168449f7ffe9e6819335a75174f14",
+      "license": "GPL-2.0-only (Pidgin sound effects per assets/sounds/README.md)",
+      "disposition": "REJECT_LICENSE",
+      "rationale": "Pidgin GPL-2.0 incompatible with MIT / static iOS binary distribution (DISP-11). Replace with clean-room CC0/MIT CAF/WAV or iOS AudioServicesPlaySystemSound."
+    },
+    {
+      "path": "assets/update-public-key-next.hex",
+      "category": "root",
+      "size_bytes": 65,
+      "sha256": "97236b890dc69a75f6197d5a66596e804f9bf2cccb1e2440e554378a779db24a",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_DESKTOP_ONLY",
+      "rationale": "Desktop Sparkle/GitHub self-updater verification keys; excluded on iOS per REQ-0007/EXC-0008."
+    },
+    {
+      "path": "assets/update-public-key.hex",
+      "category": "root",
+      "size_bytes": 65,
+      "sha256": "ad73cf52774e132e524e4368bd3d3c0334da195cdfafc54805f927229a6a3193",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "EXCLUDED_DESKTOP_ONLY",
+      "rationale": "Desktop Sparkle/GitHub self-updater verification keys; excluded on iOS per REQ-0007/EXC-0008."
+    },
+    {
+      "path": "assets/wallpaper.svg",
+      "category": "root",
+      "size_bytes": 47930,
+      "sha256": "a169923e1a96f179cc911186f1076d608cef7e70870d1cc2c202bf749c39a9ff",
+      "license": "MIT (crmne/zapfast)",
+      "disposition": "PORT_PRE_RASTERIZED",
+      "rationale": "Pre-render chat doodle tile PNG for dark/light wallpaper overlays at low memory cost."
+    }
+  ],
+  "desktop_icon_enum": [
+    {
+      "variant": "Archive",
+      "source": "custom_svg_asset",
+      "icon_name": "archive",
+      "asset_path": "assets/icons/archive.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ArrowDown",
+      "source": "custom_svg_asset",
+      "icon_name": "arrow-down",
+      "asset_path": "assets/icons/arrow-down.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ArrowLeft",
+      "source": "lucide",
+      "icon_name": "arrow-left",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Ban",
+      "source": "custom_svg_asset",
+      "icon_name": "ban",
+      "asset_path": "assets/icons/ban.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Bell",
+      "source": "custom_svg_asset",
+      "icon_name": "bell",
+      "asset_path": "assets/icons/bell.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "BellOff",
+      "source": "custom_svg_asset",
+      "icon_name": "bell-off",
+      "asset_path": "assets/icons/bell-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Calendar",
+      "source": "custom_svg_asset",
+      "icon_name": "calendar",
+      "asset_path": "assets/icons/calendar.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Check",
+      "source": "lucide",
+      "icon_name": "check",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "CheckCheck",
+      "source": "custom_svg_asset",
+      "icon_name": "check-check",
+      "asset_path": "assets/icons/check-check.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ChevronDown",
+      "source": "lucide",
+      "icon_name": "chevron-down",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ChevronLeft",
+      "source": "lucide",
+      "icon_name": "chevron-left",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ChevronRight",
+      "source": "lucide",
+      "icon_name": "chevron-right",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ChevronUp",
+      "source": "lucide",
+      "icon_name": "chevron-up",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ListChecks",
+      "source": "custom_svg_asset",
+      "icon_name": "list-checks",
+      "asset_path": "assets/icons/list-checks.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "CircleAlert",
+      "source": "lucide",
+      "icon_name": "circle-alert",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "CircleCheck",
+      "source": "lucide",
+      "icon_name": "circle-check",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "CircleX",
+      "source": "lucide",
+      "icon_name": "circle-x",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Clock",
+      "source": "lucide",
+      "icon_name": "clock",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Contact",
+      "source": "custom_svg_asset",
+      "icon_name": "contact",
+      "asset_path": "assets/icons/contact.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "DeliveryTick",
+      "source": "custom_svg_asset",
+      "icon_name": "delivery-tick",
+      "asset_path": "assets/icons/delivery-tick.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "DeliveryTicks",
+      "source": "custom_svg_asset",
+      "icon_name": "delivery-ticks",
+      "asset_path": "assets/icons/delivery-ticks.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Copy",
+      "source": "lucide",
+      "icon_name": "copy",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Download",
+      "source": "custom_svg_asset",
+      "icon_name": "download",
+      "asset_path": "assets/icons/download.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Timer",
+      "source": "custom_svg_asset",
+      "icon_name": "timer",
+      "asset_path": "assets/icons/timer.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Ellipsis",
+      "source": "lucide",
+      "icon_name": "ellipsis",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Eraser",
+      "source": "custom_svg_asset",
+      "icon_name": "eraser",
+      "asset_path": "assets/icons/eraser.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ExternalLink",
+      "source": "lucide",
+      "icon_name": "external-link",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Eye",
+      "source": "lucide",
+      "icon_name": "eye",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "EyeOff",
+      "source": "lucide",
+      "icon_name": "eye-off",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "FileText",
+      "source": "custom_svg_asset",
+      "icon_name": "file-text",
+      "asset_path": "assets/icons/file-text.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Forward",
+      "source": "custom_svg_asset",
+      "icon_name": "forward",
+      "asset_path": "assets/icons/forward.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Gif",
+      "source": "custom_svg_asset",
+      "icon_name": "gif",
+      "asset_path": "assets/icons/gif.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Heart",
+      "source": "custom_svg_asset",
+      "icon_name": "heart",
+      "asset_path": "assets/icons/heart.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Image",
+      "source": "custom_svg_asset",
+      "icon_name": "image",
+      "asset_path": "assets/icons/image.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Info",
+      "source": "lucide",
+      "icon_name": "info",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Keyboard",
+      "source": "custom_svg_asset",
+      "icon_name": "keyboard",
+      "asset_path": "assets/icons/keyboard.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Link",
+      "source": "custom_svg_asset",
+      "icon_name": "link",
+      "asset_path": "assets/icons/link.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Lock",
+      "source": "lucide",
+      "icon_name": "lock",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "LockOpen",
+      "source": "custom_svg_asset",
+      "icon_name": "lock-open",
+      "asset_path": "assets/icons/lock-open.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "LogOut",
+      "source": "lucide",
+      "icon_name": "log-out",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "MapPin",
+      "source": "custom_svg_asset",
+      "icon_name": "map-pin",
+      "asset_path": "assets/icons/map-pin.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Maximize",
+      "source": "lucide",
+      "icon_name": "maximize-2",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "MessageCircle",
+      "source": "custom_svg_asset",
+      "icon_name": "message-circle",
+      "asset_path": "assets/icons/message-circle.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Mic",
+      "source": "lucide",
+      "icon_name": "mic",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "MicOff",
+      "source": "custom_svg_asset",
+      "icon_name": "mic-off",
+      "asset_path": "assets/icons/mic-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Minimize",
+      "source": "lucide",
+      "icon_name": "minimize-2",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Minus",
+      "source": "lucide",
+      "icon_name": "minus",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Monitor",
+      "source": "lucide",
+      "icon_name": "monitor",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Moon",
+      "source": "lucide",
+      "icon_name": "moon",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Music",
+      "source": "custom_svg_asset",
+      "icon_name": "music",
+      "asset_path": "assets/icons/music.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PanelLeft",
+      "source": "lucide",
+      "icon_name": "panel-left",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Paperclip",
+      "source": "custom_svg_asset",
+      "icon_name": "paperclip",
+      "asset_path": "assets/icons/paperclip.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Pause",
+      "source": "lucide",
+      "icon_name": "pause",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Pencil",
+      "source": "lucide",
+      "icon_name": "pencil",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Phone",
+      "source": "custom_svg_asset",
+      "icon_name": "phone",
+      "asset_path": "assets/icons/phone.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PhoneIncoming",
+      "source": "custom_svg_asset",
+      "icon_name": "phone-incoming",
+      "asset_path": "assets/icons/phone-incoming.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PhoneMissed",
+      "source": "custom_svg_asset",
+      "icon_name": "phone-missed",
+      "asset_path": "assets/icons/phone-missed.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PhoneOff",
+      "source": "custom_svg_asset",
+      "icon_name": "phone-off",
+      "asset_path": "assets/icons/phone-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PhoneOutgoing",
+      "source": "custom_svg_asset",
+      "icon_name": "phone-outgoing",
+      "asset_path": "assets/icons/phone-outgoing.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PhonePlus",
+      "source": "custom_svg_asset",
+      "icon_name": "phone-plus",
+      "asset_path": "assets/icons/phone-plus.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Pin",
+      "source": "lucide",
+      "icon_name": "pin",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "PinOff",
+      "source": "lucide",
+      "icon_name": "pin-off",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Play",
+      "source": "lucide",
+      "icon_name": "play",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Plus",
+      "source": "lucide",
+      "icon_name": "plus",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "QrCode",
+      "source": "custom_svg_asset",
+      "icon_name": "qr-code",
+      "asset_path": "assets/icons/qr-code.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Refresh",
+      "source": "lucide",
+      "icon_name": "refresh-cw",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "RotateLeft",
+      "source": "custom_svg_asset",
+      "icon_name": "rotate-ccw",
+      "asset_path": "assets/icons/rotate-ccw.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "RotateRight",
+      "source": "custom_svg_asset",
+      "icon_name": "rotate-cw",
+      "asset_path": "assets/icons/rotate-cw.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Reply",
+      "source": "custom_svg_asset",
+      "icon_name": "reply",
+      "asset_path": "assets/icons/reply.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Search",
+      "source": "lucide",
+      "icon_name": "search",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Send",
+      "source": "custom_svg_asset",
+      "icon_name": "send",
+      "asset_path": "assets/icons/send.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Settings",
+      "source": "lucide",
+      "icon_name": "settings",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Shield",
+      "source": "custom_svg_asset",
+      "icon_name": "shield",
+      "asset_path": "assets/icons/shield.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ShieldOff",
+      "source": "custom_svg_asset",
+      "icon_name": "shield-off",
+      "asset_path": "assets/icons/shield-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Smartphone",
+      "source": "lucide",
+      "icon_name": "smartphone",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Smile",
+      "source": "custom_svg_asset",
+      "icon_name": "smile",
+      "asset_path": "assets/icons/smile.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "SquarePen",
+      "source": "lucide",
+      "icon_name": "square-pen",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Star",
+      "source": "custom_svg_asset",
+      "icon_name": "star",
+      "asset_path": "assets/icons/star.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "StarFill",
+      "source": "custom_svg_asset",
+      "icon_name": "star-fill",
+      "asset_path": "assets/icons/star-fill.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "StarOff",
+      "source": "custom_svg_asset",
+      "icon_name": "star-off",
+      "asset_path": "assets/icons/star-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Sticker",
+      "source": "custom_svg_asset",
+      "icon_name": "sticker",
+      "asset_path": "assets/icons/sticker.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Sun",
+      "source": "lucide",
+      "icon_name": "sun",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Tag",
+      "source": "custom_svg_asset",
+      "icon_name": "tag",
+      "asset_path": "assets/icons/tag.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Trash",
+      "source": "lucide",
+      "icon_name": "trash-2",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "User",
+      "source": "lucide",
+      "icon_name": "user",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "UserMinus",
+      "source": "custom_svg_asset",
+      "icon_name": "user-minus",
+      "asset_path": "assets/icons/user-minus.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "UserPlus",
+      "source": "custom_svg_asset",
+      "icon_name": "user-plus",
+      "asset_path": "assets/icons/user-plus.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Users",
+      "source": "lucide",
+      "icon_name": "users",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Video",
+      "source": "custom_svg_asset",
+      "icon_name": "video",
+      "asset_path": "assets/icons/video.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "VideoOff",
+      "source": "custom_svg_asset",
+      "icon_name": "video-off",
+      "asset_path": "assets/icons/video-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "ViewOnce",
+      "source": "custom_svg_asset",
+      "icon_name": "view-once",
+      "asset_path": "assets/icons/view-once.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "Volume2",
+      "source": "lucide",
+      "icon_name": "volume-2",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "VolumeX",
+      "source": "lucide",
+      "icon_name": "volume-x",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "WifiOff",
+      "source": "custom_svg_asset",
+      "icon_name": "wifi-off",
+      "asset_path": "assets/icons/wifi-off.svg",
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    },
+    {
+      "variant": "X",
+      "source": "lucide",
+      "icon_name": "x",
+      "asset_path": null,
+      "ios_strategy": "Pre-render crisp PNG @1x/@2x template PDF/CGPath into ZFLIcons asset catalog at build time (zero runtime SVG XML parsing on A5)."
+    }
+  ],
+  "legacy_assets": [
+    {
+      "path": "native/ui/assets/AppIcon60x60@2x.png",
+      "size_bytes": 2390,
+      "sha256": "2e3d34072b8164cfd120d4bcf80e5a825bf9b1d3959074a5076ad7f0c21fad2f",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/AppIcon76x76@2x~ipad.png",
+      "size_bytes": 3043,
+      "sha256": "1761a55a92e6585589ae675440e65cde3ca18ff3475de8129d0d7ba4c7db4d1a",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/AppIcon76x76~ipad.png",
+      "size_bytes": 1647,
+      "sha256": "e9a532b3a4b1a9d332dd5860db3e6f957dde374c75031092d2186f69e4faa3a2",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/AppIcon83.5x83.5@2x~ipad.png",
+      "size_bytes": 3206,
+      "sha256": "6f5389e9d8e056d5f934d81225bba60d46271ae8d118d61b9997d026657d05e3",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-account.png",
+      "size_bytes": 286,
+      "sha256": "2bbd7f31042110268bb52ad8de805ef6225fd739932b430f8e78a92d9a44d64c",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-account@2x.png",
+      "size_bytes": 538,
+      "sha256": "0d72ffee67cc6e8f3769eef4ba08088f4a9fb87ab7bfa0d4b6544dcadf16108a",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-chats.png",
+      "size_bytes": 243,
+      "sha256": "a16689f2c3fa69d69035d29f857b3a1a3dd517cd46e5ca06711b3b84e738bbe7",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-chats@2x.png",
+      "size_bytes": 325,
+      "sha256": "aeea944aa050edb9ef6bfadde3df9c79ea080d838d514c2d131aa7fa988330f5",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-settings.png",
+      "size_bytes": 215,
+      "sha256": "8b19caa988890c1c08ef13b104cb108f46cc84cf734191b19ca391a8b4783c53",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    },
+    {
+      "path": "native/ui/assets/tab-settings@2x.png",
+      "size_bytes": 397,
+      "sha256": "a5f46825427e3830469af6f5e86a0d774e731de567659b10b21ced65ac8bc740",
+      "status": "PRESENT_LEGACY",
+      "note": "Ninegram-era AppIcons and 3 UITabBar icons only; lacks 95 semantic vector icons, wallpaper tile, theme presets, and clean sounds."
+    }
+  ],
+  "linked_ids": {
+    "reqs": [
+      "REQ-0084",
+      "REQ-0087",
+      "REQ-0090"
+    ],
+    "defs": [
+      "DEF-0095",
+      "DEF-0102"
+    ],
+    "tasks": [
+      "TASK-0011",
+      "TASK-0035",
+      "TASK-0040"
+    ],
+    "tests": [
+      "TEST-0001",
+      "TEST-0050"
+    ]
+  }
+}

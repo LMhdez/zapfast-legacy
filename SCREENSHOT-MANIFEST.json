@@ -1,0 +1,176 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "reference_desktop_commit": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+  "capture_environment": "Ubuntu 24.04 VM headless Xvfb (--demo-shot)",
+  "desktop_capture_status": "PENDING_BUILD",
+  "legacy_simulator_or_device_capture_status": "BLOCKED_NO_PHYSICAL_IPAD2_OR_XCODE_HOST",
+  "legacy_capture_blocker": "Target is physical iPad2,4 ARMv7 iOS 9.3.5 (no Xcode/iOS Simulator on Linux VM; physical device parity execution reserved for authorized T26 / TEST-0057 phase per AGENTS.md).",
+  "reference_captures": [],
+  "planned_reference_scenarios": [
+    {
+      "id": "SHOT-01",
+      "flags": "chat",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0011",
+        "VIS-0020",
+        "VIS-0026",
+        "VIS-0036"
+      ]
+    },
+    {
+      "id": "SHOT-02",
+      "flags": "chat,light",
+      "theme": "whatsapp_light",
+      "covers": [
+        "VIS-0070",
+        "VIS-0036"
+      ]
+    },
+    {
+      "id": "SHOT-03",
+      "flags": "chat,messages",
+      "theme": "messages_dark",
+      "covers": [
+        "VIS-0036",
+        "VIS-0026"
+      ]
+    },
+    {
+      "id": "SHOT-04",
+      "flags": "chat,messages-light",
+      "theme": "messages_light",
+      "covers": [
+        "VIS-0036",
+        "VIS-0070"
+      ]
+    },
+    {
+      "id": "SHOT-05",
+      "flags": "login",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0001"
+      ]
+    },
+    {
+      "id": "SHOT-06",
+      "flags": "pair",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0002"
+      ]
+    },
+    {
+      "id": "SHOT-07",
+      "flags": "composer-tools,reply",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0029",
+        "VIS-0030"
+      ]
+    },
+    {
+      "id": "SHOT-08",
+      "flags": "reactions,quotes,pinned",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0027",
+        "VIS-0039",
+        "VIS-0040"
+      ]
+    },
+    {
+      "id": "SHOT-09",
+      "flags": "poll-voted,location,shared-contact",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0047",
+        "VIS-0048",
+        "VIS-0049"
+      ]
+    },
+    {
+      "id": "SHOT-10",
+      "flags": "carousel,interactive-actions",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0050"
+      ]
+    },
+    {
+      "id": "SHOT-11",
+      "flags": "voice,video,documents",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0042",
+        "VIS-0044",
+        "VIS-0045"
+      ]
+    },
+    {
+      "id": "SHOT-12",
+      "flags": "stickers,gifs",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0054",
+        "VIS-0051"
+      ]
+    },
+    {
+      "id": "SHOT-13",
+      "flags": "group-info,message-info",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0063",
+        "VIS-0059"
+      ]
+    },
+    {
+      "id": "SHOT-14",
+      "flags": "calls,group-call",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0065",
+        "VIS-0066",
+        "VIS-0067"
+      ]
+    },
+    {
+      "id": "SHOT-15",
+      "flags": "settings,shortcuts",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0069",
+        "VIS-0074"
+      ]
+    },
+    {
+      "id": "SHOT-16",
+      "flags": "app-lock,locked-open",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0007",
+        "VIS-0014"
+      ]
+    },
+    {
+      "id": "SHOT-17",
+      "flags": "preview,crop",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0055",
+        "VIS-0056"
+      ]
+    },
+    {
+      "id": "SHOT-18",
+      "flags": "rtl-self,meta-ai",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0037"
+      ]
+    }
+  ]
+}

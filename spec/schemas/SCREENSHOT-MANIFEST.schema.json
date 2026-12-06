@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lmhdez.local/zapfast-legacy/spec/schemas/SCREENSHOT-MANIFEST.schema.json",
+  "title": "Reference & Legacy Screenshot Evidence Manifest",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at_utc",
+    "reference_desktop_commit",
+    "capture_environment",
+    "desktop_capture_status",
+    "legacy_simulator_or_device_capture_status",
+    "legacy_capture_blocker",
+    "reference_captures",
+    "planned_reference_scenarios"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": [
+        "integer",
+        "string"
+      ]
+    },
+    "generated_at_utc": {
+      "type": "string",
+      "minLength": 1
+    },
+    "desktop_capture_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "legacy_simulator_or_device_capture_status": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reference_captures": {
+      "type": "array"
+    },
+    "planned_reference_scenarios": {
+      "type": "array",
+      "minItems": 1
+    }
+  },
+  "additionalProperties": true
+}
