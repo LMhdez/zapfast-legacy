@@ -11,6 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign, readonly, getter=isCompactSidebar) BOOL compactSidebar;
 @property (nonatomic, assign) CGFloat masterWidth;
 @property (nonatomic, copy, readonly) NSArray<UIViewController *> *viewControllers;
+@property (nonatomic, copy, nullable) void (^onKeyboardCommand)(UIKeyCommand *command);
 
 - (instancetype)initWithMasterViewController:(UIViewController *)master
                         detailViewController:(UIViewController *)detail;
@@ -18,6 +19,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setDetailViewController:(nullable UIViewController *)detail animated:(BOOL)animated;
 - (void)showDetailViewController:(UIViewController *)vc sender:(nullable id)sender;
 - (void)showMasterPane;
+- (void)selectDestination:(ZFLRailDestination)destination;
++ (void)presentKeyboardShortcutsFrom:(UIViewController *)presenter;
 - (void)setCompactSidebar:(BOOL)compact animated:(BOOL)animated;
 
 @end

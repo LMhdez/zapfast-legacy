@@ -120,7 +120,14 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
 
 - (void)reloadDialogs {'''),
 ])
+patch("UI/Chat/NGChatViewController.h", [
+    ('@interface NGChatViewController : UIViewController', '''@interface NGChatViewController : UIViewController
+@property (nonatomic, strong, readonly) NGDialog *zflCurrentDialog;'''),
+])
 patch("UI/Chat/NGChatViewController.m", [
+    ('@implementation NGChatViewController', '''@implementation NGChatViewController
+
+- (NGDialog *)zflCurrentDialog { return self.dialog; }'''),
     ('static NSString * const NGMessageCellIdentifier', '''extern BOOL ZFLArchiveDemoIsBackend(id);
 extern NSString *ZFLArchiveDemoStatus(id);
 extern BOOL ZFLArchiveDemoCanLoad(id);
@@ -315,6 +322,16 @@ static NSString * const NGMessageCellIdentifier'''),
     ('        weakSelf.messages = messages;', '''        if(!weakSelf||generation!=weakSelf.reloadGeneration||
            ![dialogID isEqual:weakSelf.dialog.identifier])return;
         UITableView *table=weakSelf.tableView;
+        NSIndexPath *voPath=nil;
+        NSString *voMessage=nil;
+        if(UIAccessibilityIsVoiceOverRunning()&&table.window.isKeyWindow){
+            id focused=UIAccessibilityFocusedElement(UIAccessibilityNotificationVoiceOverIdentifier);
+            if([focused isKindOfClass:[NGMessageCell class]])voPath=[table indexPathForCell:focused];
+            if(voPath&&voPath.section<weakSelf.sectionedMessages.count){
+                NSArray *rows=weakSelf.sectionedMessages[voPath.section];
+                if(voPath.row<rows.count)voMessage=[(NGMessage*)rows[voPath.row] identifier];
+            }
+        }
         BOOL stick=!weakSelf.hasScrolledToBottom ||
             (table.contentSize.height-CGRectGetMaxY(table.bounds)<80.0);
         BOOL prepend=ZFLArchiveDemoIsBackend(weakSelf.backend)&&weakSelf.messages.count&&messages.count>weakSelf.messages.count;
@@ -322,7 +339,7 @@ static NSString * const NGMessageCellIdentifier'''),
             NGMessage *first=[messages firstObject],*oldFirst=[weakSelf.messages firstObject];
             if(![first.identifier isEqual:oldFirst.identifier]&&[first.date compare:oldFirst.date]!=NSOrderedDescending)prepend=YES;
         }
-        if(prepend)stick=NO;
+        if(prepend||voMessage)stick=NO;
         NSString *anchorID=nil;
         CGFloat anchorDelta=0;
         if(!stick){
@@ -352,6 +369,16 @@ static NSString * const NGMessageCellIdentifier'''),
                     table.contentOffset.y-CGRectGetMinY([table rectForRowAtIndexPath:path])-anchorDelta);
             }else if(prepend)ZFLArchiveDemoAnchor(weakSelf.backend,NO,0);
         }else if(prepend)ZFLArchiveDemoAnchor(weakSelf.backend,NO,0);
+        if(voMessage&&table.window.isKeyWindow&&!weakSelf.presentedViewController){
+            [table layoutIfNeeded];
+            NSIndexPath *path=[weakSelf zflIndexPathForIdentifier:voMessage];
+            NGMessageCell *cell=(NGMessageCell*)[table cellForRowAtIndexPath:path?:voPath];
+            if(!cell&&!path){
+                NSIndexPath *nearest=[[table.indexPathsForVisibleRows sortedArrayUsingSelector:@selector(compare:)] firstObject];
+                if(nearest)cell=(NGMessageCell*)[table cellForRowAtIndexPath:nearest];
+            }
+            if(cell)UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification,cell);
+        }
         weakSelf.hasScrolledToBottom = YES;'''),
     ('''        if (message == nil) {
             return;
@@ -456,6 +483,7 @@ patch("UI/Chat/NGMessageCell.m", [
 extern NSString *ZFLDisplayText(NGMessage *);
 extern UIImage *ZFLInlineImage(NGMessage *);
 extern CGFloat ZFLInlineHeight(NGMessage *);
+extern NSString *ZFLAccessibleMessageText(NGMessage *);
 extern ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *);
 
 static CGFloat const NGBubbleHorizontalPadding'''),
@@ -488,6 +516,11 @@ static CGFloat const NGBubbleHorizontalPadding'''),
     self.messageLabel.textColor=pal.textColor;
     self.zflTimestampLabel.text=vm.timestampText?:@"";
     self.zflTimestampLabel.textColor=pal.secondaryColor;
+    self.isAccessibilityElement=YES;
+    self.accessibilityTraits=UIAccessibilityTraitStaticText;
+    self.accessibilityLabel=message.isOutgoing?@"Sent message":@"Received message";
+    self.accessibilityValue=ZFLAccessibleMessageText(message);
+    self.accessibilityIdentifier=[@"message-" stringByAppendingString:message.identifier?:@""];
     self.zflTickView.image=vm.outgoing?[ZFLIcons receiptTickImageForState:vm.receiptState normalTint:pal.secondaryColor readTint:pal.readColor]:nil;
     self.zflTickView.hidden=(self.zflTickView.image==nil);'''),
     ('    CGFloat textWidth = ceil(textBounds.size.width);',

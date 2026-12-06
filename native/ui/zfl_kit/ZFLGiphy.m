@@ -185,6 +185,7 @@ static BOOL AllowedVideo(NSString *url) {
 
 @implementation ZFLGifPreview {
     NSURL *_file;
+    AVURLAsset *_asset;
     AVPlayer *_player;
     AVPlayerLayer *_layer;
     BOOL _canPlay;
@@ -199,18 +200,29 @@ static BOOL AllowedVideo(NSString *url) {
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"Send GIF"
         style:UIBarButtonItemStyleDone target:self action:@selector(send)];
     self.navigationItem.rightBarButtonItem.enabled=NO;
-    AVURLAsset *asset=[AVURLAsset URLAssetWithURL:_file options:nil];
+    AVURLAsset *asset=_asset=[AVURLAsset URLAssetWithURL:_file options:nil];
     __weak ZFLGifPreview *weakSelf=self;
     [asset loadValuesAsynchronouslyForKeys:@[@"tracks",@"duration"] completionHandler:^{
-        if([asset statusOfValueForKey:@"tracks" error:NULL]!=AVKeyValueStatusLoaded||
-           [asset statusOfValueForKey:@"duration" error:NULL]!=AVKeyValueStatusLoaded)return;
-        AVAssetTrack *track=[asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
+        BOOL loaded=[asset statusOfValueForKey:@"tracks" error:NULL]==AVKeyValueStatusLoaded&&
+                    [asset statusOfValueForKey:@"duration" error:NULL]==AVKeyValueStatusLoaded;
+        AVAssetTrack *track=loaded?[asset tracksWithMediaType:AVMediaTypeVideo].firstObject:nil;
         CGSize size=track.naturalSize;
-        double seconds=CMTimeGetSeconds(asset.duration);
-        if(!track||!isfinite(seconds)||seconds<=0||seconds>30||
-           size.width<=0||size.height<=0||size.width>480||size.height>480)return;
-        dispatch_async(dispatch_get_main_queue(),^{[weakSelf preparePlayer:asset];});
+        double seconds=loaded?CMTimeGetSeconds(asset.duration):0;
+        BOOL playable=track&&isfinite(seconds)&&seconds>0&&seconds<=30&&
+            size.width>0&&size.height>0&&size.width<=480&&size.height<=480;
+        dispatch_async(dispatch_get_main_queue(),^{
+            if(playable)[weakSelf preparePlayer:asset];
+            else [weakSelf showUnavailable];
+        });
     }];
+}
+- (void)showUnavailable {
+    if(!_file)return;
+    UILabel *label=[[UILabel alloc] initWithFrame:CGRectInset(self.view.bounds,16,16)];
+    label.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
+    label.text=@"This GIF cannot be played on this device.";
+    label.textColor=UIColor.whiteColor;label.numberOfLines=0;label.textAlignment=NSTextAlignmentCenter;
+    [self.view addSubview:label];
 }
 - (void)preparePlayer:(AVAsset*)asset {
     if(!_file)return;
@@ -232,7 +244,14 @@ static BOOL AllowedVideo(NSString *url) {
 - (void)send {
     if(_canPlay&&_file&&self.sendFile){[_player pause];self.sendFile(_file);}
 }
-- (void)stopPreview { _canPlay=NO;[_player pause];self.navigationItem.rightBarButtonItem.enabled=NO; }
+- (void)stopPreview {
+    _canPlay=NO;
+    [_asset cancelLoading];_asset=nil;
+    [_player pause];[_player replaceCurrentItemWithPlayerItem:nil];
+    [_layer removeFromSuperlayer];_layer=nil;
+    self.navigationItem.rightBarButtonItem.enabled=NO;
+    if(_file){unlink(_file.fileSystemRepresentation);rmdir(_file.URLByDeletingLastPathComponent.fileSystemRepresentation);_file=nil;}
+}
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
     [_player pause];

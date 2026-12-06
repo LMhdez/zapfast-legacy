@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T16:04:00Z",
+  "updated_at_utc": "2026-12-06T16:07:00Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
@@ -792,6 +792,27 @@
           "TEST-0056"
         ],
         "scope": "Synthetic RED on 0708b02430cbf35f5dcccbfe199bf04afa0d29d0 accepted a deleted committed auxiliary row. GREEN on this implementation passed all 17 production adapter regressions including deletion, replacement, rollback, crash windows, read-only recovery, nonce epoch, and writer exclusion. Separate auxiliary files still need consolidation."
+      },
+      {
+        "id": "TASK-0037",
+        "tasks": [
+          "TASK-0037",
+          "TASK-0024",
+          "TASK-0003"
+        ],
+        "requirements": [
+          "REQ-0088",
+          "REQ-0089",
+          "REQ-0027"
+        ],
+        "defects": [
+          "DEF-0090",
+          "DEF-0111"
+        ],
+        "tests": [
+          "TEST-0053"
+        ],
+        "scope": "Native shortcuts route to search, New Chat, lock, chat/account navigation, and discoverable help. Local name search lists known routes and self-chat. VoiceOver message labels redact protected bodies and restore visible focus across row reload/deletion. GIF previews release resources on memory pressure. Both pinned ARMv7 UIKit syntax profiles and the exact 16-file donor inventory passed. Full VoiceOver traversal, hardware key dispatch, phone number lookup, and viewport/resource qualification remain pending."
       }
     ],
     "executed_host_tour_fixtures": 21,
@@ -816,6 +837,22 @@
         "identity": "success",
         "normal": "failed at exact donor file inventory after linking the ARMv7 executable"
       }
-    }
+    },
+    "remaining_requested_tasks": [
+      "TASK-0003",
+      "TASK-0007",
+      "TASK-0017",
+      "TASK-0018",
+      "TASK-0020",
+      "TASK-0022",
+      "TASK-0023",
+      "TASK-0024",
+      "TASK-0025",
+      "TASK-0027",
+      "TASK-0028",
+      "TASK-0030",
+      "TASK-0031",
+      "TASK-0037"
+    ]
   }
 }

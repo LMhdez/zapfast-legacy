@@ -20,7 +20,8 @@
         @{@"section": @"Storage & Media", @"id": @"export", @"title": @"Cache Budget & Chat Export", @"keywords": @"zip export cache clear storage"},
         @{@"section": @"Storage & Media", @"id": @"giphy-key", @"title": @"GIPHY API Key", @"keywords": @"gif trending search provider"},
         @{@"section": @"Linked Devices & Proxy", @"id": @"proxy", @"title": @"Network Proxy & Session", @"keywords": @"socks5 http happy eyeballs unlink"},
-        @{@"section": @"Shortcuts & Diagnostics", @"id": @"diagnostics", @"title": @"Keyboard Shortcuts & Redacted Log", @"keywords": @"keys cmd export log"},
+        @{@"section": @"Shortcuts & Diagnostics", @"id": @"shortcuts", @"title": @"Keyboard Shortcuts", @"keywords": @"keys cmd hardware"},
+        @{@"section": @"Shortcuts & Diagnostics", @"id": @"diagnostics", @"title": @"Redacted Diagnostics", @"keywords": @"diagnostic log"},
     ];
     _filteredRows = _allRows;
 

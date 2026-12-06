@@ -121,6 +121,12 @@ static BOOL SaveLockRecord(NSDictionary *record, BOOL isNew) {
     else if (_record && NSProcessInfo.processInfo.systemUptime - _lastActivity >= [_record[@"idle"] doubleValue]) [self lock];
 }
 
+- (BOOL)lockIfConfigured {
+    if (!_record && !_storageFailure) return NO;
+    [self lock];
+    return YES;
+}
+
 - (void)lock {
     ++_generation;
     if (_shield) { [_password resignFirstResponder]; _password.text = @""; return; }
@@ -236,6 +242,7 @@ static BOOL SaveLockRecord(NSDictionary *record, BOOL isNew) {
                 [self->_hostWindow makeKeyAndVisible];
                 self->_shield.hidden = YES;
                 self->_shield = nil;
+                if(self.onUnlock)self.onUnlock();
                 self->_password = nil;
                 self->_message = nil;
                 [self recordActivity];

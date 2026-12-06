@@ -2,6 +2,38 @@
 #import "ZFLDesignTokens.h"
 #import "ZFLIcons.h"
 
+static NSArray<UIKeyCommand *> *ZFLProductKeyCommands(BOOL handlesBareKeys) {
+    NSMutableArray *keys=[NSMutableArray array];
+    const UIKeyModifierFlags command=UIKeyModifierCommand;
+    const UIKeyModifierFlags shifted=UIKeyModifierCommand|UIKeyModifierShift;
+    for (NSArray *binding in @[
+        @[@"f",@(command),@"Search this chat"],
+        @[@"f",@(shifted),@"Search chats"],
+        @[@"k",@(command),@"Search chats"],
+        @[@"n",@(command),@"New chat"],
+        @[@"l",@(shifted),@"Lock ZapFast"],
+        @[@"a",@(shifted),@"Next account"],
+        @[@"1",@(shifted),@"Chats"],
+        @[@"2",@(shifted),@"Calls"],
+        @[@"2",@(UIKeyModifierControl|UIKeyModifierAlternate),@"Calls"],
+        @[UIKeyInputUpArrow,@(UIKeyModifierAlternate),@"Previous chat"],
+        @[UIKeyInputDownArrow,@(UIKeyModifierAlternate),@"Next chat"],
+        @[UIKeyInputEscape,@0,@"Back"],
+        @[@"/",@(command),@"Keyboard shortcuts"],
+    ]) {
+        [keys addObject:[UIKeyCommand keyCommandWithInput:binding[0] modifierFlags:[binding[1] unsignedIntegerValue]
+            action:@selector(handleProductKeyCommand:) discoverabilityTitle:binding[2]]];
+    }
+    for (NSUInteger i=1;i<=9;i++) {
+        NSString *number=[NSString stringWithFormat:@"%lu",(unsigned long)i];
+        [keys addObject:[UIKeyCommand keyCommandWithInput:number modifierFlags:command action:@selector(handleProductKeyCommand:)
+            discoverabilityTitle:[@"Open chat " stringByAppendingString:number]]];
+    }
+    if(handlesBareKeys)[keys addObject:[UIKeyCommand keyCommandWithInput:@"?" modifierFlags:0
+        action:@selector(handleProductKeyCommand:) discoverabilityTitle:@"Keyboard shortcuts"]];
+    return keys;
+}
+
 @implementation ZFLSplitViewController {
     UIViewController *_masterVC;
     UIViewController *_detailVC;
@@ -169,9 +201,35 @@
 }
 
 - (void)compactDestination:(UIBarButtonItem*)button {
-    ZFLRailDestination destination=(ZFLRailDestination)button.tag;
+    [self selectDestination:(ZFLRailDestination)button.tag];
+}
+
+- (void)selectDestination:(ZFLRailDestination)destination {
     _navigationRail.selectedDestination=destination;
     [_navigationRail.delegate navigationRail:_navigationRail didSelectDestination:destination];
+}
+
+- (BOOL)canBecomeFirstResponder { return self.onKeyboardCommand != nil; }
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if(self.onKeyboardCommand)[self becomeFirstResponder];
+}
+
+- (NSArray<UIKeyCommand *> *)keyCommands {
+    return self.onKeyboardCommand ? ZFLProductKeyCommands(self.isFirstResponder) : [super keyCommands];
+}
+
+- (void)handleProductKeyCommand:(UIKeyCommand *)command {
+    if(self.onKeyboardCommand)self.onKeyboardCommand(command);
+}
+
++ (void)presentKeyboardShortcutsFrom:(UIViewController *)presenter {
+    UIAlertController *sheet=[UIAlertController alertControllerWithTitle:@"Keyboard shortcuts"
+        message:@"⌘F   Search this chat\n⌘K / ⇧⌘F   Search chats\n⌘N   New chat\n⌘1–9   Open chat by position\n⌥↑ / ⌥↓   Previous / next chat\n⇧⌘1 / ⇧⌘2   Chats / Calls\n⇧⌘L   Lock ZapFast\n⇧⌘A   Next account\nEsc   Back\n⌘/ or ?   Shortcuts"
+        preferredStyle:UIAlertControllerStyleAlert];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"Done" style:UIAlertActionStyleCancel handler:nil]];
+    [presenter presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)navigationRail:(ZFLNavigationRailView *)rail didSelectDestination:(ZFLRailDestination)destination {

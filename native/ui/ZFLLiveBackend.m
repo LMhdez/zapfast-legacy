@@ -1099,6 +1099,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     return m.delivery.length ? [NSString stringWithFormat:@"%@\n%@",full,m.delivery] : full;
 }
 
+NSString *ZFLAccessibleMessageText(NGMessage *message) {
+    if([message isKindOfClass:[ZFLLiveMessage class]]){
+        ZFLLiveMessage *live=(ZFLLiveMessage*)message;
+        if(live.viewOnce)return @"View-once message. Content hidden.";
+        if(live.revoked)return @"This message was deleted.";
+    }
+    return ZFLDisplayText(message);
+}
+
 ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     ZFLMessageBubbleViewModel *vm=[[ZFLMessageBubbleViewModel alloc]init];
     if(!message)return vm;
@@ -1160,18 +1169,27 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     return vm;
 }
 
-@interface ZFLRailListController : UITableViewController
+@interface ZFLRailListController : UITableViewController <UISearchBarDelegate>
 @property(nonatomic,copy) NSArray<NSDictionary *> * (^loadRows)(void);
 @property(nonatomic,copy) void (^openRow)(NSDictionary *);
 @property(nonatomic,copy) NSString *emptyMessage;
+@property(nonatomic) BOOL searchable;
 @end
 
 @implementation ZFLRailListController {
     NSArray<NSDictionary *> *_rows;
+    UISearchBar *_railSearch;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.rowHeight=68;
+    if(self.searchable){
+        _railSearch=[[UISearchBar alloc] initWithFrame:CGRectMake(0,0,320,44)];
+        _railSearch.placeholder=@"Search by name";
+        _railSearch.accessibilityLabel=@"Search chats by name";
+        _railSearch.delegate=self;
+        self.tableView.tableHeaderView=_railSearch;
+    }
     self.refreshControl=[[UIRefreshControl alloc] init];
     [self.refreshControl addTarget:self action:@selector(reloadRows) forControlEvents:UIControlEventValueChanged];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(backendChanged:)
@@ -1182,12 +1200,21 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reloadRows]; }
 - (void)reloadRows {
     _rows=self.loadRows ? self.loadRows() : @[];
+    NSString *query=[_railSearch.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if(query.length){
+        _rows=[_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *row,NSDictionary *bindings){
+            return [row[@"title"] rangeOfString:query options:NSCaseInsensitiveSearch|NSDiacriticInsensitiveSearch].location!=NSNotFound;
+        }]];
+    }
     UILabel *empty=[[UILabel alloc] init];
     empty.text=self.emptyMessage;empty.textColor=[NGTheme secondaryTextColor];
     empty.numberOfLines=0;empty.textAlignment=NSTextAlignmentCenter;
     self.tableView.backgroundView=_rows.count?nil:empty;
     [self.tableView reloadData];[self.refreshControl endRefreshing];
 }
+- (void)searchBar:(UISearchBar*)searchBar textDidChange:(NSString*)text { [self reloadRows]; }
+- (void)searchBarSearchButtonClicked:(UISearchBar*)searchBar { [searchBar resignFirstResponder]; }
+- (void)dismissList { [self.navigationController dismissViewControllerAnimated:YES completion:nil]; }
 - (NSInteger)tableView:(UITableView*)table numberOfRowsInSection:(NSInteger)section { return (NSInteger)_rows.count; }
 - (UITableViewCell*)tableView:(UITableView*)table cellForRowAtIndexPath:(NSIndexPath*)index {
     UITableViewCell *cell=[table dequeueReusableCellWithIdentifier:@"rail-row"];
@@ -1196,6 +1223,9 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     cell.textLabel.text=row[@"title"];cell.detailTextLabel.text=row[@"subtitle"];
     cell.accessoryType=row[@"dialog"]&&self.openRow?UITableViewCellAccessoryDisclosureIndicator:UITableViewCellAccessoryNone;
     cell.selectionStyle=row[@"dialog"]&&self.openRow?UITableViewCellSelectionStyleDefault:UITableViewCellSelectionStyleNone;
+    cell.accessibilityLabel=row[@"title"];
+    cell.accessibilityValue=row[@"subtitle"];
+    cell.accessibilityTraits=row[@"dialog"]&&self.openRow?UIAccessibilityTraitButton:UIAccessibilityTraitStaticText;
     return cell;
 }
 - (void)tableView:(UITableView*)table didSelectRowAtIndexPath:(NSIndexPath*)index {
@@ -1238,6 +1268,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)presentMessageMenu:(ZFLLiveMessage*)message dialog:(NSString*)dialog presenter:(UIViewController*)presenter;
 - (void)presentDialogMenu:(NSString*)dialog presenter:(UIViewController*)presenter;
 - (void)presentChatsMenuFrom:(UIViewController*)presenter;
+- (void)presentNewChatFrom:(UIViewController*)presenter;
 - (void)setReplyMessage:(ZFLLiveMessage*)message forDialog:(NSString*)dialog;
 - (NSDictionary*)replyContextForDialog:(NSString*)dialog;
 - (void)saveDraft:(NSString*)text forDialog:(NSString*)dialog;
@@ -1558,6 +1589,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
         [backend cancelActiveVoiceCapture];
         [[UIApplication sharedApplication] cancelAllLocalNotifications];
     };
+    _appLock.onUnlock=^{[weakSelf changed];};
     _appLock.requestConfirmedUnlink=^BOOL{
         ZFLLiveBackend *backend=weakSelf;
         if(!backend||!backend->_engine||!backend->_connected||backend->_appLockUnlinkPending)return NO;
@@ -1584,6 +1616,9 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     (void)note;
     [PreviewCache() removeAllObjects];
     [_presenceByDialog removeAllObjects];
+    [self cancelGifRequests];
+    [_gifResults removeAllObjects];
+    [_activePickerVC setGifResults:@[]];
     zfl_live_media_cache_op(3,NULL,0,0,0,0,NULL);
     [self flushDiagnostics];
 }
@@ -3294,6 +3329,7 @@ static BOOL ZFLValidSenderName(id name){
     completion([self dialogFor:identifier]);
 }
 - (void)fetchMessagesForDialogIdentifier:(NSString*)identifier completion:(NGMessagesCompletion)completion {
+    if(![self mayDisplayRailDialog:identifier]){completion(@[]);return;}
     NSMutableDictionary *byKey=[NSMutableDictionary dictionary];
     if([_historyDialog isEqual:identifier]){
         for(ZFLLiveMessage *m in _olderRows)if(m.routeKey)byKey[m.routeKey]=m;
@@ -3306,7 +3342,7 @@ static BOOL ZFLValidSenderName(id name){
     completion(rows);
 }
 - (void)openHistory:(NSString*)dialog {
-    if(!ValidDialog(dialog)||(![dialog isEqual:DialogID]&&!_allowDirect))return;
+    if(![self mayDisplayRailDialog:dialog]||(![dialog isEqual:DialogID]&&!_allowDirect))return;
     if(![_historyDialog isEqual:dialog]){
         _historyGeneration++;_historyDialog=[dialog copy];_olderRows=[NSMutableArray array];
         _historyCursor=nil;_historyAnchor=nil;_phoneHistoryNotice=nil;_historyLoading=NO;_historyFailed=NO;
@@ -4499,6 +4535,8 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
             }];
         }else if([settingId isEqualToString:@"diagnostics"]){
             [b mediaAlert:[b redactedDiagnosticSummary] presenter:hostNav];
+        }else if([settingId isEqualToString:@"shortcuts"]){
+            [ZFLSplitViewController presentKeyboardShortcutsFrom:hostNav];
         }else if([settingId isEqualToString:@"giphy-key"]){
             [b presentGiphySettingsFrom:hostNav];
         }else if([settingId isEqualToString:@"applock"]){
@@ -4911,6 +4949,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
 - (void)presentChatsMenuFrom:(UIViewController*)presenter {
     if(!presenter.view.window)return;
     UIAlertController *sheet=[UIAlertController alertControllerWithTitle:@"ZapFast Menu" message:nil preferredStyle:UIAlertControllerStyleActionSheet];
+    [sheet addAction:[UIAlertAction actionWithTitle:@"New Chat" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self presentNewChatFrom:presenter];}]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Search Saved Chats" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self presentSearchFrom:presenter dialog:nil];}]];
     [sheet addAction:[UIAlertAction actionWithTitle:@"Controls, Calls & Privacy" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){[self presentControlsFrom:presenter];}]];
     if(_connected&&_allowDirect){
@@ -5325,6 +5364,94 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     [_railChatDetail setViewControllers:@[chat] animated:NO];
     [_activeSplitVC showDetailViewController:_railChatDetail sender:nil];
 }
+- (void)presentNewChatFrom:(UIViewController*)presenter {
+    if(_appLock.isBlockingContent||!presenter.view.window||presenter.presentedViewController)return;
+    ZFLRailListController *list=[[ZFLRailListController alloc] initWithStyle:UITableViewStylePlain];
+    list.title=@"New Chat";
+    list.emptyMessage=@"No matching chats";
+    list.searchable=YES;
+    NSString *account=[self activeAccountSlotId];
+    __weak ZFLLiveBackend *weakSelf=self;
+    __weak ZFLRailListController *weakList=list;
+    list.loadRows=^NSArray*{
+        ZFLLiveBackend *backend=weakSelf;
+        if(!backend||![account isEqual:[backend activeAccountSlotId]])return @[];
+        NSMutableArray *rows=[NSMutableArray array];
+        for(NGDialog *dialog in [backend allRailDialogs]){
+            if([backend mayDisplayRailDialog:dialog.identifier]&&!ValidGroup(dialog.identifier)){
+                [rows addObject:@{@"title":dialog.title,@"dialog":dialog.identifier}];
+            }
+        }
+        return rows;
+    };
+    list.openRow=^(NSDictionary *row){
+        [weakList dismissViewControllerAnimated:YES completion:^{
+            ZFLLiveBackend *backend=weakSelf;
+            if(backend&&[account isEqual:[backend activeAccountSlotId]]){
+                [backend->_activeSplitVC selectDestination:ZFLRailDestinationChats];
+                [backend openRailRow:row];
+            }
+        }];
+    };
+    list.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+        target:list action:@selector(dismissList)];
+    [presenter presentViewController:[[UINavigationController alloc] initWithRootViewController:list] animated:YES completion:nil];
+}
+
+- (void)handleProductKeyboardCommand:(UIKeyCommand*)command {
+    ZFLSplitViewController *split=_activeSplitVC;
+    if(_appLock.isBlockingContent||!split.view.window)return;
+    if(split.presentedViewController)return;
+    NSString *key=command.input.lowercaseString;
+    UIKeyModifierFlags flags=command.modifierFlags;
+    NGChatViewController *chat=[_railChatDetail.topViewController isKindOfClass:[NGChatViewController class]]?
+        (NGChatViewController*)_railChatDetail.topViewController:nil;
+    NSString *current=(_railChatDetail.parentViewController==split&&!_railChatDetail.view.hidden)?chat.zflCurrentDialog.identifier:nil;
+    if([key isEqual:UIKeyInputEscape]){
+        if(![split.view endEditing:NO])return;
+        if(split.navigationRail.selectedDestination!=ZFLRailDestinationChats){
+            [split selectDestination:ZFLRailDestinationChats];
+        }else if(current){
+            [split setDetailViewController:nil animated:NO];
+            [split showMasterPane];
+        }
+    }else if([key isEqual:@"f"]||[key isEqual:@"k"]){
+        NSString *scope=[key isEqual:@"f"]&&!(flags&UIKeyModifierShift)&&[self mayDisplayRailDialog:current]?current:nil;
+        [self presentSearchFrom:split dialog:scope];
+    }else if([key isEqual:@"n"]){
+        [self presentNewChatFrom:split];
+    }else if([key isEqual:@"l"]){
+        if(![_appLock lockIfConfigured])[self mediaAlert:@"Set an App Lock password in Settings first." presenter:split];
+    }else if([key isEqual:@"a"]){
+        NSArray *slots=[self accountSummaryItems];
+        NSUInteger active=[slots indexOfObjectPassingTest:^BOOL(ZFLAccountSummaryItem *item,NSUInteger idx,BOOL *stop){return item.active;}];
+        if(slots.count>1&&active!=NSNotFound){
+            ZFLAccountSummaryItem *next=slots[(active+1)%slots.count];
+            if([self switchAccountToSlot:next.accountId]){
+                [split selectDestination:ZFLRailDestinationChats];
+                [_railChatDetail setViewControllers:@[[UIViewController new]] animated:NO];
+                [split showMasterPane];
+            }
+        }
+    }else if([key isEqual:@"/"]||[key isEqual:@"?"]){
+        [ZFLSplitViewController presentKeyboardShortcutsFrom:split];
+    }else if(([key isEqual:@"1"]||[key isEqual:@"2"])&&(flags&UIKeyModifierShift||flags&UIKeyModifierControl)){
+        [split selectDestination:[key isEqual:@"1"]?ZFLRailDestinationChats:ZFLRailDestinationCalls];
+    }else{
+        [self fetchDialogsWithCompletion:^(NSArray<NGDialog *> *dialogs){
+            NSInteger index=key.integerValue-1;
+            if([key isEqual:UIKeyInputUpArrow]||[key isEqual:UIKeyInputDownArrow]){
+                NSUInteger found=[dialogs indexOfObjectPassingTest:^BOOL(NGDialog *dialog,NSUInteger idx,BOOL *stop){
+                    return [dialog.identifier isEqual:current];
+                }];
+                index=found==NSNotFound?0:(NSInteger)found+([key isEqual:UIKeyInputUpArrow]?-1:1);
+            }
+            if(index<0||(NSUInteger)index>=dialogs.count)return;
+            [split selectDestination:ZFLRailDestinationChats];
+            [self openRailRow:@{@"dialog":dialogs[(NSUInteger)index].identifier}];
+        }];
+    }
+}
 - (void)navigationRail:(ZFLNavigationRailView*)rail didSelectDestination:(ZFLRailDestination)destination {
     if(_appLock.isBlockingContent||!_activeSplitVC)return;
     if(destination==ZFLRailDestinationSettings){[self presentControlsFrom:_activeSplitVC];return;}
@@ -5355,6 +5482,8 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     _activeSplitVC=splitView;
     _railChats=splitView.viewControllers.firstObject;
     _railChatDetail=(UINavigationController*)splitView.viewControllers.lastObject;
+    __weak ZFLLiveBackend *weakSelf=self;
+    splitView.onKeyboardCommand=^(UIKeyCommand *command){[weakSelf handleProductKeyboardCommand:command];};
 }
 - (void)applyProxyURL:(NSString*)proxyURL completion:(void(^)(BOOL ok, NSString *redactedOrError))completion {
     NSString *trimmed=[proxyURL stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]?:@"";
