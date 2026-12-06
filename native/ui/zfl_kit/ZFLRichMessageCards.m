@@ -15,11 +15,14 @@
 }
 @end
 
+static const char kZFLControlBinderKey = 0;
+static const char kZFLTapBinderKey = 0;
+
 static void ZFLBindControlBlock(UIControl *control, dispatch_block_t block) {
     ZFLActionBinder *binder = [[ZFLActionBinder alloc] init];
     binder.block = block;
     [control addTarget:binder action:@selector(invoke:) forControlEvents:UIControlEventTouchUpInside];
-    objc_setAssociatedObject(control, _cmd, binder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(control, &kZFLControlBinderKey, binder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 static void ZFLBindTapBlock(UIView *view, dispatch_block_t block) {
@@ -27,7 +30,7 @@ static void ZFLBindTapBlock(UIView *view, dispatch_block_t block) {
     binder.block = block;
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:binder action:@selector(invoke:)];
     [view addGestureRecognizer:tap];
-    objc_setAssociatedObject(view, _cmd, binder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(view, &kZFLTapBinderKey, binder, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 @interface ZFLWaveformBarsView : UIView
