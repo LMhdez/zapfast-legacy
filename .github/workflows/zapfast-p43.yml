@@ -2000,6 +2000,8 @@ jobs:
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLLifecycle.h" .
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/ZFLSSHQualification.h" .
           cp "$GITHUB_WORKSPACE/ui-source/native/media/zfl_codecs.c" .
+          rm -rf UI/ZFLKit && mkdir -p UI/ZFLKit
+          cp "$GITHUB_WORKSPACE/ui-source/native/ui/zfl_kit/"*.[hm] UI/ZFLKit/
           cp "$GITHUB_WORKSPACE/ui-source/native/ui/patch-live-donor.py" .
           python3 patch-live-donor.py
           git diff -- App Backends Core UI > ../out/live-donor.patch

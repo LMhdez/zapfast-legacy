@@ -1,0 +1,144 @@
+#import "ZFLSplitViewController.h"
+#import "ZFLDesignTokens.h"
+
+@implementation ZFLSplitViewController {
+    UIViewController *_masterVC;
+    UIViewController *_detailVC;
+    UIView *_masterDivider;
+    UIToolbar *_compactBottomBar;
+    BOOL _showingDetailInNarrowMode;
+}
+
+- (instancetype)initWithMasterViewController:(UIViewController *)master
+                        detailViewController:(UIViewController *)detail {
+    self = [super initWithNibName:nil bundle:nil];
+    if (self) {
+        _masterVC = master;
+        _detailVC = detail;
+        _masterWidth = 320.0;
+        _navigationRail = [[ZFLNavigationRailView alloc] initWithFrame:CGRectZero];
+        _navigationRail.delegate = self;
+    }
+    return self;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    [self.view addSubview:_navigationRail];
+    _masterDivider = [[UIView alloc] init];
+    [self.view addSubview:_masterDivider];
+
+    if (_masterVC) {
+        [self addChildViewController:_masterVC];
+        [self.view addSubview:_masterVC.view];
+        [_masterVC didMoveToParentViewController:self];
+    }
+    if (_detailVC) {
+        [self addChildViewController:_detailVC];
+        [self.view addSubview:_detailVC.view];
+        [_detailVC didMoveToParentViewController:self];
+    }
+    [self applyTheme];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(applyTheme)
+                                                 name:ZFLThemeDidChangeNotification
+                                               object:nil];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)applyTheme {
+    ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
+    self.view.backgroundColor = p.windowColor;
+    _masterDivider.backgroundColor = p.outlineColor;
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGSize sz = self.view.bounds.size;
+    BOOL wide = sz.width >= ZFLMetricNarrowBreakpoint;
+
+    if (wide) {
+        _navigationRail.hidden = NO;
+        _navigationRail.frame = CGRectMake(0.0, 0.0, ZFLMetricRailWidth, sz.height);
+        CGFloat mWidth = _compactSidebar
+            ? 52.0
+            : fmin(ZFLMetricChatPaneMaxWidth, fmax(ZFLMetricChatPaneMinWidth, _masterWidth));
+        if (sz.width - ZFLMetricRailWidth - mWidth < ZFLMetricConversationMinWidth) {
+            mWidth = fmax(260.0, sz.width - ZFLMetricRailWidth - ZFLMetricConversationMinWidth);
+        }
+        _masterVC.view.hidden = NO;
+        _masterVC.view.frame = CGRectMake(ZFLMetricRailWidth, 0.0, mWidth, sz.height);
+        _masterDivider.hidden = NO;
+        _masterDivider.frame = CGRectMake(ZFLMetricRailWidth + mWidth, 0.0, 1.0, sz.height);
+        _detailVC.view.hidden = NO;
+        CGFloat dx = ZFLMetricRailWidth + mWidth + 1.0;
+        _detailVC.view.frame = CGRectMake(dx, 0.0, fmax(0.0, sz.width - dx), sz.height);
+    } else {
+        _navigationRail.hidden = YES;
+        _masterDivider.hidden = YES;
+        _masterVC.view.hidden = _showingDetailInNarrowMode;
+        _masterVC.view.frame = self.view.bounds;
+        _detailVC.view.hidden = !_showingDetailInNarrowMode;
+        _detailVC.view.frame = self.view.bounds;
+    }
+}
+
+- (void)setMasterViewController:(UIViewController *)master {
+    if (_masterVC == master) return;
+    [_masterVC willMoveToParentViewController:nil];
+    [_masterVC.view removeFromSuperview];
+    [_masterVC removeFromParentViewController];
+    _masterVC = master;
+    if (_masterVC) {
+        [self addChildViewController:_masterVC];
+        [self.view addSubview:_masterVC.view];
+        [_masterVC didMoveToParentViewController:self];
+    }
+    _showingDetailInNarrowMode = NO;
+    [self.view setNeedsLayout];
+}
+
+- (void)setDetailViewController:(UIViewController *)detail animated:(BOOL)animated {
+    if (_detailVC != detail) {
+        [_detailVC willMoveToParentViewController:nil];
+        [_detailVC.view removeFromSuperview];
+        [_detailVC removeFromParentViewController];
+        _detailVC = detail;
+        if (_detailVC) {
+            [self addChildViewController:_detailVC];
+            [self.view addSubview:_detailVC.view];
+            [_detailVC didMoveToParentViewController:self];
+        }
+    }
+    _showingDetailInNarrowMode = (detail != nil);
+    [self.view setNeedsLayout];
+    if (animated) {
+        [UIView animateWithDuration:ZFLMetricSlideSeconds animations:^{
+            [self.view layoutIfNeeded];
+        }];
+    }
+}
+
+- (void)setCompactSidebar:(BOOL)compact animated:(BOOL)animated {
+    _compactSidebar = compact;
+    [self.view setNeedsLayout];
+    if (animated) {
+        [UIView animateWithDuration:ZFLMetricSlideSeconds animations:^{
+            [self.view layoutIfNeeded];
+        }];
+    }
+}
+
+- (void)navigationRail:(ZFLNavigationRailView *)rail didSelectDestination:(ZFLRailDestination)destination {
+    _showingDetailInNarrowMode = NO;
+    [self.view setNeedsLayout];
+}
+
+- (void)navigationRail:(ZFLNavigationRailView *)rail didLongPressAccountFromRect:(CGRect)rect {
+    // Handled by coordinator overlay switcher popover.
+}
+
+@end

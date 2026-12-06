@@ -1,0 +1,319 @@
+//! Stable C99 FFI boundary exposing zfl_core pure-Rust functionality to Objective-C UIKit.
+
+use std::path::Path;
+use std::slice;
+use std::sync::atomic::AtomicBool;
+
+use crate::{app_lock, bidi_core, dir_migration, dto, geo, markup_parser, memory_budget, safety, target, timestretch};
+
+pub const ZFL_CORE_ABI_VERSION: u32 = 1;
+
+unsafe fn read_utf8<'a>(ptr: *const u8, len: u32) -> Option<&'a str> {
+    if ptr.is_null() {
+        return None;
+    }
+    let bytes = unsafe { slice::from_raw_parts(ptr, len as usize) };
+    std::str::from_utf8(bytes).ok()
+}
+
+unsafe fn write_out(text: &str, out: *mut u8, cap: u32, written: *mut u32) -> i32 {
+    if written.is_null() {
+        return -1;
+    }
+    let bytes = text.as_bytes();
+    unsafe { *written = bytes.len() as u32; }
+    if out.is_null() || (cap as usize) < bytes.len() {
+        return 2; // buffer too small
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out, bytes.len());
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfl_core_abi_version() -> u32 {
+    ZFL_CORE_ABI_VERSION
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_build_identity_json(out: *mut u8, cap: u32, written: *mut u32) -> i32 {
+    let Ok(json) = serde_json::to_string(&dto::BuildIdentityDto::default()) else {
+        return -3;
+    };
+    unsafe { write_out(&json, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_sanitize_link_preview_url(
+    url_ptr: *const u8,
+    url_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(url_ptr, url_len) }) else {
+        return -1;
+    };
+    let Some(clean) = safety::link_preview_url(raw) else {
+        return 1; // rejected unsafe/SSRF/non-https
+    };
+    unsafe { write_out(&clean, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_sanitize_external_url(
+    url_ptr: *const u8,
+    url_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(url_ptr, url_len) }) else {
+        return -1;
+    };
+    let Some(clean) = safety::external_url(raw) else {
+        return 1;
+    };
+    unsafe { write_out(&clean, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_safe_filename(
+    name_ptr: *const u8,
+    name_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(name_ptr, name_len) }) else {
+        return -1;
+    };
+    let clean = safety::safe_download_file_name(raw, "attachment.bin");
+    unsafe { write_out(&clean, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_can_open_attachment(path_ptr: *const u8, path_len: u32) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(path_ptr, path_len) }) else {
+        return 0;
+    };
+    i32::from(safety::can_open_attachment(Path::new(raw)))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_parse_geo(
+    text_ptr: *const u8,
+    text_len: u32,
+    out_lat: *mut f64,
+    out_lon: *mut f64,
+) -> i32 {
+    if out_lat.is_null() || out_lon.is_null() {
+        return -1;
+    }
+    let Some(raw) = (unsafe { read_utf8(text_ptr, text_len) }) else {
+        return -1;
+    };
+    let Some(spot) = geo::spot(raw) else {
+        return 1;
+    };
+    unsafe {
+        *out_lat = spot.latitude;
+        *out_lon = spot.longitude;
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_parse_deep_link(
+    uri_ptr: *const u8,
+    uri_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(uri_ptr, uri_len) }) else {
+        return -1;
+    };
+    let Some(req) = target::parse(raw) else {
+        return 1;
+    };
+    let json = serde_json::json!({
+        "chat": req.chat,
+        "text": req.text,
+    })
+    .to_string();
+    unsafe { write_out(&json, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_parse_markup_json(
+    text_ptr: *const u8,
+    text_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(text_ptr, text_len) }) else {
+        return -1;
+    };
+    let spans = markup_parser::parse(raw, &[]);
+    let Ok(json) = serde_json::to_string(&spans) else {
+        return -3;
+    };
+    unsafe { write_out(&json, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_message_is_rtl(text_ptr: *const u8, text_len: u32) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(text_ptr, text_len) }) else {
+        return 0;
+    };
+    i32::from(bidi_core::message_rtl(raw))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_ogg_reserve_bytes(
+    compressed_bytes: u64,
+    duration_secs: f64,
+    channels: u8,
+    out_bytes: *mut u64,
+) -> i32 {
+    if out_bytes.is_null() {
+        return -1;
+    }
+    let dur = (duration_secs >= 0.0 && duration_secs.is_finite()).then_some(duration_secs);
+    let Some(bytes) = memory_budget::ogg_decoded_reserve_bytes(compressed_bytes, dur, channels) else {
+        return 1;
+    };
+    unsafe { *out_bytes = bytes; }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_migrate_account_dir(
+    root_ptr: *const u8,
+    root_len: u32,
+    account_ptr: *const u8,
+    account_len: u32,
+) -> i32 {
+    let (Some(root), Some(acct)) = (unsafe { read_utf8(root_ptr, root_len) }, unsafe { read_utf8(account_ptr, account_len) }) else {
+        return -1;
+    };
+    match dir_migration::migrate_legacy_account_dir(Path::new(root), acct) {
+        Ok(dir_migration::MigrationOutcome::AlreadyScoped) => 0,
+        Ok(dir_migration::MigrationOutcome::MigratedFiles(_)) => 1,
+        Ok(dir_migration::MigrationOutcome::DestinationNotEmptyPreserved) => 2,
+        Err(dir_migration::DirError::SymlinkDetected(_)) => -2,
+        Err(_) => -3,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_app_lock_verify(
+    verifier_ptr: *const u8,
+    verifier_len: u32,
+    pass_ptr: *const u8,
+    pass_len: u32,
+) -> i32 {
+    let (Some(stored), Some(pass)) = (unsafe { read_utf8(verifier_ptr, verifier_len) }, unsafe { read_utf8(pass_ptr, pass_len) }) else {
+        return 0;
+    };
+    i32::from(app_lock::verifies(stored, pass))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_wsola_speed_up_f32(
+    in_ptr: *const f32,
+    in_len: u32,
+    factor: f32,
+    out_ptr: *mut f32,
+    out_cap: u32,
+    written: *mut u32,
+) -> i32 {
+    if in_ptr.is_null() || written.is_null() {
+        return -1;
+    }
+    let samples = unsafe { slice::from_raw_parts(in_ptr, in_len as usize) };
+    let Some(res) = timestretch::speed_up_unless(samples, factor, &AtomicBool::new(false)) else {
+        return -3;
+    };
+    unsafe { *written = res.len() as u32; }
+    if out_ptr.is_null() || (out_cap as usize) < res.len() {
+        return 2;
+    }
+    unsafe {
+        std::ptr::copy_nonoverlapping(res.as_ptr(), out_ptr, res.len());
+    }
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_validate_proxy_redacted(
+    proxy_ptr: *const u8,
+    proxy_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(proxy_ptr, proxy_len) }) else {
+        return -1;
+    };
+    let Ok(cfg) = crate::proxy_transport::ProxyConfig::parse(raw) else {
+        return 1;
+    };
+    unsafe { write_out(&cfg.redacted(), out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_quarantine_session_atomic(
+    path_ptr: *const u8,
+    path_len: u32,
+    stamp: u64,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(path_ptr, path_len) }) else {
+        return -1;
+    };
+    let Ok(qdir) = crate::session_lifecycle::quarantine_session_atomic(Path::new(raw), stamp) else {
+        return 1;
+    };
+    unsafe { write_out(&qdir.to_string_lossy(), out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_parse_vcard_json(
+    vcard_ptr: *const u8,
+    vcard_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(vcard_ptr, vcard_len) }) else {
+        return -1;
+    };
+    let Some(parsed) = crate::media_cards::parse_vcard(raw) else {
+        return 1;
+    };
+    let Ok(json) = serde_json::to_string(&parsed) else {
+        return -3;
+    };
+    unsafe { write_out(&json, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_redact_log(
+    log_ptr: *const u8,
+    log_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    let Some(raw) = (unsafe { read_utf8(log_ptr, log_len) }) else {
+        return -1;
+    };
+    let clean = crate::settings_export::redact_diagnostic_log(raw);
+    unsafe { write_out(&clean, out, cap, written) }
+}

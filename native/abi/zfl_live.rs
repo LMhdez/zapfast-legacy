@@ -10344,7 +10344,7 @@ pub(crate) fn project_interactive_card(msg: &waproto::whatsapp::Message) -> Opti
     for b in btn_msg.buttons.iter().take(4) {
         let id = b.button_id.as_deref().filter(|s| !s.is_empty() && s.len() <= 64 && !s.chars().any(char::is_control))?;
         let label = b.button_text.as_option().and_then(|t| t.display_text.as_deref()).and_then(safe_push_name)?;
-        buttons.push(json!({"id": id, "label": label}));
+        buttons.push(json!({"id": id, "title": label, "label": label}));
     }
     if buttons.is_empty() {
         return None;

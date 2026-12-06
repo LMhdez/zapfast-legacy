@@ -1,0 +1,146 @@
+#import "ZFLMediaPickerViewController.h"
+#import "ZFLDesignTokens.h"
+
+@implementation ZFLMediaPickerViewController {
+    UISegmentedControl *_tabs;
+    UITextField *_searchField;
+    UICollectionView *_grid;
+    UIButton *_importButton;
+    NSArray<NSString *> *_emojis;
+    NSArray<NSDictionary *> *_stickers;
+    NSArray<NSDictionary *> *_gifs;
+}
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.preferredContentSize = CGSizeMake(420.0, 400.0);
+    _emojis = @[@"❤️", @"😂", @"👍", @"😮", @"😢", @"🙏", @"🔥", @"🎉", @"😍", @"🤔", @"👏", @"🦆"];
+    _stickers = @[];
+    _gifs = @[];
+
+    _tabs = [[UISegmentedControl alloc] initWithItems:@[@"Emoji", @"GIF", @"Stickers"]];
+    _tabs.selectedSegmentIndex = _selectedTab;
+    [_tabs addTarget:self action:@selector(handleTabChange:) forControlEvents:UIControlEventValueChanged];
+    [self.view addSubview:_tabs];
+
+    _searchField = [[UITextField alloc] init];
+    _searchField.placeholder = @"Search emoji, GIFs, or sticker tags…";
+    _searchField.borderStyle = UITextBorderStyleRoundedRect;
+    _searchField.delegate = self;
+    [_searchField addTarget:self action:@selector(handleSearchChanged:) forControlEvents:UIControlEventEditingChanged];
+    [self.view addSubview:_searchField];
+
+    UICollectionViewFlowLayout *layout = [[UICollectionViewFlowLayout alloc] init];
+    layout.itemSize = CGSizeMake(40.0, 40.0);
+    layout.minimumInteritemSpacing = 8.0;
+    layout.minimumLineSpacing = 8.0;
+    layout.sectionInset = UIEdgeInsetsMake(8.0, 12.0, 8.0, 12.0);
+    _grid = [[UICollectionView alloc] initWithFrame:CGRectZero collectionViewLayout:layout];
+    _grid.dataSource = self;
+    _grid.delegate = self;
+    [_grid registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"item"];
+    [self.view addSubview:_grid];
+
+    _importButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [_importButton setTitle:@"+ Import Pack / Create Sticker" forState:UIControlStateNormal];
+    [_importButton addTarget:self action:@selector(handleImport) forControlEvents:UIControlEventTouchUpInside];
+    _importButton.hidden = (_selectedTab != ZFLPickerTabStickers);
+    [self.view addSubview:_importButton];
+
+    [self applyTheme];
+}
+
+- (void)applyTheme {
+    ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
+    self.view.backgroundColor = p.overlayColor;
+    _tabs.tintColor = p.accentColor;
+    _searchField.backgroundColor = p.surfaceColor;
+    _searchField.textColor = p.textColor;
+    _grid.backgroundColor = p.overlayColor;
+    [_importButton setTitleColor:p.accentColor forState:UIControlStateNormal];
+}
+
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat w = self.view.bounds.size.width;
+    CGFloat h = self.view.bounds.size.height;
+    _tabs.frame = CGRectMake(12.0, 10.0, w - 24.0, 30.0);
+    _searchField.frame = CGRectMake(12.0, 48.0, w - 24.0, 34.0);
+    CGFloat footerH = (_selectedTab == ZFLPickerTabStickers) ? 38.0 : 0.0;
+    _grid.frame = CGRectMake(0.0, 90.0, w, fmax(0.0, h - 90.0 - footerH));
+    _importButton.frame = CGRectMake(12.0, h - 36.0, w - 24.0, 32.0);
+}
+
+- (void)setSelectedTab:(ZFLPickerTab)selectedTab {
+    _selectedTab = selectedTab;
+    _tabs.selectedSegmentIndex = selectedTab;
+    _importButton.hidden = (selectedTab != ZFLPickerTabStickers);
+    [_grid reloadData];
+    [self.view setNeedsLayout];
+}
+
+- (void)setStickerEntries:(NSArray<NSDictionary *> *)stickers {
+    _stickers = [stickers copy] ?: @[];
+    if (_selectedTab == ZFLPickerTabStickers) [_grid reloadData];
+}
+
+- (void)setGifResults:(NSArray<NSDictionary *> *)gifs {
+    _gifs = [gifs copy] ?: @[];
+    if (_selectedTab == ZFLPickerTabGif) [_grid reloadData];
+}
+
+- (void)handleTabChange:(UISegmentedControl *)sender {
+    [self setSelectedTab:(ZFLPickerTab)sender.selectedSegmentIndex];
+}
+
+- (void)handleSearchChanged:(UITextField *)sender {
+    [self.delegate mediaPicker:self didSearchQuery:sender.text ?: @"" tab:_selectedTab];
+}
+
+- (void)handleImport {
+    [self.delegate mediaPickerDidRequestImportStickerPack:self];
+}
+
+- (NSInteger)collectionView:(UICollectionView *)collectionView numberOfItemsInSection:(NSInteger)section {
+    switch (_selectedTab) {
+        case ZFLPickerTabEmoji: return (NSInteger)_emojis.count;
+        case ZFLPickerTabGif: return (NSInteger)_gifs.count;
+        case ZFLPickerTabStickers: return (NSInteger)_stickers.count;
+    }
+}
+
+- (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
+    UICollectionViewCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"item" forIndexPath:indexPath];
+    for (UIView *sub in cell.contentView.subviews) [sub removeFromSuperview];
+    UILabel *lbl = [[UILabel alloc] initWithFrame:cell.contentView.bounds];
+    lbl.textAlignment = NSTextAlignmentCenter;
+    if (_selectedTab == ZFLPickerTabEmoji) {
+        lbl.text = _emojis[(NSUInteger)indexPath.item];
+        lbl.font = [UIFont systemFontOfSize:26.0];
+    } else if (_selectedTab == ZFLPickerTabGif) {
+        lbl.text = @"GIF";
+        lbl.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightSemibold];
+        lbl.textColor = [ZFLThemeManager sharedManager].currentPalette.accentColor;
+    } else {
+        NSDictionary *st = _stickers[(NSUInteger)indexPath.item];
+        lbl.text = [st[@"emoji"] isKindOfClass:[NSString class]] ? st[@"emoji"] : @"🧩";
+        lbl.font = [UIFont systemFontOfSize:22.0];
+    }
+    [cell.contentView addSubview:lbl];
+    return cell;
+}
+
+- (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    if (_selectedTab == ZFLPickerTabEmoji) {
+        [self.delegate mediaPicker:self didSelectEmoji:_emojis[(NSUInteger)indexPath.item]];
+    } else if (_selectedTab == ZFLPickerTabGif) {
+        [self.delegate mediaPicker:self didSelectGifReference:_gifs[(NSUInteger)indexPath.item]];
+    } else {
+        NSString *p = _stickers[(NSUInteger)indexPath.item][@"path"];
+        if ([p isKindOfClass:[NSString class]]) {
+            [self.delegate mediaPicker:self didSelectStickerPath:p];
+        }
+    }
+}
+
+@end

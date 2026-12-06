@@ -524,25 +524,43 @@ patch("UI/Common/NGTheme.h", [
 + (CGFloat)dialogRowHeight;'''),
 ])
 patch("UI/Common/NGTheme.m", [
-    ('@implementation NGTheme', '''static NSString * const ZFLThemeDefaultsKey = @"ZFLThemeMode";
+    ('@implementation NGTheme', '''#import "../ZFLKit/ZFLDesignTokens.h"
+static NSString * const ZFLThemeDefaultsKey = @"ZFLThemeMode";
 static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 
 @implementation NGTheme
 
 + (NSArray<NSString *> *)availableThemeNames {
-    return @[@"Classic Light", @"Warm Sand", @"Midnight Dark"];
+    return @[
+        @"WhatsApp Dark", @"WhatsApp Light", @"Messages Dark", @"Messages Light",
+        @"Catppuccin Latte", @"Rose Pine Dawn", @"Tokyo Night", @"Gruvbox Dark",
+        @"Nord", @"Dracula", @"One Dark", @"Kanagawa", @"Everforest", @"Solarized Dark"
+    ];
+}
+
++ (void)zflSyncTokenManagerWithName:(NSString *)themeName {
+    NSArray<NSString *> *names = [self availableThemeNames];
+    NSUInteger idx = [names indexOfObject:themeName];
+    if (idx != NSNotFound) {
+        [[ZFLThemeManager sharedManager] applyBuiltInTheme:(ZFLBuiltInTheme)idx];
+    }
 }
 
 + (NSString *)currentThemeName {
     NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLThemeDefaultsKey];
-    if (v && [[self availableThemeNames] containsObject:v]) return v;
-    return @"Classic Light";
+    if (v && [[self availableThemeNames] containsObject:v]) {
+        [self zflSyncTokenManagerWithName:v];
+        return v;
+    }
+    [self zflSyncTokenManagerWithName:@"WhatsApp Dark"];
+    return @"WhatsApp Dark";
 }
 
 + (void)setCurrentThemeName:(NSString *)themeName {
     if (![[self availableThemeNames] containsObject:themeName]) return;
     [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:ZFLThemeDefaultsKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
+    [self zflSyncTokenManagerWithName:themeName];
     [self applyGlobalAppearance];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAppearanceDidChangeNotification" object:nil];
 }
@@ -550,7 +568,7 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 + (NSString *)currentDensityName {
     NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLDensityDefaultsKey];
     if ([v isEqualToString:@"Comfortable"] || [v isEqualToString:@"Compact"]) return v;
-    return @"Compact";
+    return @"Comfortable";
 }
 
 + (void)setCurrentDensityName:(NSString *)densityName {
@@ -561,33 +579,35 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 }
 
 + (CGFloat)dialogRowHeight {
-    return [[self currentDensityName] isEqualToString:@"Comfortable"] ? 80.0 : 64.0;
+    return [[self currentDensityName] isEqualToString:@"Comfortable"] ? ZFLMetricRowHeight : 56.0;
 }
 
-+ (BOOL)zflIsDark { return [[self currentThemeName] isEqualToString:@"Midnight Dark"]; }
-+ (BOOL)zflIsSand { return [[self currentThemeName] isEqualToString:@"Warm Sand"]; }'''),
++ (ZFLThemePalette *)zflPalette {
+    (void)[self currentThemeName];
+    return [ZFLThemeManager sharedManager].currentPalette;
+}'''),
     ('+ (UIColor *)backgroundColor {\n    return [self colorWithHex:@"F2F5F7"];\n}',
-     '+ (UIColor *)backgroundColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"0F1419"];\n    if ([self zflIsSand]) return [self colorWithHex:@"EFEAE2"];\n    return [self colorWithHex:@"F2F5F7"];\n}'),
+     '+ (UIColor *)backgroundColor { return [self zflPalette].windowColor; }'),
     ('+ (UIColor *)surfaceColor {\n    return [UIColor whiteColor];\n}',
-     '+ (UIColor *)surfaceColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"18222D"];\n    return [UIColor whiteColor];\n}'),
+     '+ (UIColor *)surfaceColor { return [self zflPalette].panelColor; }'),
     ('+ (UIColor *)separatorColor {\n    return [self colorWithHex:@"E1E6EA"];\n}',
-     '+ (UIColor *)separatorColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2A3642"];\n    return [self colorWithHex:@"E1E6EA"];\n}'),
+     '+ (UIColor *)separatorColor { return [self zflPalette].outlineColor; }'),
     ('+ (UIColor *)accentColor {\n    return [self colorWithHex:@"2795F0"];\n}',
-     '+ (UIColor *)accentColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2AABEE"];\n    return [self colorWithHex:@"128C7E"];\n}'),
+     '+ (UIColor *)accentColor { return [self zflPalette].accentColor; }'),
     ('+ (UIColor *)primaryTextColor {\n    return [self colorWithHex:@"17212B"];\n}',
-     '+ (UIColor *)primaryTextColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"EAECEF"];\n    return [self colorWithHex:@"17212B"];\n}'),
+     '+ (UIColor *)primaryTextColor { return [self zflPalette].textColor; }'),
     ('+ (UIColor *)secondaryTextColor {\n    return [self colorWithHex:@"7F8A96"];\n}',
-     '+ (UIColor *)secondaryTextColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"8B98A5"];\n    return [self colorWithHex:@"6D7885"];\n}'),
+     '+ (UIColor *)secondaryTextColor { return [self zflPalette].secondaryColor; }'),
     ('+ (UIColor *)unreadBadgeColor {\n    return [self colorWithHex:@"49A8F6"];\n}',
-     '+ (UIColor *)unreadBadgeColor {\n    return [self accentColor];\n}'),
+     '+ (UIColor *)unreadBadgeColor { return [self zflPalette].accentColor; }'),
     ('+ (UIColor *)incomingBubbleColor {\n    return [UIColor whiteColor];\n}',
-     '+ (UIColor *)incomingBubbleColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"1E2B38"];\n    return [UIColor whiteColor];\n}'),
+     '+ (UIColor *)incomingBubbleColor { return [self zflPalette].bubbleInColor; }'),
     ('+ (UIColor *)outgoingBubbleColor {\n    return [self colorWithHex:@"DDEFFF"];\n}',
-     '+ (UIColor *)outgoingBubbleColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"1A4E47"];\n    return [self colorWithHex:@"DCF8C6"];\n}'),
+     '+ (UIColor *)outgoingBubbleColor { return [self zflPalette].bubbleOutColor; }'),
     ('+ (UIColor *)bubbleBorderColor {\n    return [self colorWithHex:@"D9E1E7"];\n}',
-     '+ (UIColor *)bubbleBorderColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"2A3B4C"];\n    return [self colorWithHex:@"D9E1E7"];\n}'),
+     '+ (UIColor *)bubbleBorderColor { return [self zflPalette].outlineColor; }'),
     ('+ (UIColor *)inputFieldBackgroundColor {\n    return [self colorWithHex:@"EEF2F5"];\n}',
-     '+ (UIColor *)inputFieldBackgroundColor {\n    if ([self zflIsDark]) return [self colorWithHex:@"202C39"];\n    return [self colorWithHex:@"EEF2F5"];\n}'),
+     '+ (UIColor *)inputFieldBackgroundColor { return [self zflPalette].surfaceColor; }'),
 ])
 patch("UI/Common/NGChatPlaceholderViewController.m", [
     ('    self.subtitleLabel.text = @"Ninegram keeps the first release simple and fast.";',

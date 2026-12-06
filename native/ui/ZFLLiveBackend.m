@@ -665,11 +665,14 @@ UIImage *ZFLInlineImage(NGMessage *message) {
     NSData *data=m.thumbnail?:m.waveform;
     if(!data.length)return nil;
     NSArray *key=@[m.thumbnail?@"image":@"wave",data];
-    UIImage *image=[PreviewCache() objectForKey:key];
+    id cached=[PreviewCache() objectForKey:key];
+    if(cached==(id)[NSNull null])return nil;
+    UIImage *image=(UIImage*)cached;
     if(!image){
         image=m.thumbnail?DecodePreview(data):DrawWaveform(data);
-        if(image.CGImage)[PreviewCache() setObject:image forKey:key
+        if(image&&image.CGImage)[PreviewCache() setObject:image forKey:key
             cost:CGImageGetBytesPerRow(image.CGImage)*CGImageGetHeight(image.CGImage)+data.length];
+        else [PreviewCache() setObject:[NSNull null] forKey:key cost:64];
     }
     return image;
 }
@@ -680,14 +683,13 @@ CGFloat ZFLInlineHeight(NGMessage *message) {
 }
 // Monotonic evidence ordering: a late acknowledgement must not erase a
 // previously observed delivery/read event. Server rejection is stronger than
-// submission/acceptance but not stronger than an observed receipt. These are
-// event labels, not a claim of third-party delivery in self-chat.
+// submission/acceptance and own-device sync events must never inflate peer read rank.
 static NSUInteger DeliveryRank(NSString *s) {
-    if([s isEqual:@"Played event"]||[s isEqual:@"Own played event"])return 6;
-    if([s isEqual:@"Read event"]||[s isEqual:@"Own read event"])return 5;
-    if([s isEqual:@"Delivered"]||[s isEqual:@"Own delivery event"])return 4;
+    if([s isEqual:@"Played event"])return 6;
+    if([s isEqual:@"Read event"])return 5;
+    if([s isEqual:@"Delivered"])return 4;
     if([s isEqual:@"Server rejected"])return 3;
-    if([s isEqual:@"Server accepted"])return 2;
+    if([s isEqual:@"Server accepted"]||[s isEqual:@"Own delivery event"]||[s isEqual:@"Own read event"]||[s isEqual:@"Own played event"])return 2;
     if([s isEqual:@"Submitted — awaiting server"])return 1;
     return 0;
 }
@@ -1027,7 +1029,14 @@ NSString *ZFLDisplayText(NGMessage *message) {
         }else if([rk hasPrefix:@"interactive"]){
             NSString *ib=[m.rich[@"body"] isKindOfClass:[NSString class]]?m.rich[@"body"]:@"Interactive card";
             NSArray *btns=[m.rich[@"buttons"] isKindOfClass:[NSArray class]]?m.rich[@"buttons"]:nil;
-            if(btns.count)[parts addObject:[NSString stringWithFormat:@"%@ [%@]",ib,[btns componentsJoinedByString:@" | "]]];
+            NSMutableArray *labels=[NSMutableArray array];
+            for(id btn in btns){
+                if([btn isKindOfClass:[NSDictionary class]]){
+                    NSString *bt=[btn[@"title"] isKindOfClass:[NSString class]]?btn[@"title"]:([btn[@"label"] isKindOfClass:[NSString class]]?btn[@"label"]:nil);
+                    if(bt.length)[labels addObject:bt];
+                }else if([btn isKindOfClass:[NSString class]]&&[btn length])[labels addObject:btn];
+            }
+            if(labels.count)[parts addObject:[NSString stringWithFormat:@"%@ [%@]",ib,[labels componentsJoinedByString:@" | "]]];
             else [parts addObject:ib];
         }
     }
@@ -1638,7 +1647,15 @@ NSString *ZFLDisplayText(NGMessage *message) {
     if([ext isEqual:@"webp"]&&_mediaAnimated){[self presentPlayerAtPath:_mediaPath animation:YES presenter:presenter];return;}
     if([ext isEqual:@"webp"]||[ext isEqual:@"ogg"]){
         BOOL audio=[ext isEqual:@"ogg"];
-        uint64_t expandEst=audio?MIN(64ULL*1024*1024,(uint64_t)s.st_size*12ULL):MIN(8ULL*1024*1024,(uint64_t)s.st_size*4ULL+1024ULL*1024ULL);
+        uint64_t expandEst=0;
+        if(audio){
+            double dur=[message.text containsString:@"·"]?0.0:0.0;
+            if(message.exportPlan&&[message.exportPlan[@"duration"] isKindOfClass:[NSNumber class]])
+                dur=[message.exportPlan[@"duration"] doubleValue];
+            expandEst=(dur>0.0&&dur<=600.0)?MIN(16ULL*1024*1024,(uint64_t)ceil(dur*48000.0*2.0)):MIN(16ULL*1024*1024,(uint64_t)s.st_size*16ULL);
+        }else{
+            expandEst=MIN(8ULL*1024*1024,(uint64_t)s.st_size*4ULL+1024ULL*1024ULL);
+        }
         struct statfs fs;uint64_t avail=0;
         if(_mediaDirectory.length&&statfs(_mediaDirectory.fileSystemRepresentation,&fs)==0&&fs.f_bavail>0&&fs.f_bsize>0){
             avail=(uint64_t)fs.f_bavail*(uint64_t)fs.f_bsize;

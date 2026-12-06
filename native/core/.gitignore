@@ -1,0 +1,4 @@
+/target/
+tests/test_zfl_core_ffi
+*.o
+*.dSYM/

@@ -1,0 +1,90 @@
+#include "zfl_core.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+int main(void) {
+    assert(zfl_core_abi_version() == 1);
+
+    uint8_t buf[2048];
+    uint32_t written = 0;
+
+    /* 1. Build identity must not expose Ninegram or 0.1.0 */
+    assert(zfl_core_build_identity_json(buf, sizeof(buf), &written) == 0);
+    assert(written > 0 && written < sizeof(buf));
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "ZapFast") != NULL);
+    assert(strstr((const char *)buf, "0.1.0") == NULL);
+    assert(strstr((const char *)buf, "Ninegram") == NULL);
+
+    /* 2. SSRF & scheme blocking */
+    const char *good_url = "https://example.org/docs?v=1";
+    assert(zfl_core_sanitize_link_preview_url((const uint8_t *)good_url, (uint32_t)strlen(good_url), buf, sizeof(buf), &written) == 0);
+    const char *ssrf = "https://127.0.0.1/secret";
+    assert(zfl_core_sanitize_link_preview_url((const uint8_t *)ssrf, (uint32_t)strlen(ssrf), buf, sizeof(buf), &written) == 1);
+    const char *js = "javascript:alert(1)";
+    assert(zfl_core_sanitize_external_url((const uint8_t *)js, (uint32_t)strlen(js), buf, sizeof(buf), &written) == 1);
+
+    /* 3. Filename sanitization + traversal defense */
+    const char *bad_name = "../../evil\xE2\x80\xAE" "fdp.exe";
+    assert(zfl_core_safe_filename((const uint8_t *)bad_name, (uint32_t)strlen(bad_name), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strcmp((const char *)buf, "evil_fdp.exe") == 0);
+    const char *exe_path = "/tmp/invoice.pdf.exe";
+    assert(zfl_core_can_open_attachment((const uint8_t *)exe_path, (uint32_t)strlen(exe_path)) == 0);
+    const char *pdf_path = "/tmp/invoice.pdf";
+    assert(zfl_core_can_open_attachment((const uint8_t *)pdf_path, (uint32_t)strlen(pdf_path)) == 1);
+
+    /* 4. Geo parsing */
+    double lat = 0.0, lon = 0.0;
+    const char *coord = "37.7749, -122.4194";
+    assert(zfl_core_parse_geo((const uint8_t *)coord, (uint32_t)strlen(coord), &lat, &lon) == 0);
+    assert(fabs(lat - 37.7749) < 1e-6 && fabs(lon + 122.4194) < 1e-6);
+
+    /* 5. BiDi & Markup */
+    const char *rtl = "\xD9\x85\xD8\xB1\xD8\xAD\xD8\xA8\xD8\xA7";
+    assert(zfl_core_message_is_rtl((const uint8_t *)rtl, (uint32_t)strlen(rtl)) == 1);
+    const char *ltr = "Hello *world*";
+    assert(zfl_core_message_is_rtl((const uint8_t *)ltr, (uint32_t)strlen(ltr)) == 0);
+    assert(zfl_core_parse_markup_json((const uint8_t *)ltr, (uint32_t)strlen(ltr), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "\"bold\":true") != NULL);
+
+    /* 6. Ogg decoded duration reserve */
+    uint64_t reserve = 0;
+    assert(zfl_core_ogg_reserve_bytes(10240, 30.0, 1, &reserve) == 0);
+    assert(reserve == 2880000ULL);
+    assert(zfl_core_ogg_reserve_bytes(10240, 500.0, 2, &reserve) == 1);
+
+    /* 7. App lock verifier rejection */
+    const char *bad_ver = "pbkdf2-sha256$99999999$00$00";
+    assert(zfl_core_app_lock_verify((const uint8_t *)bad_ver, (uint32_t)strlen(bad_ver), (const uint8_t *)"pw", 2) == 0);
+
+    /* 8. Proxy redaction & invalid scheme rejection */
+    const char *proxy = "socks5h://u:topsecret@127.0.0.1:1080";
+    assert(zfl_core_validate_proxy_redacted((const uint8_t *)proxy, (uint32_t)strlen(proxy), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "topsecret") == NULL);
+    assert(strstr((const char *)buf, "u:***@127.0.0.1:1080") != NULL);
+    const char *bad_proxy = "ftp://127.0.0.1:21";
+    assert(zfl_core_validate_proxy_redacted((const uint8_t *)bad_proxy, (uint32_t)strlen(bad_proxy), buf, sizeof(buf), &written) == 1);
+
+    /* 9. vCard parsing */
+    const char *vc = "BEGIN:VCARD\nVERSION:3.0\nFN:Ada Lovelace\nTEL:+15550001111\nEND:VCARD";
+    assert(zfl_core_parse_vcard_json((const uint8_t *)vc, (uint32_t)strlen(vc), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "Ada Lovelace") != NULL);
+
+    /* 10. Diagnostic log redaction */
+    const char *raw_log = "peer=15550001111@s.whatsapp.net proxy=socks5://u:pw@1.2.3.4:1080 ok";
+    assert(zfl_core_redact_log((const uint8_t *)raw_log, (uint32_t)strlen(raw_log), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "15550001111") == NULL);
+    assert(strstr((const char *)buf, "[REDACTED]") != NULL);
+
+    printf("PASS: zfl_core C99 FFI positive and negative assertions\n");
+    return 0;
+}
