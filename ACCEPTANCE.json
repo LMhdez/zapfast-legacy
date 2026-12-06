@@ -1,0 +1,1305 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:25:00Z",
+  "total_tests": 58,
+  "tests": [
+    {
+      "id": "TEST-0001",
+      "layer": "HOST_AND_CI",
+      "title": "ARMv7 Toolchain, Mach-O CodeDirectory, DER Entitlements & SPDX 2.3 SBOM",
+      "checkpoint_criteria_ids": [
+        "A01-01",
+        "A01-02",
+        "A01-05",
+        "A01-06",
+        "A01-07",
+        "A01-08",
+        "A01-09"
+      ],
+      "req_ids": [
+        "REQ-0001"
+      ],
+      "def_ids": [
+        "DEF-0007",
+        "DEF-0011",
+        "DEF-0012",
+        "DEF-0077",
+        "DEF-0079",
+        "DEF-0109"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0002",
+      "layer": "HOST_AND_CI",
+      "title": "Strict TLS Build Guard & Zero Background/Daemon Network Verification",
+      "checkpoint_criteria_ids": [
+        "A00-01",
+        "A00-02",
+        "A00-04",
+        "A03-08"
+      ],
+      "req_ids": [
+        "REQ-0002"
+      ],
+      "def_ids": [
+        "DEF-0006"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0003",
+      "layer": "HOST_AND_CI",
+      "title": "Opaque FFI Registry Sequence/Slot/Parity & Multi-Thread Aliasing Stress Test",
+      "checkpoint_criteria_ids": [
+        "A01-03",
+        "A01-04"
+      ],
+      "req_ids": [
+        "REQ-0003"
+      ],
+      "def_ids": [
+        "DEF-0009",
+        "DEF-0010",
+        "DEF-0013"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0004",
+      "layer": "HOST_AND_CI",
+      "title": "Modular Typed DTO Serialization & Pure-Rust Core Unit Suites",
+      "checkpoint_criteria_ids": [
+        "A00-03",
+        "A01-01"
+      ],
+      "req_ids": [
+        "REQ-0004"
+      ],
+      "def_ids": [
+        "DEF-0122"
+      ],
+      "task_ids": [
+        "TASK-0002"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0005",
+      "layer": "HOST_AND_CI",
+      "title": "Post-Exec Isolated RSS Accounting & Offscreen Decoder Pause Budget",
+      "checkpoint_criteria_ids": [
+        "A07-01",
+        "A07-02",
+        "A07-03",
+        "A07-05",
+        "A07-06",
+        "A07-07"
+      ],
+      "req_ids": [
+        "REQ-0005"
+      ],
+      "def_ids": [
+        "DEF-0067",
+        "DEF-0069",
+        "DEF-0070",
+        "DEF-0106"
+      ],
+      "task_ids": [
+        "TASK-0003",
+        "TASK-0041"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0006",
+      "layer": "HOST_AND_CI",
+      "title": "URL Scheme Allowlist, SSRF Private-IP Rejection & Symlink-Safe Filename Checks",
+      "checkpoint_criteria_ids": [
+        "A05-12"
+      ],
+      "req_ids": [
+        "REQ-0006"
+      ],
+      "def_ids": [
+        "DEF-0121"
+      ],
+      "task_ids": [
+        "TASK-0004"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0007",
+      "layer": "LIVE_AND_HOST",
+      "title": "QR Crisp Rendering, Phone Pairing Code Flow & Pre-Ready 515 Reconnect",
+      "checkpoint_criteria_ids": [
+        "A03-01",
+        "A03-03"
+      ],
+      "req_ids": [
+        "REQ-0008",
+        "REQ-0009"
+      ],
+      "def_ids": [
+        "DEF-0003",
+        "DEF-0004",
+        "DEF-0025"
+      ],
+      "task_ids": [
+        "TASK-0005",
+        "TASK-0014"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0008",
+      "layer": "HOST_AND_CI",
+      "title": "Session SQLite Isolation, Probe & Single-Device Key Verification",
+      "checkpoint_criteria_ids": [
+        "A03-01",
+        "A03-09"
+      ],
+      "req_ids": [
+        "REQ-0010"
+      ],
+      "def_ids": [
+        "DEF-0087"
+      ],
+      "task_ids": [
+        "TASK-0005"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0009",
+      "layer": "HOST_AND_LIVE",
+      "title": "Happy Eyeballs IPv4/IPv6 Fallback & SOCKS5/HTTP Proxy End-to-End Routing",
+      "checkpoint_criteria_ids": [
+        "A03-05"
+      ],
+      "req_ids": [
+        "REQ-0011"
+      ],
+      "def_ids": [
+        "DEF-0088"
+      ],
+      "task_ids": [
+        "TASK-0006"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0010",
+      "layer": "HOST_AND_PHYSICAL",
+      "title": "Foreground/Background Lifecycle, ReconnectGenerationGuard & Zero Stale Replay",
+      "checkpoint_criteria_ids": [
+        "A03-02",
+        "A03-04",
+        "A03-06",
+        "A03-07"
+      ],
+      "req_ids": [
+        "REQ-0012"
+      ],
+      "def_ids": [
+        "DEF-0002",
+        "DEF-0019",
+        "DEF-0020",
+        "DEF-0086",
+        "DEF-0087"
+      ],
+      "task_ids": [
+        "TASK-0007"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0011",
+      "layer": "LIVE_AND_HOST",
+      "title": "Explicit Unlink, Non-Destructive Quarantine & Start-Over Preservation",
+      "checkpoint_criteria_ids": [
+        "A03-09"
+      ],
+      "req_ids": [
+        "REQ-0013"
+      ],
+      "def_ids": [
+        "DEF-0005",
+        "DEF-0023",
+        "DEF-0087"
+      ],
+      "task_ids": [
+        "TASK-0007"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0012",
+      "layer": "HOST_AND_UI",
+      "title": "Multi-Account Isolation (DBs, Drafts, Caches, Mute Bell) & Switcher UI",
+      "checkpoint_criteria_ids": [
+        "A03-09"
+      ],
+      "req_ids": [
+        "REQ-0014"
+      ],
+      "def_ids": [
+        "DEF-0024",
+        "DEF-0090"
+      ],
+      "task_ids": [
+        "TASK-0008",
+        "TASK-0017"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0013",
+      "layer": "HOST_AND_CI",
+      "title": "Keychain AEAD Archive Encryption, Locked-vs-Missing Key & Nonce Burn",
+      "checkpoint_criteria_ids": [
+        "A02-01",
+        "A02-07",
+        "A02-11"
+      ],
+      "req_ids": [
+        "REQ-0015",
+        "REQ-0016",
+        "REQ-0017"
+      ],
+      "def_ids": [
+        "DEF-0014"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0014",
+      "layer": "HOST_AND_CI",
+      "title": "ProductionAnchor ZFLANC4 Interior-Tamper Detection, WriterLease flock & Read-Only mode=2",
+      "checkpoint_criteria_ids": [
+        "A02-02",
+        "A02-03",
+        "A02-04",
+        "A02-05",
+        "A02-08",
+        "A08-01",
+        "A08-02",
+        "A08-04",
+        "A08-05"
+      ],
+      "req_ids": [
+        "REQ-0018",
+        "REQ-0019"
+      ],
+      "def_ids": [
+        "DEF-0015",
+        "DEF-0017"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0015",
+      "layer": "HOST_AND_CI",
+      "title": "H03 Streaming RecoveryManifest ZFLREC4, Promotion Journal & Truthful Rollback",
+      "checkpoint_criteria_ids": [
+        "A02-06",
+        "A02-09",
+        "A02-10",
+        "A02-12",
+        "A08-03"
+      ],
+      "req_ids": [
+        "REQ-0020"
+      ],
+      "def_ids": [
+        "DEF-0016",
+        "DEF-0018",
+        "DEF-0076"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0016",
+      "layer": "HOST_AND_CI",
+      "title": "Lossless Raw Protobuf Retention, Aux SQLite Migration & Legacy Dir Migration",
+      "checkpoint_criteria_ids": [
+        "A02-06",
+        "A07-04"
+      ],
+      "req_ids": [
+        "REQ-0021",
+        "REQ-0096"
+      ],
+      "def_ids": [
+        "DEF-0102",
+        "DEF-0104"
+      ],
+      "task_ids": [
+        "TASK-0004",
+        "TASK-0009",
+        "TASK-0010"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0017",
+      "layer": "UI_AND_VISUAL",
+      "title": "Adaptive iPad Rail & 3-Pane/1-Pane UISplitViewController Portrait/Landscape Layout",
+      "checkpoint_criteria_ids": [
+        "A00-05",
+        "A00-06",
+        "A00-07",
+        "A00-08"
+      ],
+      "req_ids": [
+        "REQ-0022"
+      ],
+      "def_ids": [
+        "DEF-0090"
+      ],
+      "task_ids": [
+        "TASK-0012",
+        "TASK-0017"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0018",
+      "layer": "UI_AND_VISUAL",
+      "title": "Chat List Rows, Draft/Tick/Typing Previews & Sorting Regression",
+      "checkpoint_criteria_ids": [
+        "A04-02",
+        "A04-07"
+      ],
+      "req_ids": [
+        "REQ-0023"
+      ],
+      "def_ids": [
+        "DEF-0068",
+        "DEF-0090"
+      ],
+      "task_ids": [
+        "TASK-0017"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0019",
+      "layer": "UI_AND_HOST",
+      "title": "Chat List Filter Chips, Local Labels (20), Keep-Archived & Authoritative App-State Sync",
+      "checkpoint_criteria_ids": [
+        "A04-07",
+        "A04-10"
+      ],
+      "req_ids": [
+        "REQ-0024",
+        "REQ-0094"
+      ],
+      "def_ids": [
+        "DEF-0030",
+        "DEF-0090",
+        "DEF-0107"
+      ],
+      "task_ids": [
+        "TASK-0017",
+        "TASK-0023"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0020",
+      "layer": "UI_AND_VISUAL",
+      "title": "Back/Forward Navigation Stack & Per-Chat Scroll Continuity",
+      "checkpoint_criteria_ids": [
+        "A04-03"
+      ],
+      "req_ids": [
+        "REQ-0025"
+      ],
+      "def_ids": [
+        "DEF-0112"
+      ],
+      "task_ids": [
+        "TASK-0017"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0021",
+      "layer": "HOST_AND_UI",
+      "title": "Deep-Link (wa.me, whatsapp://, invite) Safe Parse & Draft-Preserving Prefill",
+      "checkpoint_criteria_ids": [
+        "A04-07"
+      ],
+      "req_ids": [
+        "REQ-0026"
+      ],
+      "def_ids": [
+        "DEF-0113"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0022",
+      "layer": "UI_AND_LIVE",
+      "title": "New Chat & New Contact libphonenumber Normalization & Save-to-Phone Flow",
+      "checkpoint_criteria_ids": [
+        "A04-01"
+      ],
+      "req_ids": [
+        "REQ-0027"
+      ],
+      "def_ids": [],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0023",
+      "layer": "UI_AND_VISUAL",
+      "title": "Structured Bubble Layout (Zero Concatenation), Unread Divider, Mention Jump & Date Pill",
+      "checkpoint_criteria_ids": [
+        "A04-02",
+        "A04-05"
+      ],
+      "req_ids": [
+        "REQ-0028",
+        "REQ-0047"
+      ],
+      "def_ids": [
+        "DEF-0081",
+        "DEF-0112"
+      ],
+      "task_ids": [
+        "TASK-0013",
+        "TASK-0018",
+        "TASK-0022"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0024",
+      "layer": "LIVE_AND_HOST",
+      "title": "Direct, Group & Self-Chat Text Send, Monotonic Same-Second Order & No Auto-Retry",
+      "checkpoint_criteria_ids": [
+        "A04-02",
+        "A04-10"
+      ],
+      "req_ids": [
+        "REQ-0029"
+      ],
+      "def_ids": [
+        "DEF-0104"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0019"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0025",
+      "layer": "UI_AND_LIVE",
+      "title": "Graphical Delivery Ticks, Self-Chat Own-Read Semantics & Message Info Sheet",
+      "checkpoint_criteria_ids": [
+        "A04-02",
+        "A04-05"
+      ],
+      "req_ids": [
+        "REQ-0030",
+        "REQ-0031"
+      ],
+      "def_ids": [
+        "DEF-0082",
+        "DEF-0107"
+      ],
+      "task_ids": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0026",
+      "layer": "HOST_AND_UI",
+      "title": "WhatsApp Markup Parser, Clickable Spans, Mixed RTL/Bidi & Composer Edit Menu",
+      "checkpoint_criteria_ids": [
+        "A04-05"
+      ],
+      "req_ids": [
+        "REQ-0032",
+        "REQ-0033"
+      ],
+      "def_ids": [
+        "DEF-0111"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0019"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0027",
+      "layer": "HOST_AND_UI",
+      "title": "Accent-Insensitive @Mention Completion, @all Admin Guard & Human Name Resolution",
+      "checkpoint_criteria_ids": [
+        "A04-01",
+        "A04-05"
+      ],
+      "req_ids": [
+        "REQ-0034"
+      ],
+      "def_ids": [
+        "DEF-0084",
+        "DEF-0111"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0028",
+      "layer": "UI_AND_LIVE",
+      "title": "Quoted Reply Preview, Jump-to-Quoted Highlight & Group Private Reply",
+      "checkpoint_criteria_ids": [
+        "A04-05"
+      ],
+      "req_ids": [
+        "REQ-0035"
+      ],
+      "def_ids": [
+        "DEF-0111"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0029",
+      "layer": "HOST_AND_LIVE",
+      "title": "Edit Failure Text Preservation, Delete-for-Me/Everyone & Multi-Delete Eligibility",
+      "checkpoint_criteria_ids": [
+        "A04-05",
+        "A04-10"
+      ],
+      "req_ids": [
+        "REQ-0036",
+        "REQ-0037"
+      ],
+      "def_ids": [
+        "DEF-0028",
+        "DEF-0105"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0030",
+      "layer": "HOST_AND_UI",
+      "title": "Multi-Recipient Forward Picker, Review Footer & View-Once/Locked Exclusion",
+      "checkpoint_criteria_ids": [
+        "A04-08"
+      ],
+      "req_ids": [
+        "REQ-0038"
+      ],
+      "def_ids": [
+        "DEF-0032",
+        "DEF-0101",
+        "DEF-0119"
+      ],
+      "task_ids": [
+        "TASK-0020"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0031",
+      "layer": "HOST_AND_UI",
+      "title": "Anchored Reaction Pills, Quick Bar, Click-to-Toggle, Reactor Popover & Actor Ordering",
+      "checkpoint_criteria_ids": [
+        "A04-06"
+      ],
+      "req_ids": [
+        "REQ-0039",
+        "REQ-0101"
+      ],
+      "def_ids": [
+        "DEF-0029",
+        "DEF-0083"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0020"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0032",
+      "layer": "HOST_AND_LIVE",
+      "title": "Initial History Sync, Bounded Keyset Paging, On-Demand Phone Fetch & Prefetch Backoff",
+      "checkpoint_criteria_ids": [
+        "A04-03"
+      ],
+      "req_ids": [
+        "REQ-0040",
+        "REQ-0041",
+        "REQ-0102"
+      ],
+      "def_ids": [
+        "DEF-0037",
+        "DEF-0085"
+      ],
+      "task_ids": [
+        "TASK-0021"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0033",
+      "layer": "HOST_AND_UI",
+      "title": "Per-Account/Chat Durable Drafts, Undo Isolation, Attachment-Discard Keep & Refused Restore",
+      "checkpoint_criteria_ids": [
+        "A04-07"
+      ],
+      "req_ids": [
+        "REQ-0042"
+      ],
+      "def_ids": [
+        "DEF-0036",
+        "DEF-0116"
+      ],
+      "task_ids": [
+        "TASK-0022"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0034",
+      "layer": "HOST_AND_UI",
+      "title": "400-Row Multi-Selection Auto-Scroll & Formatted WhatsApp Transcript Copy",
+      "checkpoint_criteria_ids": [
+        "A04-08"
+      ],
+      "req_ids": [
+        "REQ-0043"
+      ],
+      "def_ids": [
+        "DEF-0101"
+      ],
+      "task_ids": [
+        "TASK-0020"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0035",
+      "layer": "HOST_AND_UI",
+      "title": "Global & In-Chat Search, Calendar Day Filter, Highlight & Privacy Exclusions",
+      "checkpoint_criteria_ids": [
+        "A04-07"
+      ],
+      "req_ids": [
+        "REQ-0044"
+      ],
+      "def_ids": [
+        "DEF-0035"
+      ],
+      "task_ids": [
+        "TASK-0022"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0036",
+      "layer": "HOST_AND_LIVE",
+      "title": "Starred Messages Sync & 3-Pin Cap / Banner Cycle / Synced Pin Restore / Expiry",
+      "checkpoint_criteria_ids": [
+        "A04-07"
+      ],
+      "req_ids": [
+        "REQ-0045",
+        "REQ-0046"
+      ],
+      "def_ids": [
+        "DEF-0112"
+      ],
+      "task_ids": [
+        "TASK-0023"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0037",
+      "layer": "HOST_AND_LIVE",
+      "title": "PN/LID Directory Alias Merge, Name Precedence & Bounded Profile Picture Cache",
+      "checkpoint_criteria_ids": [
+        "A04-01"
+      ],
+      "req_ids": [
+        "REQ-0048",
+        "REQ-0049"
+      ],
+      "def_ids": [
+        "DEF-0026",
+        "DEF-0033",
+        "DEF-0084",
+        "DEF-0089"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0038",
+      "layer": "UI_AND_LIVE",
+      "title": "Info Panel (Shared Media/Docs/Links, Common Groups), 2-Step New Group & Group Admin/Invite Links",
+      "checkpoint_criteria_ids": [
+        "A04-04"
+      ],
+      "req_ids": [
+        "REQ-0050",
+        "REQ-0051"
+      ],
+      "def_ids": [
+        "DEF-0027",
+        "DEF-0098",
+        "DEF-0119"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0039",
+      "layer": "HOST_AND_LIVE",
+      "title": "Disappearing Timer Server ACK/Readback, Broadcast Routing & Channel/Bot Classification",
+      "checkpoint_criteria_ids": [
+        "A04-04",
+        "A04-10"
+      ],
+      "req_ids": [
+        "REQ-0052",
+        "REQ-0053",
+        "REQ-0093"
+      ],
+      "def_ids": [
+        "DEF-0031",
+        "DEF-0034",
+        "DEF-0098",
+        "DEF-0115"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0040",
+      "layer": "HOST_AND_LIVE",
+      "title": "File-Backed Streaming Media (>32 MiB), Disk Reserve, Progress/Cancel, Eviction & Re-Upload",
+      "checkpoint_criteria_ids": [
+        "A05-01",
+        "A05-02",
+        "A05-03",
+        "A05-11",
+        "A05-12"
+      ],
+      "req_ids": [
+        "REQ-0054",
+        "REQ-0061"
+      ],
+      "def_ids": [
+        "DEF-0039",
+        "DEF-0040",
+        "DEF-0041",
+        "DEF-0042",
+        "DEF-0106"
+      ],
+      "task_ids": [
+        "TASK-0026",
+        "TASK-0035"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0041",
+      "layer": "HOST_AND_UI",
+      "title": "Image Format Matrix (JPEG Original, PNG/WebP/BMP/TIFF Convert, HEIC/RAW Document Fallback)",
+      "checkpoint_criteria_ids": [
+        "A05-04",
+        "A05-05"
+      ],
+      "req_ids": [
+        "REQ-0055"
+      ],
+      "def_ids": [],
+      "task_ids": [
+        "TASK-0026"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0042",
+      "layer": "UI_AND_VISUAL",
+      "title": "Protocol & Loose Album Grids (#1292 Pause Split), Staging Strip, View-Once & Crop/Rotate Editor",
+      "checkpoint_criteria_ids": [
+        "A05-04",
+        "A05-05",
+        "A05-09"
+      ],
+      "req_ids": [
+        "REQ-0056",
+        "REQ-0057"
+      ],
+      "def_ids": [
+        "DEF-0047",
+        "DEF-0110",
+        "DEF-0116",
+        "DEF-0117"
+      ],
+      "task_ids": [
+        "TASK-0027"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0043",
+      "layer": "UI_AND_VISUAL",
+      "title": "Media Viewer (Filmstrip, Zoom, Sender Header) & Inline Video/Round PTV Playback",
+      "checkpoint_criteria_ids": [
+        "A05-06",
+        "A05-11"
+      ],
+      "req_ids": [
+        "REQ-0058",
+        "REQ-0059"
+      ],
+      "def_ids": [
+        "DEF-0099"
+      ],
+      "task_ids": [
+        "TASK-0027",
+        "TASK-0028"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0044",
+      "layer": "HOST_AND_UI",
+      "title": "Document Card 2-Line Wrap (#1308), Page Count, Original Bytes & Open-In Ownership",
+      "checkpoint_criteria_ids": [
+        "A05-09",
+        "A05-11"
+      ],
+      "req_ids": [
+        "REQ-0060"
+      ],
+      "def_ids": [
+        "DEF-0049",
+        "DEF-0099"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0045",
+      "layer": "HOST_AND_UI",
+      "title": "Ordinary Audio Formats, PTT 300s/64-Bar Waveform, 3600s Opus Cap & WSOLA Voice Bar",
+      "checkpoint_criteria_ids": [
+        "A05-06",
+        "A05-07"
+      ],
+      "req_ids": [
+        "REQ-0062",
+        "REQ-0063",
+        "REQ-0064"
+      ],
+      "def_ids": [
+        "DEF-0045",
+        "DEF-0046",
+        "DEF-0099",
+        "DEF-0106",
+        "DEF-0118"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0046",
+      "layer": "HOST_AND_UI",
+      "title": "3-Tab Picker (CLDR Emoji, GIPHY, 5 Sticker Shelves), Autonomous Import/Maker & Lottie Fallback",
+      "checkpoint_criteria_ids": [
+        "A05-08",
+        "A05-10"
+      ],
+      "req_ids": [
+        "REQ-0065",
+        "REQ-0066",
+        "REQ-0067",
+        "REQ-0068",
+        "REQ-0095",
+        "REQ-0099"
+      ],
+      "def_ids": [
+        "DEF-0043",
+        "DEF-0044",
+        "DEF-0048",
+        "DEF-0091",
+        "DEF-0092",
+        "DEF-0093"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0047",
+      "layer": "HOST_AND_LIVE",
+      "title": "Rich Cards: Link Preview SSRF/Privacy, Motion Photo, Location Parser, vCard, Poll & Interactive List",
+      "checkpoint_criteria_ids": [
+        "A05-10",
+        "A04-06"
+      ],
+      "req_ids": [
+        "REQ-0069",
+        "REQ-0070",
+        "REQ-0071",
+        "REQ-0072",
+        "REQ-0073",
+        "REQ-0074",
+        "REQ-0100"
+      ],
+      "def_ids": [
+        "DEF-0050",
+        "DEF-0096",
+        "DEF-0102",
+        "DEF-0119"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0048",
+      "layer": "HOST_AND_PHYSICAL",
+      "title": "VoIP 1:1 & Group Calls, Camera Rollback, Bitrate Tiers, Call Surface/Strip, Calls Tab & Call Links",
+      "checkpoint_criteria_ids": [
+        "A06-01",
+        "A06-02",
+        "A06-03",
+        "A06-04",
+        "A06-05",
+        "A06-06",
+        "A06-07",
+        "A06-08",
+        "A06-09",
+        "A06-10",
+        "A06-11",
+        "A06-12"
+      ],
+      "req_ids": [
+        "REQ-0075",
+        "REQ-0076",
+        "REQ-0077",
+        "REQ-0078"
+      ],
+      "def_ids": [
+        "DEF-0051",
+        "DEF-0052",
+        "DEF-0053",
+        "DEF-0054",
+        "DEF-0055",
+        "DEF-0056",
+        "DEF-0057",
+        "DEF-0058",
+        "DEF-0059",
+        "DEF-0060",
+        "DEF-0061",
+        "DEF-0062",
+        "DEF-0063",
+        "DEF-0064",
+        "DEF-0065",
+        "DEF-0066",
+        "DEF-0080",
+        "DEF-0108"
+      ],
+      "task_ids": [
+        "TASK-0031",
+        "TASK-0032"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0049",
+      "layer": "HOST_AND_UI",
+      "title": "7 Server Privacy Categories, Blocked List, Chat Lock, App Lock Backoff/Redaction & Notifications",
+      "checkpoint_criteria_ids": [
+        "A03-08",
+        "A04-09"
+      ],
+      "req_ids": [
+        "REQ-0079",
+        "REQ-0080",
+        "REQ-0081",
+        "REQ-0082"
+      ],
+      "def_ids": [
+        "DEF-0021",
+        "DEF-0022",
+        "DEF-0071",
+        "DEF-0097",
+        "DEF-0114",
+        "DEF-0123"
+      ],
+      "task_ids": [
+        "TASK-0033",
+        "TASK-0034"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0050",
+      "layer": "HOST_AND_UI",
+      "title": "Searchable 8-Section Settings, 21-Role Themes/Wallpapers, Profile/Devices, Dual-IPA & License Clearance",
+      "checkpoint_criteria_ids": [
+        "A01-08",
+        "A01-09",
+        "A04-09"
+      ],
+      "req_ids": [
+        "REQ-0001",
+        "REQ-0007",
+        "REQ-0083",
+        "REQ-0084",
+        "REQ-0085",
+        "REQ-0087",
+        "REQ-0090",
+        "REQ-0097",
+        "REQ-0098"
+      ],
+      "def_ids": [
+        "DEF-0001",
+        "DEF-0094",
+        "DEF-0120"
+      ],
+      "task_ids": [
+        "TASK-0001",
+        "TASK-0012",
+        "TASK-0035",
+        "TASK-0040",
+        "TASK-0042"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0051",
+      "layer": "HOST_AND_UI",
+      "title": "Streaming Cancellable UTF-8 + Media ZIP Chat Export with Locked/View-Once Exclusion",
+      "checkpoint_criteria_ids": [
+        "A04-09"
+      ],
+      "req_ids": [
+        "REQ-0086"
+      ],
+      "def_ids": [
+        "DEF-0038",
+        "DEF-0103"
+      ],
+      "task_ids": [
+        "TASK-0036"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0052",
+      "layer": "PHYSICAL_A5",
+      "title": "iPad2,4 A5 512MB Representative Workload (RSS, CPU, FPS, Scroll Anchor, Battery)",
+      "checkpoint_criteria_ids": [
+        "A07-08",
+        "A07-09"
+      ],
+      "req_ids": [
+        "REQ-0005"
+      ],
+      "def_ids": [],
+      "task_ids": [
+        "TASK-0003",
+        "TASK-0041"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0053",
+      "layer": "UI_AND_ACCESSIBILITY",
+      "title": "VoiceOver Traversal, Redacted Announcements, Focus Restoration & Hardware UIKeyCommand Matrix",
+      "checkpoint_criteria_ids": [
+        "A09-04"
+      ],
+      "req_ids": [
+        "REQ-0088",
+        "REQ-0089"
+      ],
+      "def_ids": [
+        "DEF-0100",
+        "DEF-0119"
+      ],
+      "task_ids": [
+        "TASK-0037"
+      ],
+      "status": "PENDING_PARITY_IMPLEMENTATION"
+    },
+    {
+      "id": "TEST-0054",
+      "layer": "HOST_AND_UI",
+      "title": "Synthetic 234-Flag Offline Tour & Redacted Diagnostic Log Export (Zero PII)",
+      "checkpoint_criteria_ids": [
+        "A07-06"
+      ],
+      "req_ids": [
+        "REQ-0091"
+      ],
+      "def_ids": [
+        "DEF-0008",
+        "DEF-0075",
+        "DEF-0078",
+        "DEF-0095",
+        "DEF-0109",
+        "DEF-0121"
+      ],
+      "task_ids": [
+        "TASK-0041"
+      ],
+      "status": "PARTIAL_BASELINE"
+    },
+    {
+      "id": "TEST-0055",
+      "layer": "HOST_AND_PHYSICAL",
+      "title": "H01/H02 Extended Faults: SIGKILL WriterLease, Crash Windows A-D, Anchor Tamper & Epoch Burn",
+      "checkpoint_criteria_ids": [
+        "A02-04",
+        "A02-05",
+        "A02-07",
+        "A02-08"
+      ],
+      "req_ids": [
+        "REQ-0017",
+        "REQ-0018"
+      ],
+      "def_ids": [],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0056",
+      "layer": "HOST_AND_PHYSICAL",
+      "title": "H03/H05 Extended Faults: Mid-Promotion Power Loss, Disk Full, Truncated Recovery & Backup Preservation",
+      "checkpoint_criteria_ids": [
+        "A02-09",
+        "A02-10"
+      ],
+      "req_ids": [
+        "REQ-0019",
+        "REQ-0020"
+      ],
+      "def_ids": [],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0057",
+      "layer": "PHYSICAL_A5",
+      "title": "Physical Visual Diff & Screenshot Parity Acceptance (iPad2,4 vs Desktop Reference Corpus)",
+      "checkpoint_criteria_ids": [
+        "A09-01",
+        "A09-02",
+        "A09-05"
+      ],
+      "req_ids": [
+        "REQ-0092"
+      ],
+      "def_ids": [
+        "DEF-0095"
+      ],
+      "task_ids": [
+        "TASK-0042",
+        "TASK-0043",
+        "TASK-0044"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    },
+    {
+      "id": "TEST-0058",
+      "layer": "PHYSICAL_LIVE_E2E",
+      "title": "Authorized Physical Live WhatsApp Interoperability & T26 Sign-Off Gate",
+      "checkpoint_criteria_ids": [
+        "A09-01",
+        "A09-02",
+        "A09-03",
+        "A09-04",
+        "A09-05",
+        "A09-06"
+      ],
+      "req_ids": [
+        "REQ-0092"
+      ],
+      "def_ids": [
+        "DEF-0072",
+        "DEF-0073",
+        "DEF-0074",
+        "DEF-0095"
+      ],
+      "task_ids": [
+        "TASK-0042",
+        "TASK-0043",
+        "TASK-0044"
+      ],
+      "status": "BLOCKED_PHYSICAL_AUTH"
+    }
+  ]
+}

@@ -1,0 +1,4630 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:25:00Z",
+  "owner_requirement": "FULL_PRODUCT_PARITY",
+  "counts": {
+    "total_requirements": 102,
+    "total_exceptions": 12,
+    "by_disposition": {
+      "F": 3,
+      "R": 48,
+      "R+": 50,
+      "X": 1
+    },
+    "by_legacy_maturity": {
+      "BLOCKED": 1,
+      "CI_VALIDATED": 17,
+      "NOT_APPLICABLE_X": 1,
+      "NOT_PORTED": 22,
+      "PARTIAL": 59,
+      "WIRED": 2
+    }
+  },
+  "requirements": [
+    {
+      "id": "REQ-0001",
+      "domain": "FOUNDATION_ABI",
+      "title": "ARMv7 iOS 9.3.5 Native Binary & Toolchain Provenance",
+      "description": "Compile and link native Rust static library + UIKit ObjC binary for armv7-apple-ios9.0 (iOS 9.3.5) with verified LLVM/SDK digests, zero simulator/private-framework imports, and valid Mach-O CodeDirectory/DER entitlements.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P0-01",
+        "P8-01",
+        "CREF-058",
+        "CREF-332",
+        "CREF-333",
+        "REF-295",
+        "REF-297"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "test_ids": [
+        "TEST-0001",
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0007",
+        "DEF-0012",
+        "DEF-0109"
+      ],
+      "exception_ids": [
+        "EXC-0012"
+      ],
+      "adr_ids": [],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0002",
+      "domain": "FOUNDATION_ABI",
+      "title": "Strict TLS Verification & Zero Unapproved Relay/Daemon",
+      "description": "Enforce strict TLS certificate verification (compile-time error on danger-skip-tls-verify) and zero permanent external relay servers or unapproved background daemons.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P0-02",
+        "P0-03",
+        "P8-02",
+        "CREF-056",
+        "REF-312",
+        "REF-314"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "test_ids": [
+        "TEST-0002"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001",
+        "ADR-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0003",
+      "domain": "FOUNDATION_ABI",
+      "title": "Thread-Safe Opaque FFI Token Registries",
+      "description": "Expose Rust Live and PersonalArchive instances exclusively through sequence-tagged opaque token registries (LIVE_REGISTRY 64 slots, ARCHIVE_REGISTRY 32 slots) with Mutex interior mutability and zero raw-pointer aliasing.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P4-01",
+        "CREF-329",
+        "CREF-243"
+      ],
+      "task_ids": [
+        "TASK-0001"
+      ],
+      "test_ids": [
+        "TEST-0003"
+      ],
+      "defect_ids": [
+        "DEF-0009",
+        "DEF-0010",
+        "DEF-0013"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0004",
+      "domain": "FOUNDATION_ABI",
+      "title": "Modular Typed Cross-Layer ABI & Pure-Rust Core Reuse",
+      "description": "Replace ad-hoc JSON strings and monolithic 14.8kL/7.1kL files with modular typed DTO contracts and directly reuse pure-Rust portable modules (markup, bidi, mentions, geo, sticker_meta, sticker_search, timestretch, video_rate, safety, transcript, target, privacy, app_lock).",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "CREF-243",
+        "CREF-250",
+        "CREF-325",
+        "CREF-335"
+      ],
+      "task_ids": [
+        "TASK-0002"
+      ],
+      "test_ids": [
+        "TEST-0004"
+      ],
+      "defect_ids": [
+        "DEF-0122"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010",
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0005",
+      "domain": "FOUNDATION_ABI",
+      "title": "512 MB A5 Memory, Bounded Caches & Viewport Resource Discipline",
+      "description": "Operate within iPad2,4 A5 512 MB RAM budget using bounded image/animation decode limits, offscreen GIF/sticker/video pause, zero full-file media buffers, and memory-warning eviction.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P2-02",
+        "P6-07",
+        "MED-18",
+        "CREF-060",
+        "CREF-061",
+        "CREF-062",
+        "CREF-240",
+        "CREF-345",
+        "P1-06"
+      ],
+      "task_ids": [
+        "TASK-0003",
+        "TASK-0041"
+      ],
+      "test_ids": [
+        "TEST-0005",
+        "TEST-0052"
+      ],
+      "defect_ids": [
+        "DEF-0067",
+        "DEF-0069",
+        "DEF-0070",
+        "DEF-0106"
+      ],
+      "exception_ids": [
+        "EXC-0009"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0006",
+      "domain": "FOUNDATION_ABI",
+      "title": "URL Scheme, SSRF & Filename Sanitization Boundary",
+      "description": "Validate external URL schemes (http/https/mailto/tel/geo/whatsapp), reject private/loopback/link-local SSRF targets, and sanitize collision-safe filenames without symlink traversal.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "CREF-260",
+        "CREF-183",
+        "REF-017",
+        "REF-240",
+        "REF-241"
+      ],
+      "task_ids": [
+        "TASK-0004"
+      ],
+      "test_ids": [
+        "TEST-0006"
+      ],
+      "defect_ids": [
+        "DEF-0121"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0007",
+      "domain": "FOUNDATION_ABI",
+      "title": "Platform-Excluded Desktop Process/Shell Capabilities",
+      "description": "Desktop tray/autostart/single-instance lock/Wayland clipboard/MPRIS/custom window titlebar/GitHub auto-updater are platform-excluded (X) and mapped to native iOS lifecycle, UIPasteboard, AVAudioSession, and manual IPA updates.",
+      "priority": "P2",
+      "normative_disposition": "X",
+      "version_applicability": "all",
+      "legacy_maturity": "NOT_APPLICABLE_X",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "EXTRA-12",
+        "REF-213",
+        "REF-214",
+        "REF-255",
+        "REF-266",
+        "REF-281",
+        "REF-285",
+        "REF-320",
+        "CREF-054",
+        "CREF-055",
+        "CREF-088",
+        "CREF-112",
+        "CREF-115",
+        "CREF-116",
+        "CREF-165",
+        "CREF-166",
+        "CREF-167",
+        "CREF-216",
+        "CREF-242",
+        "CREF-245",
+        "CREF-262",
+        "CREF-270",
+        "CREF-309",
+        "CREF-314"
+      ],
+      "task_ids": [
+        "TASK-0040"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0005",
+        "EXC-0008"
+      ],
+      "adr_ids": [
+        "ADR-0001",
+        "ADR-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0008",
+      "domain": "AUTH_SESSION",
+      "title": "QR Code Companion Linking & Crisp Vector Rendering",
+      "description": "Link companion device via crisp vector-rendered QR code with server-aligned TTL renewal and error feedback.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "WIRED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P1-01",
+        "P3-01",
+        "REF-299",
+        "REF-307",
+        "CREF-259",
+        "CREF-299"
+      ],
+      "task_ids": [
+        "TASK-0005",
+        "TASK-0014"
+      ],
+      "test_ids": [
+        "TEST-0007"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0009",
+      "domain": "AUTH_SESSION",
+      "title": "Phone-Number Pairing Code Linking & Pre-Ready 515 Reconnect",
+      "description": "Support 8-character phone-number pairing code linking, handle post-auth 515 restart reconnect seamlessly, and invalidate expired/withdrawn codes by epoch.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P1-01",
+        "REF-299",
+        "CREF-065",
+        "CREF-067",
+        "CREF-299"
+      ],
+      "task_ids": [
+        "TASK-0005"
+      ],
+      "test_ids": [
+        "TEST-0007"
+      ],
+      "defect_ids": [
+        "DEF-0003",
+        "DEF-0004",
+        "DEF-0025"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0010",
+      "domain": "AUTH_SESSION",
+      "title": "Isolated Signal & Session SQLite Storage",
+      "description": "Persist Noise/Signal session keys in dedicated per-account SQLite file isolated from personal message archive and diagnostic labs; verify single connection per device key.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P0-03",
+        "P1-01",
+        "REF-234",
+        "REF-306",
+        "REF-308",
+        "CREF-063",
+        "CREF-064",
+        "CREF-256"
+      ],
+      "task_ids": [
+        "TASK-0005"
+      ],
+      "test_ids": [
+        "TEST-0008"
+      ],
+      "defect_ids": [
+        "DEF-0087"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0011",
+      "domain": "AUTH_SESSION",
+      "title": "Happy Eyeballs Transport, Proxy Routing & Network Attribution",
+      "description": "Connect via RFC 8305 Happy Eyeballs WebSocket dialer and enforce user-configured SOCKS5h/HTTP proxy (or env fallback) uniformly across signaling, media CDN, and link previews with truthful error attribution.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P3-02",
+        "REF-267",
+        "CREF-066",
+        "CREF-258",
+        "CREF-269"
+      ],
+      "task_ids": [
+        "TASK-0006"
+      ],
+      "test_ids": [
+        "TEST-0009"
+      ],
+      "defect_ids": [
+        "DEF-0088"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0012",
+      "domain": "AUTH_SESSION",
+      "title": "Foreground Lifecycle, Generation-Guarded Reconnect & Clean Teardown",
+      "description": "Manage connect/disconnect/suspend/resume with monotonic ReconnectGenerationGuard, bounded backoff, clean worker join on background/stop, zero stale-generation action replay, and honest disconnected UI state.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P1-04",
+        "P7-01",
+        "REF-300",
+        "CREF-068",
+        "CREF-069",
+        "CREF-070",
+        "CREF-071",
+        "CREF-072",
+        "CREF-073",
+        "CREF-074",
+        "CREF-148"
+      ],
+      "task_ids": [
+        "TASK-0007"
+      ],
+      "test_ids": [
+        "TEST-0010"
+      ],
+      "defect_ids": [
+        "DEF-0002",
+        "DEF-0019",
+        "DEF-0020",
+        "DEF-0086",
+        "DEF-0087"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0013",
+      "domain": "AUTH_SESSION",
+      "title": "Explicit Unlink, Non-Destructive Session Quarantine & Start-Over",
+      "description": "Support confirmed remote device unlink and non-destructive local session quarantine/start-over preserving existing archive unless explicitly wiped.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P8-02",
+        "EXTRA-12",
+        "REF-249",
+        "REF-313",
+        "CREF-075"
+      ],
+      "task_ids": [
+        "TASK-0007"
+      ],
+      "test_ids": [
+        "TEST-0011"
+      ],
+      "defect_ids": [
+        "DEF-0005",
+        "DEF-0023",
+        "DEF-0087"
+      ],
+      "exception_ids": [
+        "EXC-0005"
+      ],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0014",
+      "domain": "AUTH_SESSION",
+      "title": "Multi-Account Local Isolation & Switcher",
+      "description": "Support linking multiple local WhatsApp accounts with completely isolated session DBs, archives, keys, media caches, settings, drafts, per-account mute bell, and switcher popover.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-211",
+        "REF-221",
+        "REF-234",
+        "REF-301",
+        "REF-302",
+        "REF-321",
+        "CREF-004",
+        "CREF-005",
+        "CREF-006",
+        "CREF-007",
+        "CREF-280"
+      ],
+      "task_ids": [
+        "TASK-0008",
+        "TASK-0017"
+      ],
+      "test_ids": [
+        "TEST-0012"
+      ],
+      "defect_ids": [
+        "DEF-0024",
+        "DEF-0090"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0015",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Keychain-Bound AEAD Encrypted Personal Archive (format=2)",
+      "description": "Encrypt local message archive per account using AES-256-GCM with HKDF-derived keys bound to iOS Keychain master secret and immutable SQLite identity header.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P1-02",
+        "P5-02",
+        "REF-245",
+        "REF-246",
+        "REF-315",
+        "CREF-031",
+        "CREF-032",
+        "CREF-033"
+      ],
+      "task_ids": [
+        "TASK-0009"
+      ],
+      "test_ids": [
+        "TEST-0013"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0016",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Keychain Locked vs Missing Key Error Distinction",
+      "description": "Distinguish transient Keychain locked/unavailable (retry without fallback) from missing key (fail closed, never degrade to plaintext or delete archive).",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P5-02",
+        "REF-247",
+        "REF-248",
+        "CREF-032"
+      ],
+      "task_ids": [
+        "TASK-0009"
+      ],
+      "test_ids": [
+        "TEST-0013"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0017",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Pre-Commit Single-Use Nonce Ledger & Epoch Safety",
+      "description": "Reserve unique 96-bit [epoch || counter] nonces in SQLite before encryption using 2-phase PENDING_COMMIT->CLEAN protocol so crash/failure permanently burns nonces.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P5-02",
+        "P8-FINAL-02",
+        "CREF-031",
+        "CREF-327"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "test_ids": [
+        "TEST-0013",
+        "TEST-0055"
+      ],
+      "defect_ids": [
+        "DEF-0014"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004",
+        "ADR-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0018",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "ProductionAnchor ZFLANC4 Commit-Chain & Read-Only Restore (mode=2)",
+      "description": "Maintain sibling ProductionAnchor (ZFLANC4) with O(1) incremental append and streaming 64-row chain verification; open uncertain/un-anchored archives strictly read-only (mode=2) and require fresh-key (mode=1) rotation for new writes.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P5-03",
+        "P8-FINAL-01",
+        "P8-FINAL-02",
+        "CREF-326",
+        "CREF-327",
+        "P1-05"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "test_ids": [
+        "TEST-0014",
+        "TEST-0055"
+      ],
+      "defect_ids": [
+        "DEF-0015",
+        "DEF-0017"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0019",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "POSIX flock WriterLease & H04 Single-Device Writer",
+      "description": "Enforce single local archive writer via kernel flock(LOCK_EX|LOCK_NB) WriterLease releasing cleanly on SIGKILL; retain H04 Option A (single local writer, no remote oracle).",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P5-02",
+        "P8-FINAL-04",
+        "CREF-327"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "test_ids": [
+        "TEST-0014",
+        "TEST-0056"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0006"
+      ],
+      "adr_ids": [
+        "ADR-0005",
+        "ADR-0008"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0020",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Streaming H03 RecoveryManifest ZFLREC4 & Truthful Rollback",
+      "description": "Stage, verify, and promote archive backups via 64 KiB streaming SHA-256/HMAC RecoveryManifest (ZFLREC4), recoverable promotion.journal, and truthful rollback reporting.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P5-03",
+        "P8-FINAL-03",
+        "P8-FINAL-05",
+        "CREF-328"
+      ],
+      "task_ids": [
+        "TASK-0009",
+        "TASK-0045"
+      ],
+      "test_ids": [
+        "TEST-0015",
+        "TEST-0056"
+      ],
+      "defect_ids": [
+        "DEF-0016",
+        "DEF-0018",
+        "DEF-0076"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0021",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Lossless Raw Protobuf/Payload Storage & Consolidated Aux Tables",
+      "description": "Preserve raw protobuf/message fields inside encrypted archive rows for future backfill without field stripping, and store mutations/drafts/stickers/app-state in H01-covered SQLite tables instead of unauthenticated JSON/plists.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P5-02",
+        "P5-04",
+        "CREF-010",
+        "CREF-011",
+        "CREF-012",
+        "CREF-034",
+        "CREF-344",
+        "REF-029",
+        "REF-095",
+        "REF-311"
+      ],
+      "task_ids": [
+        "TASK-0010"
+      ],
+      "test_ids": [
+        "TEST-0016"
+      ],
+      "defect_ids": [
+        "DEF-0102",
+        "DEF-0104"
+      ],
+      "exception_ids": [
+        "EXC-0002"
+      ],
+      "adr_ids": [
+        "ADR-0012"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0022",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Adaptive iPad Navigation Rail & Split View Layout",
+      "description": "Provide persistent navigation destinations (Chats, Calls, Starred, Archived, Locked, Settings, Account switcher) with unread indicators and adaptive iPad UISplitViewController (3-pane wide / 1-pane narrow, portrait/landscape, collapsed avatar mode).",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P4-01",
+        "P4-03",
+        "REF-173",
+        "REF-174",
+        "REF-175",
+        "REF-211",
+        "REF-212",
+        "CREF-280",
+        "CREF-301",
+        "CREF-307",
+        "CREF-336"
+      ],
+      "task_ids": [
+        "TASK-0012",
+        "TASK-0017"
+      ],
+      "test_ids": [
+        "TEST-0017"
+      ],
+      "defect_ids": [
+        "DEF-0090"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0003",
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0023",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Chat List Rows, Draft/Tick/Typing Previews & Sorting",
+      "description": "Render 68pt chat rows with circular avatar (or deterministic color initials), verified title, draft badge in accent, delivery tick in preview, live typing/recording indicator, timestamp, unread pill badge, pin/mute/lock icons, sorted by pinned-then-timestamp (or draft priority).",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P4-02",
+        "MSG-04",
+        "MSG-05",
+        "MSG-15",
+        "REF-070",
+        "REF-165",
+        "REF-171",
+        "REF-172",
+        "REF-176",
+        "CREF-001",
+        "CREF-286",
+        "CREF-311"
+      ],
+      "task_ids": [
+        "TASK-0017"
+      ],
+      "test_ids": [
+        "TEST-0018"
+      ],
+      "defect_ids": [
+        "DEF-0068",
+        "DEF-0090",
+        "DEF-0107"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0024",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Chat List Filter Chips & Mutually Exclusive Views",
+      "description": "Filter chat list via mutually exclusive chips (All, Unread, Favorites, Groups, Archived, Locked, and up to 20 local colored Labels with unread counters) plus chat context menu (pin/mute/archive/lock/unread/delete).",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "MSG-16",
+        "REF-177",
+        "REF-178",
+        "REF-179",
+        "REF-180",
+        "REF-183",
+        "REF-184",
+        "REF-207",
+        "REF-208",
+        "REF-209",
+        "REF-210",
+        "CREF-024",
+        "CREF-035",
+        "CREF-286",
+        "CREF-295",
+        "CREF-040"
+      ],
+      "task_ids": [
+        "TASK-0017",
+        "TASK-0023"
+      ],
+      "test_ids": [
+        "TEST-0019"
+      ],
+      "defect_ids": [
+        "DEF-0090"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0025",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Navigation History Back/Forward & Scroll Position Continuity",
+      "description": "Preserve per-chat scroll offset on send/switch, browser-like back/forward navigation stack across chats/calls/settings, and clean stack reset on account switch.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "REF-175",
+        "REF-176",
+        "CREF-252",
+        "CREF-336"
+      ],
+      "task_ids": [
+        "TASK-0017"
+      ],
+      "test_ids": [
+        "TEST-0020"
+      ],
+      "defect_ids": [
+        "DEF-0090",
+        "DEF-0112"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0026",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Deep Links (wa.me, whatsapp://, invite) & Draft-Safe Prefill",
+      "description": "Parse wa.me/, whatsapp://send, and chat.whatsapp.com/ links cleanly, prefill composer without auto-sending or overwriting existing drafts, gate behind App/Chat Lock, and refuse invalid links.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-197",
+        "REF-198",
+        "REF-199",
+        "REF-200",
+        "REF-201",
+        "REF-202",
+        "REF-203",
+        "CREF-265"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "test_ids": [
+        "TEST-0021"
+      ],
+      "defect_ids": [
+        "DEF-0113"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0027",
+      "domain": "CHATS_NAVIGATION",
+      "title": "New Chat, New Contact & Direct Phone Number Lookup",
+      "description": "Provide searchable New Chat modal (contacts + self-chat shortcut) and New Contact dialog with libphonenumber normalization, home-region adaptation, and optional save-to-phone.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-04",
+        "REF-165",
+        "REF-168",
+        "REF-169",
+        "CREF-271",
+        "CREF-288"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "test_ids": [
+        "TEST-0022"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0028",
+      "domain": "MESSAGING_CORE",
+      "title": "Structured Message Bubble Layout & Visual Hierarchy",
+      "description": "Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar + color name), reply quote block, rich content body, timestamp, status ticks outside body, and reaction pills\u2014zero protocol/telemetry text concatenation.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P4-02",
+        "P4-03",
+        "MSG-01",
+        "REF-018",
+        "REF-171",
+        "REF-315",
+        "REF-319",
+        "CREF-287",
+        "CREF-311"
+      ],
+      "task_ids": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "test_ids": [
+        "TEST-0023"
+      ],
+      "defect_ids": [
+        "DEF-0081"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0029",
+      "domain": "MESSAGING_CORE",
+      "title": "Reliable Direct, Group & Self-Chat Text Send & Honest ACK",
+      "description": "Send text messages with correlated pending->submitted->server-accepted->not-sent states, zero automatic resend on uncertain failures, and same-second monotonic ordering.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "WIRED",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P1-03",
+        "P4-02",
+        "MSG-01",
+        "MSG-02",
+        "REF-002",
+        "REF-028",
+        "CREF-076",
+        "CREF-077",
+        "CREF-124",
+        "CREF-125"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0024"
+      ],
+      "defect_ids": [
+        "DEF-0104"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0030",
+      "domain": "MESSAGING_CORE",
+      "title": "Graphical Delivery & Read/Played Receipt Icons & Self-Chat Semantics",
+      "description": "Render clock (pending), single check (sent), double check (delivered), colored double check (read/played), and error icon in bubble footer; distinguish self-chat own-read from third-party read without faking ticks.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P4-02",
+        "MSG-02",
+        "MSG-05",
+        "REF-018",
+        "REF-019",
+        "CREF-020",
+        "CREF-021",
+        "CREF-022",
+        "CREF-023",
+        "CREF-311",
+        "CREF-046"
+      ],
+      "task_ids": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "test_ids": [
+        "TEST-0025"
+      ],
+      "defect_ids": [
+        "DEF-0081",
+        "DEF-0082",
+        "DEF-0107"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0031",
+      "domain": "MESSAGING_CORE",
+      "title": "Message Info Per-Recipient Receipts Sheet",
+      "description": "Show mini bubble preview and per-recipient Delivered/Read/Played timestamps in Message Info modal, preserving expected audience and partial-history notices.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "MSG-02",
+        "REF-018",
+        "REF-019",
+        "CREF-049",
+        "CREF-050",
+        "CREF-300"
+      ],
+      "task_ids": [
+        "TASK-0018"
+      ],
+      "test_ids": [
+        "TEST-0025"
+      ],
+      "defect_ids": [
+        "DEF-0082"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0032",
+      "domain": "MESSAGING_CORE",
+      "title": "WhatsApp Text Markup, Clickable Spans & RTL/Bidi Layout",
+      "description": "Parse and render WhatsApp formatting (*bold*, _italic_, ~strike~, `mono`, ```block```, > quote, bullet/numbered lists), clickable URL/phone/email spans, mixed Arabic/Hebrew/Latin Bidi ordering, and single-line RTL ellipsis.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-006",
+        "REF-007",
+        "REF-008",
+        "REF-197",
+        "CREF-036",
+        "CREF-037",
+        "CREF-038",
+        "CREF-039",
+        "CREF-247",
+        "CREF-311",
+        "CREF-184"
+      ],
+      "task_ids": [
+        "TASK-0018"
+      ],
+      "test_ids": [
+        "TEST-0026"
+      ],
+      "defect_ids": [
+        "DEF-0111"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0033",
+      "domain": "MESSAGING_CORE",
+      "title": "Rich Composer: Multiline, Formatting, Paste Rules & Enter Toggle",
+      "description": "Provide rounded pill composer with multiline input, Cut/Copy/Select All/Paste (text-only paste option vs image paste), formatting toolbar/shortcuts, configurable Enter-sends vs newline, and typing indicator toggle.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "REF-001",
+        "REF-003",
+        "REF-004",
+        "REF-006",
+        "REF-008",
+        "REF-256",
+        "CREF-287",
+        "CREF-317"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0026"
+      ],
+      "defect_ids": [
+        "DEF-0111"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0034",
+      "domain": "MESSAGING_CORE",
+      "title": "Accent-Insensitive @Mention Completion, @all & Verified Resolution",
+      "description": "Autocomplete @mentions (accent/case-insensitive), restrict @all/@everyone to authorized group admins, resolve wire PN/LID mentions to human contact names (never raw @lid/@digits), and avoid re-notifying on edit/forward.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-09",
+        "REF-009",
+        "REF-010",
+        "REF-011",
+        "CREF-194",
+        "CREF-249"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0027"
+      ],
+      "defect_ids": [
+        "DEF-0084",
+        "DEF-0111"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0035",
+      "domain": "MESSAGING_CORE",
+      "title": "Quoted Replies, Jump-to-Quoted & Private Reply in Groups",
+      "description": "Render quoted reply strip with accent bar, resolved sender name, and summary (neutral fallback if missing/protected); support tap-to-scroll-and-highlight original message, double-tap/menu reply, and Reply Privately from group to 1:1 chat.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-08",
+        "REF-018",
+        "REF-023",
+        "REF-024",
+        "CREF-192",
+        "CREF-287"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0028"
+      ],
+      "defect_ids": [
+        "DEF-0081",
+        "DEF-0084",
+        "DEF-0111"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0036",
+      "domain": "MESSAGING_CORE",
+      "title": "Message Editing with Original Preservation on Failure",
+      "description": "Edit own eligible messages with inline composer banner, server ACK confirmation, discrete 'Edited' badge, and guaranteed restoration of original text if edit fails.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-11",
+        "REF-018",
+        "REF-020",
+        "REF-029",
+        "CREF-185",
+        "CREF-186"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0029"
+      ],
+      "defect_ids": [
+        "DEF-0028"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0037",
+      "domain": "MESSAGING_CORE",
+      "title": "Delete for Me, Revoke for Everyone & Multi-Delete Eligibility",
+      "description": "Support Delete for Me and confirmed Delete for Everyone (only offered when all selected items are eligible), tombstone sync, and neutral deleted-message placeholder without trailing protocol flags or clickable stale media.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-11",
+        "REF-018",
+        "REF-025",
+        "REF-026",
+        "REF-027",
+        "REF-328",
+        "CREF-187",
+        "CREF-188"
+      ],
+      "task_ids": [
+        "TASK-0019"
+      ],
+      "test_ids": [
+        "TEST-0029"
+      ],
+      "defect_ids": [
+        "DEF-0105"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0038",
+      "domain": "MESSAGING_CORE",
+      "title": "Forward Picker, Review, Recipient Limits & View-Once Exclusion",
+      "description": "Forward single or multi-selected eligible messages through searchable multi-recipient picker with review footer, recipient limits, no partial send on destination invalidation, and strict exclusion of view-once/locked/unsupported cards.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-10",
+        "MSG-14",
+        "REF-018",
+        "REF-021",
+        "REF-022",
+        "REF-096",
+        "CREF-193",
+        "CREF-288"
+      ],
+      "task_ids": [
+        "TASK-0020"
+      ],
+      "test_ids": [
+        "TEST-0030"
+      ],
+      "defect_ids": [
+        "DEF-0032",
+        "DEF-0101",
+        "DEF-0119"
+      ],
+      "exception_ids": [
+        "EXC-0002",
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0039",
+      "domain": "MESSAGING_CORE",
+      "title": "Anchored Emoji Reaction Pills, Quick Bar, Click-Toggle & Reactor List",
+      "description": "Render anchored reaction pills below bubble with emoji+count, 6-emoji quick bar + full emoji picker, tap-existing-pill to toggle own reaction (#1318), reactor popover list, and per-actor ordering barrier on remove.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-12",
+        "REF-018",
+        "REF-019",
+        "CREF-020",
+        "CREF-190",
+        "CREF-191",
+        "CREF-287",
+        "CREF-305",
+        "CREF-318"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0020"
+      ],
+      "test_ids": [
+        "TEST-0031"
+      ],
+      "defect_ids": [
+        "DEF-0029",
+        "DEF-0081",
+        "DEF-0083"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0040",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Initial Bulk History Sync & Diagnostics",
+      "description": "Ingest initial WhatsApp history chunks without dropping queues, classify messages accurately (skip album/motion/HD children, emit Unsupported only for visible unknown non-empty payloads), and report truthful sync progress.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P5-01",
+        "P5-04",
+        "MSG-06",
+        "EXTRA-09",
+        "REF-303",
+        "CREF-173",
+        "CREF-174",
+        "CREF-175",
+        "CREF-176",
+        "CREF-177",
+        "CREF-090"
+      ],
+      "task_ids": [
+        "TASK-0021"
+      ],
+      "test_ids": [
+        "TEST-0032"
+      ],
+      "defect_ids": [
+        "DEF-0037",
+        "DEF-0085"
+      ],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0041",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Archive Keyset Pagination & Explicit On-Demand Phone History",
+      "description": "Page local archive backward smoothly on scroll with stable anchor; request older history from online phone with per-chat bounded prefetch/backoff, non-empty/first-message fallback, and truthful empty/unavailable status (never silent answered=true).",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P5-01",
+        "P5-04",
+        "MSG-06",
+        "MSG-07",
+        "REF-029",
+        "REF-257",
+        "REF-304",
+        "REF-310",
+        "CREF-099",
+        "CREF-100",
+        "CREF-101",
+        "CREF-202",
+        "CREF-164"
+      ],
+      "task_ids": [
+        "TASK-0021"
+      ],
+      "test_ids": [
+        "TEST-0032"
+      ],
+      "defect_ids": [
+        "DEF-0085"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0042",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Per-Account/Per-Chat Durable Drafts, Undo/Redo & Refused Recovery",
+      "description": "Persist text drafts per account+chat in encrypted archive (locked-chat protected), isolate undo/redo per chat, preserve draft when discarding staged attachments (#1279), and restore refused sends without clobbering newer typed text.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-15",
+        "REF-001",
+        "REF-002",
+        "REF-069",
+        "CREF-030",
+        "CREF-322",
+        "CREF-337"
+      ],
+      "task_ids": [
+        "TASK-0022"
+      ],
+      "test_ids": [
+        "TEST-0033"
+      ],
+      "defect_ids": [
+        "DEF-0036",
+        "DEF-0116"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0012"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0043",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Multi-Message Selection Mode & Formatted Transcript Copy",
+      "description": "Support multi-message selection (toggle, range Shift-click/drag, auto-scroll, delete/forward/star eligibility, preserve selection mode on last deselect) and copy formatted WhatsApp transcripts preserving graphemes, quotes, markers, and reactions.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-030",
+        "REF-031",
+        "REF-032",
+        "REF-033",
+        "REF-034",
+        "REF-035",
+        "REF-036",
+        "REF-158",
+        "REF-159",
+        "REF-160",
+        "REF-161",
+        "REF-162",
+        "REF-163",
+        "REF-164",
+        "REF-323",
+        "CREF-220",
+        "CREF-221",
+        "CREF-268"
+      ],
+      "task_ids": [
+        "TASK-0020"
+      ],
+      "test_ids": [
+        "TEST-0034"
+      ],
+      "defect_ids": [
+        "DEF-0101"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0044",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Global & In-Chat Search with Calendar Day Filter",
+      "description": "Search saved non-locked messages globally (sidebar) and per-chat (docked/overlay search pane) with calendar date filter, highlighted snippets, pagination without silent truncation, and jump-to-message.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-15",
+        "REF-181",
+        "REF-182",
+        "CREF-304"
+      ],
+      "task_ids": [
+        "TASK-0022"
+      ],
+      "test_ids": [
+        "TEST-0035"
+      ],
+      "defect_ids": [
+        "DEF-0035"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0045",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Starred Messages Collection & Sync Recovery",
+      "description": "Star/unstar messages with discrete footer star icon, recover stars from synced history, list newest-first in Starred view (excluding locked chats), and jump to source message.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-16",
+        "REF-037",
+        "REF-038",
+        "REF-039",
+        "REF-040",
+        "REF-041",
+        "CREF-026",
+        "CREF-339"
+      ],
+      "task_ids": [
+        "TASK-0023"
+      ],
+      "test_ids": [
+        "TEST-0036"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0046",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Pinned Messages Banner, 3-Pin Cap, Synced Restore & Expiry",
+      "description": "Pin up to 3 messages per chat (reject 4th without silent overwrite), show cycling pin banner with jump-to-message, restore synced pins (#1284), emit pin event notices, and clear expired/deleted pins.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "MSG-16",
+        "REF-042",
+        "REF-043",
+        "REF-044",
+        "REF-045",
+        "CREF-047",
+        "CREF-048",
+        "CREF-316",
+        "CREF-340",
+        "CREF-041",
+        "CREF-042"
+      ],
+      "task_ids": [
+        "TASK-0023"
+      ],
+      "test_ids": [
+        "TEST-0036"
+      ],
+      "defect_ids": [
+        "DEF-0112"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0047",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Unread Divider, Unread Mention Jump, Floating Date & Scroll-to-Bottom",
+      "description": "Render unread divider above first unread message, floating sticky date pill on scroll, unread mention badge/jump (even in muted groups), and jump-to-bottom button.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-012",
+        "REF-176",
+        "CREF-287"
+      ],
+      "task_ids": [
+        "TASK-0018",
+        "TASK-0022"
+      ],
+      "test_ids": [
+        "TEST-0023"
+      ],
+      "defect_ids": [
+        "DEF-0112"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0048",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Address-Book Contact Directory & Consistent Name Precedence",
+      "description": "Maintain verified PN/LID contact directory (merging aliases safely), enforce address-book name precedence over push name across chats/mentions/replies/notifications, and never leak raw @lid/hex IDs.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P4-04",
+        "MSG-04",
+        "REF-165",
+        "REF-166",
+        "REF-167",
+        "REF-170",
+        "REF-272",
+        "REF-309",
+        "REF-319",
+        "CREF-013",
+        "CREF-014",
+        "CREF-015",
+        "CREF-171",
+        "CREF-172",
+        "CREF-338"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "test_ids": [
+        "TEST-0037"
+      ],
+      "defect_ids": [
+        "DEF-0026",
+        "DEF-0033",
+        "DEF-0084"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0049",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Profile Pictures (Contacts, Groups, Self) & Bounded Avatar Cache",
+      "description": "Fetch, cache, and invalidate authorized profile pictures (preview & full) for contacts, groups, and self with stale-while-revalidate and fallback to deterministic colored initials.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-04",
+        "REF-166",
+        "REF-269",
+        "CREF-016",
+        "CREF-311"
+      ],
+      "task_ids": [
+        "TASK-0024"
+      ],
+      "test_ids": [
+        "TEST-0037"
+      ],
+      "defect_ids": [
+        "DEF-0089"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0050",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Contact & Group Info Panel, Shared Tabs & Common Groups",
+      "description": "Provide docked/pushed Info panel showing avatar, editable name/subject/description/photo, mute/lock/timer/block/clear/delete/export actions, shared Media/Docs/Links tabs, and groups in common.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "MSG-17",
+        "REF-170",
+        "REF-185",
+        "REF-190",
+        "REF-191",
+        "REF-192",
+        "REF-195",
+        "REF-196",
+        "CREF-198",
+        "CREF-199",
+        "CREF-293"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "test_ids": [
+        "TEST-0038"
+      ],
+      "defect_ids": [
+        "DEF-0098"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0051",
+      "domain": "GROUPS_CONTACTS",
+      "title": "2-Step Group Creation & Group Admin/Invite Link Controls",
+      "description": "Implement 2-step New Group flow (member picker + subject/photo), group member add/remove/promote/demote with authority checks, locked-info & announce-only toggles, leave group, and invite link preview/copy/reset/join.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P1-07",
+        "MSG-03",
+        "MSG-17",
+        "REF-190",
+        "REF-191",
+        "REF-192",
+        "REF-193",
+        "REF-194",
+        "CREF-178",
+        "CREF-179",
+        "CREF-180",
+        "CREF-181",
+        "CREF-182",
+        "CREF-200",
+        "CREF-238",
+        "CREF-253",
+        "CREF-302",
+        "CREF-130",
+        "CREF-131",
+        "CREF-132",
+        "CREF-133",
+        "CREF-134",
+        "CREF-149",
+        "CREF-150",
+        "CREF-151"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "test_ids": [
+        "TEST-0038"
+      ],
+      "defect_ids": [
+        "DEF-0027",
+        "DEF-0098",
+        "DEF-0119"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0052",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Disappearing Messages Timer Sync & Event Notices",
+      "description": "Configure chat disappearing timers (Off/24h/7d/90d) with real server sync, pending/saving state, truthful readback (never optimistic local-only success), and system notices in transcript.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-13",
+        "REF-187",
+        "REF-188",
+        "REF-189",
+        "CREF-189",
+        "CREF-118",
+        "CREF-119",
+        "CREF-120",
+        "CREF-121",
+        "CREF-122"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "test_ids": [
+        "TEST-0039"
+      ],
+      "defect_ids": [
+        "DEF-0031",
+        "DEF-0034",
+        "DEF-0098"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0053",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Received Broadcast Routing & Non-Sendable Channel/Status Boundaries",
+      "description": "Store incoming broadcast messages in sender chat and retain original list for receipt routing; preserve non-sendable channel/meta-ai/status classification boundaries.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-09",
+        "REF-325",
+        "CREF-017",
+        "CREF-018",
+        "CREF-019",
+        "CREF-025"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "test_ids": [
+        "TEST-0039"
+      ],
+      "defect_ids": [
+        "DEF-0115"
+      ],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0054",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Bounded File-Backed Media Transport (>32 MiB) & Cancel/Progress",
+      "description": "Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verification, and expired-media phone re-upload request\u2014no arbitrary 32 MiB product cap.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P6-01",
+        "MED-01",
+        "MED-02",
+        "MED-20",
+        "REF-071",
+        "REF-076",
+        "REF-077",
+        "REF-078",
+        "REF-109",
+        "REF-237",
+        "REF-238",
+        "REF-242",
+        "CREF-195",
+        "CREF-196",
+        "CREF-341",
+        "CREF-091",
+        "CREF-092",
+        "CREF-093"
+      ],
+      "task_ids": [
+        "TASK-0026"
+      ],
+      "test_ids": [
+        "TEST-0040"
+      ],
+      "defect_ids": [
+        "DEF-0039",
+        "DEF-0040",
+        "DEF-0042",
+        "DEF-0106"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0055",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Image Format Matrix, Compatible JPEG Conversion & HEIC/RAW Fallback",
+      "description": "Preserve JPEG original bytes/dimensions; convert PNG/WebP/BMP/TIFF to compatible JPEG; route HEIC/HEIF/RAW to Document fallback preserving original bytes.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P6-02",
+        "MED-03",
+        "MED-04",
+        "MED-05",
+        "REF-067",
+        "REF-068",
+        "REF-110",
+        "REF-111",
+        "CREF-059",
+        "REF-317"
+      ],
+      "task_ids": [
+        "TASK-0026"
+      ],
+      "test_ids": [
+        "TEST-0041"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0004"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0056",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Protocol & Loose Media Album Grouping & Pause Splitting",
+      "description": "Group protocol-parented albums and consecutive loose photos/videos (<=10 items, same sender/day/caption/quote, split on sender pause #1292) into multi-tile grids with per-item reply/react/forward/delete and Save All.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "P6-06",
+        "REF-073",
+        "REF-074",
+        "REF-075",
+        "CREF-287",
+        "CREF-321"
+      ],
+      "task_ids": [
+        "TASK-0027"
+      ],
+      "test_ids": [
+        "TEST-0042"
+      ],
+      "defect_ids": [
+        "DEF-0110"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0057",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Inline Attachment Staging Strip, View-Once Photo & Non-Destructive Image Editor",
+      "description": "Provide inline 56pt attachment staging strip (add/remove/reorder, caption+quote on first, single-photo view-once toggle) and full-window non-destructive 8-handle crop + 90-deg rotate editor.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-06",
+        "MED-16",
+        "MED-17",
+        "REF-061",
+        "REF-062",
+        "REF-063",
+        "REF-064",
+        "REF-065",
+        "REF-066",
+        "REF-072",
+        "CREF-281",
+        "CREF-291"
+      ],
+      "task_ids": [
+        "TASK-0027"
+      ],
+      "test_ids": [
+        "TEST-0042"
+      ],
+      "defect_ids": [
+        "DEF-0047",
+        "DEF-0116",
+        "DEF-0117"
+      ],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0058",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Full-Window Media Viewer with Filmstrip, Zoom & Group Sender Header",
+      "description": "Provide full-screen photo/video viewer with zoom/pan/1:1/fit, bottom album thumbnail filmstrip, group sender display name (#1038), motion-photo toggle, video controls, and save/copy/share.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "P6-02",
+        "P6-07",
+        "MED-18",
+        "REF-104",
+        "REF-105",
+        "REF-112",
+        "CREF-241",
+        "CREF-292",
+        "CREF-315"
+      ],
+      "task_ids": [
+        "TASK-0027"
+      ],
+      "test_ids": [
+        "TEST-0043"
+      ],
+      "defect_ids": [
+        "DEF-0099"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0059",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "In-Place Video & Round PTV Playback with Speed/Seek/Poster",
+      "description": "Render MP4 video & circular PTV video notes with genuine poster, duration, inline silent/unmuted play, seek, speed toggle, and expanded playback; fallback MOV/WebM/MKV/AVI to Document.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-03",
+        "MED-06",
+        "MED-07",
+        "MED-11",
+        "EXTRA-03",
+        "REF-104",
+        "REF-105",
+        "REF-106",
+        "REF-107",
+        "REF-108",
+        "REF-114",
+        "REF-115",
+        "CREF-272"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "test_ids": [
+        "TEST-0043"
+      ],
+      "defect_ids": [
+        "DEF-0099"
+      ],
+      "exception_ids": [
+        "EXC-0004"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0060",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Documents Card, 2-Line Name Wrap, Page Count & Open-In Ownership",
+      "description": "Preserve original document bytes/MIME/filename, render structured document card with 2-line filename wrap (#1308), size/page-count metadata, Save As, and UIDocumentInteractionController Open-In with strict controller ownership cleanup.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-05",
+        "MED-15",
+        "REF-067",
+        "REF-113",
+        "REF-114",
+        "REF-240",
+        "REF-250",
+        "CREF-319",
+        "CREF-255"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "test_ids": [
+        "TEST-0044"
+      ],
+      "defect_ids": [
+        "DEF-0049",
+        "DEF-0099"
+      ],
+      "exception_ids": [
+        "EXC-0004"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0061",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Per-Category Media Cache Budget, Safe Eviction & Delete Cleanup",
+      "description": "Track storage totals by category (images/videos/stickers/other), enforce cache eviction and delete/revoke file cleanup without deleting shared or user-exported files, and recover missing cache files without restart.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-07",
+        "MED-19",
+        "REF-235",
+        "REF-236",
+        "REF-237",
+        "REF-239",
+        "CREF-240",
+        "CREF-256"
+      ],
+      "task_ids": [
+        "TASK-0026",
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0040"
+      ],
+      "defect_ids": [
+        "DEF-0041"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0062",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Ordinary Audio Playback & Document Fallback",
+      "description": "Play MP3/M4A/AAC/AMR/OGG audio messages with duration/metadata; route WAV/FLAC/AIFF/WMA to original Document pipeline.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-03",
+        "MED-08",
+        "MED-09",
+        "REF-119",
+        "REF-126",
+        "REF-127"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "test_ids": [
+        "TEST-0045"
+      ],
+      "defect_ids": [
+        "DEF-0118"
+      ],
+      "exception_ids": [
+        "EXC-0004"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0063",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "PTT Voice Recording (300s Cap), Ogg/Opus 48kHz & Measured 64-Bar Waveform",
+      "description": "Record PTT voice messages up to 300s with explicit send/cancel/discard, encode mono 48kHz Ogg/Opus, cap decode at 3600s against decompression bombs, and compute/render genuine 64-bar PCM16 waveforms.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-03",
+        "MED-10",
+        "REF-119",
+        "REF-120",
+        "REF-121",
+        "REF-122",
+        "REF-123",
+        "REF-128",
+        "REF-129",
+        "REF-130",
+        "REF-131",
+        "REF-132",
+        "CREF-274"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "test_ids": [
+        "TEST-0045"
+      ],
+      "defect_ids": [
+        "DEF-0045",
+        "DEF-0046",
+        "DEF-0106",
+        "DEF-0118"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0064",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "WSOLA Pitch-Preserving Speed (1x/1.5x/2x) & Cross-Chat Voice Bar",
+      "description": "Support pitch-preserving WSOLA 1x/1.5x/2x playback speed, per-chat/global voice speed preference, AVAudioSession interruption/ducking, and persistent 44pt mini voice bar across chat switches.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-124",
+        "REF-125",
+        "REF-259",
+        "CREF-248",
+        "CREF-267",
+        "CREF-310"
+      ],
+      "task_ids": [
+        "TASK-0028"
+      ],
+      "test_ids": [
+        "TEST-0045"
+      ],
+      "defect_ids": [
+        "DEF-0099"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0065",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Unified 3-Tab Emoji, GIF & Sticker Picker with CLDR Search",
+      "description": "Provide unified composer picker (Emoji categories + recent + CLDR keyword search #1044; GIFs trending/search/pagination + offscreen pause + GIPHY key error state; Stickers 5 shelves) plus full Reaction emoji picker.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-005",
+        "REF-013",
+        "REF-014",
+        "REF-046",
+        "REF-054",
+        "CREF-236",
+        "CREF-264",
+        "CREF-305",
+        "CREF-312"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0093"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0066",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Sticker Shelves, Bidirectional Favorite Sync & Recent Removal",
+      "description": "Implement Recent (synced + phone recent removal), Favorites (bidirectional FAVORITE_STICKER sync), Received (deduplicated excluding locked/recent/favorites), Local/Imported Packs, and Add shelves.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-04",
+        "MED-11",
+        "MED-12",
+        "MED-13",
+        "REF-046",
+        "REF-049",
+        "REF-050",
+        "REF-051",
+        "REF-052",
+        "CREF-203",
+        "CREF-204",
+        "CREF-205",
+        "CREF-206"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0048",
+        "DEF-0091"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0012"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0067",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Autonomous Sticker Import (.wastickers/Signal/Photos), Sticker Maker & Viewer",
+      "description": "Replace helper-dependent document picker with autonomous app-owned inbox + Photo Library + .wastickers/Signal import, Sticker Maker (crop, transparency, WebP EXIF emoji/pack metadata), pack share/delete, and enlarged sticker viewer with pack/publisher (#1319).",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-04",
+        "MED-13",
+        "REF-053",
+        "REF-055",
+        "REF-056",
+        "REF-057",
+        "REF-058",
+        "REF-059",
+        "REF-060",
+        "CREF-203",
+        "CREF-263"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0092",
+        "DEF-0093"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0014"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0068",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Animated WebP Playback & Explicit Lottie Fallback (MED-14)",
+      "description": "Decode and animate WebP stickers with bounded memory and offscreen pause; render explicit fallback placeholder for Lottie (.was) stickers without misrouting to libwebp.",
+      "priority": "P1",
+      "normative_disposition": "F",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-04",
+        "MED-12",
+        "MED-14",
+        "REF-047",
+        "REF-048",
+        "CREF-052",
+        "CREF-244"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0043",
+        "DEF-0044"
+      ],
+      "exception_ids": [
+        "EXC-0001"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0069",
+      "domain": "RICH_CONTENT",
+      "title": "Debounced Link Previews with Server Privacy Check & SSRF Guard",
+      "description": "Fetch first-URL preview only when server privacy setting permits, debounce composer edits, support cancel/dismiss, block local/private-IP SSRF, and render structured thumbnail+title+domain card.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-01",
+        "REF-015",
+        "REF-016",
+        "REF-017",
+        "CREF-197",
+        "CREF-260",
+        "CREF-141",
+        "CREF-142",
+        "CREF-143",
+        "CREF-144",
+        "CREF-145"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [
+        "DEF-0050"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0070",
+      "domain": "RICH_CONTENT",
+      "title": "Motion Photos Paired Still+Video Playback",
+      "description": "Render incoming motion photo badge, download paired video clip on demand, toggle inline/viewer playback cleanly, and preserve still fallback on failure.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-02",
+        "REF-104",
+        "REF-105",
+        "REF-112",
+        "CREF-251"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0071",
+      "domain": "RICH_CONTENT",
+      "title": "Static Locations, Local Coordinate Parser & Live-Location Fallback",
+      "description": "Parse Google/Apple/OSM URLs, geo: URIs, and coordinates locally (no map fetch/short-link guess), preview before send, render incoming location cards with open-map action, and display 'newer on phone' fallback for live locations.",
+      "priority": "P1",
+      "normative_disposition": "F",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-04",
+        "REF-079",
+        "REF-080",
+        "REF-081",
+        "REF-082",
+        "REF-083",
+        "REF-084",
+        "CREF-237",
+        "CREF-297"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [
+        "DEF-0119"
+      ],
+      "exception_ids": [
+        "EXC-0003"
+      ],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0072",
+      "domain": "RICH_CONTENT",
+      "title": "Shared Contact Cards (vCard / Contact Array)",
+      "description": "Parse bounded vCard / contact-array messages safely, render structured contact card with save/message actions, and support sending contact cards.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-05",
+        "CREF-250",
+        "CREF-287"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0073",
+      "domain": "RICH_CONTENT",
+      "title": "Polls Creation, Ballot Voting, Withdrawal & Voter Results Sheet",
+      "description": "Create polls (question, options, single/multi choice), vote/withdraw cleanly (fixing empty-hash delimiter bug), render interactive ballot card + results sheet with voter names/times & incomplete-history notice.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-06",
+        "REF-098",
+        "REF-116",
+        "REF-117",
+        "REF-118",
+        "CREF-049",
+        "CREF-050",
+        "CREF-201",
+        "CREF-306",
+        "CREF-044",
+        "CREF-045",
+        "CREF-154",
+        "CREF-155",
+        "CREF-157",
+        "CREF-158",
+        "CREF-159",
+        "CREF-160"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [
+        "DEF-0096",
+        "DEF-0119"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0074",
+      "domain": "RICH_CONTENT",
+      "title": "Interactive Business Cards, Grouped Lists, Carousels & Unsupported Markers",
+      "description": "Render structured interactive cards (image/body/footer/buttons), support quick replies (preserving option ID + quote), grouped list dialog, local copy-code, horizontal carousels, and explicit neutral Unsupported markers for commerce/orders/payments/events.",
+      "priority": "P1",
+      "normative_disposition": "F",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-07",
+        "EXTRA-08",
+        "REF-085",
+        "REF-086",
+        "REF-087",
+        "REF-088",
+        "REF-089",
+        "REF-090",
+        "REF-091",
+        "REF-092",
+        "REF-093",
+        "REF-094",
+        "REF-095",
+        "REF-096",
+        "REF-097",
+        "REF-099",
+        "REF-100",
+        "REF-101",
+        "REF-102",
+        "REF-103",
+        "REF-318",
+        "REF-327",
+        "CREF-043",
+        "CREF-207",
+        "CREF-135",
+        "CREF-136",
+        "CREF-137",
+        "CREF-138",
+        "CREF-139",
+        "CREF-140"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [
+        "DEF-0102",
+        "DEF-0119"
+      ],
+      "exception_ids": [
+        "EXC-0002"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0075",
+      "domain": "CALLS_VOIP",
+      "title": "1:1 Voice & Video Call Signaling, FSM & Audio/Video Media Pipeline",
+      "description": "Support 1:1 incoming/outgoing voice & video calls via canonical ZFLVoipState FSM, generation-guarded commands, Opus 16kHz + PLC + AVAudioSessionModeVoiceChat, and VideoToolbox H.264 Baseline 3.1 + 4-slot ZFLVoipDecoderPool.",
+      "priority": "P0",
+      "normative_disposition": "R+",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "P6-03",
+        "P7-02",
+        "EXTRA-11",
+        "REF-133",
+        "REF-134",
+        "REF-135",
+        "REF-136",
+        "REF-137",
+        "REF-138",
+        "REF-139",
+        "REF-140",
+        "REF-141",
+        "REF-142",
+        "REF-143",
+        "REF-144",
+        "REF-145",
+        "REF-146",
+        "REF-147",
+        "REF-316",
+        "CREF-330",
+        "CREF-343",
+        "CREF-104",
+        "CREF-105",
+        "CREF-106",
+        "CREF-107",
+        "CREF-208",
+        "CREF-210",
+        "CREF-211"
+      ],
+      "task_ids": [
+        "TASK-0031"
+      ],
+      "test_ids": [
+        "TEST-0048"
+      ],
+      "defect_ids": [
+        "DEF-0051",
+        "DEF-0052",
+        "DEF-0053",
+        "DEF-0054",
+        "DEF-0056",
+        "DEF-0057",
+        "DEF-0058",
+        "DEF-0059",
+        "DEF-0060",
+        "DEF-0061",
+        "DEF-0062",
+        "DEF-0063",
+        "DEF-0064",
+        "DEF-0065",
+        "DEF-0080",
+        "DEF-0108"
+      ],
+      "exception_ids": [
+        "EXC-0007",
+        "EXC-0010",
+        "EXC-0012"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0076",
+      "domain": "CALLS_VOIP",
+      "title": "Safe Camera Capture, Switch Rollback, Orientation & Adaptive Bitrate",
+      "description": "Coordinate camera & VTCompressionSession startup/rollback, preserve working camera input on failed switch, enforce top fps within A5 H.264 capability, and adapt bitrate across 480p/540p/720p tiers (replacing fixed 352x288).",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-11",
+        "REF-148",
+        "REF-149",
+        "REF-150",
+        "CREF-212",
+        "CREF-213",
+        "CREF-214",
+        "CREF-215",
+        "CREF-273",
+        "CREF-313"
+      ],
+      "task_ids": [
+        "TASK-0031"
+      ],
+      "test_ids": [
+        "TEST-0048"
+      ],
+      "defect_ids": [
+        "DEF-0108"
+      ],
+      "exception_ids": [
+        "EXC-0010"
+      ],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0077",
+      "domain": "CALLS_VOIP",
+      "title": "Group Call Join, Participant Tiles, Device Picker & Minimized Call Strip",
+      "description": "Render full call surface (ringing, 1:1 with self-PiP, group participant tiles with speaking/mute/hand-raise, mic/speaker/camera picker) and minimized persistent bottom call strip when navigating away.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-11",
+        "REF-151",
+        "REF-152",
+        "REF-153",
+        "REF-154",
+        "REF-326",
+        "CREF-230",
+        "CREF-231",
+        "CREF-233",
+        "CREF-234",
+        "CREF-283",
+        "CREF-209"
+      ],
+      "task_ids": [
+        "TASK-0032"
+      ],
+      "test_ids": [
+        "TEST-0048"
+      ],
+      "defect_ids": [
+        "DEF-0055"
+      ],
+      "exception_ids": [
+        "EXC-0010"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0078",
+      "domain": "CALLS_VOIP",
+      "title": "Dedicated Calls Tab, In-Chat Call Bubbles & Call Links",
+      "description": "Provide dedicated Calls tab (All/Missed filter, start/join call link) + structured in-chat call-log bubbles with unified persisted store; preserve target-only Call Link creation subject to T26 qualification.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-10",
+        "EXTRA-11",
+        "REF-155",
+        "REF-156",
+        "REF-157",
+        "REF-158",
+        "REF-159",
+        "REF-324",
+        "CREF-284",
+        "CREF-331",
+        "CREF-108"
+      ],
+      "task_ids": [
+        "TASK-0032"
+      ],
+      "test_ids": [
+        "TEST-0048"
+      ],
+      "defect_ids": [
+        "DEF-0066",
+        "DEF-0108"
+      ],
+      "exception_ids": [
+        "EXC-0010",
+        "EXC-0012"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0079",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "7 Server Privacy Categories & Blocked Contacts Manager",
+      "description": "Fetch, display, and update all 7 WhatsApp server privacy settings (Last Seen, Online, Profile Photo, About, Group Add, Read Receipts, Call Add) with pending/readback states, plus dedicated Blocked Contacts list & block/unblock sync.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "MSG-16",
+        "REF-186",
+        "REF-263",
+        "REF-264",
+        "CREF-257",
+        "CREF-282",
+        "CREF-097",
+        "CREF-098"
+      ],
+      "task_ids": [
+        "TASK-0033"
+      ],
+      "test_ids": [
+        "TEST-0049"
+      ],
+      "defect_ids": [
+        "DEF-0022",
+        "DEF-0097"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0080",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Local Chat Lock Folder & Locked Content Redaction",
+      "description": "Protect locked chats behind salted PBKDF2 local code, re-lock on folder leave, and strictly exclude locked chats from global search, exports, starred list, received sticker shelves, and notification previews.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-16",
+        "REF-041",
+        "REF-051",
+        "REF-204",
+        "REF-205",
+        "REF-206",
+        "REF-260",
+        "REF-293",
+        "REF-322",
+        "CREF-024"
+      ],
+      "task_ids": [
+        "TASK-0033"
+      ],
+      "test_ids": [
+        "TEST-0049"
+      ],
+      "defect_ids": [
+        "DEF-0097"
+      ],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0081",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Local App Lock Screen, Auto-Lock & Destructive Forgot-Password Flow",
+      "description": "Implement independent App Lock (salted slow verifier, manual/start/idle auto-lock, exponential wrong-password delay, stop playback & discard voice recording on lock, hide all UI & notifications, confirmed unlink-only forgot-password).",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-265",
+        "REF-274",
+        "REF-275",
+        "REF-276",
+        "REF-277",
+        "REF-278",
+        "REF-279",
+        "REF-280",
+        "REF-322",
+        "CREF-008",
+        "CREF-009",
+        "CREF-224",
+        "CREF-298"
+      ],
+      "task_ids": [
+        "TASK-0033"
+      ],
+      "test_ids": [
+        "TEST-0049"
+      ],
+      "defect_ids": [
+        "DEF-0114"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0082",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Privacy-Safe Local Notifications, Redaction & iOS 9.3.5 Boundary",
+      "description": "Deliver foreground/local alerts honoring per-account/per-chat mute, 10-minute repeat throttle (mention override), strict content redaction when enabled or locked, click-to-message jump, and honest iOS 9.3.5 background/APNs boundary.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P7-02",
+        "MSG-18",
+        "REF-215",
+        "REF-216",
+        "REF-217",
+        "REF-218",
+        "REF-219",
+        "REF-220",
+        "REF-221",
+        "REF-222",
+        "REF-223",
+        "REF-261",
+        "REF-262",
+        "CREF-254"
+      ],
+      "task_ids": [
+        "TASK-0034"
+      ],
+      "test_ids": [
+        "TEST-0049"
+      ],
+      "defect_ids": [
+        "DEF-0021",
+        "DEF-0071",
+        "DEF-0086",
+        "DEF-0123"
+      ],
+      "exception_ids": [
+        "EXC-0007"
+      ],
+      "adr_ids": [
+        "ADR-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0083",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Searchable 8-Section Settings & Durable Settings Migration",
+      "description": "Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration\u2014separating user settings from technical diagnostics.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "EXTRA-12",
+        "REF-252",
+        "REF-271",
+        "REF-273",
+        "CREF-261",
+        "CREF-308"
+      ],
+      "task_ids": [
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0094"
+      ],
+      "exception_ids": [
+        "EXC-0005"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0084",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "21-Role Semantic Palette, Built-In Presets, Custom Themes & Wallpaper",
+      "description": "Support Default Dark/Light, Messages Dark/Light, curated presets, custom JSON theme palettes with invalid-file fallback, WCAG AA contrast, and solid/doodle-SVG/custom-image chat wallpaper.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "REF-253",
+        "REF-254",
+        "REF-298",
+        "REF-332",
+        "REF-333",
+        "REF-334",
+        "REF-335",
+        "REF-336",
+        "REF-337",
+        "REF-338",
+        "CREF-266",
+        "CREF-275",
+        "CREF-290"
+      ],
+      "task_ids": [
+        "TASK-0012",
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0008"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0085",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Account Profile (Photo, Display Name, About) & Linked Devices List",
+      "description": "Display and edit own profile picture, display name, and About text with server ACK/partial-pending states, non-overlapping responsive layout (#1307), and real linked devices list.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-12",
+        "REF-269",
+        "REF-306",
+        "CREF-320"
+      ],
+      "task_ids": [
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0094"
+      ],
+      "exception_ids": [
+        "EXC-0005"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0086",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Safe Streaming Chat Export (UTF-8 Text + Optional Media Archive)",
+      "description": "Export eligible unlocked chat history cleanly via cancellable streaming job to UTF-8 text (UTC timestamps, senders, captions) + optional downloaded media ZIP with plaintext warning and view-once/locked exclusion.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "EXTRA-12",
+        "REF-290",
+        "REF-291",
+        "REF-292",
+        "REF-293",
+        "REF-294",
+        "CREF-027",
+        "CREF-028",
+        "CREF-029",
+        "CREF-285",
+        "CREF-113",
+        "CREF-114"
+      ],
+      "task_ids": [
+        "TASK-0036"
+      ],
+      "test_ids": [
+        "TEST-0051"
+      ],
+      "defect_ids": [
+        "DEF-0038",
+        "DEF-0103"
+      ],
+      "exception_ids": [
+        "EXC-0005"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0087",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "English UI Mandate, Locale Time/Date Formatting & Bundled Fonts/Icons",
+      "description": "Provide complete, consistent English UI strings (zero raw protocol/debug tokens) with locale-aware 12/24h time & date formatting, bundled Inter/Lucide/Noto assets (zero GPL sounds), and explicit scope disposition for multi-language PO bundles.",
+      "priority": "P2",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "REF-254",
+        "REF-331",
+        "CREF-239",
+        "CREF-271",
+        "CREF-323",
+        "CREF-324"
+      ],
+      "task_ids": [
+        "TASK-0012",
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0120"
+      ],
+      "exception_ids": [
+        "EXC-0008"
+      ],
+      "adr_ids": [
+        "ADR-0003"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0088",
+      "domain": "ACCESSIBILITY_ERGONOMICS",
+      "title": "VoiceOver Labels, Stable Element IDs, Announcements & Focus Return",
+      "description": "Expose accurate UIAccessibility labels/values/traits on every bubble/album/control (redacted when locked), preserve VoiceOver focus on message arrival/deletion/modal close, and announce status changes without stealing focus.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-225",
+        "REF-226",
+        "REF-227",
+        "REF-228",
+        "REF-229",
+        "REF-230",
+        "REF-231",
+        "REF-232",
+        "REF-233",
+        "CREF-001",
+        "CREF-002",
+        "CREF-003",
+        "CREF-219",
+        "CREF-222",
+        "CREF-223",
+        "CREF-224",
+        "CREF-289",
+        "CREF-296",
+        "CREF-303"
+      ],
+      "task_ids": [
+        "TASK-0037"
+      ],
+      "test_ids": [
+        "TEST-0053"
+      ],
+      "defect_ids": [
+        "DEF-0100"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0003"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0089",
+      "domain": "ACCESSIBILITY_ERGONOMICS",
+      "title": "iPad Hardware Keyboard Shortcuts & Responsive Orientation",
+      "description": "Implement UIKeyCommand shortcuts (Cmd+F/Shift+F/K/N/Shift+L/Shift+A/1-9/Up/Down/Esc/?) with Shortcuts overlay and fluid portrait/landscape iPad ergonomics.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-224",
+        "REF-232",
+        "REF-233",
+        "CREF-294"
+      ],
+      "task_ids": [
+        "TASK-0037"
+      ],
+      "test_ids": [
+        "TEST-0053"
+      ],
+      "defect_ids": [
+        "DEF-0100",
+        "DEF-0119"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0090",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Dual-IPA Build Separation (Normal vs SSH), SBOM & License Clearance",
+      "description": "Produce separate signed Normal and SSH qualification ARMv7 IPAs from exact candidate SHA with zero diagnostic keys/entry points in Normal IPA, complete SPDX 2.3 SBOM, and GPL-free verified third-party notices.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "legacy_baseline",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P8-01",
+        "P8-02",
+        "REF-295",
+        "REF-296",
+        "REF-331",
+        "CREF-324",
+        "CREF-332"
+      ],
+      "task_ids": [
+        "TASK-0040"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0001",
+        "DEF-0006",
+        "DEF-0011",
+        "DEF-0072",
+        "DEF-0077",
+        "DEF-0079",
+        "DEF-0109"
+      ],
+      "exception_ids": [
+        "EXC-0012"
+      ],
+      "adr_ids": [
+        "ADR-0006"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0091",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Redacted User Log Export & Synthetic Offline Tour Harness",
+      "description": "Provide PII-free redacted diagnostic log export and deterministic synthetic offline UI tour/fixture harness covering all 234 Desktop states for visual & interaction regression.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "PARTIAL",
+      "original_ids": [
+        "P2-01",
+        "P5-01",
+        "REF-251",
+        "REF-286",
+        "REF-287",
+        "REF-288",
+        "REF-289",
+        "REF-305",
+        "CREF-217",
+        "CREF-218",
+        "CREF-225",
+        "CREF-226",
+        "CREF-227",
+        "CREF-228",
+        "CREF-229",
+        "CREF-232",
+        "CREF-235",
+        "CREF-276",
+        "CREF-277",
+        "CREF-278",
+        "CREF-279",
+        "CREF-334",
+        "CREF-246"
+      ],
+      "task_ids": [
+        "TASK-0041"
+      ],
+      "test_ids": [
+        "TEST-0054"
+      ],
+      "defect_ids": [
+        "DEF-0008",
+        "DEF-0075",
+        "DEF-0078",
+        "DEF-0095",
+        "DEF-0109",
+        "DEF-0121"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0002"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0092",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Authorized Physical iPad2,4 A5 Visual, Functional & Live Acceptance (T26)",
+      "description": "Execute authorized physical iPad2,4 (iOS 9.3.5, A5 512MB) functional, visual screenshot-diff, RSS/CPU/FPS, and live WhatsApp interoperability qualification on exact final candidate.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "BLOCKED",
+      "visual_parity_status": "BLOCKED",
+      "original_ids": [
+        "P8-02",
+        "P2-02",
+        "REF-329",
+        "REF-330"
+      ],
+      "task_ids": [
+        "TASK-0042",
+        "TASK-0043",
+        "TASK-0044"
+      ],
+      "test_ids": [
+        "TEST-0057",
+        "TEST-0058"
+      ],
+      "defect_ids": [
+        "DEF-0074",
+        "DEF-0095"
+      ],
+      "exception_ids": [
+        "EXC-0009"
+      ],
+      "adr_ids": [
+        "ADR-0002",
+        "ADR-0006"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0093",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Channel Metadata, Newsletter Pictures & Bot Reply Formatting",
+      "description": "Handle newsletter/channel preview/full pictures separately from user avatars and format AI/bot rich replies (fenced code, tables, formulas, image alt) cleanly or as explicit Unsupported.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "EXTRA-09",
+        "CREF-102",
+        "CREF-103",
+        "CREF-109",
+        "CREF-110",
+        "CREF-111"
+      ],
+      "task_ids": [
+        "TASK-0025"
+      ],
+      "test_ids": [
+        "TEST-0039"
+      ],
+      "defect_ids": [],
+      "exception_ids": [
+        "EXC-0011"
+      ],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0094",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Keep Chats Archived Preference & Authoritative App-State Sync",
+      "description": "Sync phone 'Keep chats archived' preference, single-flight archive/mute/pin/favorite mutations with backoff, and reconcile app-state snapshots cleanly without optimistic rollback leaks.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MSG-16",
+        "REF-258",
+        "CREF-078",
+        "CREF-094",
+        "CREF-095",
+        "CREF-096",
+        "CREF-128",
+        "CREF-129",
+        "CREF-342"
+      ],
+      "task_ids": [
+        "TASK-0023"
+      ],
+      "test_ids": [
+        "TEST-0019"
+      ],
+      "defect_ids": [
+        "DEF-0030",
+        "DEF-0107"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0095",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "GIPHY API Key Configuration & Controlled GIF Media Fetch",
+      "description": "Allow optional user-configured GIPHY API key in Settings (or build-time fallback), fetch trending/search GIF pages with explicit bad-key errors and offscreen animation pause.",
+      "priority": "P2",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "REF-013",
+        "REF-014",
+        "REF-268",
+        "CREF-305"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0093"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0096",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Private Directory Protection, Legacy Migration & Device Store Compatibility",
+      "description": "Enforce 0700 private directories without symlink traversal, migrate legacy storage layouts without overwrite, and maintain sqlite device store schema compatibility.",
+      "priority": "P1",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "REF-243",
+        "REF-244",
+        "CREF-117",
+        "CREF-123"
+      ],
+      "task_ids": [
+        "TASK-0004",
+        "TASK-0009"
+      ],
+      "test_ids": [
+        "TEST-0016"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0097",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Signed Release Provenance, Backup & Rollback Verification",
+      "description": "Verify signed release artifact SHA-256 digests, retain pre-upgrade backup and fail-closed rollback on startup/install failure, and track manual IPA/SSH distribution provenance.",
+      "priority": "P0",
+      "normative_disposition": "R",
+      "version_applicability": "all",
+      "legacy_maturity": "CI_VALIDATED",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "P8-01",
+        "P8-02",
+        "REF-282",
+        "REF-283",
+        "REF-284"
+      ],
+      "task_ids": [
+        "TASK-0040",
+        "TASK-0042"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [
+        "DEF-0073"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0006"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0098",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Files, Cache, Download Folder & Log Management in Settings",
+      "description": "Display per-category storage stats in Settings > Files, select/validate download destination, clear bounded media cache safely, and access redacted diagnostic logs.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "REF-239",
+        "REF-240",
+        "REF-270",
+        "CREF-123",
+        "CREF-308"
+      ],
+      "task_ids": [
+        "TASK-0035"
+      ],
+      "test_ids": [
+        "TEST-0050"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0099",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Sticker Import Pipeline (.wastickers, Signal Packs, Animated APNG/GIF->WebP)",
+      "description": "Import .wastickers ZIPs and Signal encrypted sticker packs with zip-bomb/inflated-byte caps, convert static/APNG/GIF images to <=512px WebP with 100KiB ladder and EXIF metadata.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "FAIL",
+      "original_ids": [
+        "MED-13",
+        "REF-055",
+        "REF-056",
+        "REF-057",
+        "REF-058",
+        "REF-059",
+        "REF-060",
+        "CREF-079",
+        "CREF-080",
+        "CREF-081",
+        "CREF-082",
+        "CREF-083",
+        "CREF-084",
+        "CREF-085",
+        "CREF-086",
+        "CREF-087",
+        "CREF-089",
+        "CREF-168",
+        "CREF-169",
+        "CREF-170"
+      ],
+      "task_ids": [
+        "TASK-0029"
+      ],
+      "test_ids": [
+        "TEST-0046"
+      ],
+      "defect_ids": [
+        "DEF-0091",
+        "DEF-0092"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0014"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0100",
+      "domain": "RICH_CONTENT",
+      "title": "Link Preview Privacy Setting Recovery & Regular Snapshot Sync",
+      "description": "Default link previews to disabled until Regular app-state snapshot confirms server privacy preference; ignore stale generations and storage failures safely.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "NOT_PORTED",
+      "visual_parity_status": "NOT_PORTED",
+      "original_ids": [
+        "EXTRA-01",
+        "REF-016",
+        "CREF-146",
+        "CREF-147"
+      ],
+      "task_ids": [
+        "TASK-0030"
+      ],
+      "test_ids": [
+        "TEST-0047"
+      ],
+      "defect_ids": [],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0101",
+      "domain": "MESSAGING_CORE",
+      "title": "Early Event Replay, Actor-Ordered Reactions & Alias Rekeying",
+      "description": "Buffer and replay out-of-order reactions/receipts/edits by canonical sender+message ID with monotonic age pruning, per-actor ordering barrier, and PN/LID rekeying.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "all",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "MSG-02",
+        "MSG-12",
+        "REF-019",
+        "REF-309",
+        "CREF-046",
+        "CREF-051",
+        "CREF-053",
+        "CREF-057",
+        "CREF-126",
+        "CREF-127"
+      ],
+      "task_ids": [
+        "TASK-0018"
+      ],
+      "test_ids": [
+        "TEST-0031"
+      ],
+      "defect_ids": [
+        "DEF-0083"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    },
+    {
+      "id": "REQ-0102",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Controlled Older-History Prefetch Queue & Poll History Backoff",
+      "description": "Prioritize focused/pinned/recent unarchived chats for bounded background older-history & poll-vote history requests with active phone-job serialization and exponential backoff.",
+      "priority": "P1",
+      "normative_disposition": "R+",
+      "version_applicability": "v0.21.3..bd13e95",
+      "legacy_maturity": "PARTIAL",
+      "visual_parity_status": "NOT_APPLICABLE",
+      "original_ids": [
+        "MSG-06",
+        "REF-257",
+        "CREF-152",
+        "CREF-153",
+        "CREF-156",
+        "CREF-161",
+        "CREF-162",
+        "CREF-163"
+      ],
+      "task_ids": [
+        "TASK-0021"
+      ],
+      "test_ids": [
+        "TEST-0032"
+      ],
+      "defect_ids": [
+        "DEF-0085"
+      ],
+      "exception_ids": [],
+      "adr_ids": [
+        "ADR-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ]
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "EXC-0001",
+      "kind": "APPROVED_FALLBACK_F",
+      "status": "APPROVED_G1_3",
+      "title": "Lottie animated sticker fallback (MED-14)",
+      "rationale": "iOS 9.3.5 target lacks native Lottie/rlottie rasterizer without adding unvetted dependency; Desktop supports Lottie via rasterlottie. G1.3 approved fallback F if platform cannot render natively.",
+      "constraint": "Must display explicit unsupported/static metadata placeholder without routing Lottie bytes into libwebp or faking animation; verify if lightweight C/Rust rasterizer is feasible later.",
+      "original_ids": [
+        "MED-14",
+        "ZFL-A05-005",
+        "REF-047",
+        "REF-048",
+        "CREF-052"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ]
+    },
+    {
+      "id": "EXC-0002",
+      "kind": "APPROVED_FALLBACK_F",
+      "status": "APPROVED_G1_3",
+      "title": "Unsupported business/commerce/event/payment messages (EXTRA-08)",
+      "rationale": "Pinned ZapFast Desktop itself classifies group invites/events/products/orders/payments/scheduled calls as Unsupported (EXTRA-08).",
+      "constraint": "Display neutral readable placeholder without exposing protocol internals or fabricating commerce UI.",
+      "original_ids": [
+        "EXTRA-08",
+        "REF-091",
+        "REF-095",
+        "REF-096",
+        "CREF-043",
+        "CREF-207"
+      ],
+      "adr_ids": [
+        "ADR-0003"
+      ]
+    },
+    {
+      "id": "EXC-0003",
+      "kind": "APPROVED_FALLBACK_F",
+      "status": "APPROVED_G1_3",
+      "title": "Live-location newer-on-phone fallback (EXTRA-04)",
+      "rationale": "Companion WhatsApp Web clients receive live-location marker updates indicating updates must be viewed on the primary phone.",
+      "constraint": "Render static/last-known coordinate card and clear 'newer on phone' indicator; allow opening map URL externally.",
+      "original_ids": [
+        "EXTRA-04",
+        "REF-079",
+        "REF-080",
+        "REF-081",
+        "REF-082",
+        "REF-083",
+        "REF-084"
+      ],
+      "adr_ids": [
+        "ADR-0003"
+      ]
+    },
+    {
+      "id": "EXC-0004",
+      "kind": "APPROVED_FALLBACK_F",
+      "status": "APPROVED_G1_3",
+      "title": "Unsupported image/video/audio formats fallback to original Document (MED-05, MED-07, MED-09)",
+      "rationale": "HEIC/HEIF/RAW images, MOV/WebM/MKV/AVI videos, and WAV/FLAC/AIFF/WMA audio are not inline WhatsApp media in pinned Desktop/WhatsApp Web.",
+      "constraint": "Preserve original bytes/MIME/filename and dispatch/open via Document pipeline and UIDocumentInteractionController.",
+      "original_ids": [
+        "MED-05",
+        "MED-07",
+        "MED-09",
+        "REF-067",
+        "REF-068"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ]
+    },
+    {
+      "id": "EXC-0005",
+      "kind": "APPROVED_PLATFORM_EXCLUSION_X",
+      "status": "APPROVED_G1_3",
+      "title": "Desktop-only tray, autostart, single-instance lock, Wayland/D-Bus/MPRIS, custom titlebar, GitHub self-updater (EXTRA-12)",
+      "rationale": "Linux/macOS/Windows desktop window-manager, system tray, autostart daemon, Wayland clipboard handoff, MPRIS D-Bus, and Sparkle/GitHub self-updater do not apply on iOS 9.3.5.",
+      "constraint": "Replace with native iOS lifecycle, UIPasteboard, AVAudioSession interruption/ducking, UINavigationBar, and manual IPA/TestFlight/SSH install verification.",
+      "original_ids": [
+        "EXTRA-12",
+        "REF-255",
+        "REF-266",
+        "REF-281",
+        "CREF-054",
+        "CREF-055",
+        "CREF-216"
+      ],
+      "adr_ids": [
+        "ADR-0001",
+        "ADR-0007"
+      ]
+    },
+    {
+      "id": "EXC-0006",
+      "kind": "APPROVED_OWNER_DECISION",
+      "status": "APPROVED_ADR_0008",
+      "title": "H04 Option A: Single-device local archive writer only",
+      "rationale": "Owner explicitly approved ADR-0008 Option A (2026-12-05): no remote freshness oracle, no shared multi-device writable archive.",
+      "constraint": "Retain single local POSIX flock WriterLease + ProductionAnchor ZFLANC4; simultaneous OS snapshot rollback of DB+anchor remains stated trust boundary.",
+      "original_ids": [
+        "P8-FINAL-04",
+        "H04",
+        "A08-01",
+        "A08-02",
+        "A08-03",
+        "A08-04",
+        "A08-05"
+      ],
+      "adr_ids": [
+        "ADR-0008"
+      ]
+    },
+    {
+      "id": "EXC-0007",
+      "kind": "PLATFORM_CONSTRAINT_INVESTIGATE",
+      "status": "OPEN_EVIDENCE_REQUIRED",
+      "title": "iOS 9.3.5 APNs & background execution limits (P7-02, A12-002)",
+      "rationale": "Personal iOS 9.3.5 sideload/ad-hoc app lacks official WhatsApp APNs push entitlement and iOS suspends sockets shortly after backgrounding.",
+      "constraint": "Must NOT run unapproved background daemon or permanent relay (ADR-0007); must clearly document observed iOS 9.3.5 foreground/background reconnect behavior and local foreground alerts.",
+      "original_ids": [
+        "P7-02",
+        "ZFL-A12-002",
+        "ZFL-A03-003",
+        "REF-261"
+      ],
+      "adr_ids": [
+        "ADR-0007"
+      ]
+    },
+    {
+      "id": "EXC-0008",
+      "kind": "SCOPE_CLARIFICATION_AGENTS",
+      "status": "OPEN_OWNER_CONFIRMATION",
+      "title": "English-only UI (AGENTS.md) vs Desktop 23-language PO localization (i18n.rs)",
+      "rationale": "AGENTS.md mandates 'English UI' for immediate target parity, whereas crmne/zapfast includes 23+ PO translations (i18n.rs, assets/i18n/*.po).",
+      "constraint": "Deliver complete English UI strings matching Desktop source strings cleanly; keep i18n locale abstraction and RTL/Bidi text rendering (Arabic/Hebrew content) active, while deferring multi-language UI translation bundles unless owner explicitly requests them.",
+      "original_ids": [
+        "CREF-245",
+        "REF-254",
+        "A13-012",
+        "A13-122"
+      ],
+      "adr_ids": [
+        "ADR-0003"
+      ]
+    },
+    {
+      "id": "EXC-0009",
+      "kind": "PLATFORM_CONSTRAINT_INVESTIGATE",
+      "status": "OPEN_EVIDENCE_REQUIRED",
+      "title": "iPad2,4 A5 512 MB RAM & iOS 9.3.5 hardware/API bounds (D01, A5 physical)",
+      "rationale": "A5 32-bit ARMv7 has 512 MB shared RAM and iOS 9.3.5 lacks iOS 10+ CallKit, UNUserNotificationCenter, Swift/modern Metal/UIStackView nuances.",
+      "constraint": "Do not assume hardware impossibility without A5 measurements (per AGENTS.md & A12/CP05.2). Enforce bounded decode caches, offscreen animation pause, and UIKit iOS 9.3 APIs.",
+      "original_ids": [
+        "P2-02",
+        "D01",
+        "ZFL-A07-004",
+        "A13-034",
+        "A13-054"
+      ],
+      "adr_ids": [
+        "ADR-0001",
+        "ADR-0003"
+      ]
+    },
+    {
+      "id": "EXC-0010",
+      "kind": "TARGET_ONLY_CAPABILITY",
+      "status": "APPROVED_IN_LEGACY_AUDIT_REQUIRED",
+      "title": "Target-only Call Link creation & SSH Qualification Profile (CP14, D05)",
+      "rationale": "Legacy implements Call Link creation (zfl_live_call_link_op) beyond Desktop 0.21.3 (join-only), plus isolated SSH qualification build (ZFL_SSH_QUALIFICATION=1).",
+      "constraint": "Preserve call-link creation only if verified harmless/working in live T26; keep SSH qualification strictly excluded from normal release IPA via D05.",
+      "original_ids": [
+        "EXTRA-11",
+        "T23",
+        "T25",
+        "D05",
+        "A13-010"
+      ],
+      "adr_ids": [
+        "ADR-0006"
+      ]
+    },
+    {
+      "id": "EXC-0011",
+      "kind": "UPSTREAM_PROTOCOL_BOUNDARY",
+      "status": "OPEN_OWNER_CONFIRMATION",
+      "title": "Protected/View-Once, Locked Chats, and Channels/Meta-AI boundaries (EXTRA-09, MSG-14)",
+      "rationale": "Protected view-once media must never be exported, forwarded, or cached plaintext; locked chats excluded from search/export/stars; Channels/Meta-AI classified/read-only per upstream.",
+      "constraint": "Retain strict privacy exclusions; never weaken security guarantees for visual parity.",
+      "original_ids": [
+        "MSG-14",
+        "EXTRA-09",
+        "REF-041",
+        "REF-066",
+        "ZFL-A04-013",
+        "A13-074"
+      ],
+      "adr_ids": [
+        "ADR-0004"
+      ]
+    },
+    {
+      "id": "EXC-0012",
+      "kind": "UNRESOLVED_VERSION_APPLICABILITY",
+      "status": "OPEN_OWNER_CONFIRMATION",
+      "title": "Owner Desktop binary revision unconfirmed (v0.21.3 tag vs c50a0d5 vs bd13e95 HEAD)",
+      "rationale": "Cargo.toml reports 0.21.3 across 127 commits (a6f0f62 -> c50a0d5 -> bd13e95). Post-c50a0d5 commits include real parity fixes (#1284, #1292, #1279, #1318, #1308, #1296, #1044, #1038).",
+      "constraint": "Specify v0.21.3..bd13e95 union with explicit commit provenance so implementation covers all observed Desktop behaviors unless owner narrows.",
+      "original_ids": [
+        "ZFL-A12-017",
+        "A13-001",
+        "CREF-330",
+        "CREF-331",
+        "CREF-332",
+        "CREF-333"
+      ],
+      "adr_ids": [
+        "ADR-0001"
+      ]
+    }
+  ]
+}

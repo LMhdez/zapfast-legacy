@@ -1,0 +1,4591 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:25:00Z",
+  "counts": {
+    "total_canonical_defects": 123,
+    "a00_a11_smoke_entries": 80,
+    "a12_a13_deduplicated_entries": 43,
+    "by_severity": {
+      "P1": 90,
+      "P2": 29,
+      "P3": 4
+    },
+    "by_status": {
+      "FIXED_OFFLINE_CI": 14,
+      "FIXED_OFFLINE_CI_PENDING_PHYSICAL": 59,
+      "OPEN_ENGINEERING_DEFECT": 16,
+      "OPEN_PARITY_GAP": 27,
+      "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL": 7
+    }
+  },
+  "non_defect_notes": [
+    {
+      "original_id": "A13-207",
+      "note": "Explicitly documented in A13/CP21 as NOT a defect ID (reference typo for REF-207 local labels only; preserve CP14 correction)."
+    }
+  ],
+  "defects": [
+    {
+      "id": "DEF-0001",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist.",
+      "symptoms": [
+        "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0040"
+      ],
+      "verification_tests": [
+        "TEST-0050"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-01"
+      ],
+      "legacy_locations": [
+        "native/ui/assets/tab-chats.png",
+        "native/ui/assets/tab-chats@2x.png",
+        "native/ui/assets/tab-settings.png",
+        "native/ui/assets/tab-settings@2x.png",
+        "native/ui/assets/tab-account.png",
+        "native/ui/assets/tab-account@2x.png",
+        "native/ui/assets/AppIcon60x60@2x.png",
+        "native/ui/assets/AppIcon76x76~ipad.png",
+        "native/ui/assets/AppIcon76x76@2x~ipad.png",
+        "native/ui/assets/AppIcon83.5x83.5@2x~ipad.png",
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0002",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings.",
+      "symptoms": [
+        "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0012"
+      ],
+      "remediation_tasks": [
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-02"
+      ],
+      "legacy_locations": [
+        "native/ui/patch-live-donor.py",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0003",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view.",
+      "symptoms": [
+        "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0009"
+      ],
+      "remediation_tasks": [
+        "TASK-0005"
+      ],
+      "verification_tests": [
+        "TEST-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-03"
+      ],
+      "legacy_locations": [
+        "native/ui/patch-live-donor.py",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0004",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI.",
+      "symptoms": [
+        "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0009"
+      ],
+      "remediation_tasks": [
+        "TASK-0005"
+      ],
+      "verification_tests": [
+        "TEST-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-04"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_db.rs",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0005",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError/LoggedOut subscriptions & allowlisted rejections left UI hung.",
+      "symptoms": [
+        "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0013"
+      ],
+      "remediation_tasks": [
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-05"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0006",
+      "severity": "P3",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Chave JSON evidence_revision duplicada",
+      "root_cause": "Duplicated evidence_revision key made the offline evidence revision ambiguous.",
+      "symptoms": [
+        "Chave JSON evidence_revision duplicada"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0040"
+      ],
+      "verification_tests": [
+        "TEST-0002"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A00-001"
+      ],
+      "legacy_locations": [
+        "agy/offline-engineering-evidence.json",
+        "agy/test_readiness.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0007",
+      "severity": "P1",
+      "domain": "FOUNDATION_ABI",
+      "title": "CLI inv\u00e1lido no verificador de pacote",
+      "root_cause": "The SSH acceptance runbook used an invalid flag and argument list for the eight-argument package verifier.",
+      "symptoms": [
+        "CLI inv\u00e1lido no verificador de pacote"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0001"
+      ],
+      "remediation_tasks": [
+        "TASK-0001"
+      ],
+      "verification_tests": [
+        "TEST-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A00-002"
+      ],
+      "legacy_locations": [
+        "docs/ssh-acceptance-runbook.md"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0008",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Quiesc\u00eancia/processo incorreto no pr\u00e9-flight",
+      "root_cause": "The SSH runbook checked ZapFast instead of ZapFastPreview and suppressed SSH quiescence failures.",
+      "symptoms": [
+        "Quiesc\u00eancia/processo incorreto no pr\u00e9-flight"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0091"
+      ],
+      "remediation_tasks": [
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0054"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A00-003"
+      ],
+      "legacy_locations": [
+        "docs/ssh-acceptance-runbook.md"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0009",
+      "severity": "P2",
+      "domain": "FOUNDATION_ABI",
+      "title": "Limite l\u00f3gico do identificador de handle",
+      "root_cause": "Handle sequence wrapped via modulo instead of saturating non-wrapping bounds.",
+      "symptoms": [
+        "Limite l\u00f3gico do identificador de handle"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0003"
+      ],
+      "remediation_tasks": [
+        "TASK-0001"
+      ],
+      "verification_tests": [
+        "TEST-0003"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A01-001"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0010",
+      "severity": "P2",
+      "domain": "FOUNDATION_ABI",
+      "title": "Destroy/close de stale handle inconsistente",
+      "root_cause": "Double destroy/close on stale non-null handle returned 0 instead of clearing caller pointer and returning -1.",
+      "symptoms": [
+        "Destroy/close de stale handle inconsistente"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0003"
+      ],
+      "remediation_tasks": [
+        "TASK-0001"
+      ],
+      "verification_tests": [
+        "TEST-0003"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A01-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0011",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "SBOM/atribui\u00e7\u00e3o incompletos no IPA",
+      "root_cause": "Packaged SBOM omitted concrete linkage and notice evidence, listed non-distributed dependencies and emitted invalid SPDX expressions.",
+      "symptoms": [
+        "SBOM/atribui\u00e7\u00e3o incompletos no IPA"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0040"
+      ],
+      "verification_tests": [
+        "TEST-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A01-003"
+      ],
+      "legacy_locations": [
+        "scripts/generate-sbom.py",
+        "scripts/verify_macho_ipa.py",
+        "docs/sbom-and-licenses.md",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0012",
+      "severity": "P1",
+      "domain": "FOUNDATION_ABI",
+      "title": "Digest toolchain n\u00e3o validado",
+      "root_cause": "iOSToolchain-x86_64.tar.xz recorded SHA-256 after download instead of fail-closed verification before tar extraction.",
+      "symptoms": [
+        "Digest toolchain n\u00e3o validado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0001"
+      ],
+      "remediation_tasks": [
+        "TASK-0001"
+      ],
+      "verification_tests": [
+        "TEST-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A01-004"
+      ],
+      "legacy_locations": [
+        "scripts/verify-toolchain-archive.py",
+        ".github/workflows/zapfast-p43.yml",
+        "docs/sbom-and-licenses.md"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0013",
+      "severity": "P2",
+      "domain": "FOUNDATION_ABI",
+      "title": "Muta\u00e7\u00e3o antes de validar output FFI",
+      "root_cause": "zfl_live_export_chat, zfl_live_voice_recorder_op, and zfl_live_batch_state_op created files or mutated state before checking output buffer pointers and capacity.",
+      "symptoms": [
+        "Muta\u00e7\u00e3o antes de validar output FFI"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0003"
+      ],
+      "remediation_tasks": [
+        "TASK-0001"
+      ],
+      "verification_tests": [
+        "TEST-0003"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A01-005"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0014",
+      "severity": "P1",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Ledger de nonces n\u00e3o autenticada integralmente",
+      "root_cause": "Chain omitted per-slot burned nonces and slot indices from zfl_nonce_v1.",
+      "symptoms": [
+        "Ledger de nonces n\u00e3o autenticada integralmente"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0017"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0013"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A02-001"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_db.rs",
+        "native/archive/zfl_archive_identity.rs",
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0015",
+      "severity": "P1",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Valida\u00e7\u00e3o RO de janelas pending incompleta",
+      "root_cause": "mode=2 anchored read-only open bypassed Window C/D, tail AEAD, and pending_meta_tag reconciliation checks.",
+      "symptoms": [
+        "Valida\u00e7\u00e3o RO de janelas pending incompleta"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0018"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0014"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A02-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0016",
+      "severity": "P1",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Journal de promo\u00e7\u00e3o sem autentica\u00e7\u00e3o/frescura suficiente",
+      "root_cause": "Promotion journal ZFLPRM1 lacked MAC/tx_id/pre+post state binding, active marker exclusion, and stale replay checks.",
+      "symptoms": [
+        "Journal de promo\u00e7\u00e3o sem autentica\u00e7\u00e3o/frescura suficiente"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0020"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0015"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A02-003"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_identity.rs",
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0017",
+      "severity": "P1",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Helper de epoch incompat\u00edvel com nova identidade ap\u00f3s restore",
+      "root_cause": "Obsolete bump_epoch_after_restore conflicted with permanent read-only restored archive invariant.",
+      "symptoms": [
+        "Helper de epoch incompat\u00edvel com nova identidade ap\u00f3s restore"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0018"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0014"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A02-004"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_identity.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0018",
+      "severity": "P2",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Staging sem exclus\u00e3o da origem",
+      "root_cause": "stage_recovery_copy did not acquire WriterLease or validate the copied staging DB before sealing staged.manifest.",
+      "symptoms": [
+        "Staging sem exclus\u00e3o da origem"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0020"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0015"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A02-005"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_identity.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0019",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Guard Rust n\u00e3o governa reconex\u00e3o real",
+      "root_cause": "background/disconnected pre-marked clean teardown and consumed retry budget before joined zfl_live_destroy; fixed single authority on joined teardown, op=4 disarm on stop, and tryForegroundResume budget consumption.",
+      "symptoms": [
+        "Guard Rust n\u00e3o governa reconex\u00e3o real"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0012"
+      ],
+      "remediation_tasks": [
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-001"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0020",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "ActionQueue n\u00e3o ligada \u00e0 gera\u00e7\u00e3o autorizada",
+      "root_cause": "_actionQueue blocks read unlocked _engine pointers across tick teardown; guarded with _engineLock, _engineGen generation check, and _inFlightActions tracking.",
+      "symptoms": [
+        "ActionQueue n\u00e3o ligada \u00e0 gera\u00e7\u00e3o autorizada"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0012"
+      ],
+      "remediation_tasks": [
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-002"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0021",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "local_notice contorna filtro",
+      "root_cause": "local_notice presented un-gated duplicate alerts bypassing zfl_notification_accept and dedup; routed through unified observeLocalNotice with (id, timestamp, muted, locked, redacted) gating.",
+      "symptoms": [
+        "local_notice contorna filtro"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0082"
+      ],
+      "remediation_tasks": [
+        "TASK-0034"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-003"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0022",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Prefer\u00eancias presen\u00e7a/privacidade sem confirma\u00e7\u00e3o",
+      "root_cause": "Presence updates dropped on stop without flush and ObjC ignored return/sent status; fixed graceful stop SetPresencePrefs flush and rc/sent status tracking.",
+      "symptoms": [
+        "Prefer\u00eancias presen\u00e7a/privacidade sem confirma\u00e7\u00e3o"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0079"
+      ],
+      "remediation_tasks": [
+        "TASK-0033"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-004"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0023",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Logout/unlink reporta sucesso falso",
+      "root_cause": "AccountControl unlink returned ok=true regardless of client.logout() or device_id!=1; fixed DeregistrationOutcome::Confirmed verification and ObjC logged_out boolean guard.",
+      "symptoms": [
+        "Logout/unlink reporta sucesso falso"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0013"
+      ],
+      "remediation_tasks": [
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-005"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0024",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Estado UI sem namespace/reset por conta",
+      "root_cause": "Per-account transient state dicts/sets persisted in memory across session quarantine/account switch; added resetPerAccountTransientState without disturbing on-disk archives or Keychain.",
+      "symptoms": [
+        "Estado UI sem namespace/reset por conta"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0014"
+      ],
+      "remediation_tasks": [
+        "TASK-0008"
+      ],
+      "verification_tests": [
+        "TEST-0012"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-006"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0025",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Pairing code retirado n\u00e3o invalidado",
+      "root_cause": "Withdrawn pair_code_refresh (force_manual=false) kept stale _code/_codeExpiry until TTL, pairing_error/terminal_fault omitted _terminal=YES allowing late code/connected resurrection, clean=true on stopped masked existing terminal faults, and AuthSignal channel had bounded(8) without draining trailing Failed after Connected.",
+      "symptoms": [
+        "Pairing code retirado n\u00e3o invalidado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0009"
+      ],
+      "remediation_tasks": [
+        "TASK-0005"
+      ],
+      "verification_tests": [
+        "TEST-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A03-007"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0026",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Identidade participante perdida nas muta\u00e7\u00f5es",
+      "root_cause": "Group message lookups selected first row by (dialog, rawId) ignoring participant, outbound edit/revoke omitted ownership validation, and MessageRef::new passed None for group participant blocking inbound group react/delete-for-me/star.",
+      "symptoms": [
+        "Identidade participante perdida nas muta\u00e7\u00f5es"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0048"
+      ],
+      "remediation_tasks": [
+        "TASK-0024"
+      ],
+      "verification_tests": [
+        "TEST-0037"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-001"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0027",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Sucesso falso na administra\u00e7\u00e3o de grupos",
+      "root_cause": "Group add/remove/promote/demote ignored per-target ParticipantChangeResponse status codes (e.g. 403 invite-required), and create_group discarded subject/metadata without updating local group summaries.",
+      "symptoms": [
+        "Sucesso falso na administra\u00e7\u00e3o de grupos"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0051"
+      ],
+      "remediation_tasks": [
+        "TASK-0025"
+      ],
+      "verification_tests": [
+        "TEST-0038"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0028",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Muta\u00e7\u00f5es n\u00e3o persistidas",
+      "root_cause": "Message mutations updated only RAM (_messages, omitting _olderRows) without appending to an authenticated mutation log; reopened archive pages, search, and export showed unedited/unrevoked/deleted rows.",
+      "symptoms": [
+        "Muta\u00e7\u00f5es n\u00e3o persistidas"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0036"
+      ],
+      "remediation_tasks": [
+        "TASK-0019"
+      ],
+      "verification_tests": [
+        "TEST-0029"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-003"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0029",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Rea\u00e7\u00f5es/votos incrementais sem reconcilia\u00e7\u00e3o por autor",
+      "root_cause": "Reactions and poll votes incremented counts monotonically without per-actor/voter reconciliation, copy properties dropped mutability, and inbound poll_update events were not decrypted via polls().decrypt_vote_raw.",
+      "symptoms": [
+        "Rea\u00e7\u00f5es/votos incrementais sem reconcilia\u00e7\u00e3o por autor"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0039"
+      ],
+      "remediation_tasks": [
+        "TASK-0018"
+      ],
+      "verification_tests": [
+        "TEST-0031"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-004"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0030",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "title": "App-state/lock otimista sem rollback fi\u00e1vel",
+      "root_cause": "Optimistic app-state toggles ignored enqueue failures, lacked op_id snapshot rollback on NACK, and omitted fail-closed handling when lock status timed out or remained uncertain.",
+      "symptoms": [
+        "App-state/lock otimista sem rollback fi\u00e1vel"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0094"
+      ],
+      "remediation_tasks": [
+        "TASK-0023"
+      ],
+      "verification_tests": [
+        "TEST-0019"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-005"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0031",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Timer de destino ignorado em envio contextual",
+      "root_cause": "SendContext/ForwardText/SendDiskContext skipped pre/post-await send_timers policy parity, forward passed timer=0 ignoring destination chat setting, and UI allowed forwarding/replying to revoked or unsupported messages.",
+      "symptoms": [
+        "Timer de destino ignorado em envio contextual"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0052"
+      ],
+      "remediation_tasks": [
+        "TASK-0025"
+      ],
+      "verification_tests": [
+        "TEST-0039"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-006"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0032",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Forward sem pending correlacionado",
+      "root_cause": "forwardMessage registered no operation ID or pending entry, allowing in-flight forward events to consume or clear normal sendText completions.",
+      "symptoms": [
+        "Forward sem pending correlacionado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0038"
+      ],
+      "remediation_tasks": [
+        "TASK-0020"
+      ],
+      "verification_tests": [
+        "TEST-0030"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-007"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0033",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Associa\u00e7\u00e3o LID/PN incorreta",
+      "root_cause": "Outgoing messages used sender_alt (own LID) instead of recipient_alt when populating ContactDirectory for the peer dialog, and allowed own PN/LID insertion.",
+      "symptoms": [
+        "Associa\u00e7\u00e3o LID/PN incorreta"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0048"
+      ],
+      "remediation_tasks": [
+        "TASK-0024"
+      ],
+      "verification_tests": [
+        "TEST-0037"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-008"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0034",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Eviction de timer reautoriza a\u00e7\u00f5es",
+      "root_cause": "TimerObservations evicted old restricted entries at cap=64, causing absent chats to pass archive_allowed/send verification without an explicit seconds=0 observation.",
+      "symptoms": [
+        "Eviction de timer reautoriza a\u00e7\u00f5es"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0052"
+      ],
+      "remediation_tasks": [
+        "TASK-0025"
+      ],
+      "verification_tests": [
+        "TEST-0039"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-009"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0035",
+      "severity": "P2",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Search/export truncados sem indicador",
+      "root_cause": "Archive search used ASCII-only casefold, omitted cursor pagination and truncated/scanned metadata, surfaced failures as empty arrays, and export omitted completeness indicators.",
+      "symptoms": [
+        "Search/export truncados sem indicador"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0044"
+      ],
+      "remediation_tasks": [
+        "TASK-0022"
+      ],
+      "verification_tests": [
+        "TEST-0035"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-010"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m",
+        ".github/workflows/zapfast-p43.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0036",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Draft perdido antes de confirma\u00e7\u00e3o ou em erro",
+      "root_cause": "zfl_live_draft_set/get ignored corrupt/unreadable JSON errors and overwrote the file, sendText cleared drafts before confirmed submission, and archiveAccountKey fell back to bogus default-account.",
+      "symptoms": [
+        "Draft perdido antes de confirma\u00e7\u00e3o ou em erro"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0042"
+      ],
+      "remediation_tasks": [
+        "TASK-0022"
+      ],
+      "verification_tests": [
+        "TEST-0033"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-011"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0037",
+      "severity": "P2",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Proje\u00e7\u00e3o live/import/reopen divergente",
+      "root_cause": "History import omitted context/rich/link-preview projection, submitted context events omitted context, archiveMessage allowlist dropped context/rich, and group view-once dropped outer participant.",
+      "symptoms": [
+        "Proje\u00e7\u00e3o live/import/reopen divergente"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0040"
+      ],
+      "remediation_tasks": [
+        "TASK-0021"
+      ],
+      "verification_tests": [
+        "TEST-0032"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-012"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0038",
+      "severity": "P2",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Export plaintext tempor\u00e1rio sem ownership seguro",
+      "root_cause": "export_chat_bundle staged with non-exclusive write without 0o600/sync_all/size cap or AtomicBool cancel, and UI wrote to predictable NSTemporaryDirectory without generation/lock recheck.",
+      "symptoms": [
+        "Export plaintext tempor\u00e1rio sem ownership seguro"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0086"
+      ],
+      "remediation_tasks": [
+        "TASK-0036"
+      ],
+      "verification_tests": [
+        "TEST-0051"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A04-013"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0039",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Envelope multim\u00e9dia incompat\u00edvel",
+      "root_cause": "archive_message rejected ptv/gif types and inline_media keys (gif_playback, ptv, lottie, width, height, page_count, mime, render_route, export_plan), while archiveMessage and record:submitted:into: omitted PTV/GIF handling.",
+      "symptoms": [
+        "Envelope multim\u00e9dia incompat\u00edvel"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0054"
+      ],
+      "remediation_tasks": [
+        "TASK-0026"
+      ],
+      "verification_tests": [
+        "TEST-0040"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-001"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0040",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Limite 32 MiB nos consumidores",
+      "root_cause": "archive_message validated download refs against MediaReceivePolicy::legacy_32mib() and openMedia: enforced a hardcoded 32 MiB ceiling.",
+      "symptoms": [
+        "Limite 32 MiB nos consumidores"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0054"
+      ],
+      "remediation_tasks": [
+        "TASK-0026"
+      ],
+      "verification_tests": [
+        "TEST-0040"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0041",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Budget de disco/expans\u00e3o desligado do job",
+      "root_cause": "MediaReceivePolicy::from_path bypassed disk headroom (None) and UI released upload reservations immediately after enqueue instead of holding across in-flight transfer and media decode expansion.",
+      "symptoms": [
+        "Budget de disco/expans\u00e3o desligado do job"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0061"
+      ],
+      "remediation_tasks": [
+        "TASK-0026"
+      ],
+      "verification_tests": [
+        "TEST-0040"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-003"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0042",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Metadados tardios n\u00e3o enriquecem mensagens",
+      "root_cause": "Duplicate message hydration skipped media/rich updates and had no archive mutlog enrich op to upgrade incomplete archived rows across reopen.",
+      "symptoms": [
+        "Metadados tardios n\u00e3o enriquecem mensagens"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0054"
+      ],
+      "remediation_tasks": [
+        "TASK-0026"
+      ],
+      "verification_tests": [
+        "TEST-0040"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-004"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0043",
+      "severity": "P2",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Fallback Lottie com identificadores incompat\u00edveis",
+      "root_cause": "UI checked only lottie_fallback_placeholder while Rust sticker_render_route emitted unsupported_lottie_placeholder.",
+      "symptoms": [
+        "Fallback Lottie com identificadores incompat\u00edveis"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0068"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-005"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0044",
+      "severity": "P2",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Container WebP sem imagem aceite",
+      "root_cause": "disk_webp_meta accepted header-only 30-byte VP8X containers with no VP8/VP8L/ANMF image chunk.",
+      "symptoms": [
+        "Container WebP sem imagem aceite"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0068"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-006"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0045",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "PTT sem limite de captura/ownership",
+      "root_cause": "Voice PTT lacked audio session error checking, max duration guard, AVAudioRecorderDelegate error/interruption handling, background/stop cancellation, and generation checks around async Opus encode.",
+      "symptoms": [
+        "PTT sem limite de captura/ownership"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0063"
+      ],
+      "remediation_tasks": [
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0045"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-007"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0046",
+      "severity": "P2",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "WAV offset fixo/waveform perde picos",
+      "root_cause": "compute_pcm16_waveform truncated tail slices via .take(chunk) and UI voice WAV reader hardcoded header offset 44 instead of walking RIFF fmt/data chunks.",
+      "symptoms": [
+        "WAV offset fixo/waveform perde picos"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0063"
+      ],
+      "remediation_tasks": [
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0045"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-008"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0047",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Batch confunde enqueue com submission",
+      "root_cause": "SendDiskContext omitted op_id, ZFLBatchComposerController advanced blindly after 150ms marking queued without terminal confirmation, sent ephemeral 0, and called invalid batch cancel op 5.",
+      "symptoms": [
+        "Batch confunde enqueue com submission"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0057"
+      ],
+      "remediation_tasks": [
+        "TASK-0027"
+      ],
+      "verification_tests": [
+        "TEST-0042"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-009"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0048",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Colis\u00e3o identidade sticker/storage",
+      "root_cause": "ZFLStickerViewController keyed local cache by filename+length in a shared ZFLStickers directory with non-atomic writes after indexing.",
+      "symptoms": [
+        "Colis\u00e3o identidade sticker/storage"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0066"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-010"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0049",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Open-in sem terminal cleanup/filename",
+      "root_cause": "presentMediaAtPath did not apply sanitized exportPlan filename, Open-In dismiss/send delegates left temp dirs uncleaned, and exportChatDialog lacked busy guard/temp dir tracking.",
+      "symptoms": [
+        "Open-in sem terminal cleanup/filename"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0060"
+      ],
+      "remediation_tasks": [
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0044"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-011"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0050",
+      "severity": "P2",
+      "domain": "RICH_CONTENT",
+      "title": "Link preview omite thumbnail/descri\u00e7\u00e3o",
+      "root_cause": "ZFLDisplayText omitted link_preview description and record:submitted:into: omitted bounded rich.thumb thumbnail decoding.",
+      "symptoms": [
+        "Link preview omite thumbnail/descri\u00e7\u00e3o"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0069"
+      ],
+      "remediation_tasks": [
+        "TASK-0030"
+      ],
+      "verification_tests": [
+        "TEST-0047"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A05-012"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0051",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Gera\u00e7\u00f5es incompat\u00edveis no v\u00eddeo RX",
+      "root_cause": "zfl_live_voip_pull_video_ex returned upstream registration.generation instead of local call_generation and did not filter downgraded upstream video generations.",
+      "symptoms": [
+        "Gera\u00e7\u00f5es incompat\u00edveis no v\u00eddeo RX"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-001"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0052",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Evento terminal sem identidade de chamada",
+      "root_cause": "CallTerminate, CallReject, CallEndedElsewhere, and voipNote did not strictly correlate (call_id, generation), risking false termination of unrelated active calls.",
+      "symptoms": [
+        "Evento terminal sem identidade de chamada"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0053",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Comandos sem identidade/resultado",
+      "root_cause": "VoipCommand::Action and zfl_live_call_action lacked generation validation, dial cancellation could race setup completion, and decline/hangup dismissed on enqueue failure.",
+      "symptoms": [
+        "Comandos sem identidade/resultado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-003"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0054",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Fallback codec n\u00e3o ligado",
+      "root_cause": "call_audio_codec_switched/fixed only matched 'pcm' substring and could misroute Opus vs MLOW/PCM audio mode labels.",
+      "symptoms": [
+        "Fallback codec n\u00e3o ligado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-004"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0055",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "\u00c1udio de grupo perde identidade/decoder",
+      "root_cause": "Single shared Opus decoder corrupted stateful group call audio streams across participants.",
+      "symptoms": [
+        "\u00c1udio de grupo perde identidade/decoder"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0077"
+      ],
+      "remediation_tasks": [
+        "TASK-0032"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-005"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0056",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "Opus >60ms n\u00e3o decodific\u00e1vel",
+      "root_cause": "AudioQueue output buffers allocated only 960 samples instead of ZFL_OPUS_MAX_FRAME_SAMPLES (1920 samples / 3840 bytes).",
+      "symptoms": [
+        "Opus >60ms n\u00e3o decodific\u00e1vel"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-006"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0057",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Assun\u00e7\u00e3o de CMBlockBuffer cont\u00edguo",
+      "root_cause": "ZFLVoipVTEncodeCB ignored lengthAtOffset from CMBlockBufferGetDataPointer on non-contiguous H.264 encoder output.",
+      "symptoms": [
+        "Assun\u00e7\u00e3o de CMBlockBuffer cont\u00edguo"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-007"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0058",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "AEC alegado sem implementa\u00e7\u00e3o expl\u00edcita",
+      "root_cause": "Implementation evidence claimed VoiceChat AEC via AudioQueue even though AudioQueue does not use VoiceProcessingIO.",
+      "symptoms": [
+        "AEC alegado sem implementa\u00e7\u00e3o expl\u00edcita"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-008"
+      ],
+      "legacy_locations": [
+        "agy/implementation-evidence.json"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0059",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Prepara\u00e7\u00e3o AV/permissions falha silenciosamente",
+      "root_cause": "acceptCall omitted recordPermission check, startAudioIfNeeded/startVideoCaptureIfNeeded set started state without checking OSStatus/NSError, and toggleSpeaker flipped UI before port override succeeded.",
+      "symptoms": [
+        "Prepara\u00e7\u00e3o AV/permissions falha silenciosamente"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-009"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0060",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Bridge da chamada seguinte presa \u00e0 gera\u00e7\u00e3o",
+      "root_cause": "incoming_call omitted generation ID so _currentCallGen remained 0 for accepted incoming calls.",
+      "symptoms": [
+        "Bridge da chamada seguinte presa \u00e0 gera\u00e7\u00e3o"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-010"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0061",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Identidade de v\u00eddeo truncada/PID opcional",
+      "root_cause": "Decode callback packed (pid<<2)|ori into pointer cast causing pid aliasing in group calls; replaced with 64-bit stream_key selection and heap ZFLVoipDecodeFrameTag.",
+      "symptoms": [
+        "Identidade de v\u00eddeo truncada/PID opcional"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-011"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLifecycle.h",
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0062",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Callback tardio expulsa slot v\u00e1lido",
+      "root_cause": "Late decode error callback invoked zfl_voip_decoder_pool_select (which could allocate or evict active LRU slots); replaced with non-mutating zfl_voip_decoder_pool_lookup_epoch.",
+      "symptoms": [
+        "Callback tardio expulsa slot v\u00e1lido"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-012"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0063",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "Limites AU divergentes sem recovery",
+      "root_cause": "Video/Opus pull discarded frames on small buffer cap and push failures did not request IDR keyframe; fixed with pending stash/needs_idr+PLI recovery and _forceKeyframe on TX failure.",
+      "symptoms": [
+        "Limites AU divergentes sem recovery"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-013"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0064",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "Interruption/route reativa \u00e1udio fora de estado",
+      "root_cause": "AVAudioSessionInterruptionTypeEnded restarted AudioQueues without checking _audioStarted, _audioPaused, and AVAudioSessionInterruptionOptionShouldResume.",
+      "symptoms": [
+        "Interruption/route reativa \u00e1udio fora de estado"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-014"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0065",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "Teardown/decodeQ sem sincroniza\u00e7\u00e3o de token",
+      "root_cause": "cleanupCall cleared bridge asymmetrically while decodeQ/videoQ callbacks could still touch _engine or decoder pool; fixed with atomic engine/alive clear and deadlock-safe queue drain before releasing _bridge.",
+      "symptoms": [
+        "Teardown/decodeQ sem sincroniza\u00e7\u00e3o de token"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-015"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0066",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "Dois stores divergentes de call history",
+      "root_cause": "Call history appended duplicate entries per call_id across offer/accept/end/sync and ignored busy offers.",
+      "symptoms": [
+        "Dois stores divergentes de call history"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0078"
+      ],
+      "remediation_tasks": [
+        "TASK-0032"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A06-016"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0067",
+      "severity": "P2",
+      "domain": "FOUNDATION_ABI",
+      "title": "Amplifica\u00e7\u00e3o query di\u00e1logos",
+      "root_cause": "FixtureArchive::dialogs correlated scalar subquery re-evaluated per row when recent rows were skewed into one dominant chat.",
+      "symptoms": [
+        "Amplifica\u00e7\u00e3o query di\u00e1logos"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0005"
+      ],
+      "remediation_tasks": [
+        "TASK-0003"
+      ],
+      "verification_tests": [
+        "TEST-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A07-001"
+      ],
+      "legacy_locations": [
+        "native/archive/zfl_archive_db.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0068",
+      "severity": "P2",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Reload global e cache layout",
+      "root_cause": "ZFLLiveBackend changed posted unscoped notifications causing unrelated chat table reloads and layout invalidation, while fetchDialogsWithCompletion performed O(S*M) reverse scans.",
+      "symptoms": [
+        "Reload global e cache layout"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0023"
+      ],
+      "remediation_tasks": [
+        "TASK-0017"
+      ],
+      "verification_tests": [
+        "TEST-0018"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A07-002"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0069",
+      "severity": "P2",
+      "domain": "FOUNDATION_ABI",
+      "title": "Telemetria s\u00edncrona na main thread",
+      "root_cause": "saveDiagnostics wrote the diagnostics plist synchronously on the main thread on every counter increment.",
+      "symptoms": [
+        "Telemetria s\u00edncrona na main thread"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0005"
+      ],
+      "remediation_tasks": [
+        "TASK-0003"
+      ],
+      "verification_tests": [
+        "TEST-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A07-003"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0070",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "RSS benchmark n\u00e3o isolado",
+      "root_cause": "RUSAGE_SELF high-water accounting included the launcher footprint and masked controlled resident allocations.",
+      "symptoms": [
+        "RSS benchmark n\u00e3o isolado"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0005"
+      ],
+      "remediation_tasks": [
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0005"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A07-004"
+      ],
+      "legacy_locations": [
+        "scripts/t24-synthetic-benchmark.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0071",
+      "severity": "P2",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Presen\u00e7a retida sem TTL/cap",
+      "root_cause": "_presenceByDialog retained unbounded per-dialog entries across unavailable/paused transitions without TTL, cap, or reset clearing.",
+      "symptoms": [
+        "Presen\u00e7a retida sem TTL/cap"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0082"
+      ],
+      "remediation_tasks": [
+        "TASK-0034"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A07-005"
+      ],
+      "legacy_locations": [
+        "native/ui/ZFLLiveBackend.m",
+        "native/ui/patch-live-donor.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0072",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Guard sidecar fail-open",
+      "root_cause": "docs/ssh-acceptance-runbook.md used if find ... | grep -q ., which masks non-zero find failures (missing path, unset DATA_DIR, permission error) even under set -eu / pipefail.",
+      "symptoms": [
+        "Guard sidecar fail-open"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0042"
+      ],
+      "verification_tests": [
+        "TEST-0058"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A09-001"
+      ],
+      "legacy_locations": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0073",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Backup/rollback e isolamento insuficientes",
+      "root_cause": "Runbook misidentified Documents/ZapFastArchiveV1, left container discovery placeholders, lacked Keychain WhenUnlockedThisDeviceOnly and ZapFastSession backup-exclusion notes, and prescribed uninstall rather than disposable-sandbox isolation and non-destructive upgrade/RECOVERY_BLOCKED rules.",
+      "symptoms": [
+        "Backup/rollback e isolamento insuficientes"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0097"
+      ],
+      "remediation_tasks": [
+        "TASK-0042"
+      ],
+      "verification_tests": [
+        "TEST-0058"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A09-002"
+      ],
+      "legacy_locations": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0074",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Probe fora da janela cold-start/correla\u00e7\u00e3o",
+      "root_cause": "Runbook staged SSH status request after active foreground launch despite one-shot ZFLSSHQualificationStatus reading only once on activation, omitted scripts/p7-ssh-status.py prepare/verify, and conflated status response with RSS report.",
+      "symptoms": [
+        "Probe fora da janela cold-start/correla\u00e7\u00e3o"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0092"
+      ],
+      "remediation_tasks": [
+        "TASK-0042"
+      ],
+      "verification_tests": [
+        "TEST-0058"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A09-003"
+      ],
+      "legacy_locations": [
+        "docs/ssh-acceptance-runbook.md",
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0075",
+      "severity": "P3",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Falso positivo de wiring textual",
+      "root_cause": "Textual symbol or selector counts could pass after removing the corresponding behavior.",
+      "symptoms": [
+        "Falso positivo de wiring textual"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0091"
+      ],
+      "remediation_tasks": [
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0054"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-001"
+      ],
+      "legacy_locations": [
+        "scripts/test-integration-end-to-end.py",
+        "scripts/test-ui-residual-contracts.py",
+        "native/ui/ZFLLifecycle.h",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0076",
+      "severity": "P3",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "H03 sem readback/tamper de arquivo promovido",
+      "root_cause": "H03 recovery contract needed end-to-end zfl_personal_archive_page decryption assertion and ciphertext-tamper rejection on promoted archives.",
+      "symptoms": [
+        "H03 sem readback/tamper de arquivo promovido"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0020"
+      ],
+      "remediation_tasks": [
+        "TASK-0009"
+      ],
+      "verification_tests": [
+        "TEST-0015"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-002"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0077",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Verifica\u00e7\u00e3o Mach-O/CodeDirectory insuficiente",
+      "root_cause": "CodeDirectory validation allowed incomplete signed code coverage and skipped the DER entitlement hash when slot -7 was undeclared.",
+      "symptoms": [
+        "Verifica\u00e7\u00e3o Mach-O/CodeDirectory insuficiente"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0040"
+      ],
+      "verification_tests": [
+        "TEST-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-003"
+      ],
+      "legacy_locations": [
+        "scripts/verify_macho_ipa.py",
+        "scripts/test-p7-security-packaging.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0078",
+      "severity": "P3",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "IDs de defeitos/evid\u00eancia trocados",
+      "root_cause": "The evidence mapped duplicate JSON keys, invalid runbook CLI, incorrect quiescence process and textual FFI tests to the wrong IDs.",
+      "symptoms": [
+        "IDs de defeitos/evid\u00eancia trocados"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0091"
+      ],
+      "remediation_tasks": [
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0054"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-004"
+      ],
+      "legacy_locations": [
+        "agy/fix-audit-01-evidence.json",
+        "agy/test_fix_audit_evidence.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0079",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Regress\u00f5es agy ausentes da qualifica\u00e7\u00e3o demonstrada",
+      "root_cause": "The four qualification runs did not establish execution of the AGY duplicate-key and CI provenance regressions.",
+      "symptoms": [
+        "Regress\u00f5es agy ausentes da qualifica\u00e7\u00e3o demonstrada"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0040"
+      ],
+      "verification_tests": [
+        "TEST-0001"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-005"
+      ],
+      "legacy_locations": [
+        "agy/qualify_residual.py",
+        "agy/ci_global.py",
+        "scripts/host-regression.py",
+        ".github/workflows/agy-global-evidence.yml",
+        ".github/workflows/zapfast-p43.yml",
+        ".github/workflows/zapfast-p69-identity.yml",
+        ".github/workflows/zapfast-p43-ssh-qualification.yml"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0080",
+      "severity": "P2",
+      "domain": "CALLS_VOIP",
+      "title": "Asser\u00e7\u00e3o de disposal removida",
+      "root_cause": "The test moved the first generation rollover before the disposal assertion and lost proof of release for the three remaining handles.",
+      "symptoms": [
+        "Asser\u00e7\u00e3o de disposal removida"
+      ],
+      "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0075"
+      ],
+      "remediation_tasks": [
+        "TASK-0031"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A10-006"
+      ],
+      "legacy_locations": [
+        "scripts/test-voip-p0-contracts.py"
+      ],
+      "desktop_reference": [],
+      "deduplication_note": "Historical A00-A11/SMOKE finding preserved as atomic entry; offline CI fix verified at ad238cd, physical acceptance pending T26."
+    },
+    {
+      "id": "DEF-0081",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "title": "ZFLDisplayText concatenation + Ninegram single-UILabel NGMessageCell",
+      "root_cause": "ZFLLiveBackend.m L974-1056 flattens body, quote, mentions, rich content, flags, reactions, and delivery into one NSString inside Ninegram's 90-line UILabel NGMessageCell.",
+      "symptoms": [
+        "ZFLDisplayText concatenation + Ninegram single-UILabel NGMessageCell"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0028",
+        "REQ-0030",
+        "REQ-0035",
+        "REQ-0039"
+      ],
+      "remediation_tasks": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "verification_tests": [
+        "TEST-0023"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-012",
+        "ZFL-A12-016",
+        "A13-008",
+        "A13-107"
+      ],
+      "legacy_locations": [
+        "ZFLLiveBackend.m L974-1056 flattens body, quote, mentions, rich content, flags, reactions, and delivery into one NSString inside Ninegram's 90-line UILabel NGMessageCell."
+      ],
+      "desktop_reference": [
+        "ZFLLiveBackend.m L974-1056 flattens body, quote, mentions, rich content, flags, reactions, and delivery into one NSString inside Ninegram's 90-line UILabel NGMessageCell."
+      ],
+      "deduplication_note": "Root-cause consolidation: ZFL-A12-012 (bubble renderer), ZFL-A12-016 (badges/flags concatenated), A13-008 (rich content flattened), and A13-107 (Ninegram NGMessageCell limit) share one UI presentation root cause."
+    },
+    {
+      "id": "DEF-0082",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Missing graphical delivery tick icons & invalid self-chat own-read mapping",
+      "root_cause": "Legacy renders text labels ('Own read event', 'Played event') inside bubble body; DeliveryRank/MergeDelivery conflates own-device receipt with third-party read and lacks per-recipient Message Info sheet.",
+      "symptoms": [
+        "Missing graphical delivery tick icons & invalid self-chat own-read mapping"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0030",
+        "REQ-0031"
+      ],
+      "remediation_tasks": [
+        "TASK-0013",
+        "TASK-0018"
+      ],
+      "verification_tests": [
+        "TEST-0025"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-013",
+        "A13-005",
+        "A13-020",
+        "A13-116"
+      ],
+      "legacy_locations": [
+        "Legacy renders text labels ('Own read event', 'Played event') inside bubble body; DeliveryRank/MergeDelivery conflates own-device receipt with third-party read and lacks per-recipient Message Info sheet."
+      ],
+      "desktop_reference": [
+        "Legacy renders text labels ('Own read event', 'Played event') inside bubble body; DeliveryRank/MergeDelivery conflates own-device receipt with third-party read and lacks per-recipient Message Info sheet."
+      ],
+      "deduplication_note": "Merged semantic overlap across delivery tick icons (A12-013), receipt info detail (A13-005), per-recipient receipts (A13-020), and missing Message Info UI (A13-116)."
+    },
+    {
+      "id": "DEF-0083",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Reactions truncated to 2 options, flattened in text, missing click-toggle & actor ordering",
+      "root_cause": "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691).",
+      "symptoms": [
+        "Reactions truncated to 2 options, flattened in text, missing click-toggle & actor ordering"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0039",
+        "REQ-0101"
+      ],
+      "remediation_tasks": [
+        "TASK-0018",
+        "TASK-0020"
+      ],
+      "verification_tests": [
+        "TEST-0031"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-014",
+        "A13-003",
+        "A13-093",
+        "A13-123"
+      ],
+      "legacy_locations": [
+        "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
+      ],
+      "desktop_reference": [
+        "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
+      ],
+      "deduplication_note": "Merged A12-014 + A13-003 (2-emoji menu) + A13-093 (actor ordering barrier) + A13-123 (click-toggle & pins part split cleanly with DEF-0104)."
+    },
+    {
+      "id": "DEF-0084",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Raw PN/LID/Participant identifiers & hex quote IDs exposed in UI",
+      "root_cause": "UIKit cells and reply renderer expose raw @lid digits, hex message IDs, and literal 'Participant' labels; ContactDirectory projection collapses names and ignores directory refusal (R3432-3442).",
+      "symptoms": [
+        "Raw PN/LID/Participant identifiers & hex quote IDs exposed in UI"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0034",
+        "REQ-0035",
+        "REQ-0048"
+      ],
+      "remediation_tasks": [
+        "TASK-0019",
+        "TASK-0024"
+      ],
+      "verification_tests": [
+        "TEST-0027",
+        "TEST-0037"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-003",
+        "ZFL-A12-004",
+        "ZFL-A12-005",
+        "A13-091"
+      ],
+      "legacy_locations": [
+        "UIKit cells and reply renderer expose raw @lid digits, hex message IDs, and literal 'Participant' labels; ContactDirectory projection collapses names and ignores directory refusal (R3432-3442)."
+      ],
+      "desktop_reference": [
+        "UIKit cells and reply renderer expose raw @lid digits, hex message IDs, and literal 'Participant' labels; ContactDirectory projection collapses names and ignores directory refusal (R3432-3442)."
+      ],
+      "deduplication_note": "Consolidated shared identity-to-display-name presentation and PN/LID resolution root cause across A12-003/004/005 and A13-091."
+    },
+    {
+      "id": "DEF-0085",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "On-demand phone history returns empty answered=true, blocks empty-first-message & drops chunks",
+      "root_cause": "zfl_live.rs history chunk channel capacity=2 drops chunks, OlderRequest requires non-empty message ID (blocking empty chats), and UI emits answered=true even when zero eligible rows arrived; controlled prefetch/backoff absent.",
+      "symptoms": [
+        "On-demand phone history returns empty answered=true, blocks empty-first-message & drops chunks"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0040",
+        "REQ-0041",
+        "REQ-0102"
+      ],
+      "remediation_tasks": [
+        "TASK-0021"
+      ],
+      "verification_tests": [
+        "TEST-0032"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-001",
+        "A13-026"
+      ],
+      "legacy_locations": [
+        "zfl_live.rs history chunk channel capacity=2 drops chunks, OlderRequest requires non-empty message ID (blocking empty chats), and UI emits answered=true even when zero eligible rows arrived; controlled prefetch/backoff absent."
+      ],
+      "desktop_reference": [
+        "zfl_live.rs history chunk channel capacity=2 drops chunks, OlderRequest requires non-empty message ID (blocking empty chats), and UI emits answered=true even when zero eligible rows arrived; controlled prefetch/backoff absent."
+      ],
+      "deduplication_note": "Merged A12-001 (including CP05.1 subcase) and A13-026 on-demand history scheduling/admission/continuity root cause."
+    },
+    {
+      "id": "DEF-0086",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Background lifecycle disconnects engine without seamless foreground reconnect & presence replaces status",
+      "root_cause": "Engine stops on background without seamless foreground resume without re-pair; presence string overwrites overall connection/sync status banner (A12-006).",
+      "symptoms": [
+        "Background lifecycle disconnects engine without seamless foreground reconnect & presence replaces status"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0012",
+        "REQ-0082"
+      ],
+      "remediation_tasks": [
+        "TASK-0007",
+        "TASK-0034"
+      ],
+      "verification_tests": [
+        "TEST-0010"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-002",
+        "ZFL-A12-006",
+        "A13-041"
+      ],
+      "legacy_locations": [
+        "Engine stops on background without seamless foreground resume without re-pair; presence string overwrites overall connection/sync status banner (A12-006)."
+      ],
+      "desktop_reference": [
+        "Engine stops on background without seamless foreground resume without re-pair; presence string overwrites overall connection/sync status banner (A12-006)."
+      ],
+      "deduplication_note": "Grouped lifecycle disconnect/reconnect (A12-002) with connection-vs-presence status separation (A12-006, A13-041)."
+    },
+    {
+      "id": "DEF-0087",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Uncertain-operation barrier & stale queued native actions dropped without completion",
+      "root_cause": "U2028 uncertainLifecycleWork misses pending async dispatches; enqueueEngineAction (U3694) silently drops blocks on generation mismatch; session quarantine (U1420) is non-transactional multi-file move; probe lacks credential checks.",
+      "symptoms": [
+        "Uncertain-operation barrier & stale queued native actions dropped without completion"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0010",
+        "REQ-0012",
+        "REQ-0013"
+      ],
+      "remediation_tasks": [
+        "TASK-0005",
+        "TASK-0007"
+      ],
+      "verification_tests": [
+        "TEST-0008",
+        "TEST-0010",
+        "TEST-0011"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-042",
+        "A13-043",
+        "A13-044",
+        "A13-045",
+        "A13-046"
+      ],
+      "legacy_locations": [
+        "U2028 uncertainLifecycleWork misses pending async dispatches; enqueueEngineAction (U3694) silently drops blocks on generation mismatch; session quarantine (U1420) is non-transactional multi-file move; probe lacks credential checks."
+      ],
+      "desktop_reference": [
+        "U2028 uncertainLifecycleWork misses pending async dispatches; enqueueEngineAction (U3694) silently drops blocks on generation mismatch; session quarantine (U1420) is non-transactional multi-file move; probe lacks credential checks."
+      ],
+      "deduplication_note": "Grouped session lifecycle/barrier/quarantine/pairing-expiry engineering findings from A13/CP11."
+    },
+    {
+      "id": "DEF-0088",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Proxy URL stored in plan without configuring transport, media CDN, or Happy Eyeballs",
+      "root_cause": "AccountControlAction::SetProxySafe mutates AccountControlPlan without wiring SOCKS5/HTTP into TokioWebSocketTransportFactory (R3112), ureq media client, or link preview; Happy Eyeballs dialer absent.",
+      "symptoms": [
+        "Proxy URL stored in plan without configuring transport, media CDN, or Happy Eyeballs"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0011"
+      ],
+      "remediation_tasks": [
+        "TASK-0006"
+      ],
+      "verification_tests": [
+        "TEST-0009"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-001",
+        "A13-047",
+        "A13-124"
+      ],
+      "legacy_locations": [
+        "AccountControlAction::SetProxySafe mutates AccountControlPlan without wiring SOCKS5/HTTP into TokioWebSocketTransportFactory (R3112), ureq media client, or link preview; Happy Eyeballs dialer absent."
+      ],
+      "desktop_reference": [
+        "AccountControlAction::SetProxySafe mutates AccountControlPlan without wiring SOCKS5/HTTP into TokioWebSocketTransportFactory (R3112), ureq media client, or link preview; Happy Eyeballs dialer absent."
+      ],
+      "deduplication_note": "Exact/expanded root cause consolidation: A13-001 + A13-047 + A13-124."
+    },
+    {
+      "id": "DEF-0089",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Profile pictures (PFP) missing in UIKit; NGDialog hardcodes WA/ME initials",
+      "root_cause": "NGDialog hardcodes WA/ME letters (U2939-2940); ContactDirectory avatar_url is never fetched/cached/rendered end-to-end across contacts, groups, and self.",
+      "symptoms": [
+        "Profile pictures (PFP) missing in UIKit; NGDialog hardcodes WA/ME initials"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0049"
+      ],
+      "remediation_tasks": [
+        "TASK-0024"
+      ],
+      "verification_tests": [
+        "TEST-0037"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-007"
+      ],
+      "legacy_locations": [
+        "NGDialog hardcodes WA/ME letters (U2939-2940); ContactDirectory avatar_url is never fetched/cached/rendered end-to-end across contacts, groups, and self."
+      ],
+      "desktop_reference": [
+        "NGDialog hardcodes WA/ME letters (U2939-2940); ContactDirectory avatar_url is never fetched/cached/rendered end-to-end across contacts, groups, and self."
+      ],
+      "deduplication_note": "Distinct PFP fetch/cache/render parity gap."
+    },
+    {
+      "id": "DEF-0090",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "title": "iPad layout, navigation rail, chat list filter chips, labels & multi-account switcher missing",
+      "root_cause": "Ninegram 3-tab UITabBarController + raw controls table lacks Desktop rail (Chats/Calls/Starred/Archived/Locked/Settings/Account), filter chips, local 20-label system, draft/tick preview rows, and multi-account switcher.",
+      "symptoms": [
+        "iPad layout, navigation rail, chat list filter chips, labels & multi-account switcher missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0014",
+        "REQ-0022",
+        "REQ-0023",
+        "REQ-0024",
+        "REQ-0025"
+      ],
+      "remediation_tasks": [
+        "TASK-0008",
+        "TASK-0012",
+        "TASK-0017",
+        "TASK-0023"
+      ],
+      "verification_tests": [
+        "TEST-0012",
+        "TEST-0017",
+        "TEST-0018",
+        "TEST-0019"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-008",
+        "A13-010",
+        "A13-072",
+        "A13-081",
+        "A13-114"
+      ],
+      "legacy_locations": [
+        "Ninegram 3-tab UITabBarController + raw controls table lacks Desktop rail (Chats/Calls/Starred/Archived/Locked/Settings/Account), filter chips, local 20-label system, draft/tick preview rows, and multi-account switcher."
+      ],
+      "desktop_reference": [
+        "Ninegram 3-tab UITabBarController + raw controls table lacks Desktop rail (Chats/Calls/Starred/Archived/Locked/Settings/Account), filter chips, local 20-label system, draft/tick preview rows, and multi-account switcher."
+      ],
+      "deduplication_note": "Consolidated UI navigation, chat list presentation/sorting, rail, badge unit (A13-081), and multi-account UI gap."
+    },
+    {
+      "id": "DEF-0091",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Sticker collection sync, bidirectional favorites & received shelf missing",
+      "root_cause": "Legacy relies on hash-only local sticker JSON without bidirectional FAVORITE_STICKER sync, phone recent removal sync, deduplicated received shelf, or read-failure vs empty distinction (R12117).",
+      "symptoms": [
+        "Sticker collection sync, bidirectional favorites & received shelf missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0066",
+        "REQ-0099"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-009",
+        "A13-075",
+        "A13-086",
+        "A13-087"
+      ],
+      "legacy_locations": [
+        "Legacy relies on hash-only local sticker JSON without bidirectional FAVORITE_STICKER sync, phone recent removal sync, deduplicated received shelf, or read-failure vs empty distinction (R12117)."
+      ],
+      "desktop_reference": [
+        "Legacy relies on hash-only local sticker JSON without bidirectional FAVORITE_STICKER sync, phone recent removal sync, deduplicated received shelf, or read-failure vs empty distinction (R12117)."
+      ],
+      "deduplication_note": "Consolidated sticker collection sync, read-error masking (A13-075), response capacity truncation (A13-086), and send-failure favorite toggle (A13-087)."
+    },
+    {
+      "id": "DEF-0092",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Sticker import fails via helper UIDocumentPicker & validates metadata before whole file",
+      "root_cause": "Add WebP invokes UIDocumentPickerViewController which fails with helper app on iOS 9.3.5; U5298-5342 couples import to implicit send, validates only metadata, and prematurely releases upload reservation (U5274).",
+      "symptoms": [
+        "Sticker import fails via helper UIDocumentPicker & validates metadata before whole file"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0067",
+        "REQ-0099"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-010",
+        "A13-031",
+        "A13-032",
+        "A13-099"
+      ],
+      "legacy_locations": [
+        "Add WebP invokes UIDocumentPickerViewController which fails with helper app on iOS 9.3.5; U5298-5342 couples import to implicit send, validates only metadata, and prematurely releases upload reservation (U5274)."
+      ],
+      "desktop_reference": [
+        "Add WebP invokes UIDocumentPickerViewController which fails with helper app on iOS 9.3.5; U5298-5342 couples import to implicit send, validates only metadata, and prematurely releases upload reservation (U5274)."
+      ],
+      "deduplication_note": "Consolidated sticker helper-app failure + import/send coupling + premature reservation release + whole-file validation."
+    },
+    {
+      "id": "DEF-0093",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Unified 3-tab Emoji/GIF/Sticker picker, visual grid & Sticker Maker UI missing",
+      "root_cause": "ZFLStickerViewController is a plain 2-section UITableView; lacks Emoji tab (CLDR search), GIF tab (GIPHY + pause), Stickers 5-shelf visual WebP grid, Sticker Maker crop/EXIF UI, and enlarged viewer.",
+      "symptoms": [
+        "Unified 3-tab Emoji/GIF/Sticker picker, visual grid & Sticker Maker UI missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0065",
+        "REQ-0067",
+        "REQ-0095"
+      ],
+      "remediation_tasks": [
+        "TASK-0029"
+      ],
+      "verification_tests": [
+        "TEST-0046"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-011",
+        "A13-113"
+      ],
+      "legacy_locations": [
+        "ZFLStickerViewController is a plain 2-section UITableView; lacks Emoji tab (CLDR search), GIF tab (GIPHY + pause), Stickers 5-shelf visual WebP grid, Sticker Maker crop/EXIF UI, and enlarged viewer."
+      ],
+      "desktop_reference": [
+        "ZFLStickerViewController is a plain 2-section UITableView; lacks Emoji tab (CLDR search), GIF tab (GIPHY + pause), Stickers 5-shelf visual WebP grid, Sticker Maker crop/EXIF UI, and enlarged viewer."
+      ],
+      "deduplication_note": "Exact semantic consolidation of ZFL-A12-011 and A13-113."
+    },
+    {
+      "id": "DEF-0094",
+      "severity": "P1",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Own Profile (photo/name/About), Linked Devices list & Account control truthfulness broken",
+      "root_cause": "ZFLControlsViewController exposes Set Profile Display Name & Inspect Linked Device Identity in a technical table; R11335 mutates display_name before server ACK; lacks own photo, About, and real linked devices list.",
+      "symptoms": [
+        "Own Profile (photo/name/About), Linked Devices list & Account control truthfulness broken"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0083",
+        "REQ-0085"
+      ],
+      "remediation_tasks": [
+        "TASK-0035"
+      ],
+      "verification_tests": [
+        "TEST-0050"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-015",
+        "A13-002",
+        "A13-009",
+        "A13-078",
+        "A13-117"
+      ],
+      "legacy_locations": [
+        "ZFLControlsViewController exposes Set Profile Display Name & Inspect Linked Device Identity in a technical table; R11335 mutates display_name before server ACK; lacks own photo, About, and real linked devices list."
+      ],
+      "desktop_reference": [
+        "ZFLControlsViewController exposes Set Profile Display Name & Inspect Linked Device Identity in a technical table; R11335 mutates display_name before server ACK; lacks own photo, About, and real linked devices list."
+      ],
+      "deduplication_note": "Consolidated own profile/settings/account truthfulness findings."
+    },
+    {
+      "id": "DEF-0095",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "Full product parity inventory & physical visual/interaction acceptance gate pending",
+      "root_cause": "Prior qualifications approved build/host contracts without exhaustive upstream inventory or iPad visual/interaction regression gate.",
+      "symptoms": [
+        "Full product parity inventory & physical visual/interaction acceptance gate pending"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0091",
+        "REQ-0092"
+      ],
+      "remediation_tasks": [
+        "TASK-0041",
+        "TASK-0043",
+        "TASK-0044"
+      ],
+      "verification_tests": [
+        "TEST-0054",
+        "TEST-0057",
+        "TEST-0058"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "ZFL-A12-017",
+        "ZFL-A12-018",
+        "A13-053"
+      ],
+      "legacy_locations": [
+        "Prior qualifications approved build/host contracts without exhaustive upstream inventory or iPad visual/interaction regression gate."
+      ],
+      "desktop_reference": [
+        "Prior qualifications approved build/host contracts without exhaustive upstream inventory or iPad visual/interaction regression gate."
+      ],
+      "deduplication_note": "A12-017 (parity audit) is satisfied by this specification; A12-018 + A13-053 remain open until visual/physical acceptance gate runs."
+    },
+    {
+      "id": "DEF-0096",
+      "severity": "P1",
+      "domain": "RICH_CONTENT",
+      "title": "Poll schema mismatch, vote withdrawal empty-hash rejection & missing voter-results policy",
+      "root_cause": "R10314 emits option-name strings instead of option hashes/secrets; U3810/R11556 reject empty hash withdrawal; R809 poll vote recovery & hidden-voter policy missing; Poll create/results UI missing.",
+      "symptoms": [
+        "Poll schema mismatch, vote withdrawal empty-hash rejection & missing voter-results policy"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0073"
+      ],
+      "remediation_tasks": [
+        "TASK-0030"
+      ],
+      "verification_tests": [
+        "TEST-0047"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-004",
+        "A13-068",
+        "A13-083",
+        "A13-097",
+        "A13-098"
+      ],
+      "legacy_locations": [
+        "R10314 emits option-name strings instead of option hashes/secrets; U3810/R11556 reject empty hash withdrawal; R809 poll vote recovery & hidden-voter policy missing; Poll create/results UI missing."
+      ],
+      "desktop_reference": [
+        "R10314 emits option-name strings instead of option hashes/secrets; U3810/R11556 reject empty hash withdrawal; R809 poll vote recovery & hidden-voter policy missing; Poll create/results UI missing."
+      ],
+      "deduplication_note": "Consolidated all 5 poll-protocol/UI defects into single cohesive poll schema & vote lifecycle defect."
+    },
+    {
+      "id": "DEF-0097",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "7 Server Privacy categories missing & Chat Lock policy inconsistent at presentation boundaries",
+      "root_cause": "Legacy has 5 local privacy switches only (no server privacy category sync); optimistic U3825 lock state bypasses search/export/forward/stars exclusion checks intermittently.",
+      "symptoms": [
+        "7 Server Privacy categories missing & Chat Lock policy inconsistent at presentation boundaries"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0079",
+        "REQ-0080"
+      ],
+      "remediation_tasks": [
+        "TASK-0033"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-006",
+        "A13-070",
+        "A13-074"
+      ],
+      "legacy_locations": [
+        "Legacy has 5 local privacy switches only (no server privacy category sync); optimistic U3825 lock state bypasses search/export/forward/stars exclusion checks intermittently."
+      ],
+      "desktop_reference": [
+        "Legacy has 5 local privacy switches only (no server privacy category sync); optimistic U3825 lock state bypasses search/export/forward/stars exclusion checks intermittently."
+      ],
+      "deduplication_note": "Consolidated server privacy gap (A13-006) + lock boundary inconsistency (A13-070, A13-074)."
+    },
+    {
+      "id": "DEF-0098",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Whole chat clear/delete & Contact/Group Info panel missing; raw JID alerts & false timer confirmation",
+      "root_cause": "No UI/route for whole chat clear/delete; group admin & actions collapsed into raw-JID UIAlertControllers; U4408-4415 sets local _ephemeralSeconds without server IQ/message (A13-038/069/092); group creation/admin conflates timeout with rejection (A13-094/095/096).",
+      "symptoms": [
+        "Whole chat clear/delete & Contact/Group Info panel missing; raw JID alerts & false timer confirmation"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0050",
+        "REQ-0051",
+        "REQ-0052"
+      ],
+      "remediation_tasks": [
+        "TASK-0025"
+      ],
+      "verification_tests": [
+        "TEST-0038",
+        "TEST-0039"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-007",
+        "A13-038",
+        "A13-039",
+        "A13-069",
+        "A13-092",
+        "A13-094",
+        "A13-095",
+        "A13-096",
+        "A13-115"
+      ],
+      "legacy_locations": [
+        "No UI/route for whole chat clear/delete; group admin & actions collapsed into raw-JID UIAlertControllers; U4408-4415 sets local _ephemeralSeconds without server IQ/message (A13-038/069/092); group creation/admin conflates timeout with rejection (A13-094/095/096)."
+      ],
+      "desktop_reference": [
+        "No UI/route for whole chat clear/delete; group admin & actions collapsed into raw-JID UIAlertControllers; U4408-4415 sets local _ephemeralSeconds without server IQ/message (A13-038/069/092); group creation/admin conflates timeout with rejection (A13-094/095/096)."
+      ],
+      "deduplication_note": "Grouped group admin/timer truthfulness and missing Contact/Group Info pane."
+    },
+    {
+      "id": "DEF-0099",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Media player lacks inline video/PTV controls, filmstrip viewer, 2-line doc wrap & cache integration",
+      "root_cause": "ZFLAttachmentPlayer/UIDocumentInteractionController lacks inline MP4/PTV playback, zoomable album filmstrip viewer, group sender header, WSOLA 1x/1.5x/2x voice bar, and cache lifecycle.",
+      "symptoms": [
+        "Media player lacks inline video/PTV controls, filmstrip viewer, 2-line doc wrap & cache integration"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0058",
+        "REQ-0059",
+        "REQ-0060",
+        "REQ-0064"
+      ],
+      "remediation_tasks": [
+        "TASK-0027",
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0043",
+        "TEST-0044",
+        "TEST-0045"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-011",
+        "A13-013",
+        "A13-033",
+        "A13-120",
+        "A13-125"
+      ],
+      "legacy_locations": [
+        "ZFLAttachmentPlayer/UIDocumentInteractionController lacks inline MP4/PTV playback, zoomable album filmstrip viewer, group sender header, WSOLA 1x/1.5x/2x voice bar, and cache lifecycle."
+      ],
+      "desktop_reference": [
+        "ZFLAttachmentPlayer/UIDocumentInteractionController lacks inline MP4/PTV playback, zoomable album filmstrip viewer, group sender header, WSOLA 1x/1.5x/2x voice bar, and cache lifecycle."
+      ],
+      "deduplication_note": "Consolidated media player, viewer, cache, and storage/notifications UX gaps."
+    },
+    {
+      "id": "DEF-0100",
+      "severity": "P1",
+      "domain": "ACCESSIBILITY_ERGONOMICS",
+      "title": "VoiceOver labels/focus invariants, UIKeyCommand shortcuts & iPad ergonomics missing",
+      "root_cause": "Ninegram UITableView lacks stable accessible item labels, locked redaction, VoiceOver focus return after modal/delete, and hardware keyboard shortcuts.",
+      "symptoms": [
+        "VoiceOver labels/focus invariants, UIKeyCommand shortcuts & iPad ergonomics missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0088",
+        "REQ-0089"
+      ],
+      "remediation_tasks": [
+        "TASK-0037"
+      ],
+      "verification_tests": [
+        "TEST-0053"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-012",
+        "A13-064"
+      ],
+      "legacy_locations": [
+        "Ninegram UITableView lacks stable accessible item labels, locked redaction, VoiceOver focus return after modal/delete, and hardware keyboard shortcuts."
+      ],
+      "desktop_reference": [
+        "Ninegram UITableView lacks stable accessible item labels, locked redaction, VoiceOver focus return after modal/delete, and hardware keyboard shortcuts."
+      ],
+      "deduplication_note": "Consolidated accessibility & keyboard ergonomics parity gaps."
+    },
+    {
+      "id": "DEF-0101",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Text-only forwarding strips context/media; multi-message selection & transcript copy absent",
+      "root_cause": "U3784 forwards only message.text; multi-message selection, range/drag select, multi-recipient forward review, and WhatsApp formatted transcript copy are absent.",
+      "symptoms": [
+        "Text-only forwarding strips context/media; multi-message selection & transcript copy absent"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0038",
+        "REQ-0043"
+      ],
+      "remediation_tasks": [
+        "TASK-0020"
+      ],
+      "verification_tests": [
+        "TEST-0030",
+        "TEST-0034"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-014",
+        "A13-058"
+      ],
+      "legacy_locations": [
+        "U3784 forwards only message.text; multi-message selection, range/drag select, multi-recipient forward review, and WhatsApp formatted transcript copy are absent."
+      ],
+      "desktop_reference": [
+        "U3784 forwards only message.text; multi-message selection, range/drag select, multi-recipient forward review, and WhatsApp formatted transcript copy are absent."
+      ],
+      "deduplication_note": "Consolidated forwarding/multi-select/transcript parity gap."
+    },
+    {
+      "id": "DEF-0102",
+      "severity": "P1",
+      "domain": "RICH_CONTENT",
+      "title": "Cross-layer interactive_buttons JSON schema mismatch & archive_message field stripping",
+      "root_cause": "zfl_live.rs R10340 emits interactive_buttons {id,label} incompatible with UI/archive admission; cleanArchive* strips context/rich/media fields and omits forwarding_score/raw proto.",
+      "symptoms": [
+        "Cross-layer interactive_buttons JSON schema mismatch & archive_message field stripping"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0021",
+        "REQ-0074"
+      ],
+      "remediation_tasks": [
+        "TASK-0010",
+        "TASK-0030"
+      ],
+      "verification_tests": [
+        "TEST-0016",
+        "TEST-0047"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-015",
+        "A13-022"
+      ],
+      "legacy_locations": [
+        "zfl_live.rs R10340 emits interactive_buttons {id,label} incompatible with UI/archive admission; cleanArchive* strips context/rich/media fields and omits forwarding_score/raw proto."
+      ],
+      "desktop_reference": [
+        "zfl_live.rs R10340 emits interactive_buttons {id,label} incompatible with UI/archive admission; cleanArchive* strips context/rich/media fields and omits forwarding_score/raw proto."
+      ],
+      "deduplication_note": "Root-cause schema-drift & field-stripping defect across ABI/archive."
+    },
+    {
+      "id": "DEF-0103",
+      "severity": "P1",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Export job non-cancellable, capped at 16 pages, omits timestamps/sender/media & deleted rows leak",
+      "root_cause": "U4256 sends fixed cancelled=0; R12416 caps at 16 pages, outputs only message_id/body without UTC time/sender/ZIP; R6444 paging/export omits adjustment for local deletions.",
+      "symptoms": [
+        "Export job non-cancellable, capped at 16 pages, omits timestamps/sender/media & deleted rows leak"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0086"
+      ],
+      "remediation_tasks": [
+        "TASK-0036"
+      ],
+      "verification_tests": [
+        "TEST-0051"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-016",
+        "A13-028",
+        "A13-079",
+        "A13-080"
+      ],
+      "legacy_locations": [
+        "U4256 sends fixed cancelled=0; R12416 caps at 16 pages, outputs only message_id/body without UTC time/sender/ZIP; R6444 paging/export omits adjustment for local deletions."
+      ],
+      "desktop_reference": [
+        "U4256 sends fixed cancelled=0; R12416 caps at 16 pages, outputs only message_id/body without UTC time/sender/ZIP; R6444 paging/export omits adjustment for local deletions."
+      ],
+      "deduplication_note": "Consolidated export lifecycle, cancellation, 16-page cap, format fidelity, and deletion cursor defect."
+    },
+    {
+      "id": "DEF-0104",
+      "severity": "P1",
+      "domain": "ARCHIVE_DURABILITY",
+      "title": "Local sent media persistence, mutation ordering, feedback & auxiliary mutation log durability gaps",
+      "root_cause": "R4640/U2625 sent media persistence gap; U3453 mutation timestamp/ordering; U1931 wipes nonce without feedback; R1364 single key & unauthenticated aux JSON/mutation log (R5786 reads entire log into BTreeMap); U1795 async archive open read-only race.",
+      "symptoms": [
+        "Local sent media persistence, mutation ordering, feedback & auxiliary mutation log durability gaps"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0021",
+        "REQ-0029"
+      ],
+      "remediation_tasks": [
+        "TASK-0010",
+        "TASK-0018"
+      ],
+      "verification_tests": [
+        "TEST-0016",
+        "TEST-0024"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-017",
+        "A13-018",
+        "A13-019",
+        "A13-023",
+        "A13-024",
+        "A13-025",
+        "A13-027",
+        "A13-076",
+        "A13-077"
+      ],
+      "legacy_locations": [
+        "R4640/U2625 sent media persistence gap; U3453 mutation timestamp/ordering; U1931 wipes nonce without feedback; R1364 single key & unauthenticated aux JSON/mutation log (R5786 reads entire log into BTreeMap); U1795 async archive open read-only race."
+      ],
+      "desktop_reference": [
+        "R4640/U2625 sent media persistence gap; U3453 mutation timestamp/ordering; U1931 wipes nonce without feedback; R1364 single key & unauthenticated aux JSON/mutation log (R5786 reads entire log into BTreeMap); U1795 async archive open read-only race."
+      ],
+      "deduplication_note": "Consolidated archive-open race, mutation-log durability/amplification, and aux-store consolidation findings (ADR-0012)."
+    },
+    {
+      "id": "DEF-0105",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Revoked message keeps clickable mediaReference",
+      "root_cause": "U3487 sets revoked flag and hides body text, but U4303 still opens mediaReference on tap.",
+      "symptoms": [
+        "Revoked message keeps clickable mediaReference"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0037"
+      ],
+      "remediation_tasks": [
+        "TASK-0019"
+      ],
+      "verification_tests": [
+        "TEST-0029"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-021"
+      ],
+      "legacy_locations": [
+        "U3487 sets revoked flag and hides body text, but U4303 still opens mediaReference on tap."
+      ],
+      "desktop_reference": [
+        "U3487 sets revoked flag and hides body text, but U4303 still opens mediaReference on tap."
+      ],
+      "deduplication_note": "Distinct revoked-media tap safety defect."
+    },
+    {
+      "id": "DEF-0106",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Contradictory 128 MiB transport limit, Ogg 12x expansion reserve & inline image sync decode cost",
+      "root_cause": "R9382 vs U1567 conflicting size/disk policy; U1641 reserves 12x compressed for Ogg instead of actual decoded duration; U605 synchronous image decode causes layout jank.",
+      "symptoms": [
+        "Contradictory 128 MiB transport limit, Ogg 12x expansion reserve & inline image sync decode cost"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0005",
+        "REQ-0054",
+        "REQ-0063"
+      ],
+      "remediation_tasks": [
+        "TASK-0003",
+        "TASK-0026",
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0005",
+        "TEST-0040",
+        "TEST-0045"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-029",
+        "A13-030",
+        "A13-100"
+      ],
+      "legacy_locations": [
+        "R9382 vs U1567 conflicting size/disk policy; U1641 reserves 12x compressed for Ogg instead of actual decoded duration; U605 synchronous image decode causes layout jank."
+      ],
+      "desktop_reference": [
+        "R9382 vs U1567 conflicting size/disk policy; U1641 reserves 12x compressed for Ogg instead of actual decoded duration; U605 synchronous image decode causes layout jank."
+      ],
+      "deduplication_note": "Consolidated media buffer/decode budget & synchronous decode defects."
+    },
+    {
+      "id": "DEF-0107",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "title": "App-state optimistic mutations, one-way bootstrap, CSV mark-read ABI & unversioned read clear",
+      "root_cause": "U1278 transient sets not hydrated; U3818 updates UI optimistically; U3722 CSV-joins all message IDs for zfl_live_mark_read; U1475 unversioned read clears newer unread.",
+      "symptoms": [
+        "App-state optimistic mutations, one-way bootstrap, CSV mark-read ABI & unversioned read clear"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0023",
+        "REQ-0030",
+        "REQ-0094"
+      ],
+      "remediation_tasks": [
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0023"
+      ],
+      "verification_tests": [
+        "TEST-0019",
+        "TEST-0025"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-035",
+        "A13-036",
+        "A13-037",
+        "A13-088"
+      ],
+      "legacy_locations": [
+        "U1278 transient sets not hydrated; U3818 updates UI optimistically; U3722 CSV-joins all message IDs for zfl_live_mark_read; U1475 unversioned read clears newer unread."
+      ],
+      "desktop_reference": [
+        "U1278 transient sets not hydrated; U3818 updates UI optimistically; U3722 CSV-joins all message IDs for zfl_live_mark_read; U1475 unversioned read clears newer unread."
+      ],
+      "deduplication_note": "Consolidated app-state sync, CSV mark-read mismatch, and unversioned unread race (retaining CP14 correction that local labels do not sync to phone)."
+    },
+    {
+      "id": "DEF-0108",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "title": "VoIP call setup/termination races, fixed 352x288 bitrate, camera switch loss & AudioQueue bugs",
+      "root_cause": "U6243 fixed 352x288 without bitrate adaptation; U6296 camera switch drops working input on canAddInput=false; U6233 uncoordinated encoder/camera setup & ignored VT error; U6594/R3461/R3537 call termination/busy races; U5783/U6324/R12774/R4853 AudioQueue/Opus/health bugs; U4183 call history timestamp ordering.",
+      "symptoms": [
+        "VoIP call setup/termination races, fixed 352x288 bitrate, camera switch loss & AudioQueue bugs"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0075",
+        "REQ-0076",
+        "REQ-0078"
+      ],
+      "remediation_tasks": [
+        "TASK-0031",
+        "TASK-0032"
+      ],
+      "verification_tests": [
+        "TEST-0048"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-034",
+        "A13-071",
+        "A13-073",
+        "A13-089",
+        "A13-090",
+        "A13-101",
+        "A13-102",
+        "A13-103",
+        "A13-104",
+        "A13-105",
+        "A13-106",
+        "A13-121"
+      ],
+      "legacy_locations": [
+        "U6243 fixed 352x288 without bitrate adaptation; U6296 camera switch drops working input on canAddInput=false; U6233 uncoordinated encoder/camera setup & ignored VT error; U6594/R3461/R3537 call termination/busy races; U5783/U6324/R12774/R4853 AudioQueue/Opus/health bugs; U4183 call history timestamp ordering."
+      ],
+      "desktop_reference": [
+        "U6243 fixed 352x288 without bitrate adaptation; U6296 camera switch drops working input on canAddInput=false; U6233 uncoordinated encoder/camera setup & ignored VT error; U6594/R3461/R3537 call termination/busy races; U5783/U6324/R12774/R4853 AudioQueue/Opus/health bugs; U4183 call history timestamp ordering."
+      ],
+      "deduplication_note": "Consolidated VoIP signaling/media/camera/encoder/AudioQueue/call-log defects into structured VoIP remediation track."
+    },
+    {
+      "id": "DEF-0109",
+      "severity": "P1",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "SBOM subset policy, NOASSERTION versions, security advisory gap & mixed-checkout host tests",
+      "root_cause": "generate-sbom.py subset policy, missing Cargo versions, missing cargo-audit advisory trace, alternate-source host checkout, and ARM assembly qualification scope.",
+      "symptoms": [
+        "SBOM subset policy, NOASSERTION versions, security advisory gap & mixed-checkout host tests"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0001",
+        "REQ-0090",
+        "REQ-0091"
+      ],
+      "remediation_tasks": [
+        "TASK-0040",
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0001",
+        "TEST-0054"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-048",
+        "A13-049",
+        "A13-050",
+        "A13-051",
+        "A13-052",
+        "A13-054"
+      ],
+      "legacy_locations": [
+        "generate-sbom.py subset policy, missing Cargo versions, missing cargo-audit advisory trace, alternate-source host checkout, and ARM assembly qualification scope."
+      ],
+      "desktop_reference": [
+        "generate-sbom.py subset policy, missing Cargo versions, missing cargo-audit advisory trace, alternate-source host checkout, and ARM assembly qualification scope."
+      ],
+      "deduplication_note": "Consolidated supply-chain, SBOM, advisory, and toolchain qualification findings from A13/CP12."
+    },
+    {
+      "id": "DEF-0110",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Media albums (protocol & loose w/ pause split) completely missing; zfl_live skips album parents",
+      "root_cause": "zfl_live.rs R630-641 explicitly skips album parents/children; UIKit has no multi-tile album layout or pause splitting (#1292).",
+      "symptoms": [
+        "Media albums (protocol & loose w/ pause split) completely missing; zfl_live skips album parents"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0056"
+      ],
+      "remediation_tasks": [
+        "TASK-0027"
+      ],
+      "verification_tests": [
+        "TEST-0042"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-055",
+        "A13-108"
+      ],
+      "legacy_locations": [
+        "zfl_live.rs R630-641 explicitly skips album parents/children; UIKit has no multi-tile album layout or pause splitting (#1292)."
+      ],
+      "desktop_reference": [
+        "zfl_live.rs R630-641 explicitly skips album parents/children; UIKit has no multi-tile album layout or pause splitting (#1292)."
+      ],
+      "deduplication_note": "Exact consolidation of A13-055 and A13-108."
+    },
+    {
+      "id": "DEF-0111",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "title": "Group private reply, rich markup, Bidi, @mention completion & rich composer missing",
+      "root_cause": "No Private Reply route in groups; Ninegram 79L NGChatInputBar & UILabel lack markup parser, mixed Bidi ordering, @mention autocomplete, formatting bar, and Enter-sends toggle.",
+      "symptoms": [
+        "Group private reply, rich markup, Bidi, @mention completion & rich composer missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0032",
+        "REQ-0033",
+        "REQ-0034",
+        "REQ-0035"
+      ],
+      "remediation_tasks": [
+        "TASK-0018",
+        "TASK-0019"
+      ],
+      "verification_tests": [
+        "TEST-0026",
+        "TEST-0027",
+        "TEST-0028"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-056",
+        "A13-057",
+        "A13-109",
+        "A13-111"
+      ],
+      "legacy_locations": [
+        "No Private Reply route in groups; Ninegram 79L NGChatInputBar & UILabel lack markup parser, mixed Bidi ordering, @mention autocomplete, formatting bar, and Enter-sends toggle."
+      ],
+      "desktop_reference": [
+        "No Private Reply route in groups; Ninegram 79L NGChatInputBar & UILabel lack markup parser, mixed Bidi ordering, @mention autocomplete, formatting bar, and Enter-sends toggle."
+      ],
+      "deduplication_note": "Consolidated group private reply, markup/bidi, and rich composer gaps."
+    },
+    {
+      "id": "DEF-0112",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Navigation scroll continuity, unread divider/mention jump, floating date & 3-pin banner missing",
+      "root_cause": "NGChatViewController lacks unread divider, unread mention jump, floating date pill, scroll-to-bottom button, and 3-pin banner + synced pin restore (#1284).",
+      "symptoms": [
+        "Navigation scroll continuity, unread divider/mention jump, floating date & 3-pin banner missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0025",
+        "REQ-0046",
+        "REQ-0047"
+      ],
+      "remediation_tasks": [
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0022",
+        "TASK-0023"
+      ],
+      "verification_tests": [
+        "TEST-0020",
+        "TEST-0023",
+        "TEST-0036"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-059",
+        "A13-110",
+        "A13-123"
+      ],
+      "legacy_locations": [
+        "NGChatViewController lacks unread divider, unread mention jump, floating date pill, scroll-to-bottom button, and 3-pin banner + synced pin restore (#1284)."
+      ],
+      "desktop_reference": [
+        "NGChatViewController lacks unread divider, unread mention jump, floating date pill, scroll-to-bottom button, and 3-pin banner + synced pin restore (#1284)."
+      ],
+      "deduplication_note": "Consolidated transcript navigation continuity and pinned-message parity gaps."
+    },
+    {
+      "id": "DEF-0113",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "title": "Deep links (wa.me, whatsapp://, invite) & draft-safe composer prefill absent",
+      "root_cause": "No URL scheme handler or target parser; prefill safety rules absent.",
+      "symptoms": [
+        "Deep links (wa.me, whatsapp://, invite) & draft-safe composer prefill absent"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0026"
+      ],
+      "remediation_tasks": [
+        "TASK-0024"
+      ],
+      "verification_tests": [
+        "TEST-0021"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-060",
+        "A13-126"
+      ],
+      "legacy_locations": [
+        "No URL scheme handler or target parser; prefill safety rules absent."
+      ],
+      "desktop_reference": [
+        "No URL scheme handler or target parser; prefill safety rules absent."
+      ],
+      "deduplication_note": "Exact consolidation of A13-060 and A13-126."
+    },
+    {
+      "id": "DEF-0114",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Local App Lock (slow verifier, auto-lock, backoff, full UI/notification redaction) absent",
+      "root_cause": "No independent application lock verifier, lock screen UI, idle timer, or destructive-unlink forgot-password flow.",
+      "symptoms": [
+        "Local App Lock (slow verifier, auto-lock, backoff, full UI/notification redaction) absent"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0081"
+      ],
+      "remediation_tasks": [
+        "TASK-0033"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-061",
+        "A13-118"
+      ],
+      "legacy_locations": [
+        "No independent application lock verifier, lock screen UI, idle timer, or destructive-unlink forgot-password flow."
+      ],
+      "desktop_reference": [
+        "No independent application lock verifier, lock screen UI, idle timer, or destructive-unlink forgot-password flow."
+      ],
+      "deduplication_note": "Exact consolidation of A13-061 and A13-118."
+    },
+    {
+      "id": "DEF-0115",
+      "severity": "P2",
+      "domain": "GROUPS_CONTACTS",
+      "title": "Received broadcast routing to sender chat with list receipt metadata absent",
+      "root_cause": "R1713 rejects broadcast histories unconditionally without separating received broadcast messages from disallowed bulk sending.",
+      "symptoms": [
+        "Received broadcast routing to sender chat with list receipt metadata absent"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0053"
+      ],
+      "remediation_tasks": [
+        "TASK-0025"
+      ],
+      "verification_tests": [
+        "TEST-0039"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-062"
+      ],
+      "legacy_locations": [
+        "R1713 rejects broadcast histories unconditionally without separating received broadcast messages from disallowed bulk sending."
+      ],
+      "desktop_reference": [
+        "R1713 rejects broadcast histories unconditionally without separating received broadcast messages from disallowed bulk sending."
+      ],
+      "deduplication_note": "Distinct received broadcast routing parity gap."
+    },
+    {
+      "id": "DEF-0116",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "title": "Draft concurrency/protection/deletion equivalence & attachment-discard draft preservation missing",
+      "root_cause": "Async send can clobber newer draft (REF-001/002); drafts stored outside H01 protection and lost on chat delete/clear inconsistencies; inline attachment strip must preserve draft (#1279).",
+      "symptoms": [
+        "Draft concurrency/protection/deletion equivalence & attachment-discard draft preservation missing"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0042",
+        "REQ-0057"
+      ],
+      "remediation_tasks": [
+        "TASK-0022",
+        "TASK-0027"
+      ],
+      "verification_tests": [
+        "TEST-0033",
+        "TEST-0042"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-063",
+        "A13-065",
+        "A13-082",
+        "A13-112"
+      ],
+      "legacy_locations": [
+        "Async send can clobber newer draft (REF-001/002); drafts stored outside H01 protection and lost on chat delete/clear inconsistencies; inline attachment strip must preserve draft (#1279)."
+      ],
+      "desktop_reference": [
+        "Async send can clobber newer draft (REF-001/002); drafts stored outside H01 protection and lost on chat delete/clear inconsistencies; inline attachment strip must preserve draft (#1279)."
+      ],
+      "deduplication_note": "Consolidated recoverable draft/send concurrency, draft deletion lifecycle, and inline staging strip."
+    },
+    {
+      "id": "DEF-0117",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "title": "Batch restart can replay submitted/uncertain items & cancellation clears active reservation prematurely",
+      "root_cause": "U5518 batch restart risks replay on uncertain items; U5420 batch cancel clears activeOpId/reservation while request may still be inflight.",
+      "symptoms": [
+        "Batch restart can replay submitted/uncertain items & cancellation clears active reservation prematurely"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0057"
+      ],
+      "remediation_tasks": [
+        "TASK-0027"
+      ],
+      "verification_tests": [
+        "TEST-0042"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-066",
+        "A13-067"
+      ],
+      "legacy_locations": [
+        "U5518 batch restart risks replay on uncertain items; U5420 batch cancel clears activeOpId/reservation while request may still be inflight."
+      ],
+      "desktop_reference": [
+        "U5518 batch restart risks replay on uncertain items; U5420 batch cancel clears activeOpId/reservation while request may still be inflight."
+      ],
+      "deduplication_note": "Consolidated batch composer state-machine defects."
+    },
+    {
+      "id": "DEF-0118",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "title": "Voice recording completion/ownership & audio playback completion truthfulness gaps",
+      "root_cause": "U3976 audioRecorderDidFinishRecording & U248 ZFLAttachmentPlayer lack strict active-session generation checks and completion error truthfulness.",
+      "symptoms": [
+        "Voice recording completion/ownership & audio playback completion truthfulness gaps"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0062",
+        "REQ-0063"
+      ],
+      "remediation_tasks": [
+        "TASK-0028"
+      ],
+      "verification_tests": [
+        "TEST-0045"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-084",
+        "A13-085"
+      ],
+      "legacy_locations": [
+        "U3976 audioRecorderDidFinishRecording & U248 ZFLAttachmentPlayer lack strict active-session generation checks and completion error truthfulness."
+      ],
+      "desktop_reference": [
+        "U3976 audioRecorderDidFinishRecording & U248 ZFLAttachmentPlayer lack strict active-session generation checks and completion error truthfulness."
+      ],
+      "deduplication_note": "Consolidated voice recorder ownership & audio player completion defects."
+    },
+    {
+      "id": "DEF-0119",
+      "severity": "P1",
+      "domain": "RICH_CONTENT",
+      "title": "Rich dialogs missing: Forward review, Poll create/results, Interactive list, Send Location, Join Invite, Shortcuts",
+      "root_cause": "Modal UI dialogs replaced by raw-text UIAlertControllers or omitted entirely.",
+      "symptoms": [
+        "Rich dialogs missing: Forward review, Poll create/results, Interactive list, Send Location, Join Invite, Shortcuts"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0038",
+        "REQ-0051",
+        "REQ-0071",
+        "REQ-0073",
+        "REQ-0074",
+        "REQ-0089"
+      ],
+      "remediation_tasks": [
+        "TASK-0020",
+        "TASK-0025",
+        "TASK-0030",
+        "TASK-0037"
+      ],
+      "verification_tests": [
+        "TEST-0030",
+        "TEST-0038",
+        "TEST-0047",
+        "TEST-0053"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-119"
+      ],
+      "legacy_locations": [
+        "Modal UI dialogs replaced by raw-text UIAlertControllers or omitted entirely."
+      ],
+      "desktop_reference": [
+        "Modal UI dialogs replaced by raw-text UIAlertControllers or omitted entirely."
+      ],
+      "deduplication_note": "Comprehensive modal dialog parity gap from Batch 12."
+    },
+    {
+      "id": "DEF-0120",
+      "severity": "P2",
+      "domain": "SETTINGS_THEMES_I18N",
+      "title": "Locale 12/24h formatting, English string consistency & multi-locale PO scope disposition",
+      "root_cause": "Hardcoded US/basic date formatting and technical UI tokens; multi-language PO vs AGENTS.md English UI requires explicit EXC-0008 tracking.",
+      "symptoms": [
+        "Locale 12/24h formatting, English string consistency & multi-locale PO scope disposition"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0087"
+      ],
+      "remediation_tasks": [
+        "TASK-0035"
+      ],
+      "verification_tests": [
+        "TEST-0050"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-122"
+      ],
+      "legacy_locations": [
+        "Hardcoded US/basic date formatting and technical UI tokens; multi-language PO vs AGENTS.md English UI requires explicit EXC-0008 tracking."
+      ],
+      "desktop_reference": [
+        "Hardcoded US/basic date formatting and technical UI tokens; multi-language PO vs AGENTS.md English UI requires explicit EXC-0008 tracking."
+      ],
+      "deduplication_note": "i18n / formatting / English UI scope reconciliation defect."
+    },
+    {
+      "id": "DEF-0121",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "title": "User-accessible redacted diagnostic log export & unified safety.rs sanitizer missing",
+      "root_cause": "Diagnostics only written as SSH plists; unified safety boundary sanitizer absent.",
+      "symptoms": [
+        "User-accessible redacted diagnostic log export & unified safety.rs sanitizer missing"
+      ],
+      "remediation_status": "OPEN_PARITY_GAP",
+      "affected_reqs": [
+        "REQ-0006",
+        "REQ-0091"
+      ],
+      "remediation_tasks": [
+        "TASK-0004",
+        "TASK-0041"
+      ],
+      "verification_tests": [
+        "TEST-0006",
+        "TEST-0054"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-127"
+      ],
+      "legacy_locations": [
+        "Diagnostics only written as SSH plists; unified safety boundary sanitizer absent."
+      ],
+      "desktop_reference": [
+        "Diagnostics only written as SSH plists; unified safety boundary sanitizer absent."
+      ],
+      "deduplication_note": "Diagnostics & boundary safety gap from Batch 10."
+    },
+    {
+      "id": "DEF-0123",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "title": "Notification saturation, missing 32-item wait cap & 10-min repeat throttle",
+      "root_cause": "Legacy U1484-1530 notification dedup lacks Desktop 32-item waiting cap, 10-minute per-chat repeat throttle with mention override, and durable unread/read sync.",
+      "symptoms": [
+        "Notification saturation, missing 32-item wait cap & 10-min repeat throttle"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0082"
+      ],
+      "remediation_tasks": [
+        "TASK-0034"
+      ],
+      "verification_tests": [
+        "TEST-0049"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-040"
+      ],
+      "legacy_locations": [
+        "Legacy U1484-1530 notification dedup lacks Desktop 32-item waiting cap, 10-minute per-chat repeat throttle with mention override, and durable unread/read sync."
+      ],
+      "desktop_reference": [
+        "Legacy U1484-1530 notification dedup lacks Desktop 32-item waiting cap, 10-minute per-chat repeat throttle with mention override, and durable unread/read sync."
+      ],
+      "deduplication_note": "Distinct notification repeat throttle & unread policy coherence defect from A13/CP10."
+    },
+    {
+      "id": "DEF-0122",
+      "severity": "P1",
+      "domain": "FOUNDATION_ABI",
+      "title": "Monolithic zfl_live.rs (14.8kL) & ZFLLiveBackend.m (7.1kL) coupled architecture",
+      "root_cause": "71 custom FFI functions and all UIKit controllers live in two massive monolithic files causing JSON schema drift, raw-dict bugs, and high maintenance cost.",
+      "symptoms": [
+        "Monolithic zfl_live.rs (14.8kL) & ZFLLiveBackend.m (7.1kL) coupled architecture"
+      ],
+      "remediation_status": "OPEN_ENGINEERING_DEFECT",
+      "affected_reqs": [
+        "REQ-0004"
+      ],
+      "remediation_tasks": [
+        "TASK-0002"
+      ],
+      "verification_tests": [
+        "TEST-0004"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0005",
+        "EVD-0007",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "A13-128"
+      ],
+      "legacy_locations": [
+        "71 custom FFI functions and all UIKit controllers live in two massive monolithic files causing JSON schema drift, raw-dict bugs, and high maintenance cost."
+      ],
+      "desktop_reference": [
+        "71 custom FFI functions and all UIKit controllers live in two massive monolithic files causing JSON schema drift, raw-dict bugs, and high maintenance cost."
+      ],
+      "deduplication_note": "Architectural modularity defect from Reverse Legacy audit (ADR-0010)."
+    }
+  ]
+}

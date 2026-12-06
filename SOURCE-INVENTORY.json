@@ -68,7 +68,12 @@
       "g11_acceptance_rows": 38,
       "g12_parity_groups": 50,
       "g41_backlog_tasks": 31,
-      "g41_backlog_rows": 88
+      "g41_backlog_rows": 88,
+      "cref_completed_cp29": 111,
+      "cref_total": 345,
+      "a13_completed_findings": 22,
+      "a13_total_findings": 128,
+      "total_original_identifiers": 1141
     }
   },
   "zapfast_desktop_src_modules": [
@@ -3825,6 +3830,1292 @@
       "repo": "LMhdez/zapfast-legacy",
       "ref": "issue#5#comments[0..67]",
       "summary": "Ingested all Issue #5 checkpoints: A00..A11 (80 corrective findings + 92 checkpoint criteria), SMOKE-01..05, A12 (18 entries + A12-005.1), A13/CP01..CP28 (106 findings, A13-207 non-defect note, 338 REF, 234 CREF) + A13/CP29 completion."
+    }
+  ],
+  "a13_cp29_new_crefs": [
+    {
+      "id": "CREF-235",
+      "reference_file_and_range": "diagnostics.rs#L1-L657",
+      "ref_crosslink": "REF-286,287,288,289",
+      "code_behavior": "Redacted diagnostic bundle, previous/current log rotation, call quality stats without PII.",
+      "target_evidence": "ZFLAccount plists SSH-only; no user-accessible redacted log export.",
+      "state": "G",
+      "proposed_acceptance": "Export synthetic log bundle; assert zero JIDs/phones/keys."
+    },
+    {
+      "id": "CREF-236",
+      "reference_file_and_range": "emoji.rs#L1-L218",
+      "ref_crosslink": "REF-005,160,164",
+      "code_behavior": "Custom emoji placeholder mapping, inline emoji painting, and copy restoration.",
+      "target_evidence": "Ninegram UILabel relies on system AppleColorEmoji without placeholder restore.",
+      "state": "P",
+      "proposed_acceptance": "Mixed text + emoji render, select, copy preserves original codepoints."
+    },
+    {
+      "id": "CREF-237",
+      "reference_file_and_range": "geo.rs#L1-L472",
+      "ref_crosslink": "REF-080,081,082,083,084",
+      "code_behavior": "Local parser for Google/Apple/OSM map URLs, geo: URIs, and DMS/decimal coordinates without network fetch.",
+      "target_evidence": "Absent in Legacy UI/ABI.",
+      "state": "G",
+      "proposed_acceptance": "Parse 10+ coordinate/URL formats offline; reject malformed & short URLs."
+    },
+    {
+      "id": "CREF-238",
+      "reference_file_and_range": "group_admin.rs#L1-L444",
+      "ref_crosslink": "REF-190,191,192",
+      "code_behavior": "Group admin eligibility checks, role transitions, permission flags, and error classification.",
+      "target_evidence": "R4134-4195 fetches metadata but U4427-4447 uses raw JID text alerts and conflates timeout.",
+      "state": "P",
+      "proposed_acceptance": "Admin/non-admin/locked-group actions; verify readback & refusal."
+    },
+    {
+      "id": "CREF-239",
+      "reference_file_and_range": "i18n.rs#L1-L827",
+      "ref_crosslink": "REF-252,254,331",
+      "code_behavior": "23+ language PO catalog, gettext/ngettext pluralization, localized search matching.",
+      "target_evidence": "AGENTS.md mandates English UI; Legacy uses hardcoded English strings.",
+      "state": "X",
+      "proposed_acceptance": "EXC-0008 documents English UI mandate vs multi-locale PO deferral."
+    },
+    {
+      "id": "CREF-240",
+      "reference_file_and_range": "image_cache.rs#L1-L281",
+      "ref_crosslink": "REF-076,104,239",
+      "code_behavior": "Bounded decoded image texture LRU/forget lifecycle for visible and closed panes.",
+      "target_evidence": "NGMemoryImageCache basic cache; Legacy lacks thumbnail eviction on panel close.",
+      "state": "P",
+      "proposed_acceptance": "Scroll 200-image fixture; measure RSS and verify eviction on close/warning."
+    },
+    {
+      "id": "CREF-241",
+      "reference_file_and_range": "image_preview.rs#L1-L856",
+      "ref_crosslink": "REF-073,104,105,112",
+      "code_behavior": "Viewer state model: album filmstrip navigation, zoom/pan/fit/1:1, sender/time header.",
+      "target_evidence": "Legacy opens UIDocumentInteractionController without viewer state or filmstrip.",
+      "state": "G",
+      "proposed_acceptance": "Open album photo, step prev/next, zoom 1:1/fit, verify group sender header."
+    },
+    {
+      "id": "CREF-242",
+      "reference_file_and_range": "ime.rs#L1-L128",
+      "ref_crosslink": "REF-001,006,225",
+      "code_behavior": "Platform-specific IME echo/composition guard.",
+      "target_evidence": "UIKit UITextInput handles native iOS IME natively (platform adaptation).",
+      "state": "X",
+      "proposed_acceptance": "Test CJK/accented/dead-key native iOS keyboard composition in composer."
+    },
+    {
+      "id": "CREF-243",
+      "reference_file_and_range": "lib.rs#L1-L68",
+      "ref_crosslink": "REF-314,331",
+      "code_behavior": "Library crate module root exposing ZapFast subsystems.",
+      "target_evidence": "Legacy uses native/abi/zfl_live.rs crate structure.",
+      "state": "P",
+      "proposed_acceptance": "Verify modular Rust library boundary and clean build."
+    },
+    {
+      "id": "CREF-244",
+      "reference_file_and_range": "lottie.rs#L1-L150",
+      "ref_crosslink": "REF-047,048",
+      "code_behavior": "Zip-bounded TGS/Lottie JSON extraction (size/frame/side/FPS caps) and rasterlottie frame decode.",
+      "target_evidence": "Legacy returns unsupported placeholder (MED-14 / EXC-0001); no rasterizer.",
+      "state": "F",
+      "proposed_acceptance": "Verify zip-bomb/oversized Lottie rejection and truthful placeholder."
+    },
+    {
+      "id": "CREF-245",
+      "reference_file_and_range": "macos.rs#L1-L411",
+      "ref_crosslink": "REF-213,255,266",
+      "code_behavior": "macOS AppKit menu bar, dock badge, vibrancy, and window close-to-tray behavior.",
+      "target_evidence": "Desktop macOS-specific (EXC-0005); iOS uses UIKit lifecycle.",
+      "state": "X",
+      "proposed_acceptance": "Explicit X exclusion; iOS native lifecycle covered separately."
+    },
+    {
+      "id": "CREF-246",
+      "reference_file_and_range": "main.rs#L1-L1241",
+      "ref_crosslink": "REF-295,299,314",
+      "code_behavior": "CLI/demo flag entrypoint, single-instance/window boot, deep-link argument dispatch.",
+      "target_evidence": "Legacy uses UIApplicationMain + NGAppDelegate + ZFLAccount diagnostic launch.",
+      "state": "P",
+      "proposed_acceptance": "Verify normal launch vs isolated SSH/demo mode separation (D05)."
+    },
+    {
+      "id": "CREF-247",
+      "reference_file_and_range": "markup.rs#L1-L1912",
+      "ref_crosslink": "REF-006,007,008,197",
+      "code_behavior": "WhatsApp inline formatting parser (*bold*, _italic_, ~strike~, `mono`, ```block```, > quote, lists, URL/phone/email spans).",
+      "target_evidence": "Absent in Legacy NGMessageCell/UILabel (renders raw markers literally).",
+      "state": "G",
+      "proposed_acceptance": "Parse nested/broken/RTL markup, code blocks, clickable spans without ReDoS."
+    },
+    {
+      "id": "CREF-248",
+      "reference_file_and_range": "media_pause.rs#L1-L510",
+      "ref_crosslink": "REF-259",
+      "code_behavior": "Reference-counted Hold to pause/resume external media players (MPRIS/SMTC).",
+      "target_evidence": "iOS uses AVAudioSession category/interruption instead of MPRIS/SMTC.",
+      "state": "P",
+      "proposed_acceptance": "Verify AVAudioSession interruption/ducking during PTT/call and resume after."
+    },
+    {
+      "id": "CREF-249",
+      "reference_file_and_range": "mentions.rs#L1-L332",
+      "ref_crosslink": "REF-009,010,011,012",
+      "code_behavior": "Accent/case-insensitive @mention token extraction, cursor completion, @all admin guard, spell_out_body.",
+      "target_evidence": "Absent in Legacy UI/ABI; raw @digits/@lid displayed in bubbles (A12-005).",
+      "state": "G",
+      "proposed_acceptance": "Complete @name with accents, enforce @all admin rule, resolve display names."
+    },
+    {
+      "id": "CREF-250",
+      "reference_file_and_range": "model.rs#L1-L4523",
+      "ref_crosslink": "REF-001..338",
+      "code_behavior": "Complete typed domain model: Message, Content, Delivery, Dialog, Contact, Chat, Poll, StickerDraft, PictureEdit, Action (275 variants).",
+      "target_evidence": "Legacy uses loosely typed NSDictionary/JSON strings and collapses fields.",
+      "state": "G",
+      "proposed_acceptance": "Typed model parity across all 275 Actions & MessageContent variants."
+    },
+    {
+      "id": "CREF-251",
+      "reference_file_and_range": "motion.rs#L1-L399",
+      "ref_crosslink": "REF-104,105,112",
+      "code_behavior": "Motion-photo paired still+video cache & playback state model.",
+      "target_evidence": "Partial Rust helper zfl_live_motion_photo_route; no UIKit motion toggle.",
+      "state": "P",
+      "proposed_acceptance": "Download motion clip on toggle, loop cleanly, preserve still on failure."
+    },
+    {
+      "id": "CREF-252",
+      "reference_file_and_range": "nav.rs#L1-L97",
+      "ref_crosslink": "REF-175,176,301",
+      "code_behavior": "Browser-like back/forward navigation stack with overlay and account boundary reset.",
+      "target_evidence": "Legacy UINavigationController handles push/pop; lacks account-reset guard.",
+      "state": "P",
+      "proposed_acceptance": "Navigate chats/calls/settings, verify stack resets cleanly on account switch."
+    },
+    {
+      "id": "CREF-253",
+      "reference_file_and_range": "new_group.rs#L1-L380",
+      "ref_crosslink": "REF-190,191",
+      "code_behavior": "2-step New Group state machine (member selection + subject/photo) and creation error handling.",
+      "target_evidence": "Legacy U4474 uses raw comma-separated JID prompt without member picker.",
+      "state": "G",
+      "proposed_acceptance": "Pick members from contacts, set subject/photo, handle partial add failures."
+    },
+    {
+      "id": "CREF-254",
+      "reference_file_and_range": "notify.rs#L1-L961",
+      "ref_crosslink": "REF-213..224",
+      "code_behavior": "Per-account notification dispatch, 32-item waiting cap, 10-min repeat throttle, mention override, click-to-message navigation.",
+      "target_evidence": "Legacy U1484-1530 basic local notice + redaction; lacks 32-cap, repeat policy, click jump.",
+      "state": "P",
+      "proposed_acceptance": "Foreground alert + redaction + click jump to message; document iOS 9 background limit."
+    },
+    {
+      "id": "CREF-255",
+      "reference_file_and_range": "opener.rs#L1-L465",
+      "ref_crosslink": "REF-114,197,240",
+      "code_behavior": "Verified external file/URL/folder opener with detach-failure detection and select-in-folder.",
+      "target_evidence": "Legacy uses UIDocumentInteractionController / UIApplication openURL.",
+      "state": "P",
+      "proposed_acceptance": "Open external file/URL safely; refuse file:// or unsafe schemes."
+    },
+    {
+      "id": "CREF-256",
+      "reference_file_and_range": "paths.rs#L1-L757",
+      "ref_crosslink": "REF-234..244",
+      "code_behavior": "Isolated per-account directories (archive, session, media cache, downloads, stickers, logs, themes) + legacy dir migration.",
+      "target_evidence": "Legacy uses app Documents/Library subdirs; lacks per-account subdirs & themes/downloads dirs.",
+      "state": "P",
+      "proposed_acceptance": "Verify 0700 private dirs, no symlink escape, separate session/archive."
+    },
+    {
+      "id": "CREF-257",
+      "reference_file_and_range": "privacy.rs#L1-L449",
+      "ref_crosslink": "REF-264,322",
+      "code_behavior": "7 WhatsApp server privacy categories (LastSeen, Online, Profile, About, GroupAdd, ReadReceipts, CallAdd) + wire mapping.",
+      "target_evidence": "Absent in Legacy (only local switches in ZFLControlsViewController).",
+      "state": "G",
+      "proposed_acceptance": "Fetch/update all 7 privacy categories with pending state & server readback."
+    },
+    {
+      "id": "CREF-258",
+      "reference_file_and_range": "proxy.rs#L1-L581",
+      "ref_crosslink": "REF-267",
+      "code_behavior": "SOCKS5h/HTTP proxy URL validation, ALL_PROXY/HTTPS_PROXY fallback, applied to WhatsApp, media, and previews.",
+      "target_evidence": "Legacy SetProxySafe only saves string in plan without configuring socket/HTTP transport (A13-001).",
+      "state": "G",
+      "proposed_acceptance": "Dial WhatsApp + media + link preview through SOCKS5 proxy; fail closed on bad proxy."
+    },
+    {
+      "id": "CREF-259",
+      "reference_file_and_range": "qr.rs#L1-L71",
+      "ref_crosslink": "REF-299,307",
+      "code_behavior": "Crisp vector QR matrix rendering at arbitrary scale/zoom.",
+      "target_evidence": "Legacy renders QR via CoreImage/UIImage; verify crisp nearest-neighbor scaling on iPad.",
+      "state": "P",
+      "proposed_acceptance": "Render pairing QR cleanly without blur on non-Retina/Retina iPad2,4."
+    },
+    {
+      "id": "CREF-260",
+      "reference_file_and_range": "safety.rs#L1-L454",
+      "ref_crosslink": "REF-017,197,241",
+      "code_behavior": "Boundary sanitization: URL scheme allowlist, SSRF local/private-IP rejection, filename/path sanitization.",
+      "target_evidence": "Partial SSRF check in link preview; lacks unified safety module.",
+      "state": "P",
+      "proposed_acceptance": "Reject file://, javascript:, 127.0.0.1/169.254/10.x/fc00::, traversal filenames."
+    },
+    {
+      "id": "CREF-261",
+      "reference_file_and_range": "settings.rs#L1-L1514",
+      "ref_crosslink": "REF-252..273",
+      "code_behavior": "Versioned JSON settings schema (SETTINGS_VERSION), atomic save, obsolete-field migration, legacy plaintext lock migration.",
+      "target_evidence": "Legacy stores 5 transient switches in memory + theme/density in NSUserDefaults.",
+      "state": "G",
+      "proposed_acceptance": "Persist all settings across restart; migrate v0 settings without losing choices."
+    },
+    {
+      "id": "CREF-262",
+      "reference_file_and_range": "single_instance.rs#L1-L699",
+      "ref_crosslink": "REF-295,308",
+      "code_behavior": "Single running process lock & deep-link IPC forwarding across desktop instances.",
+      "target_evidence": "iOS enforces single app instance at OS level via UIApplication.",
+      "state": "X",
+      "proposed_acceptance": "Handled by iOS OS lifecycle; verify URL openURL handoff."
+    },
+    {
+      "id": "CREF-263",
+      "reference_file_and_range": "sticker_meta.rs#L1-L314",
+      "ref_crosslink": "REF-055,058,060",
+      "code_behavior": "WebP EXIF TIFF chunk parser/writer for WhatsApp sticker pack ID/name/publisher/emojis.",
+      "target_evidence": "Legacy has read-only sticker_adapter.rs; lacks EXIF writer for Sticker Maker.",
+      "state": "P",
+      "proposed_acceptance": "Read & write valid WhatsApp EXIF metadata in WebP stickers."
+    },
+    {
+      "id": "CREF-264",
+      "reference_file_and_range": "sticker_search.rs#L1-L201",
+      "ref_crosslink": "REF-054",
+      "code_behavior": "Accent-insensitive sticker search by emoji, CLDR keyword, and pack name.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Search stickers by emoji character, English keyword, and pack name."
+    },
+    {
+      "id": "CREF-265",
+      "reference_file_and_range": "target.rs#L1-L519",
+      "ref_crosslink": "REF-197..203",
+      "code_behavior": "Deep-link parser (wa.me/, whatsapp://send, chat.whatsapp.com/) extracting normalized phone/text/invite.",
+      "target_evidence": "Absent in Legacy UI/Info.plist.",
+      "state": "G",
+      "proposed_acceptance": "Parse deep links safely, prefill composer without auto-send or draft overwrite."
+    },
+    {
+      "id": "CREF-266",
+      "reference_file_and_range": "theme.rs#L1-L2045",
+      "ref_crosslink": "REF-332..338",
+      "code_behavior": "21-color WCAG-AA semantic Palette, Default Dark/Light, Messages Dark/Light, custom JSON themes, Lucide icons, typography.",
+      "target_evidence": "Legacy patches minimal colors in NGTheme.m; lacks palettes, Messages style, icons, custom themes.",
+      "state": "G",
+      "proposed_acceptance": "Verify 21 color roles, Dark/Light/Messages presets, and WCAG AA contrast."
+    },
+    {
+      "id": "CREF-267",
+      "reference_file_and_range": "timestretch.rs#L1-L561",
+      "ref_crosslink": "REF-124",
+      "code_behavior": "Pitch-preserving WSOLA time-stretcher (1x/1.5x/2x) with cancellation and streaming support.",
+      "target_evidence": "Legacy ZFLAttachmentPlayer uses basic AVAudioPlayer without WSOLA speed control.",
+      "state": "G",
+      "proposed_acceptance": "Play voice/audio at 1.5x/2x without pitch shift; cancel cleanly mid-stream."
+    },
+    {
+      "id": "CREF-268",
+      "reference_file_and_range": "transcript.rs#L1-L318",
+      "ref_crosslink": "REF-036,160..164",
+      "code_behavior": "WhatsApp transcript formatter (`[HH:MM, M/D/YYYY] Name: [marker] body (reactions)`) preserving emoji & quote context.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Copy multi-message selection with quotes, markers, emojis, reactions."
+    },
+    {
+      "id": "CREF-269",
+      "reference_file_and_range": "transport.rs#L1-L366",
+      "ref_crosslink": "REF-308",
+      "code_behavior": "Happy Eyeballs (RFC 8305) IPv6/IPv4 interleaved WebSocket dialer with connection error attribution.",
+      "target_evidence": "Legacy uses default TokioWebSocketTransportFactory (A13-047).",
+      "state": "G",
+      "proposed_acceptance": "Verify IPv4/IPv6 fallback dial and detailed failure reporting."
+    },
+    {
+      "id": "CREF-270",
+      "reference_file_and_range": "updates.rs#L1-L62",
+      "ref_crosslink": "REF-281..285",
+      "code_behavior": "GitHub release self-updater config via fastframe-update.",
+      "target_evidence": "Desktop-only (EXC-0005); iOS uses manual IPA/SSH/TestFlight distribution.",
+      "state": "X",
+      "proposed_acceptance": "Explicit X exclusion; manual IPA provenance & rollback covered by P8-01/02."
+    },
+    {
+      "id": "CREF-271",
+      "reference_file_and_range": "util.rs#L1-L1861",
+      "ref_crosslink": "REF-001..338",
+      "code_behavior": "libphonenumber formatting/home-region adaptation, locale 12/24h clock, relative dates, file size/duration formatters.",
+      "target_evidence": "Legacy uses basic NSDateFormatter & unformatted digits.",
+      "state": "P",
+      "proposed_acceptance": "Format international phone numbers, 12/24h times, Today/Yesterday/weekday dates."
+    },
+    {
+      "id": "CREF-272",
+      "reference_file_and_range": "video.rs#L1-L2199",
+      "ref_crosslink": "REF-104..115",
+      "code_behavior": "In-app MP4/H.264/AAC video & round PTV player: bounded frame queue, audio/video sync Clock, speed/mute/seek, expanded mode.",
+      "target_evidence": "Legacy opens AVPlayerViewController modally; lacks inline PTV loop, speed, inline controls.",
+      "state": "P",
+      "proposed_acceptance": "Play MP4 inline & expanded, toggle sound/speed, seek, respect A5 memory budget."
+    },
+    {
+      "id": "CREF-273",
+      "reference_file_and_range": "video_rate.rs#L1-L1468",
+      "ref_crosslink": "REF-148..150",
+      "code_behavior": "Adaptive VoIP video bitrate & resolution controller (480p@25 / 540p@25 / 720p@25, hysteresis, REMB/loss response).",
+      "target_evidence": "Legacy hardcodes 352x288 fixed preset without rate adaptation (U6244, A13-034).",
+      "state": "G",
+      "proposed_acceptance": "Step down/up across bitrate tiers under simulated packet loss & REMB."
+    },
+    {
+      "id": "CREF-274",
+      "reference_file_and_range": "voice.rs#L1-L477",
+      "ref_crosslink": "REF-119..132",
+      "code_behavior": "48kHz mono Ogg/Opus encode/decode with 3600s decode ceiling, stray BOS page skip, 64-bar waveform generator.",
+      "target_evidence": "Legacy uses AVAudioRecorder + zfl_pcm16_to_ogg_opus + 64-bar waveform.",
+      "state": "P",
+      "proposed_acceptance": "Verify Ogg/Opus decode cap against decompression bombs & 64-bar waveform."
+    },
+    {
+      "id": "CREF-275",
+      "reference_file_and_range": "wallpaper.rs#L1-L561",
+      "ref_crosslink": "REF-254,335",
+      "code_behavior": "Solid color, embedded offline doodle SVG tile (374x666), and custom image wallpaper (max 2560px) per theme mode.",
+      "target_evidence": "Absent in Legacy (plain solid background).",
+      "state": "G",
+      "proposed_acceptance": "Render solid/doodle/custom wallpaper behind chat bubbles in light & dark mode."
+    },
+    {
+      "id": "CREF-276",
+      "reference_file_and_range": "demo/tour/media.rs#L1-L132",
+      "ref_crosslink": "REF-104,114,289",
+      "code_behavior": "Synthetic tour verification for media viewer, albums, video playback, and attachments.",
+      "target_evidence": "Legacy has 72-row ZFLArchiveDemoBackend only; no multi-media tour.",
+      "state": "U",
+      "proposed_acceptance": "Extend synthetic tour fixtures to cover media viewer/albums/video."
+    },
+    {
+      "id": "CREF-277",
+      "reference_file_and_range": "demo/tour/session.rs#L1-L422",
+      "ref_crosslink": "REF-289,299,303",
+      "code_behavior": "Synthetic tour scenarios for login, pairing, offline banner, syncing progress, multi-account.",
+      "target_evidence": "Legacy has basic status labels; no automated UI tour covering session states.",
+      "state": "U",
+      "proposed_acceptance": "Add synthetic UI state snapshots for link/offline/sync/multi-account."
+    },
+    {
+      "id": "CREF-278",
+      "reference_file_and_range": "demo/tour/whats_new.rs#L1-L302",
+      "ref_crosslink": "REF-289",
+      "code_behavior": "Historical v0.20 release feature tour regression script.",
+      "target_evidence": "Desktop demo tour coverage.",
+      "state": "U",
+      "proposed_acceptance": "Cover corresponding features in synthetic iOS visual regression matrix."
+    },
+    {
+      "id": "CREF-279",
+      "reference_file_and_range": "demo/tour/whats_new_21.rs#L1-L263",
+      "ref_crosslink": "REF-289",
+      "code_behavior": "v0.21 release feature tour (drafts, albums, calls, app lock, themes) regression script.",
+      "target_evidence": "Desktop demo tour coverage.",
+      "state": "U",
+      "proposed_acceptance": "Cover corresponding v0.21 features in synthetic iOS visual regression matrix."
+    },
+    {
+      "id": "CREF-280",
+      "reference_file_and_range": "ui/accounts.rs#L1-L427",
+      "ref_crosslink": "REF-211,301,302",
+      "code_behavior": "Account switcher popover menu from rail bottom avatar: list accounts, mute bell toggle, switch, add/remove account.",
+      "target_evidence": "Legacy has single ZFLAccount diagnostic tab; no multi-account switcher.",
+      "state": "G",
+      "proposed_acceptance": "Switch accounts cleanly, mute one account, verify state/draft/archive isolation."
+    },
+    {
+      "id": "CREF-281",
+      "reference_file_and_range": "ui/attachment_preview.rs#L1-L412",
+      "ref_crosslink": "REF-061..070",
+      "code_behavior": "Inline composer staging preview strip: 56pt tiles, add/remove, caption/quote on first, view-once toggle, crop trigger.",
+      "target_evidence": "Legacy uses modal ZFLBatchComposerController table without inline strip or preview.",
+      "state": "G",
+      "proposed_acceptance": "Stage 3 files + caption + quote, remove 1, keep draft on cancel (commit 7143036)."
+    },
+    {
+      "id": "CREF-282",
+      "reference_file_and_range": "ui/blocking.rs#L1-L201",
+      "ref_crosslink": "REF-186,264",
+      "code_behavior": "Reusable Block/Unblock controls and confirmation dialogs across Info panel, chat menu, and Blocked Contacts list.",
+      "target_evidence": "Legacy has single Block toggle in chat action sheet; no Blocked Contacts list.",
+      "state": "G",
+      "proposed_acceptance": "Block/unblock from Info & Settings > Privacy > Blocked Contacts with server sync."
+    },
+    {
+      "id": "CREF-283",
+      "reference_file_and_range": "ui/call.rs#L1-L1366",
+      "ref_crosslink": "REF-133..154",
+      "code_behavior": "Full call surface: incoming ring card, 1:1 audio/video with self-PiP, group participant grid with speaking/mute/hand, device picker, minimized bottom call strip.",
+      "target_evidence": "Legacy ZFLCallViewController is basic modal with 4 buttons; no PiP, group grid, device picker, or minimized strip.",
+      "state": "G",
+      "proposed_acceptance": "Exercise incoming/outgoing/active/group/video/minimized call views on synthetic fixtures."
+    },
+    {
+      "id": "CREF-284",
+      "reference_file_and_range": "ui/calls.rs#L1-L1209",
+      "ref_crosslink": "REF-155..159",
+      "code_behavior": "Dedicated Calls tab (All/Missed filter, start/join call link action, call rows) + in-chat call-log bubble with 36pt badge & callback action.",
+      "target_evidence": "Legacy hides call log inside ZFLControlsViewController section 3; no in-chat call bubbles.",
+      "state": "G",
+      "proposed_acceptance": "Render Calls tab + All/Missed filter + in-chat call bubbles + tap-to-call-back."
+    },
+    {
+      "id": "CREF-285",
+      "reference_file_and_range": "ui/chat_export.rs#L1-L75",
+      "ref_crosslink": "REF-290..294",
+      "code_behavior": "Chat export confirmation dialog (include-media checkbox, plaintext warning) & live cancellable progress UI.",
+      "target_evidence": "Legacy runs non-cancellable 16-page JSON export immediately to Open-In.",
+      "state": "G",
+      "proposed_acceptance": "Confirm export options, show progress, support cancel, verify output."
+    },
+    {
+      "id": "CREF-286",
+      "reference_file_and_range": "ui/chats.rs#L1-L3238",
+      "ref_crosslink": "REF-165..189",
+      "code_behavior": "Chat list panel: search bar, filter chips (All/Unread/Favorites/Groups/Archived/Locked/Labels), pin/mute/draft/tick/unread badge rows, context menu, archived/locked banners.",
+      "target_evidence": "Legacy NGChatsViewController lacks filter chips, search bar (only modal search), draft badge, delivery tick, context menu.",
+      "state": "G",
+      "proposed_acceptance": "Filter chats, show draft/tick/pin/mute/unread badges, long-press context menu."
+    },
+    {
+      "id": "CREF-287",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-001..132",
+      "code_behavior": "Full conversation view: header (avatar/name/status/search/call/info), pin banner, voice bar, structured bubbles (WhatsApp 72% / Messages 65% width, sender avatar 28pt, quote bar, album grids, media cards, polls, interactive, 2-line doc wrap, footer timestamp+ticks+star+edited), anchored reaction pills & quick bar, unread divider, floating date pill, jump-to-bottom/mention, rich composer with tools/format/mentions/emoji.",
+      "target_evidence": "Legacy uses Ninegram 90-line single-UILabel NGMessageCell + ZFLDisplayText concatenation + 79-line NGChatInputBar.",
+      "state": "G",
+      "proposed_acceptance": "Full visual/interaction parity across all bubble types, ticks, reactions, albums, composer."
+    },
+    {
+      "id": "CREF-288",
+      "reference_file_and_range": "ui/dialogs.rs#L1-L2394",
+      "ref_crosslink": "REF-021,089,116,184,224",
+      "code_behavior": "All modal dialogs: Forward picker+review, Poll create/results, Interactive list, Send Location, Labels manager, New Chat/Contact, Join Group Invite, Delete/Clear/Unlink/Remove confirmations, Shortcuts, About.",
+      "target_evidence": "Legacy replaces dialogs with nested UIAlertController text prompts requiring raw JIDs.",
+      "state": "G",
+      "proposed_acceptance": "Every modal dialog implemented natively with iPad popover/sheet ergonomics."
+    },
+    {
+      "id": "CREF-289",
+      "reference_file_and_range": "ui/focus.rs#L1-L348",
+      "ref_crosslink": "REF-229,233",
+      "code_behavior": "Deliberate Tab-stop navigation across Rail -> Chat List -> Search -> Messages -> Composer (skipping noise).",
+      "target_evidence": "UIKit focus/VoiceOver order relies on default subview order; lacks deliberate tab groups.",
+      "state": "P",
+      "proposed_acceptance": "Verify hardware keyboard Tab & VoiceOver swipe order across main panes."
+    },
+    {
+      "id": "CREF-290",
+      "reference_file_and_range": "ui/glass.rs#L1-L330",
+      "ref_crosslink": "REF-334,335",
+      "code_behavior": "Frosted-glass OpenGL shader blur under vibrant Messages headers.",
+      "target_evidence": "iOS UIVisualEffectView (UIBlurEffect) provides native iOS 9 frosted glass.",
+      "state": "P",
+      "proposed_acceptance": "Use UIVisualEffectView when Messages style header blur is active (profile A5 GPU cost)."
+    },
+    {
+      "id": "CREF-291",
+      "reference_file_and_range": "ui/image_editor.rs#L1-L447",
+      "ref_crosslink": "REF-072",
+      "code_behavior": "Full-window non-destructive crop (8 handles) and 90-degree clockwise rotation editor before sending.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Crop & rotate staged image, reopen original crop, reset, verify output bytes."
+    },
+    {
+      "id": "CREF-292",
+      "reference_file_and_range": "ui/image_preview.rs#L1-L1879",
+      "ref_crosslink": "REF-073,104,112",
+      "code_behavior": "Full-window media viewer: zoom/pan/1:1/fit, bottom album thumbnail filmstrip, group sender header, motion/video toggle, save/copy/share.",
+      "target_evidence": "Legacy delegates to UIDocumentInteractionController without filmstrip/sender/zoom UI.",
+      "state": "G",
+      "proposed_acceptance": "Open viewer, step album filmstrip, zoom/pan, save/copy, verify sender header."
+    },
+    {
+      "id": "CREF-293",
+      "reference_file_and_range": "ui/info.rs#L1-L2508",
+      "ref_crosslink": "REF-170,190..196",
+      "code_behavior": "Docked/overlay Contact & Group Info pane: photo, editable name/subject/description, mute/lock/timer/block/clear/delete/export, shared Media/Docs/Links tabs, common groups, group members/permissions/invite link.",
+      "target_evidence": "Absent in Legacy (fragmented across chat action sheet).",
+      "state": "G",
+      "proposed_acceptance": "Open Info pane docked (landscape) / pushed (portrait); exercise all tabs & admin controls."
+    },
+    {
+      "id": "CREF-294",
+      "reference_file_and_range": "ui/keys.rs#L1-L2813",
+      "ref_crosslink": "REF-003,224,232",
+      "code_behavior": "Full keyboard shortcut routing (Cmd+F/Shift+F/K/N/Shift+L/Shift+A/1-9/Up/Down/Esc/?, overlay priority, Home/End jump guard).",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Implement UIKeyCommand shortcuts on iPad hardware keyboard matching Desktop bindings."
+    },
+    {
+      "id": "CREF-295",
+      "reference_file_and_range": "ui/labels.rs#L1-L654",
+      "ref_crosslink": "REF-207..210",
+      "code_behavior": "Local label chips row, chat label assignment menu, label manager dialog (max 20 labels, preset color swatches, rename/delete).",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Create/color/assign/filter local labels; verify zero server mutation."
+    },
+    {
+      "id": "CREF-296",
+      "reference_file_and_range": "ui/list_nav.rs#L1-L334",
+      "ref_crosslink": "REF-228,229",
+      "code_behavior": "Accessible ListBox container & stable per-item accessibility IDs across virtualized message rows.",
+      "target_evidence": "Ninegram UITableView reuses cells; lacks stable semantic accessibility labels.",
+      "state": "P",
+      "proposed_acceptance": "Verify VoiceOver announces stable message identity/position during live updates."
+    },
+    {
+      "id": "CREF-297",
+      "reference_file_and_range": "ui/locations.rs#L1-L100",
+      "ref_crosslink": "REF-080..084",
+      "code_behavior": "Send Location modal previewing parsed coordinates and error feedback before send.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Paste coordinate/map URL, preview parsed lat/lon, send static location."
+    },
+    {
+      "id": "CREF-298",
+      "reference_file_and_range": "ui/lock.rs#L1-L205",
+      "ref_crosslink": "REF-274..280",
+      "code_behavior": "Full-screen App Lock view hiding all chat UI until password unlocked; backoff countdown & destructive unlink recovery.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Lock app, verify zero chat data visible/accessible, enforce backoff & unlink confirm."
+    },
+    {
+      "id": "CREF-299",
+      "reference_file_and_range": "ui/login.rs#L1-L343",
+      "ref_crosslink": "REF-299,307",
+      "code_behavior": "Centered Login card (logo, tagline, QR code + phone-number pairing code flow + sync progress).",
+      "target_evidence": "Legacy pairs via ZFLAccount buttons & UIAlertController QR/code sheet.",
+      "state": "G",
+      "proposed_acceptance": "Unify QR + phone-number pairing into dedicated Login flow matching Desktop."
+    },
+    {
+      "id": "CREF-300",
+      "reference_file_and_range": "ui/message_info.rs#L1-L382",
+      "ref_crosslink": "REF-018,019",
+      "code_behavior": "Message Info sheet showing mini bubble preview + Delivered/Read/Played recipient timestamps & unknown-history note.",
+      "target_evidence": "Absent in Legacy (A13-005).",
+      "state": "G",
+      "proposed_acceptance": "Open Message Info for direct & group messages; show truthful timestamps/unknowns."
+    },
+    {
+      "id": "CREF-301",
+      "reference_file_and_range": "ui/mod.rs#L1-L1810",
+      "ref_crosslink": "REF-173..176",
+      "code_behavior": "Root window layout orchestrating Rail + Chats + Conversation + Docked/Overlay Search/Info panes, toasts, banners, overlays.",
+      "target_evidence": "Legacy uses basic 3-tab UITabBarController + UISplitViewController.",
+      "state": "G",
+      "proposed_acceptance": "Adapt 3-pane wide / 1-pane narrow split layout for iPad portrait & landscape."
+    },
+    {
+      "id": "CREF-302",
+      "reference_file_and_range": "ui/new_group.rs#L1-L530",
+      "ref_crosslink": "REF-190",
+      "code_behavior": "2-step New Group UI (member search/chips + subject/photo naming) and Add Members dialog.",
+      "target_evidence": "Legacy uses raw JID alert prompt.",
+      "state": "G",
+      "proposed_acceptance": "Create group via 2-step UI; add members via searchable contact picker."
+    },
+    {
+      "id": "CREF-303",
+      "reference_file_and_range": "ui/overlay.rs#L1-L290",
+      "ref_crosslink": "REF-230",
+      "code_behavior": "Overlay focus capture & return-to-origin restoration across dialogs, viewers, and menus.",
+      "target_evidence": "UIKit modal dismissal returns focus inconsistently under VoiceOver.",
+      "state": "P",
+      "proposed_acceptance": "Open/close modals/menus and verify VoiceOver focus returns to trigger control."
+    },
+    {
+      "id": "CREF-304",
+      "reference_file_and_range": "ui/pane.rs#L1-L904",
+      "ref_crosslink": "REF-181,182",
+      "code_behavior": "In-chat Search pane (docked/overlay) with text query, calendar day filter popup, snippet highlight, jump-to-message.",
+      "target_evidence": "Legacy ZFLSearchArchiveController is a separate full-screen modal without calendar picker or jump-to-context.",
+      "state": "G",
+      "proposed_acceptance": "Search within chat by text & date, jump to exact message in transcript."
+    },
+    {
+      "id": "CREF-305",
+      "reference_file_and_range": "ui/picker.rs#L1-L2204",
+      "ref_crosslink": "REF-005,013,046..060",
+      "code_behavior": "Unified 3-tab picker (Emoji w/ categories & CLDR search, GIFs w/ GIPHY pagination & offscreen pause, Stickers w/ 5 shelves & maker) + Reaction emoji picker.",
+      "target_evidence": "Legacy only has 2-section sticker table & 2-emoji reaction menu.",
+      "state": "G",
+      "proposed_acceptance": "Exercise Emoji/GIF/Sticker picker tabs + Reaction custom emoji picker."
+    },
+    {
+      "id": "CREF-306",
+      "reference_file_and_range": "ui/polls.rs#L1-L688",
+      "ref_crosslink": "REF-098,116,117,118",
+      "code_behavior": "Poll creation dialog (question, up to 12 options, single/multiple toggle), interactive ballot card, and voter results sheet.",
+      "target_evidence": "Legacy shows poll via UIAlertController action sheet; no create UI or voter results sheet.",
+      "state": "G",
+      "proposed_acceptance": "Create poll, vote/withdraw, view voter breakdown & incomplete history notice."
+    },
+    {
+      "id": "CREF-307",
+      "reference_file_and_range": "ui/rail.rs#L1-L485",
+      "ref_crosslink": "REF-211,212",
+      "code_behavior": "Left navigation rail (Chats, Calls, Starred, Archived, Locked, Settings, Account avatar button) with unread indicators.",
+      "target_evidence": "Legacy uses UITabBarController (Chats, Settings, Account); missing Calls/Starred/Archived/Locked destinations.",
+      "state": "G",
+      "proposed_acceptance": "Provide persistent iPad navigation rail/tab destinations for Chats/Calls/Starred/Archived/Locked/Settings/Account."
+    },
+    {
+      "id": "CREF-308",
+      "reference_file_and_range": "ui/settings.rs#L1-L2188",
+      "ref_crosslink": "REF-252..273",
+      "code_behavior": "Searchable 8-section Settings UI (Appearance, Chats, Notifications, Privacy, System, Account, Files, About).",
+      "target_evidence": "Legacy ZFLControlsViewController mixes 5 switches, 7 technical rows, call links, and call log.",
+      "state": "G",
+      "proposed_acceptance": "Implement full searchable Settings view separating user controls from diagnostics."
+    },
+    {
+      "id": "CREF-309",
+      "reference_file_and_range": "ui/update.rs#L1-L196",
+      "ref_crosslink": "REF-281..285",
+      "code_behavior": "In-app update availability/progress modal.",
+      "target_evidence": "Desktop self-updater UI (EXC-0005); iOS manual install/provenance only.",
+      "state": "X",
+      "proposed_acceptance": "Excluded on iOS; retain version/build provenance in About."
+    },
+    {
+      "id": "CREF-310",
+      "reference_file_and_range": "ui/voice_bar.rs#L1-L148",
+      "ref_crosslink": "REF-124,125",
+      "code_behavior": "Persistent 44pt bar below chat header while voice/audio from another chat plays (play/pause, seek, speed, jump, stop).",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Play voice note, switch chats, control/seek/jump/close from mini voice bar."
+    },
+    {
+      "id": "CREF-311",
+      "reference_file_and_range": "ui/widgets.rs#L1-L2996",
+      "ref_crosslink": "REF-165..176,334",
+      "code_behavior": "Shared primitives: RTL-aware Line, circular avatar w/ deterministic color initials & disappearing badge, delivery ticks SVG, unread badge, toggles, menus.",
+      "target_evidence": "Legacy NGDialogCell/NGAvatarView hardcodes ME/WA letters and lacks ticks/badges/RTL line.",
+      "state": "G",
+      "proposed_acceptance": "Build crisp UIKit equivalents for all shared widgets & vector icons."
+    },
+    {
+      "id": "CREF-312",
+      "reference_file_and_range": "ui/picker.rs#L1-L2204",
+      "ref_crosslink": "REF-005,054",
+      "code_behavior": "[post-c50a0d5 0779012 #1044] Search emoji by CLDR keyword (assets/emoji/keywords-en.tsv) as well as name.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Search emoji by CLDR synonym (e.g. 'happy', 'love') in picker & sticker search."
+    },
+    {
+      "id": "CREF-313",
+      "reference_file_and_range": "camera.rs#L1-L400",
+      "ref_crosslink": "REF-150",
+      "code_behavior": "[post-c50a0d5 b039ce1 #933] Select camera format at top of supported frame-rate range.",
+      "target_evidence": "Legacy ZFLLiveBackend.m uses fixed AVCaptureSessionPreset352x288.",
+      "state": "G",
+      "proposed_acceptance": "Select highest supported stable fps within A5 H.264 encoder tier."
+    },
+    {
+      "id": "CREF-314",
+      "reference_file_and_range": "opener.rs#L1-L465",
+      "ref_crosslink": "REF-240",
+      "code_behavior": "[post-c50a0d5 dbe1c36 #990] Reveal/select downloaded attachment inside folder.",
+      "target_evidence": "iOS uses UIDocumentInteractionController / Share sheet (platform adaptation).",
+      "state": "X",
+      "proposed_acceptance": "Share/Save to Files/Photos natively on iOS."
+    },
+    {
+      "id": "CREF-315",
+      "reference_file_and_range": "ui/image_preview.rs#L1-L1879",
+      "ref_crosslink": "REF-104,112",
+      "code_behavior": "[post-c50a0d5 22daf32 #1038] Show sender name in media viewer header for group chats.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Verify group sender display name in media viewer header."
+    },
+    {
+      "id": "CREF-316",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-042,045",
+      "code_behavior": "[post-c50a0d5 42d8531 #1284] Restore message pins and expiry from synced WhatsApp history.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Import pinned messages from history sync and honor expiry/unpin."
+    },
+    {
+      "id": "CREF-317",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-001,008",
+      "code_behavior": "[post-c50a0d5 6ffba02 #1296] Context menu Cut, Copy, Select All, and Paste in composer.",
+      "target_evidence": "iOS UITextView provides native edit menu; verify formatting/paste-text-only behavior.",
+      "state": "P",
+      "proposed_acceptance": "Verify Cut/Copy/Select All/Paste and text-only/image-paste routing in iOS composer."
+    },
+    {
+      "id": "CREF-318",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-019",
+      "code_behavior": "[post-c50a0d5 37aee95 #1318] Click existing reaction pill under bubble to toggle own same-emoji reaction.",
+      "target_evidence": "Absent in Legacy (reactions flattened into text).",
+      "state": "G",
+      "proposed_acceptance": "Tap reaction badge to add/remove own reaction."
+    },
+    {
+      "id": "CREF-319",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-067,114",
+      "code_behavior": "[post-c50a0d5 67f1e65 #1308] Wrap long document filename onto 2 lines before ellipsis.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Render long document names wrapped to 2 lines cleanly inside document card."
+    },
+    {
+      "id": "CREF-320",
+      "reference_file_and_range": "ui/settings.rs#L1-L2188",
+      "ref_crosslink": "REF-269",
+      "code_behavior": "[post-c50a0d5 f21c516 #1307] Prevent Settings > Account action buttons from overlapping profile name/number.",
+      "target_evidence": "Legacy ZFLAccount/Controls layout has no profile header buttons.",
+      "state": "G",
+      "proposed_acceptance": "Ensure responsive non-overlapping Account profile header at narrow/wide widths."
+    },
+    {
+      "id": "CREF-321",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-073",
+      "code_behavior": "[post-c50a0d5 82bf071 #1292] Split loose consecutive photo albums when sender pauses between bursts.",
+      "target_evidence": "Absent in Legacy (no album grouping at all).",
+      "state": "G",
+      "proposed_acceptance": "Group consecutive photos <=10/same-sender/same-day/no-pause; split on pause."
+    },
+    {
+      "id": "CREF-322",
+      "reference_file_and_range": "app.rs#L1-L27818",
+      "ref_crosslink": "REF-065,069",
+      "code_behavior": "[post-c50a0d5 7143036 #1279] Preserve typed text draft when discarding staged attachments.",
+      "target_evidence": "Legacy ZFLBatchComposerController does not touch composer text on close, but inline strip must preserve draft.",
+      "state": "P",
+      "proposed_acceptance": "Stage attachment, type text, discard attachment, verify text draft survives."
+    },
+    {
+      "id": "CREF-323",
+      "reference_file_and_range": "i18n.rs#L1-L827",
+      "ref_crosslink": "REF-254",
+      "code_behavior": "[post-c50a0d5 f94bf59 #1171] Complete interface string coverage across all UI surfaces.",
+      "target_evidence": "English UI baseline in AGENTS.md.",
+      "state": "P",
+      "proposed_acceptance": "Verify zero untranslated/raw technical keys or enum names appear in iOS UI."
+    },
+    {
+      "id": "CREF-324",
+      "reference_file_and_range": "assets/icons/LICENSE.txt#L1-L30",
+      "ref_crosslink": "REF-331",
+      "code_behavior": "Bundled Lucide ISC vector icon set, Inter OFL font, NotoColorEmoji OFL, offline doodle wallpaper SVG.",
+      "target_evidence": "Legacy lacks Lucide icons (uses minimal 10 PNG tab/app icons and system font).",
+      "state": "G",
+      "proposed_acceptance": "Bundle verified ISC/OFL vector/PNG assets with complete SBOM & THIRD-PARTY-NOTICES."
+    },
+    {
+      "id": "CREF-325",
+      "reference_file_and_range": "Cargo.toml#L1-L160",
+      "ref_crosslink": "REF-314,329",
+      "code_behavior": "Desktop crate stack: egui/eframe/fastframe/nokhwa/cpal/mp4/opus/rasvg/sqlcipher/whatsapp-rust.",
+      "target_evidence": "iOS 9.3.5 replaces egui/eframe/nokhwa/cpal with native UIKit/AVFoundation/AudioQueue/VideoToolbox/libwebp/opus.",
+      "state": "X",
+      "proposed_acceptance": "Platform UI/AV stack swap documented in ADR-0001/0003; pure-Rust helpers reusable."
+    },
+    {
+      "id": "CREF-326",
+      "reference_file_and_range": "native/archive/zfl_archive_identity.rs#L1-L3137",
+      "ref_crosslink": "P8-FINAL-01,P8-FINAL-02,P8-FINAL-03",
+      "code_behavior": "[LEGACY-SUPERIOR] H01 ProductionAnchor ZFLANC4 O(1) incremental append & 64-row streaming commit-chain verification.",
+      "target_evidence": "Desktop uses standard SQLCipher without external sibling tamper anchor.",
+      "state": "P",
+      "proposed_acceptance": "Preserve H01 ProductionAnchor across all archive opens, mutations, and recovery."
+    },
+    {
+      "id": "CREF-327",
+      "reference_file_and_range": "native/archive/zfl_archive_identity.rs#L1-L3137",
+      "ref_crosslink": "P8-FINAL-02,P5-02",
+      "code_behavior": "[LEGACY-SUPERIOR] H02 POSIX flock WriterLease + epoch-scoped 2-phase PENDING_COMMIT->CLEAN nonce ledger + read-only mode=2.",
+      "target_evidence": "Desktop relies on single-instance process lock without POSIX flock kernel lease or epoch nonce burn.",
+      "state": "P",
+      "proposed_acceptance": "Preserve H02 WriterLease & read-only mode=2 across all archive writers."
+    },
+    {
+      "id": "CREF-328",
+      "reference_file_and_range": "native/archive/zfl_archive_identity.rs#L1-L3137",
+      "ref_crosslink": "P8-FINAL-03,P5-03",
+      "code_behavior": "[LEGACY-SUPERIOR] H03 64KiB streaming RecoveryManifest ZFLREC4 staged verification, promotion.journal, and truthful rollback.",
+      "target_evidence": "Desktop relies on SQLCipher backup/restore without staged cryptographic promotion journal.",
+      "state": "P",
+      "proposed_acceptance": "Preserve H03 streaming recovery & truthful rollback on iOS 9.3.5."
+    },
+    {
+      "id": "CREF-329",
+      "reference_file_and_range": "native/abi/zfl_live.rs#L1-L14830",
+      "ref_crosslink": "P0-01,P4-01",
+      "code_behavior": "[LEGACY-REQUIRED] Sequence-tagged opaque handle registries (LIVE_REGISTRY 64 slots, ARCHIVE_REGISTRY 32 slots) preventing FFI raw-pointer aliasing.",
+      "target_evidence": "Desktop is pure Rust (no C ABI boundary needed).",
+      "state": "P",
+      "proposed_acceptance": "Preserve opaque handle registries; modularize FFI behind typed DTOs."
+    },
+    {
+      "id": "CREF-330",
+      "reference_file_and_range": "native/ui/ZFLLiveBackend.m#L5712-L6005",
+      "ref_crosslink": "P6-03,P7-02,EXTRA-11",
+      "code_behavior": "[LEGACY-REQUIRED] ZFLVoipMediaBridge refcounted C-callback holder + 4-slot H.264 ZFLVoipDecoderPool + CoreAudio RT safety.",
+      "target_evidence": "Desktop uses cpal/webrtc directly in Rust.",
+      "state": "P",
+      "proposed_acceptance": "Preserve ZFLVoipMediaBridge RT safety & 4-slot decoder pool; fix camera/encoder coordination (A13-105/106)."
+    },
+    {
+      "id": "CREF-331",
+      "reference_file_and_range": "native/abi/zfl_live.rs#L12900-L13100",
+      "ref_crosslink": "EXTRA-11,REF-324",
+      "code_behavior": "[LEGACY-TARGET-ONLY] Call-link creation & preview (zfl_live_call_link_op create/preview/join) beyond Desktop 0.21.3 (join-only).",
+      "target_evidence": "Desktop explicitly notes no call-link creation (REF-324).",
+      "state": "P",
+      "proposed_acceptance": "Qualify create/preview/join call link live at T26 or scope-gate if upstream rejects."
+    },
+    {
+      "id": "CREF-332",
+      "reference_file_and_range": ".github/workflows/zapfast-p43.yml#L1-L250",
+      "ref_crosslink": "P0-01,P8-01,D05",
+      "code_behavior": "[LEGACY-REQUIRED] Dual-IPA ARMv7 iOS 9.3.5 build pipeline (normal vs isolated ZFL_SSH_QUALIFICATION=1), Mach-O/DER verifier & SPDX 2.3 SBOM.",
+      "target_evidence": "Desktop builds Linux/macOS/Windows packages.",
+      "state": "P",
+      "proposed_acceptance": "Preserve D05 separation & dual-IPA verification for final parity candidate."
+    },
+    {
+      "id": "CREF-333",
+      "reference_file_and_range": "native/media/build-codecs.sh#L1-L61",
+      "ref_crosslink": "P6-03,P6-04,D10",
+      "code_behavior": "[LEGACY-REQUIRED] Static ARMv7 iOS 9.0+ codec compilation (libwebp 1.6.0, opus 1.6.1, opusfile 0.12, libogg 1.3.6) with -fno-builtin & memset_pattern16.",
+      "target_evidence": "Desktop dynamically/statically links desktop libs.",
+      "state": "P",
+      "proposed_acceptance": "Preserve pinned static codec build & verified SHA256 digests."
+    },
+    {
+      "id": "CREF-334",
+      "reference_file_and_range": "native/ui/ZFLLiveBackend.m#L5032-L5135",
+      "ref_crosslink": "P5-01,P5-04",
+      "code_behavior": "[LEGACY-DIAGNOSTIC] 72-row synthetic ZFLArchiveDemoBackend scroll-anchor & RSS diagnostic canary.",
+      "target_evidence": "Desktop uses src/demo.rs 234-flag tour.",
+      "state": "P",
+      "proposed_acceptance": "Retain 72-row anchor canary in SSH profile while expanding synthetic UI tour coverage."
+    },
+    {
+      "id": "CREF-335",
+      "reference_file_and_range": "whatsapp-rust#c0d5bac",
+      "ref_crosslink": "P0-03,MED-02,MSG-16",
+      "code_behavior": "[LEGACY-ENGINE-ADVANTAGE] whatsapp-rust c0d5bac is +237 commits newer than Desktop 0.21.3 pin 719f294 (includes MediaRetryNotification.messageSecret, recoverable labels/memberships, VoIP orientation fixes).",
+      "target_evidence": "Desktop 0.21.3 pinned older 719f294.",
+      "state": "P",
+      "proposed_acceptance": "Expose already-pinned c0d5bac capabilities through FFI instead of leaving them unwired."
+    },
+    {
+      "id": "CREF-336",
+      "reference_file_and_range": "app.rs#L1-L27818",
+      "ref_crosslink": "REF-173,174,175,271",
+      "code_behavior": "Per-window layout memory: sidebar/search/info pane widths, last open chat, zoom, active filter/label restoration.",
+      "target_evidence": "Legacy forgets open chat, filter, and split geometry across launches.",
+      "state": "G",
+      "proposed_acceptance": "Persist and restore iPad pane/split/open-chat state cleanly per account."
+    },
+    {
+      "id": "CREF-337",
+      "reference_file_and_range": "app.rs#L1-L27818",
+      "ref_crosslink": "REF-002,069,300",
+      "code_behavior": "Refused send recovery queue: preserve unsent text/attachments back to originating chat draft without clobbering newer draft.",
+      "target_evidence": "Legacy restores into global text or drops context on chat switch.",
+      "state": "G",
+      "proposed_acceptance": "Refuse send while switching chat; verify original draft restored safely."
+    },
+    {
+      "id": "CREF-338",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-309,165..170",
+      "code_behavior": "Authenticated PN/LID contact merge preserving stars, pins, motion, and removal order without aliasing.",
+      "target_evidence": "Legacy has basic contact directory & partial PN/LID merge (A13-091).",
+      "state": "P",
+      "proposed_acceptance": "Test PN/LID identity merge without losing stars/pins or merging distinct users."
+    },
+    {
+      "id": "CREF-339",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-037,038",
+      "code_behavior": "Starred messages recovery from phone & linked devices + newest-star-first index.",
+      "target_evidence": "Legacy stores local star flag only in flat/JSON mutation log; no recovery from phone.",
+      "state": "G",
+      "proposed_acceptance": "Sync star/unstar mutations & recover stars from synced history."
+    },
+    {
+      "id": "CREF-340",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-042,044,045",
+      "code_behavior": "Pinned messages lifecycle: 3-pin cap enforcement (no silent replacement), expiry pruning, stale replay resistance.",
+      "target_evidence": "Absent in Legacy.",
+      "state": "G",
+      "proposed_acceptance": "Pin 3 messages, reject 4th without silent overwrite, expire/delete pin cleanly."
+    },
+    {
+      "id": "CREF-341",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-078,109,129",
+      "code_behavior": "Expired attachment & sticker re-upload request (`MediaRetryNotification.messageSecret`) from phone.",
+      "target_evidence": "Engine c0d5bac supports MediaRetryNotification; Legacy never wires re-upload request.",
+      "state": "G",
+      "proposed_acceptance": "Trigger expired media re-upload request and hydrate downloaded file."
+    },
+    {
+      "id": "CREF-342",
+      "reference_file_and_range": "backend/worker.rs#L1-L28495",
+      "ref_crosslink": "REF-178,179,180",
+      "code_behavior": "Chat-level mute expiry timer, archive-on-new-message (`keep_chats_archived` phone preference), and keep-unread flag.",
+      "target_evidence": "Legacy tracks transient mute/archive sets without phone preference or mute expiry.",
+      "state": "G",
+      "proposed_acceptance": "Sync keep_chats_archived preference and mute expiry; persist across restart."
+    },
+    {
+      "id": "CREF-343",
+      "reference_file_and_range": "calls.rs#L1-L5775",
+      "ref_crosslink": "REF-133..154",
+      "code_behavior": "Full call signaling state machine, ICE/DTLS/SRTP setup, audio device hot-plug, call termination reason classification.",
+      "target_evidence": "Legacy relies on whatsapp-rust VoIP facade with A13-071/089/090/101-106 defects.",
+      "state": "P",
+      "proposed_acceptance": "Verify 1:1/group call signaling, error reasons, and route switches."
+    },
+    {
+      "id": "CREF-344",
+      "reference_file_and_range": "archive.rs#L1-L7141",
+      "ref_crosslink": "REF-029,245..251",
+      "code_behavior": "Raw protobuf retention alongside normalized rows for future-proof backfill/reclassification (e.g., old unsupported cards, reactions, pins).",
+      "target_evidence": "Legacy archive stores sealed JSON payloads and strips unknown fields at archive_message (A13-015/022).",
+      "state": "G",
+      "proposed_acceptance": "Retain sealed raw protobuf/payload bytes in PersonalArchive for lossless backfill."
+    },
+    {
+      "id": "CREF-345",
+      "reference_file_and_range": "ui/conversation.rs#L1-L14717",
+      "ref_crosslink": "REF-014,104,120",
+      "code_behavior": "Pause offscreen GIF/animated-sticker/video decoding while scrolling; resume only visible viewport items.",
+      "target_evidence": "Legacy loads single modal players; inline animated cells need viewport pause to fit 512MB A5.",
+      "state": "G",
+      "proposed_acceptance": "Scroll 100 animated stickers/GIFs; verify offscreen frames pause and RSS stays bounded."
+    }
+  ],
+  "a13_cp29_new_findings": [
+    {
+      "id": "A13-107",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "summary": "Ninegram NGMessageCell (90L single UILabel) + ZFLDisplayText concatenation prevents structured bubbles, inline media cards, quotes, ticks, and reactions.",
+      "related_ids": [
+        "ZFL-A12-012",
+        "A13-008"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L974-L1056; Ninegram NGMessageCell.m"
+    },
+    {
+      "id": "A13-108",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "summary": "Photo/video album grouping (protocol albums + loose consecutive <=10 grouping with midnight/sender/caption/quote/pause splits) completely absent; zfl_live.rs skips album parents.",
+      "related_ids": [
+        "A13-055",
+        "CREF-321"
+      ],
+      "evidence_refs": "native/abi/zfl_live.rs#L630-L641; crmne/zapfast ui/conversation.rs#L2763"
+    },
+    {
+      "id": "A13-109",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "summary": "WhatsApp inline markup (*bold*, _italic_, ~strike~, code, > quote, lists), clickable URLs/phones/emails, text selection, and formatted transcript copy absent.",
+      "related_ids": [
+        "A13-057",
+        "A13-058",
+        "CREF-247",
+        "CREF-268"
+      ],
+      "evidence_refs": "crmne/zapfast src/markup.rs & src/transcript.rs"
+    },
+    {
+      "id": "A13-110",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "summary": "Unread divider, unread mention badge/jump, floating sticky date pill, jump-to-quoted highlight, and scroll-to-bottom anchor absent in NGChatViewController.",
+      "related_ids": [
+        "A13-059",
+        "CREF-287"
+      ],
+      "evidence_refs": "crmne/zapfast ui/conversation.rs#L2953-L2964"
+    },
+    {
+      "id": "A13-111",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "summary": "Rich composer absent: Ninegram 79L NGChatInputBar lacks @mention autocomplete, :emoji: completion, inline quote/edit banner, formatting actions, Cut/Copy/SelectAll/Paste verification, and Enter-sends toggle.",
+      "related_ids": [
+        "A13-057",
+        "CREF-249",
+        "CREF-317"
+      ],
+      "evidence_refs": "Ninegram NGChatInputBar.m; crmne/zapfast ui/conversation.rs#L1347-L2409"
+    },
+    {
+      "id": "A13-112",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "summary": "Inline attachment staging strip, non-destructive image crop/rotate editor (image_editor.rs), and draft preservation on attachment discard (#1279) absent.",
+      "related_ids": [
+        "CREF-281",
+        "CREF-291",
+        "CREF-322"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L5376; crmne/zapfast ui/attachment_preview.rs & ui/image_editor.rs"
+    },
+    {
+      "id": "A13-113",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "summary": "Unified 3-tab Emoji/GIF/Sticker picker (CLDR emoji search #1044, GIPHY pagination/offscreen pause, 5 sticker shelves, Sticker Maker, enlarged viewer w/ pack+publisher) absent.",
+      "related_ids": [
+        "ZFL-A12-009",
+        "ZFL-A12-010",
+        "ZFL-A12-011",
+        "CREF-305",
+        "CREF-312"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L5212; crmne/zapfast ui/picker.rs"
+    },
+    {
+      "id": "A13-114",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "summary": "Chat list filter chips (All/Unread/Favorites/Groups/Archived/Locked/20 Local Labels), draft/tick/typing preview, context menu, navigation rail destinations, and multi-account switcher absent.",
+      "related_ids": [
+        "A13-010",
+        "A13-072",
+        "CREF-280",
+        "CREF-286",
+        "CREF-295",
+        "CREF-307"
+      ],
+      "evidence_refs": "native/ui/patch-live-donor.py; crmne/zapfast ui/chats.rs, ui/rail.rs, ui/labels.rs, ui/accounts.rs"
+    },
+    {
+      "id": "A13-115",
+      "severity": "P1",
+      "domain": "GROUPS_CONTACTS",
+      "summary": "Contact/Group Info panel (overview, shared Media/Docs/Links, common groups, member list, permissions, invite links, 2-step New Group) absent; collapsed into raw-JID UIAlertController sheets.",
+      "related_ids": [
+        "A13-039",
+        "CREF-293",
+        "CREF-302"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L4379-L4485; crmne/zapfast ui/info.rs & ui/new_group.rs"
+    },
+    {
+      "id": "A13-116",
+      "severity": "P1",
+      "domain": "MESSAGING_CORE",
+      "summary": "Per-recipient Message Info sheet (Delivered/Read/Played timestamps, expected audience, partial-history notice) absent in UIKit.",
+      "related_ids": [
+        "A13-005",
+        "A13-020",
+        "CREF-300"
+      ],
+      "evidence_refs": "crmne/zapfast ui/message_info.rs"
+    },
+    {
+      "id": "A13-117",
+      "severity": "P1",
+      "domain": "SETTINGS_THEMES_I18N",
+      "summary": "Searchable 8-section Settings, semantic themes (Dark/Light/Messages/custom JSON), doodle/image wallpapers, own profile (photo/name/About/linked devices), and 7 server privacy categories + Blocked Contacts absent.",
+      "related_ids": [
+        "ZFL-A12-015",
+        "A13-006",
+        "A13-009",
+        "CREF-257",
+        "CREF-261",
+        "CREF-266",
+        "CREF-275",
+        "CREF-308",
+        "CREF-320"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L5562-L5706; crmne/zapfast ui/settings.rs"
+    },
+    {
+      "id": "A13-118",
+      "severity": "P1",
+      "domain": "PRIVACY_LOCK_NOTIFICATIONS",
+      "summary": "Local App Lock (salted slow password verifier, idle/start/manual auto-lock, exponential backoff, full UI/notification redaction, destructive unlink recovery) completely absent.",
+      "related_ids": [
+        "A13-061",
+        "CREF-298"
+      ],
+      "evidence_refs": "crmne/zapfast app_lock.rs & ui/lock.rs"
+    },
+    {
+      "id": "A13-119",
+      "severity": "P1",
+      "domain": "RICH_CONTENT",
+      "summary": "Structured modal dialogs missing: multi-recipient Forward picker+review, Poll creator/voter results, Interactive grouped list dialog, Send Location coordinate parser (geo.rs), Join Group Invite preview, Keyboard Shortcuts overlay.",
+      "related_ids": [
+        "A13-004",
+        "A13-014",
+        "A13-015",
+        "CREF-237",
+        "CREF-288",
+        "CREF-297",
+        "CREF-306"
+      ],
+      "evidence_refs": "crmne/zapfast ui/dialogs.rs, ui/polls.rs, ui/locations.rs, geo.rs"
+    },
+    {
+      "id": "A13-120",
+      "severity": "P1",
+      "domain": "MEDIA_IMAGES_VIDEO_DOCS",
+      "summary": "Dedicated Media Viewer (album filmstrip, zoom/pan/fit/1:1, group sender header #1038, motion-photo toggle, video speed/seek) and 2-line document card wrapping (#1308) absent.",
+      "related_ids": [
+        "A13-011",
+        "CREF-241",
+        "CREF-292",
+        "CREF-315",
+        "CREF-319"
+      ],
+      "evidence_refs": "crmne/zapfast ui/image_preview.rs & ui/conversation.rs"
+    },
+    {
+      "id": "A13-121",
+      "severity": "P1",
+      "domain": "CALLS_VOIP",
+      "summary": "Dedicated Calls tab (All/Missed, in-chat call bubbles), minimized persistent call strip, group call participant grid, AV device picker, and adaptive bitrate tiers (480p/540p/720p) absent.",
+      "related_ids": [
+        "A13-034",
+        "CREF-273",
+        "CREF-283",
+        "CREF-284"
+      ],
+      "evidence_refs": "native/ui/ZFLLiveBackend.m#L6006-L6615; crmne/zapfast ui/call.rs, ui/calls.rs, video_rate.rs"
+    },
+    {
+      "id": "A13-122",
+      "severity": "P2",
+      "domain": "SETTINGS_THEMES_I18N",
+      "summary": "Locale 12/24h time & date formatting, i18n string completeness, and RTL/Bidi line-truncation handling incomplete; English-only UI vs multi-locale PO requires explicit disposition.",
+      "related_ids": [
+        "A13-012",
+        "A13-057",
+        "CREF-239",
+        "CREF-271",
+        "CREF-323"
+      ],
+      "evidence_refs": "crmne/zapfast i18n.rs, util.rs, bidi.rs"
+    },
+    {
+      "id": "A13-123",
+      "severity": "P1",
+      "domain": "HISTORY_SEARCH_DRAFTS",
+      "summary": "Message pins (3-pin cap, banner cycling, synced history pin restore #1284, expiry) and tap-existing-reaction-to-toggle (#1318) absent.",
+      "related_ids": [
+        "CREF-316",
+        "CREF-318",
+        "CREF-340"
+      ],
+      "evidence_refs": "crmne/zapfast backend/worker.rs (42d8531) & ui/conversation.rs (37aee95)"
+    },
+    {
+      "id": "A13-124",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "summary": "Proxy URL stored in AccountControlPlan without applying SOCKS5/HTTP proxy to WhatsApp WebSocket, media CDN, or link preview HTTP clients.",
+      "related_ids": [
+        "A13-001",
+        "A13-047",
+        "CREF-258",
+        "CREF-269"
+      ],
+      "evidence_refs": "native/abi/zfl_live.rs#L11349-L11362; crmne/zapfast proxy.rs & transport.rs"
+    },
+    {
+      "id": "A13-125",
+      "severity": "P1",
+      "domain": "VOICE_AUDIO_STICKERS_GIFS",
+      "summary": "Pitch-preserving WSOLA playback speed (1x/1.5x/2x) and cross-chat persistent mini voice bar absent; voice decoder lacks 3600s Ogg/Opus decompression cap.",
+      "related_ids": [
+        "CREF-267",
+        "CREF-274",
+        "CREF-310"
+      ],
+      "evidence_refs": "crmne/zapfast timestretch.rs, voice.rs, ui/voice_bar.rs"
+    },
+    {
+      "id": "A13-126",
+      "severity": "P1",
+      "domain": "CHATS_NAVIGATION",
+      "summary": "Deep links (wa.me/, whatsapp://send, chat.whatsapp.com/) URL scheme parsing and draft-safe composer prefill absent.",
+      "related_ids": [
+        "A13-060",
+        "CREF-265"
+      ],
+      "evidence_refs": "crmne/zapfast target.rs"
+    },
+    {
+      "id": "A13-127",
+      "severity": "P2",
+      "domain": "PACKAGING_QUALIFICATION",
+      "summary": "User-accessible redacted diagnostic log export (no PII/keys) and unified URL/SSRF/filename boundary safety module absent outside SSH plists.",
+      "related_ids": [
+        "A13-016",
+        "CREF-235",
+        "CREF-260"
+      ],
+      "evidence_refs": "crmne/zapfast diagnostics.rs & safety.rs"
+    },
+    {
+      "id": "A13-128",
+      "severity": "P1",
+      "domain": "FOUNDATION_ABI",
+      "summary": "Monolithic Legacy architecture (zfl_live.rs 14,830L + ZFLLiveBackend.m 7,138L + auxiliary JSON/plist stores bypassing H01-H03) causes schema drift, buffer duplication, and maintenance fragility.",
+      "related_ids": [
+        "A13-015",
+        "A13-022",
+        "A13-076",
+        "CREF-329",
+        "CREF-344"
+      ],
+      "evidence_refs": "native/abi/zfl_live.rs & native/ui/ZFLLiveBackend.m"
     }
   ]
 }
