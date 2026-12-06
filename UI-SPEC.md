@@ -45,6 +45,21 @@
 - **Typography (`pt`)**: Heading `22.0`, Message Body (WhatsApp `14.5`, Messages `13.0`), Body/Button `14.0`, Monospace `13.0`, Small `11.5`.
 - **Core Layout Metrics (`pt`)**: `ROW_HEIGHT = 68.0`, `TOP_BAR_HEIGHT = 60.0`, `RAIL_WIDTH = 52.0`, `COMPOSER_RADIUS = 24`, Minimum Touch Target `44.0pt` on iPad.
 
+### 2.2 Ten Bundled `fastframe-theme` Preset Themes
+
+| Preset File | Base | Window | Surface | Text | Accent | Danger |
+|---|---|---|---|---|---|---|
+| `Catppuccin Frappe.json` | `dark` | `#303446` | `#414559` | `#c6d0f5` | `#8caaee` | `#e78284` |
+| `Catppuccin Latte.json` | `light` | `#eff1f5` | `#e2e4ea` | `#4c4f69` | `#1e66f5` | `#d20f39` |
+| `Catppuccin Macchiato.json` | `dark` | `#24273a` | `#363a4f` | `#cad3f5` | `#8aadf4` | `#ed8796` |
+| `Catppuccin.json` | `dark` | `#1e1e2e` | `#2c2d3e` | `#cdd6f4` | `#89b4fa` | `#f38ba8` |
+| `Nord.json` | `dark` | `#2e3440` | `#3c424e` | `#d8dee9` | `#81a1c1` | `#bf616a` |
+| `Ristretto.json` | `dark` | `#2c2525` | `#3b3334` | `#e6d9db` | `#f38d70` | `#fd6883` |
+| `Rose Pine Dawn.json` | `light` | `#faf4ed` | `#f2e9e1` | `#575279` | `#907aa9` | `#b4637a` |
+| `Rose Pine Moon.json` | `dark` | `#232136` | `#393552` | `#e0def4` | `#c4a7e7` | `#eb6f92` |
+| `Rose Pine.json` | `dark` | `#191724` | `#26233a` | `#e0def4` | `#c4a7e7` | `#eb6f92` |
+| `Tokyo Night.json` | `dark` | `#1a1b26` | `#252734` | `#a9b1d6` | `#7aa2f7` | `#f7768e` |
+
 ## 3. Asset & Licensing Clearance (`ASSET-INVENTORY.json`)
 
 - **Upstream Assets Inventoried**: `116` files + `95` `theme::Icon` enum variants.

@@ -232,6 +232,14 @@ def main():
     u.append("- **Contrast Guarantees**: Text / Secondary / Dim >= `4.5:1` on surface & bubble fills (`Palette::on_bubble`); Read ticks >= `3.0:1`.")
     u.append("- **Typography (`pt`)**: Heading `22.0`, Message Body (WhatsApp `14.5`, Messages `13.0`), Body/Button `14.0`, Monospace `13.0`, Small `11.5`.")
     u.append(f"- **Core Layout Metrics (`pt`)**: `ROW_HEIGHT = {dt['spacing_and_layout']['global']['ROW_HEIGHT']}`, `TOP_BAR_HEIGHT = {dt['spacing_and_layout']['global']['TOP_BAR_HEIGHT']}`, `RAIL_WIDTH = {dt['spacing_and_layout']['navigation_rail']['WIDTH']}`, `COMPOSER_RADIUS = {dt['spacing_and_layout']['composer_and_overlays']['COMPOSER_RADIUS']}`, Minimum Touch Target `44.0pt` on iPad.\n")
+    if "preset_themes_definitions" in dt:
+        u.append("### 2.2 Ten Bundled `fastframe-theme` Preset Themes\n")
+        u.append("| Preset File | Base | Window | Surface | Text | Accent | Danger |")
+        u.append("|---|---|---|---|---|---|---|")
+        for pname, pdef in sorted(dt["preset_themes_definitions"].items()):
+            pc = pdef["colors"]
+            u.append(f"| `{pname}` | `{pdef['base']}` | `{pc['window']}` | `{pc['surface']}` | `{pc['text']}` | `{pc['accent']}` | `{pc['danger']}` |")
+        u.append("")
 
     u.append("## 3. Asset & Licensing Clearance (`ASSET-INVENTORY.json`)\n")
     u.append(f"- **Upstream Assets Inventoried**: `{ai['summary']['upstream_total_files']}` files + `{ai['summary']['upstream_icon_enum_variants']}` `theme::Icon` enum variants.")
