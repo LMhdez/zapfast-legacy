@@ -1282,6 +1282,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)presentControlsFrom:(UIViewController*)presenter;
 - (void)presentSearchFrom:(UIViewController*)presenter dialog:(NSString*)dialog;
 - (void)memoryWarning:(NSNotification*)note;
+- (void)invalidateQueuedEngineActions;
 - (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog completion:(void(^)(NSArray *rows))completion;
 - (void)searchArchiveQuery:(NSString*)query dialog:(NSString*)dialog beforeTimestamp:(int64_t)beforeTimestamp beforeSeq:(int64_t)beforeSeq completion:(void(^)(NSDictionary *result))completion;
 - (void)markDialogRead:(NSString*)dialog;
@@ -1399,6 +1400,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     NSString *_archiveAccount;
     NSString *_currentAccountKey;
     NSUInteger _archiveGeneration;
+    uint64_t _queuedActionGeneration;
     NSUInteger _archivePending;
     BOOL _archiveAccepting;
     BOOL _archiveReadOnly;
@@ -1584,6 +1586,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     __weak ZFLLiveBackend *weakSelf=self;
     _appLock.onLock=^{
         ZFLLiveBackend *backend=weakSelf;
+        [backend invalidateQueuedEngineActions];
         [backend clearMedia];
         [backend cancelGifRequests];
         [backend cancelActiveVoiceCapture];
@@ -1713,31 +1716,23 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     [self changed];
 }
 - (BOOL)quarantineAndResetSession {
-    if(_engine||_lifecycle.running||!_session) return NO;
-    NSFileManager *fm=[NSFileManager defaultManager];
-    NSString *baseDir=[_session stringByDeletingLastPathComponent];
-    NSString *quarantineParent=[baseDir stringByAppendingPathComponent:@"Quarantine"];
-    uint32_t r=0;
-    (void)SecRandomCopyBytes(kSecRandomDefault,sizeof(r),(uint8_t*)&r);
-    NSString *stamp=[NSString stringWithFormat:@"q-%.0f-%d-%08x",[[NSDate date] timeIntervalSince1970],getpid(),r];
-    NSString *destDir=[quarantineParent stringByAppendingPathComponent:stamp];
-    NSError *dirErr=nil;
-    if(![fm createDirectoryAtPath:destDir withIntermediateDirectories:YES
-            attributes:@{NSFilePosixPermissions:@0700,NSFileProtectionKey:NSFileProtectionCompleteUntilFirstUserAuthentication} error:&dirErr]){
+    if(_engine||_lifecycle.running||!_session){
+        [self setStatus:@"Disconnect before quarantining the session."];
         return NO;
     }
-    BOOL movedAny=NO;
-    for(NSString *suffix in @[@"",@"-wal",@"-shm",@"-journal"]){
-        NSString *src=[_session stringByAppendingString:suffix];
-        if([fm fileExistsAtPath:src]){
-            NSString *dst=[destDir stringByAppendingPathComponent:[src lastPathComponent]];
-            NSError *mvErr=nil;
-            if(![fm moveItemAtPath:src toPath:dst error:&mvErr]) return NO;
-            movedAny=YES;
-        }
+    if(!self.hasQuarantinableSession){
+        [self setStatus:@"No saved session to quarantine."];
+        return NO;
     }
-    if(!movedAny){
-        [fm removeItemAtPath:destDir error:nil];
+    NSData *path=[_session dataUsingEncoding:NSUTF8StringEncoding];
+    uint8_t output[1100];uint32_t length=0;
+    uint16_t random=0;
+    uint64_t millis=(uint64_t)(NSDate.date.timeIntervalSince1970*1000.0);
+    if(!path.length||path.length>1024||SecRandomCopyBytes(kSecRandomDefault,sizeof(random),(uint8_t*)&random)!=errSecSuccess||
+       zfl_core_quarantine_session_atomic(path.bytes,(uint32_t)path.length,(millis<<16)|random,output,sizeof(output),&length)!=0||!length){
+        [self setStatus:@"Session quarantine could not be completed. Existing files are retained."];
+        [self count:@"session_quarantine_failed"];
+        return NO;
     }
     zfl_lifecycle_disarm(&_lifecycle);
     if(_reconnectGen!=0){zfl_live_reconnect_gate(4,_reconnectGen,0,0,NULL);_reconnectGen=0;}
@@ -2318,6 +2313,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 - (void)requestEngineStop {
+    [self invalidateQueuedEngineActions];
     [self cancelActiveVoiceCapture];
     if(!_engine||_stopping)return;
     _stopping=YES;_connected=NO;_code=nil;_codeExpiry=nil;
@@ -2393,6 +2389,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     [self tryForegroundResume];
 }
 - (void)background:(NSNotification*)n {
+    [self invalidateQueuedEngineActions];
     [self cancelGifRequests];
     [self cancelActiveVoiceCapture];
     [_presenceByDialog removeAllObjects];
@@ -4039,14 +4036,21 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }
     [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLVoipStateChanged" object:self userInfo:event];
 }
+- (void)invalidateQueuedEngineActions {
+    @synchronized(_engineLock){_queuedActionGeneration++;}
+}
 - (void)enqueueEngineAction:(void(^)(zfl_live *eng))block {
-    if(!_engine||!block)return;
+    if(!_engine||!block||!_lifecycle.active)return;
     uint64_t expectedGen=_engineGen;
-    @synchronized(_engineLock){_inFlightActions++;}
+    uint64_t queuedGeneration;
+    @synchronized(_engineLock){queuedGeneration=_queuedActionGeneration;_inFlightActions++;}
     dispatch_async(_actionQueue,^{
         [self->_engineLock lock];
         zfl_live *eng=self->_engine;
-        BOOL valid=(eng!=NULL&&self->_engineGen==expectedGen&&!self->_stopping);
+        BOOL valid=NO;
+        @synchronized(self->_engineLock){
+            valid=eng!=NULL&&self->_engineGen==expectedGen&&self->_queuedActionGeneration==queuedGeneration&&!self->_stopping;
+        }
         if(valid)block(eng);
         [self->_engineLock unlock];
         @synchronized(self->_engineLock){if(self->_inFlightActions>0)self->_inFlightActions--;}

@@ -2,7 +2,8 @@
 //! atomic session quarantine (TASK-0005 / TASK-0007 / DEF-0002 / DEF-0016 / DEF-0059 / DEF-0060).
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::io::{ErrorKind, Read};
+use std::path::{Component, Path, PathBuf};
 
 /// Invalidates pairing codes on timeout (180s), retirement/replacement, or stream error 515 reconnect (DEF-0016).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -154,57 +155,78 @@ pub fn probe_session_file(path: &Path) -> SessionProbe {
                 return SessionProbe::CorruptOrIncomplete;
             }
             // SQLite header magic check ("SQLite format 3\0")
-            match fs::read(path) {
-                Ok(bytes) if bytes.len() >= 16 && &bytes[..16] == b"SQLite format 3\0" => {
-                    SessionProbe::ValidProvisioned
-                }
-                _ => SessionProbe::CorruptOrIncomplete,
+            let mut prefix = [0;16];
+            if fs::File::open(path).and_then(|mut file| file.read_exact(&mut prefix)).is_ok()
+                && &prefix == b"SQLite format 3\0" {
+                SessionProbe::ValidProvisioned
+            } else {
+                SessionProbe::CorruptOrIncomplete
             }
         }
     }
 }
 
-/// Non-destructively moves `session.sqlite` (+ `-wal` / `-shm`) into a timestamped `0700` quarantine dir
-/// atomically (`rename`), refusing symlinks and returning the exact quarantine path on success (DEF-0060).
+pub(crate) fn quarantine_destination(session_db: &Path, stamp: u64) -> Result<PathBuf, &'static str> {
+    if !session_db.is_absolute() || session_db.file_name().and_then(|name|name.to_str()).is_none()
+        || session_db.components().any(|part| matches!(part, Component::ParentDir)) || stamp==0 {
+        return Err("invalid session path or quarantine identifier");
+    }
+    Ok(session_db.parent().ok_or("missing parent directory")?.join(format!("quarantine-{stamp}")))
+}
+
+/// Move the stopped session and its sidecars into a new private directory.
+/// Preflight the complete file set and roll back completed renames on an I/O failure.
 pub fn quarantine_session_atomic(session_db: &Path, stamp: u64) -> Result<PathBuf, &'static str> {
+    let destination = quarantine_destination(session_db,stamp)?;
     let parent = session_db.parent().ok_or("missing parent directory")?;
-    if let Ok(m) = fs::symlink_metadata(session_db)
-        && m.file_type().is_symlink()
-    {
-        return Err("refusing symlink session path");
+    let directory = fs::symlink_metadata(parent).map_err(|_|"missing session directory")?;
+    if !directory.is_dir() {
+        return Err("unsafe session directory");
     }
-    let qdir = parent.join(format!("quarantine-{stamp}"));
-    if !qdir.exists() {
-        fs::create_dir(&qdir).map_err(|_| "failed creating quarantine dir")?;
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let _ = fs::set_permissions(&qdir, fs::Permissions::from_mode(0o700));
-        }
-    }
-    let mut moved_any = false;
+    let filename = session_db.file_name().and_then(|name|name.to_str()).ok_or("invalid session name")?;
+    let mut files=Vec::with_capacity(4);
     for suffix in ["", "-wal", "-shm", "-journal"] {
-        let name = format!(
-            "{}{suffix}",
-            session_db
-                .file_name()
-                .and_then(|n| n.to_str())
-                .ok_or("invalid session name")?
-        );
-        let src = parent.join(&name);
-        if let Ok(m) = fs::symlink_metadata(&src) {
-            if m.file_type().is_symlink() {
-                return Err("symlink sidecar encountered");
+        let name = format!("{filename}{suffix}");
+        let source = parent.join(&name);
+        match fs::symlink_metadata(&source) {
+            Ok(metadata) if metadata.is_file() => {
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::MetadataExt;
+                    if metadata.nlink()!=1 || metadata.uid()!=directory.uid() {
+                        return Err("unsafe session file ownership");
+                    }
+                }
+                files.push((source,destination.join(&name)));
             }
-            let dst = qdir.join(&name);
-            fs::rename(&src, &dst).map_err(|_| "atomic rename into quarantine failed")?;
-            moved_any = true;
+            Err(error) if error.kind()==ErrorKind::NotFound => {}
+            _ => return Err("unsafe or unreadable session file"),
         }
     }
-    if !moved_any {
+    if files.is_empty() {
         return Err("no session files present to quarantine");
     }
-    Ok(qdir)
+    let mut builder=fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(&destination).map_err(|_|"private quarantine directory unavailable")?;
+    for (index,(source,target)) in files.iter().enumerate(){
+        if fs::rename(source,target).is_err(){
+            let mut restored=true;
+            for (original,quarantined) in files[..index].iter().rev(){
+                restored &= fs::rename(quarantined,original).is_ok();
+            }
+            if restored {
+                let _=fs::remove_dir(&destination);
+                return Err("session files could not be moved");
+            }
+            return Err("session files preserved in quarantine after rollback failure");
+        }
+    }
+    Ok(destination)
 }
 
 #[cfg(test)]
@@ -252,5 +274,37 @@ mod tests {
         assert!(qdir.join("session.sqlite-wal").exists());
         assert_eq!(probe_session_file(&db), SessionProbe::EmptyReadyToPair);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn quarantine_c99_preflight_and_unsafe_sidecar_keep_original_files() {
+        use crate::ffi::zfl_core_quarantine_session_atomic;
+        use std::os::unix::fs::symlink;
+        let dir = std::env::temp_dir().join(format!("zfl-quarantine-preflight-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let db=dir.join("session.sqlite");
+        let wal=dir.join("session.sqlite-wal");
+        let journal=dir.join("session.sqlite-journal");
+        fs::write(&db,b"original database").unwrap();
+        fs::write(&wal,b"original wal").unwrap();
+        let path=db.to_str().unwrap().as_bytes();
+        let mut written=0;
+        let mut small=[0u8;2];
+        let rc=unsafe {zfl_core_quarantine_session_atomic(path.as_ptr(),path.len() as u32,42,
+            small.as_mut_ptr(),small.len() as u32,&mut written)};
+        assert_eq!(rc,2);
+        assert!(written>2);
+        assert!(!dir.join("quarantine-42").exists());
+        symlink(&db,&journal).unwrap();
+        let mut output=[0u8;1024];
+        let rc=unsafe {zfl_core_quarantine_session_atomic(path.as_ptr(),path.len() as u32,42,
+            output.as_mut_ptr(),output.len() as u32,&mut written)};
+        assert_eq!(rc,1);
+        assert_eq!(written,0);
+        assert_eq!(fs::read(&db).unwrap(),b"original database");
+        assert_eq!(fs::read(&wal).unwrap(),b"original wal");
+        assert!(!dir.join("quarantine-42").exists());
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

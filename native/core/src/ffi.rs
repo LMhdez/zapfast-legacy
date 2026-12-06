@@ -312,10 +312,20 @@ pub unsafe extern "C" fn zfl_core_quarantine_session_atomic(
     cap: u32,
     written: *mut u32,
 ) -> i32 {
+    if written.is_null() || path_len==0 || path_len>1024 {
+        return -1;
+    }
     let Some(raw) = (unsafe { read_utf8(path_ptr, path_len) }) else {
         return -1;
     };
-    let Ok(qdir) = crate::session_lifecycle::quarantine_session_atomic(Path::new(raw), stamp) else {
+    if raw.contains('\0') { return -1; }
+    let path=Path::new(raw);
+    let Ok(destination)=crate::session_lifecycle::quarantine_destination(path,stamp) else {return 1;};
+    let Some(destination)=destination.to_str() else {return 1;};
+    unsafe { *written=destination.len() as u32; }
+    if out.is_null() || (cap as usize)<destination.len() {return 2;}
+    let Ok(qdir) = crate::session_lifecycle::quarantine_session_atomic(path, stamp) else {
+        unsafe {*written=0;}
         return 1;
     };
     unsafe { write_out(&qdir.to_string_lossy(), out, cap, written) }

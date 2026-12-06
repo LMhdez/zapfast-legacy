@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T16:07:00Z",
+  "updated_at_utc": "2026-12-06T16:12:00Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
@@ -813,6 +813,27 @@
           "TEST-0053"
         ],
         "scope": "Native shortcuts route to search, New Chat, lock, chat/account navigation, and discoverable help. Local name search lists known routes and self-chat. VoiceOver message labels redact protected bodies and restore visible focus across row reload/deletion. GIF previews release resources on memory pressure. Both pinned ARMv7 UIKit syntax profiles and the exact 16-file donor inventory passed. Full VoiceOver traversal, hardware key dispatch, phone number lookup, and viewport/resource qualification remain pending."
+      },
+      {
+        "id": "TASK-0007",
+        "tasks": [
+          "TASK-0007"
+        ],
+        "requirements": [
+          "REQ-0012",
+          "REQ-0013"
+        ],
+        "defects": [
+          "DEF-0002",
+          "DEF-0059",
+          "DEF-0060"
+        ],
+        "tests": [
+          "TEST-0008",
+          "TEST-0010",
+          "TEST-0011"
+        ],
+        "scope": "Common queued actions are generation-guarded across App Lock, background, and engine retirement. Production quarantine uses the core routine, checks all sidecars before mutation, preserves old data on failures, and reports the result. RED moved a session on a short output buffer and GREEN rejected the request before mutation. Four lifecycle core tests and pinned ARMv7 UIKit syntax passed. Completion of all direct queue paths, live linking, and power-interruption evidence remains pending."
       }
     ],
     "executed_host_tour_fixtures": 21,
@@ -835,7 +856,9 @@
       },
       "actions_status_at_checkpoint": {
         "identity": "success",
-        "normal": "failed at exact donor file inventory after linking the ARMv7 executable"
+        "global": "success",
+        "normal": "failed at exact donor file inventory after linking the ARMv7 executable",
+        "ssh": "failed at exact donor file inventory after linking the ARMv7 executable"
       }
     },
     "remaining_requested_tasks": [
@@ -853,6 +876,11 @@
       "TASK-0030",
       "TASK-0031",
       "TASK-0037"
-    ]
+    ],
+    "archive_host_evidence": {
+      "identity_tests_passed": 25,
+      "production_adapter_tests_passed": 17,
+      "ignored": 0
+    }
   }
 }
