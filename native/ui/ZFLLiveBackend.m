@@ -1446,6 +1446,9 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)fetchLinkPreviewForURL:(NSString*)url completion:(void(^)(NSDictionary *meta))completion;
 - (NSString*)redactedDiagnosticSummary;
 - (void)setProductSplitView:(ZFLSplitViewController*)splitView;
+@end
+
+@interface ZFLLiveBackend (ZFLParitySuite)
 - (void)createPollInDialog:(NSString*)dialog title:(NSString*)title options:(NSArray<NSString*>*)options selectableCount:(uint32_t)selectableCount;
 - (void)presentCreatePollForDialog:(NSString*)dialog presenter:(UIViewController*)presenter;
 - (void)presentLabelsManagerForDialog:(nullable NSString*)dialog presenter:(UIViewController*)presenter;
@@ -4316,8 +4319,16 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
     }else if([kind isEqual:@"poll_created"]){
         NSMutableDictionary *msgEvent=[event mutableCopy];
         msgEvent[@"kind"]=@"message";
+        if(![msgEvent[@"id"] isKindOfClass:[NSString class]]||![msgEvent[@"id"] length])msgEvent[@"id"]=[self nextOpId];
+        if(!msgEvent[@"from_me"])msgEvent[@"from_me"]=@YES;
+        if(!msgEvent[@"timestamp"])msgEvent[@"timestamp"]=@((int64_t)[[NSDate date] timeIntervalSince1970]);
         msgEvent[@"rich"]=[event[@"dto"] isKindOfClass:[NSDictionary class]]?event[@"dto"]:@{@"kind":@"poll",@"title":event[@"title"]?:@"Poll",@"options":event[@"options"]?:@[]};
-        [self upsertMessageEvent:msgEvent historical:NO];
+        if(![msgEvent[@"text"] isKindOfClass:[NSString class]]||![msgEvent[@"text"] length])msgEvent[@"text"]=msgEvent[@"rich"][@"title"]?:@"Poll";
+        ZFLLiveMessage *pollMsg=[self record:msgEvent submitted:NO];
+        if(pollMsg){
+            [self archiveMessage:msgEvent];
+            [self changedDialog:pollMsg.dialogIdentifier kind:@"message"];
+        }
         [self setStatus:@"Poll sent"];
     }else if([kind isEqual:@"privacy_snapshot"]){
         BOOL ok=[event[@"ok"] boolValue];
@@ -4329,7 +4340,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
             self.privacySnapshotDict=[@{@"state":resp[@"snapshot"],@"values":settings} mutableCopy];
         }
         if(_settingsDetailVC&&[_settingsDetailVC.selectedSettingId isEqualToString:@"privacy"]){
-            NSMutableDictionary *snap=[[_settingsDetailVC.snapshotState ?: @{}] mutableCopy];
+            NSMutableDictionary *snap=[(_settingsDetailVC.snapshotState ?: @{}) mutableCopy];
             if(self.privacySnapshotDict[@"state"])snap[@"privacySnapshot"]=self.privacySnapshotDict[@"state"];
             snap[@"privacy"]=settings;
             snap[@"privacyLoaded"]=@(self.privacyLoaded);
@@ -4349,7 +4360,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
             }
             if(!ok)[self setStatus:[NSString stringWithFormat:@"Privacy update failed for %@ — rolled back",cat]];
             if(_settingsDetailVC&&[_settingsDetailVC.selectedSettingId isEqualToString:@"privacy"]){
-                NSMutableDictionary *snap=[[_settingsDetailVC.snapshotState ?: @{}] mutableCopy];
+                NSMutableDictionary *snap=[(_settingsDetailVC.snapshotState ?: @{}) mutableCopy];
                 if(self.privacySnapshotDict[@"state"])snap[@"privacySnapshot"]=self.privacySnapshotDict[@"state"];
                 [_settingsDetailVC showSettingId:@"privacy" snapshotState:snap];
             }

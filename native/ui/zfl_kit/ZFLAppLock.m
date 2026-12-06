@@ -80,6 +80,7 @@ static BOOL SaveLockRecord(NSDictionary *record, BOOL isNew) {
 }
 
 - (BOOL)isBlockingContent { return _shield != nil || _storageFailure; }
+- (BOOL)isConfigured { return _record != nil; }
 
 - (void)attachToWindow:(UIWindow *)window {
     if (!window || _hostWindow) return;
