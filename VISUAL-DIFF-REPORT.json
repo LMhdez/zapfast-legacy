@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T13:26:05Z",
+  "generated_at_utc": "2026-12-06T13:41:02Z",
   "physical_device_baseline": "iPad2,4 iOS 9.3.5 (EVD-0004 physical smoke audit observed broken bubble concatenation, Ninegram chrome, missing themes/cards).",
   "automated_screenshot_comparison_status": "PARTIAL_DESKTOP_REFERENCE_CAPTURED_LEGACY_DEVICE_PENDING",
   "total_structural_visual_diffs": 8,
@@ -26,12 +26,12 @@
         "TEST-0023"
       ],
       "defs": [
-        "DEF-0052",
         "DEF-0053",
         "DEF-0054",
         "DEF-0055",
-        "DEF-0063",
-        "DEF-0101"
+        "DEF-0057",
+        "DEF-0065",
+        "DEF-0103"
       ]
     },
     {
@@ -52,7 +52,7 @@
         "TEST-0017"
       ],
       "defs": [
-        "DEF-0049"
+        "DEF-0050"
       ]
     },
     {
@@ -74,7 +74,7 @@
         "TEST-0050"
       ],
       "defs": [
-        "DEF-0049"
+        "DEF-0050"
       ]
     },
     {
@@ -99,12 +99,12 @@
         "TEST-0026"
       ],
       "defs": [
-        "DEF-0061",
-        "DEF-0085",
-        "DEF-0095",
-        "DEF-0103",
-        "DEF-0106",
-        "DEF-0107"
+        "DEF-0063",
+        "DEF-0087",
+        "DEF-0097",
+        "DEF-0105",
+        "DEF-0108",
+        "DEF-0109"
       ]
     },
     {
@@ -130,10 +130,11 @@
         "TEST-0019"
       ],
       "defs": [
-        "DEF-0050",
-        "DEF-0063",
-        "DEF-0079",
-        "DEF-0080"
+        "DEF-0051",
+        "DEF-0056",
+        "DEF-0065",
+        "DEF-0081",
+        "DEF-0082"
       ]
     },
     {
@@ -166,15 +167,15 @@
         "TEST-0047"
       ],
       "defs": [
-        "DEF-0067",
-        "DEF-0076",
-        "DEF-0077",
-        "DEF-0084",
-        "DEF-0090",
-        "DEF-0095",
-        "DEF-0100",
-        "DEF-0107",
-        "DEF-0109"
+        "DEF-0069",
+        "DEF-0078",
+        "DEF-0079",
+        "DEF-0086",
+        "DEF-0092",
+        "DEF-0097",
+        "DEF-0102",
+        "DEF-0109",
+        "DEF-0111"
       ]
     },
     {
@@ -197,7 +198,6 @@
         "TEST-0048"
       ],
       "defs": [
-        "DEF-0022",
         "DEF-0023",
         "DEF-0024",
         "DEF-0025",
@@ -212,11 +212,12 @@
         "DEF-0034",
         "DEF-0035",
         "DEF-0036",
-        "DEF-0048",
-        "DEF-0096",
-        "DEF-0097",
+        "DEF-0037",
+        "DEF-0049",
         "DEF-0098",
-        "DEF-0099"
+        "DEF-0099",
+        "DEF-0100",
+        "DEF-0101"
       ]
     },
     {
@@ -240,12 +241,12 @@
         "TEST-0052"
       ],
       "defs": [
-        "DEF-0037",
         "DEF-0038",
         "DEF-0039",
-        "DEF-0049",
-        "DEF-0092",
-        "DEF-0095"
+        "DEF-0040",
+        "DEF-0050",
+        "DEF-0094",
+        "DEF-0097"
       ]
     }
   ]

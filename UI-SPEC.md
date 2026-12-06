@@ -3,7 +3,7 @@
 - **Visual Reference Baseline**: `crmne/zapfast @ c50a0d511930b4b56630b4deaa77449f8dc46d4c` (`src/theme.rs`, `src/ui/*.rs`, `src/demo.rs`)
 - **Total Cataloged Visual Surfaces/States**: `76` (`VIS-0001..VIS-0076`)
 - **Total Mapped Interaction Flows**: `64` (`UX-0001..UX-0064`)
-- **Total Demo Flags & CLI Switches Reconciled**: `261` (`249` `apply_flags` across `213` match arms — reconciled from preliminary `234` count — + `12` CLI switches)
+- **Demo Reference Breakdown (`SPEC-005`)**: `213` distinct `apply_flags` match-arm scenarios (`22` alias arms contributing `+36` alias tokens -> `249` unique flag tokens, reconciled from preliminary `234`) + `12` CLI switches = `261` cataloged tokens; `18` executed Desktop `--demo-shot` PNGs; `0` executed Legacy UI tour behavioral tests (`TASK-0041` / `TEST-0054` OPEN).
 
 ## 1. Root Cause of Current Legacy Visual Failures (`VISUAL-DIFF-REPORT.json`)
 

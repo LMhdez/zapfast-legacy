@@ -1,7 +1,7 @@
 # IMPLEMENTATION-PLAN.md — Phased Roadmap, Defect Remediation & Qualification Strategy
 
 - **Total Canonical Tasks**: `41` (strict acyclic dependency DAG)
-- **Total Tracked Defects**: `113` (`P0`: `0`, `P1`: `87`, `P2`: `23`, `P3`: `3`)
+- **Total Tracked Defects**: `115` (`P0`: `0`, `P1`: `88`, `P2`: `24`, `P3`: `3`)
 - **Total Verification Suites**: `58` (`TEST-0001..TEST-0058`)
 
 ## 1. Engineering Execution Principles (`AGENTS.md` + `FULL_PRODUCT_PARITY`)
@@ -36,9 +36,9 @@
 
 | Task ID | Domain | Title | Depends On | REQs | DEFs | Verification Tests |
 |---|---|---|---|---|---|---|
-| `TASK-0005` | `AUTH_SESSION` | Preserve Isolated Signal/Session SQLite & Harden QR/Pairing-Code Flow | TASK-0001 | 3 REQs | 4 DEFs | TEST-0007, TEST-0008, TEST-0010, TEST-0011 |
+| `TASK-0005` | `AUTH_SESSION` | Preserve Isolated Signal/Session SQLite & Harden QR/Pairing-Code Flow | TASK-0001 | 3 REQs | 4 DEFs | TEST-0007, TEST-0008, TEST-0011 |
 | `TASK-0006` | `AUTH_SESSION` | Implement Happy Eyeballs Transport & Real SOCKS5/HTTP Proxy Enforcement | TASK-0002, TASK-0005 | 1 REQs | 1 DEFs | TEST-0009 |
-| `TASK-0007` | `AUTH_SESSION` | Fix Background/Foreground Lifecycle, Generation-Guarded Reconnect & Non-Destructive Unlink | TASK-0002, TASK-0005 | 2 REQs | 3 DEFs | TEST-0007, TEST-0008, TEST-0010, TEST-0011 |
+| `TASK-0007` | `AUTH_SESSION` | Fix Background/Foreground Lifecycle, Generation-Guarded Reconnect & Non-Destructive Unlink | TASK-0002, TASK-0005 | 2 REQs | 3 DEFs | TEST-0008, TEST-0010, TEST-0011 |
 | `TASK-0008` | `AUTH_SESSION` | Implement Multi-Account Local Isolation, Keychain Namespacing & Switcher | TASK-0005, TASK-0009 | 1 REQs | 1 DEFs | TEST-0007, TEST-0012 |
 
 ### `CONTACTS_PARITY`
@@ -111,7 +111,7 @@
 | Task ID | Domain | Title | Depends On | REQs | DEFs | Verification Tests |
 |---|---|---|---|---|---|---|
 | `TASK-0033` | `PRIVACY_LOCK_NOTIFICATIONS` | Implement 7 Server Privacy Categories, Blocked Contacts, Chat Lock & Full Local App Lock | TASK-0010, TASK-0012 | 3 REQs | 3 DEFs | TEST-0049 |
-| `TASK-0034` | `PRIVACY_LOCK_NOTIFICATIONS` | Implement Privacy-Safe Local Notifications, 10-Min Repeat Throttle & iOS 9.3.5 Boundary | TASK-0007, TASK-0033 | 1 REQs | 2 DEFs | TEST-0007, TEST-0010, TEST-0049 |
+| `TASK-0034` | `PRIVACY_LOCK_NOTIFICATIONS` | Implement Privacy-Safe Local Notifications, 10-Min Repeat Throttle & iOS 9.3.5 Boundary | TASK-0007, TASK-0033 | 1 REQs | 2 DEFs | TEST-0010, TEST-0049 |
 
 ### `RICH_PARITY`
 
@@ -123,7 +123,7 @@
 
 | Task ID | Domain | Title | Depends On | REQs | DEFs | Verification Tests |
 |---|---|---|---|---|---|---|
-| `TASK-0035` | `SETTINGS_THEMES_I18N` | Build Searchable 8-Section Settings, Themes/Wallpaper UI, Own Profile (Photo/Name/About/Devices) & Files | TASK-0011, TASK-0033 | 6 REQs | 4 DEFs | TEST-0040, TEST-0050 |
+| `TASK-0035` | `SETTINGS_THEMES_I18N` | Build Searchable 8-Section Settings, Themes/Wallpaper UI, Own Profile (Photo/Name/About/Devices) & Files | TASK-0011, TASK-0033 | 6 REQs | 5 DEFs | TEST-0018, TEST-0040, TEST-0050 |
 | `TASK-0036` | `SETTINGS_THEMES_I18N` | Fix Streaming Cancellable Chat Export (UTF-8 Text + Optional Downloaded Media ZIP) | TASK-0026, TASK-0035 | 1 REQs | 1 DEFs | TEST-0051 |
 
 ### `STICKERS_GIFS_PARITY`
@@ -140,7 +140,7 @@
 | `TASK-0012` | `UI_DESIGN_SYSTEM` | Build Adaptive iPad Navigation Rail & 3-Pane/1-Pane UISplitViewController Shell | TASK-0011 | 3 REQs | 1 DEFs | TEST-0017, TEST-0020, TEST-0050 |
 | `TASK-0013` | `UI_DESIGN_SYSTEM` | Build Structured Bubble UIKit Cell, Footer Ticks & Anchored Reaction Pills | TASK-0011 | 2 REQs | 2 DEFs | TEST-0023, TEST-0025 |
 | `TASK-0014` | `AUTH_SESSION` | Build Dedicated Login & Linking UIKit Card (QR + Phone Code + Sync Progress) | TASK-0005, TASK-0011 | 1 REQs | 1 DEFs | TEST-0007, TEST-0012 |
-| `TASK-0017` | `CHATS_NAVIGATION` | Build Chat List Panel (Search, Filter Chips, Draft/Tick/Typing Rows, Context Menu) | TASK-0012, TASK-0013 | 5 REQs | 5 DEFs | TEST-0012, TEST-0017, TEST-0018, TEST-0019, TEST-0020, TEST-0023, TEST-0025, TEST-0033, TEST-0036, TEST-0050 |
+| `TASK-0017` | `CHATS_NAVIGATION` | Build Chat List Panel (Search, Filter Chips, Draft/Tick/Typing Rows, Context Menu) | TASK-0012, TASK-0013 | 5 REQs | 6 DEFs | TEST-0012, TEST-0017, TEST-0018, TEST-0019, TEST-0020, TEST-0023, TEST-0025, TEST-0033, TEST-0036, TEST-0050 |
 
 ### `VOIP_PARITY`
 

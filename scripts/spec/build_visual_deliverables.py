@@ -1018,12 +1018,16 @@ def build_visual_traceability(vis_entries, ux_entries):
         "demo_count_reconciliation": {
             "preliminary_estimate": 234,
             "exact_apply_flags_match_arms": len(arms),
+            "apply_flags_alias_arms": sum(1 for a in arms if len(a["flags"]) > 1),
+            "apply_flags_extra_alias_tokens": sum(len(a["flags"]) - 1 for a in arms if len(a["flags"]) > 1),
             "exact_apply_flags_unique_flags": len([d for d in demo_rows if d["kind"] == "apply_flags"]),
             "cli_harness_switches": len(cli_switches),
             "total_demo_entries": len(demo_rows),
+            "captured_desktop_reference_screenshots": 18,
+            "executed_legacy_behavioral_demo_tests": 0,
             "explanation": (
-                "Reconciles preliminary 234 count against exact crmne/zapfast src/demo.rs::apply_flags AST/pattern extraction "
-                "(213 match arms -> 249 unique non-empty flags, +12 CLI switches = 261 scenarios)."
+                "SPEC-005: Distinguishes 213 apply_flags match-arm scenarios (22 alias arms adding 36 alias tokens = 249 unique flag tokens) "
+                "+ 12 CLI --demo* switches = 261 cataloged entries (reconciled from preliminary 234 estimate), plus 18 executed Desktop --demo-shot PNG captures and 0 executed Legacy UI tour behavioral tests."
             ),
         },
         "demo_flag_traceability": demo_rows,

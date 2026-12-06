@@ -4,7 +4,7 @@
   "summary_counts": {
     "total_original_identifiers_mapped": 1141,
     "canonical_req_count": 102,
-    "canonical_def_count": 113,
+    "canonical_def_count": 115,
     "canonical_task_count": 41,
     "canonical_test_count": 58,
     "canonical_adr_count": 14,
@@ -1075,7 +1075,7 @@
       "original_id": "A13-001",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0059"
+        "DEF-0061"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1084,7 +1084,7 @@
       "original_id": "A13-002",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0068"
+        "DEF-0070"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1093,7 +1093,7 @@
       "original_id": "A13-003",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0054"
+        "DEF-0055"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1102,7 +1102,7 @@
       "original_id": "A13-004",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0077"
+        "DEF-0079"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1111,7 +1111,7 @@
       "original_id": "A13-005",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0053"
+        "DEF-0054"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1120,7 +1120,7 @@
       "original_id": "A13-006",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0078"
+        "DEF-0080"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1129,7 +1129,7 @@
       "original_id": "A13-007",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0080"
+        "DEF-0082"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1138,7 +1138,7 @@
       "original_id": "A13-008",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0052"
+        "DEF-0053"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1147,7 +1147,7 @@
       "original_id": "A13-009",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0069"
+        "DEF-0071"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1156,7 +1156,7 @@
       "original_id": "A13-010",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0049"
+        "DEF-0050"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1165,7 +1165,7 @@
       "original_id": "A13-011",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0085"
+        "DEF-0087"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1174,7 +1174,7 @@
       "original_id": "A13-012",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0088"
+        "DEF-0090"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1183,7 +1183,7 @@
       "original_id": "A13-013",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0086"
+        "DEF-0088"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1192,7 +1192,7 @@
       "original_id": "A13-014",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0089"
+        "DEF-0091"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1201,7 +1201,7 @@
       "original_id": "A13-015",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0090"
+        "DEF-0092"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1210,7 +1210,7 @@
       "original_id": "A13-016",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0070"
+        "DEF-0072"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1219,7 +1219,7 @@
       "original_id": "A13-017",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0091"
+        "DEF-0093"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1228,7 +1228,7 @@
       "original_id": "A13-018",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0091"
+        "DEF-0093"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1237,7 +1237,7 @@
       "original_id": "A13-019",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0091"
+        "DEF-0093"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1246,7 +1246,7 @@
       "original_id": "A13-020",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0053"
+        "DEF-0054"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1255,7 +1255,7 @@
       "original_id": "A13-021",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0094"
+        "DEF-0096"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1264,7 +1264,7 @@
       "original_id": "A13-022",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0090"
+        "DEF-0092"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1273,7 +1273,7 @@
       "original_id": "A13-023",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0092"
+        "DEF-0094"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1282,7 +1282,7 @@
       "original_id": "A13-024",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0092"
+        "DEF-0094"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1291,7 +1291,7 @@
       "original_id": "A13-025",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0093"
+        "DEF-0095"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1300,7 +1300,7 @@
       "original_id": "A13-026",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0060"
+        "DEF-0062"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1309,7 +1309,7 @@
       "original_id": "A13-027",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0093"
+        "DEF-0095"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1318,7 +1318,7 @@
       "original_id": "A13-028",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0070"
+        "DEF-0072"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1327,7 +1327,7 @@
       "original_id": "A13-029",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0095"
+        "DEF-0097"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1336,7 +1336,7 @@
       "original_id": "A13-030",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0095"
+        "DEF-0097"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1345,7 +1345,7 @@
       "original_id": "A13-031",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0066"
+        "DEF-0068"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1354,7 +1354,7 @@
       "original_id": "A13-032",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0066"
+        "DEF-0068"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1363,7 +1363,7 @@
       "original_id": "A13-033",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0086"
+        "DEF-0088"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1372,7 +1372,7 @@
       "original_id": "A13-034",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0099"
+        "DEF-0101"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1381,7 +1381,7 @@
       "original_id": "A13-035",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0063"
+        "DEF-0065"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1390,7 +1390,7 @@
       "original_id": "A13-036",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0063"
+        "DEF-0065"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1399,7 +1399,7 @@
       "original_id": "A13-037",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0063"
+        "DEF-0065"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1408,7 +1408,7 @@
       "original_id": "A13-038",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0082"
+        "DEF-0084"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1417,7 +1417,7 @@
       "original_id": "A13-039",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0083"
+        "DEF-0085"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1426,7 +1426,7 @@
       "original_id": "A13-040",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0112"
+        "DEF-0114"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1435,7 +1435,7 @@
       "original_id": "A13-041",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1444,7 +1444,7 @@
       "original_id": "A13-042",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1453,7 +1453,7 @@
       "original_id": "A13-043",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1462,7 +1462,7 @@
       "original_id": "A13-044",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0058"
+        "DEF-0060"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1471,7 +1471,7 @@
       "original_id": "A13-045",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0058"
+        "DEF-0060"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1480,7 +1480,7 @@
       "original_id": "A13-046",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0058"
+        "DEF-0060"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1489,7 +1489,7 @@
       "original_id": "A13-047",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0059"
+        "DEF-0061"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1498,7 +1498,7 @@
       "original_id": "A13-048",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0072"
+        "DEF-0074"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1507,7 +1507,7 @@
       "original_id": "A13-049",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0072"
+        "DEF-0074"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1516,7 +1516,7 @@
       "original_id": "A13-050",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0073"
+        "DEF-0075"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1525,7 +1525,7 @@
       "original_id": "A13-051",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0073"
+        "DEF-0075"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1534,7 +1534,7 @@
       "original_id": "A13-052",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0073"
+        "DEF-0075"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1543,7 +1543,7 @@
       "original_id": "A13-053",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0074"
+        "DEF-0076"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1552,7 +1552,7 @@
       "original_id": "A13-054",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0073"
+        "DEF-0075"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1561,7 +1561,7 @@
       "original_id": "A13-055",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0100"
+        "DEF-0102"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1570,7 +1570,7 @@
       "original_id": "A13-056",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0101"
+        "DEF-0103"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1579,7 +1579,7 @@
       "original_id": "A13-057",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0102"
+        "DEF-0104"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1588,7 +1588,7 @@
       "original_id": "A13-058",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0089"
+        "DEF-0091"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1597,7 +1597,7 @@
       "original_id": "A13-059",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0062"
+        "DEF-0064"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1606,7 +1606,7 @@
       "original_id": "A13-060",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0064"
+        "DEF-0066"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1615,7 +1615,7 @@
       "original_id": "A13-061",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0104"
+        "DEF-0106"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1624,7 +1624,7 @@
       "original_id": "A13-062",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0105"
+        "DEF-0107"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1633,7 +1633,7 @@
       "original_id": "A13-063",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0061"
+        "DEF-0063"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1642,7 +1642,7 @@
       "original_id": "A13-064",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0088"
+        "DEF-0090"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1651,7 +1651,7 @@
       "original_id": "A13-065",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0061"
+        "DEF-0063"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1660,7 +1660,7 @@
       "original_id": "A13-066",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0106"
+        "DEF-0108"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1669,7 +1669,7 @@
       "original_id": "A13-067",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0106"
+        "DEF-0108"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1678,7 +1678,7 @@
       "original_id": "A13-068",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0076"
+        "DEF-0078"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1687,7 +1687,7 @@
       "original_id": "A13-069",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0082"
+        "DEF-0084"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1696,7 +1696,7 @@
       "original_id": "A13-070",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0079"
+        "DEF-0081"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1705,7 +1705,7 @@
       "original_id": "A13-071",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0096"
+        "DEF-0098"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1714,7 +1714,7 @@
       "original_id": "A13-072",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0050"
+        "DEF-0051"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1723,7 +1723,7 @@
       "original_id": "A13-073",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0099"
+        "DEF-0101"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1732,7 +1732,7 @@
       "original_id": "A13-074",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0079"
+        "DEF-0081"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1741,7 +1741,7 @@
       "original_id": "A13-075",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0065"
+        "DEF-0067"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1750,7 +1750,7 @@
       "original_id": "A13-076",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0092"
+        "DEF-0094"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1759,7 +1759,7 @@
       "original_id": "A13-077",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0093"
+        "DEF-0095"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1768,7 +1768,7 @@
       "original_id": "A13-078",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0068"
+        "DEF-0070"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1777,7 +1777,7 @@
       "original_id": "A13-079",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0070"
+        "DEF-0072"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1786,7 +1786,7 @@
       "original_id": "A13-080",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0070"
+        "DEF-0072"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1795,7 +1795,7 @@
       "original_id": "A13-081",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0051"
+        "DEF-0052"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1804,7 +1804,7 @@
       "original_id": "A13-082",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0061"
+        "DEF-0063"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1813,7 +1813,7 @@
       "original_id": "A13-083",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0076"
+        "DEF-0078"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1822,7 +1822,7 @@
       "original_id": "A13-084",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0107"
+        "DEF-0109"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1831,7 +1831,7 @@
       "original_id": "A13-085",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0107"
+        "DEF-0109"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1840,7 +1840,7 @@
       "original_id": "A13-086",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0065"
+        "DEF-0067"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1849,7 +1849,7 @@
       "original_id": "A13-087",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0065"
+        "DEF-0067"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1858,7 +1858,7 @@
       "original_id": "A13-088",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0063"
+        "DEF-0065"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1867,7 +1867,7 @@
       "original_id": "A13-089",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0096"
+        "DEF-0098"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1876,7 +1876,7 @@
       "original_id": "A13-090",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0096"
+        "DEF-0098"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1885,7 +1885,7 @@
       "original_id": "A13-091",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1894,7 +1894,7 @@
       "original_id": "A13-092",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0082"
+        "DEF-0084"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1903,7 +1903,7 @@
       "original_id": "A13-093",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0054"
+        "DEF-0055"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1912,7 +1912,7 @@
       "original_id": "A13-094",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0083"
+        "DEF-0085"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1921,7 +1921,7 @@
       "original_id": "A13-095",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0083"
+        "DEF-0085"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1930,7 +1930,7 @@
       "original_id": "A13-096",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0083"
+        "DEF-0085"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1939,7 +1939,7 @@
       "original_id": "A13-097",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0076"
+        "DEF-0078"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1948,7 +1948,7 @@
       "original_id": "A13-098",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0077"
+        "DEF-0079"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1957,7 +1957,7 @@
       "original_id": "A13-099",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0066"
+        "DEF-0068"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1966,7 +1966,7 @@
       "original_id": "A13-100",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0095"
+        "DEF-0097"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1975,7 +1975,7 @@
       "original_id": "A13-101",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0096"
+        "DEF-0098"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1984,7 +1984,7 @@
       "original_id": "A13-102",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0097"
+        "DEF-0099"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -1993,7 +1993,7 @@
       "original_id": "A13-103",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0098"
+        "DEF-0100"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2002,7 +2002,7 @@
       "original_id": "A13-104",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0098"
+        "DEF-0100"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2011,7 +2011,7 @@
       "original_id": "A13-105",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0097"
+        "DEF-0099"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2020,7 +2020,7 @@
       "original_id": "A13-106",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0097"
+        "DEF-0099"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2029,7 +2029,7 @@
       "original_id": "A13-107",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0052"
+        "DEF-0053"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2038,7 +2038,7 @@
       "original_id": "A13-108",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0100"
+        "DEF-0102"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2047,7 +2047,7 @@
       "original_id": "A13-109",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0102"
+        "DEF-0104"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2056,7 +2056,7 @@
       "original_id": "A13-110",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0062"
+        "DEF-0064"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2065,7 +2065,7 @@
       "original_id": "A13-111",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0103"
+        "DEF-0105"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2074,7 +2074,7 @@
       "original_id": "A13-112",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0061"
+        "DEF-0063"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2083,7 +2083,7 @@
       "original_id": "A13-113",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0067"
+        "DEF-0069"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2092,7 +2092,7 @@
       "original_id": "A13-114",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0049"
+        "DEF-0050"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2101,7 +2101,7 @@
       "original_id": "A13-115",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0081"
+        "DEF-0083"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2110,7 +2110,7 @@
       "original_id": "A13-116",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0053"
+        "DEF-0054"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2119,7 +2119,7 @@
       "original_id": "A13-117",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0069"
+        "DEF-0071"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2128,7 +2128,7 @@
       "original_id": "A13-118",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0104"
+        "DEF-0106"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2137,7 +2137,7 @@
       "original_id": "A13-119",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0109"
+        "DEF-0111"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2146,7 +2146,7 @@
       "original_id": "A13-120",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0084"
+        "DEF-0086"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2155,7 +2155,7 @@
       "original_id": "A13-121",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0099"
+        "DEF-0101"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2164,7 +2164,7 @@
       "original_id": "A13-122",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0110"
+        "DEF-0112"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2173,7 +2173,7 @@
       "original_id": "A13-123",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0062"
+        "DEF-0064"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2182,7 +2182,7 @@
       "original_id": "A13-124",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0059"
+        "DEF-0061"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2191,7 +2191,7 @@
       "original_id": "A13-125",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0087"
+        "DEF-0089"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2200,7 +2200,7 @@
       "original_id": "A13-126",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0064"
+        "DEF-0066"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2209,7 +2209,7 @@
       "original_id": "A13-127",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0111"
+        "DEF-0113"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -2218,7 +2218,7 @@
       "original_id": "A13-128",
       "source_family": "A13",
       "canonical_ids": [
-        "DEF-0113"
+        "DEF-0115"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9598,7 +9598,7 @@
       "original_id": "SMOKE-02",
       "source_family": "SMOKE",
       "canonical_ids": [
-        "DEF-0049"
+        "DEF-0050"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9607,7 +9607,7 @@
       "original_id": "SMOKE-03",
       "source_family": "SMOKE",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0056"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9625,7 +9625,7 @@
       "original_id": "SMOKE-05",
       "source_family": "SMOKE",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0003"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9907,7 +9907,7 @@
       "original_id": "ZFL-A00-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0003"
+        "DEF-0004"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9916,7 +9916,7 @@
       "original_id": "ZFL-A00-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0004"
+        "DEF-0005"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9925,7 +9925,7 @@
       "original_id": "ZFL-A00-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0005"
+        "DEF-0006"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9934,7 +9934,7 @@
       "original_id": "ZFL-A01-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0006"
+        "DEF-0007"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9943,7 +9943,7 @@
       "original_id": "ZFL-A01-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0007"
+        "DEF-0008"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9952,7 +9952,7 @@
       "original_id": "ZFL-A01-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0072"
+        "DEF-0074"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9961,7 +9961,7 @@
       "original_id": "ZFL-A01-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0008"
+        "DEF-0009"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9970,7 +9970,7 @@
       "original_id": "ZFL-A01-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0009"
+        "DEF-0010"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9979,7 +9979,7 @@
       "original_id": "ZFL-A02-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0010"
+        "DEF-0011"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9988,7 +9988,7 @@
       "original_id": "ZFL-A02-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0011"
+        "DEF-0012"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -9997,7 +9997,7 @@
       "original_id": "ZFL-A02-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0012"
+        "DEF-0013"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10006,7 +10006,7 @@
       "original_id": "ZFL-A02-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0013"
+        "DEF-0014"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10015,7 +10015,7 @@
       "original_id": "ZFL-A02-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0014"
+        "DEF-0015"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10024,7 +10024,7 @@
       "original_id": "ZFL-A03-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10033,7 +10033,7 @@
       "original_id": "ZFL-A03-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10042,7 +10042,7 @@
       "original_id": "ZFL-A03-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0112"
+        "DEF-0114"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10051,7 +10051,7 @@
       "original_id": "ZFL-A03-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0078"
+        "DEF-0080"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10060,7 +10060,7 @@
       "original_id": "ZFL-A03-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0058"
+        "DEF-0060"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10069,7 +10069,7 @@
       "original_id": "ZFL-A03-006",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0051"
+        "DEF-0052"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10078,7 +10078,7 @@
       "original_id": "ZFL-A03-007",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0015"
+        "DEF-0016"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10087,7 +10087,7 @@
       "original_id": "ZFL-A04-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10096,7 +10096,7 @@
       "original_id": "ZFL-A04-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0083"
+        "DEF-0085"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10105,7 +10105,7 @@
       "original_id": "ZFL-A04-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0016"
+        "DEF-0017"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10114,7 +10114,7 @@
       "original_id": "ZFL-A04-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0054"
+        "DEF-0055"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10123,7 +10123,7 @@
       "original_id": "ZFL-A04-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0063"
+        "DEF-0065"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10132,7 +10132,7 @@
       "original_id": "ZFL-A04-006",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0082"
+        "DEF-0084"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10141,7 +10141,7 @@
       "original_id": "ZFL-A04-007",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0017"
+        "DEF-0018"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10150,7 +10150,7 @@
       "original_id": "ZFL-A04-008",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10159,7 +10159,7 @@
       "original_id": "ZFL-A04-009",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0082"
+        "DEF-0084"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10168,7 +10168,7 @@
       "original_id": "ZFL-A04-010",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0071"
+        "DEF-0073"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10177,7 +10177,7 @@
       "original_id": "ZFL-A04-011",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0061"
+        "DEF-0063"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10186,7 +10186,7 @@
       "original_id": "ZFL-A04-012",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0060"
+        "DEF-0062"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10195,7 +10195,7 @@
       "original_id": "ZFL-A04-013",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0070"
+        "DEF-0072"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10204,7 +10204,7 @@
       "original_id": "ZFL-A05-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0018"
+        "DEF-0019"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10213,7 +10213,7 @@
       "original_id": "ZFL-A05-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0095"
+        "DEF-0097"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10222,7 +10222,7 @@
       "original_id": "ZFL-A05-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0095"
+        "DEF-0097"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10231,7 +10231,7 @@
       "original_id": "ZFL-A05-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0019"
+        "DEF-0020"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10240,7 +10240,7 @@
       "original_id": "ZFL-A05-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0020"
+        "DEF-0021"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10249,7 +10249,7 @@
       "original_id": "ZFL-A05-006",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0021"
+        "DEF-0022"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10258,7 +10258,7 @@
       "original_id": "ZFL-A05-007",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0107"
+        "DEF-0109"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10267,7 +10267,7 @@
       "original_id": "ZFL-A05-008",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0107"
+        "DEF-0109"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10276,7 +10276,7 @@
       "original_id": "ZFL-A05-009",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0106"
+        "DEF-0108"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10285,7 +10285,7 @@
       "original_id": "ZFL-A05-010",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0065"
+        "DEF-0067"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10294,7 +10294,7 @@
       "original_id": "ZFL-A05-011",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0086"
+        "DEF-0088"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10303,7 +10303,7 @@
       "original_id": "ZFL-A05-012",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0108"
+        "DEF-0110"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10312,7 +10312,7 @@
       "original_id": "ZFL-A06-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0022"
+        "DEF-0023"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10321,7 +10321,7 @@
       "original_id": "ZFL-A06-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0023"
+        "DEF-0024"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10330,7 +10330,7 @@
       "original_id": "ZFL-A06-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0024"
+        "DEF-0025"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10339,7 +10339,7 @@
       "original_id": "ZFL-A06-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0025"
+        "DEF-0026"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10348,7 +10348,7 @@
       "original_id": "ZFL-A06-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0026"
+        "DEF-0027"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10357,7 +10357,7 @@
       "original_id": "ZFL-A06-006",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0027"
+        "DEF-0028"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10366,7 +10366,7 @@
       "original_id": "ZFL-A06-007",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0028"
+        "DEF-0029"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10375,7 +10375,7 @@
       "original_id": "ZFL-A06-008",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0029"
+        "DEF-0030"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10384,7 +10384,7 @@
       "original_id": "ZFL-A06-009",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0030"
+        "DEF-0031"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10393,7 +10393,7 @@
       "original_id": "ZFL-A06-010",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0031"
+        "DEF-0032"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10402,7 +10402,7 @@
       "original_id": "ZFL-A06-011",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0032"
+        "DEF-0033"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10411,7 +10411,7 @@
       "original_id": "ZFL-A06-012",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0033"
+        "DEF-0034"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10420,7 +10420,7 @@
       "original_id": "ZFL-A06-013",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0034"
+        "DEF-0035"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10429,7 +10429,7 @@
       "original_id": "ZFL-A06-014",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0035"
+        "DEF-0036"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10438,7 +10438,7 @@
       "original_id": "ZFL-A06-015",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0036"
+        "DEF-0037"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10447,7 +10447,7 @@
       "original_id": "ZFL-A06-016",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0099"
+        "DEF-0101"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10456,7 +10456,7 @@
       "original_id": "ZFL-A07-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0037"
+        "DEF-0038"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10465,7 +10465,7 @@
       "original_id": "ZFL-A07-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0049"
+        "DEF-0050"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10474,7 +10474,7 @@
       "original_id": "ZFL-A07-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0038"
+        "DEF-0039"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10483,7 +10483,7 @@
       "original_id": "ZFL-A07-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0039"
+        "DEF-0040"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10492,7 +10492,7 @@
       "original_id": "ZFL-A07-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0112"
+        "DEF-0114"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10501,7 +10501,7 @@
       "original_id": "ZFL-A09-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0040"
+        "DEF-0041"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10510,7 +10510,7 @@
       "original_id": "ZFL-A09-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0041"
+        "DEF-0042"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10519,7 +10519,7 @@
       "original_id": "ZFL-A09-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0042"
+        "DEF-0043"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10528,7 +10528,7 @@
       "original_id": "ZFL-A10-001",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0043"
+        "DEF-0044"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10537,7 +10537,7 @@
       "original_id": "ZFL-A10-002",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0044"
+        "DEF-0045"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10546,7 +10546,7 @@
       "original_id": "ZFL-A10-003",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0045"
+        "DEF-0046"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10555,7 +10555,7 @@
       "original_id": "ZFL-A10-004",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0046"
+        "DEF-0047"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10564,7 +10564,7 @@
       "original_id": "ZFL-A10-005",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0047"
+        "DEF-0048"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10573,7 +10573,7 @@
       "original_id": "ZFL-A10-006",
       "source_family": "A00_A11",
       "canonical_ids": [
-        "DEF-0048"
+        "DEF-0049"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10582,7 +10582,7 @@
       "original_id": "ZFL-A12-001",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0060"
+        "DEF-0062"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10591,7 +10591,7 @@
       "original_id": "ZFL-A12-002",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10600,7 +10600,7 @@
       "original_id": "ZFL-A12-003",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10609,7 +10609,7 @@
       "original_id": "ZFL-A12-004",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10618,7 +10618,7 @@
       "original_id": "ZFL-A12-005",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0055"
+        "DEF-0057"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10627,7 +10627,7 @@
       "original_id": "ZFL-A12-006",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0057"
+        "DEF-0059"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10636,7 +10636,7 @@
       "original_id": "ZFL-A12-007",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0056"
+        "DEF-0058"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10645,7 +10645,7 @@
       "original_id": "ZFL-A12-008",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0049"
+        "DEF-0050"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10654,7 +10654,7 @@
       "original_id": "ZFL-A12-009",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0065"
+        "DEF-0067"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10663,7 +10663,7 @@
       "original_id": "ZFL-A12-010",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0066"
+        "DEF-0068"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10672,7 +10672,7 @@
       "original_id": "ZFL-A12-011",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0067"
+        "DEF-0069"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10681,7 +10681,7 @@
       "original_id": "ZFL-A12-012",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0052"
+        "DEF-0053"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10690,7 +10690,7 @@
       "original_id": "ZFL-A12-013",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0053"
+        "DEF-0054"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10699,7 +10699,7 @@
       "original_id": "ZFL-A12-014",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0054"
+        "DEF-0055"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10708,7 +10708,7 @@
       "original_id": "ZFL-A12-015",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0068"
+        "DEF-0070"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10717,7 +10717,7 @@
       "original_id": "ZFL-A12-016",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0052"
+        "DEF-0053"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10726,7 +10726,7 @@
       "original_id": "ZFL-A12-017",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0074"
+        "DEF-0076"
       ],
       "disposition": "MAPPED",
       "notes": []
@@ -10735,19 +10735,40 @@
       "original_id": "ZFL-A12-018",
       "source_family": "A12",
       "canonical_ids": [
-        "DEF-0075"
+        "DEF-0077"
       ],
       "disposition": "MAPPED",
       "notes": []
     }
   },
   "module_coverage": {
+    "coverage_scope": "STRUCTURAL_INVENTORY_COVERAGE_ONLY",
+    "behavioral_distinction_note": "SPEC-006: Counts below reflect 100% structural enumeration and requirement/disposition mapping across all 4 repositories. Structural mapping does NOT imply behavioral pass; behavioral verification is tracked separately per TEST-0001..TEST-0058.",
     "counts": {
       "zapfast_desktop_src_modules": 158,
       "zapfast_desktop_post_c50a0d5_commits": 35,
       "zapfast_legacy_ffi_exports": 79,
       "zapfast_legacy_files": 255,
       "ninegram_files": 71
+    },
+    "behavioral_coverage_summary": {
+      "legacy_foundation_verified_offline_ci_pending_physical": [
+        "TEST-0001",
+        "TEST-0002",
+        "TEST-0003",
+        "TEST-0013",
+        "TEST-0014",
+        "TEST-0015",
+        "TEST-0055",
+        "TEST-0056"
+      ],
+      "legacy_partial_offline_with_open_parity_or_eng_defects": 34,
+      "ui_and_feature_parity_unverified_pending_implementation": 40,
+      "physical_or_live_blocked_gates": [
+        "TEST-0052",
+        "TEST-0057",
+        "TEST-0058"
+      ]
     },
     "zapfast_desktop_modules": [
       {

@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T13:26:06Z",
+  "generated_at_utc": "2026-12-06T13:41:17Z",
   "overall_status": "PASS",
   "summary_counts": {
     "deliverables": 25,
     "schemas": 21,
     "requirements": 102,
     "exceptions": 12,
-    "defects": 113,
+    "defects": 115,
     "tasks": 41,
     "tests": 58,
     "adrs": 14,
@@ -114,6 +114,11 @@
       "check": "module_coverage_complete",
       "passed": true,
       "detail": "zf=158/158, commits=35/35, ffi=79/79, legacy=255/255, ninegram=71/71, missing_zf=[]"
+    },
+    {
+      "check": "spec_001_to_006_consistency",
+      "passed": true,
+      "detail": "SPEC001=True, SPEC002=True, SPEC003=True, SPEC004=True, SPEC005=True, SPEC006=True"
     },
     {
       "check": "doc_to_json_consistency",

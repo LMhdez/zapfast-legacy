@@ -102,10 +102,10 @@ def main():
     p.append(f"  - `CREF` code-derived requirements (`CREF-001..CREF-345`): `{orig['cref_existing_cp20_28'] + orig['cref_new_cp29_completion']}`")
     p.append(f"  - Checkpoint criteria `A00-01..A09-06`: `{orig['a00_a09_checkpoint_criteria']}`")
     p.append(f"  - Upstream/G-series baselines (`G1.1`, `G1.2`, `G4.1`, `G2`, existing `ADRs`): `{orig['g11_acceptance_rows'] + orig['g12_parity_groups'] + orig['g41_backlog_tasks'] + orig['g2_dispositions'] + orig['adrs_existing']}`")
-    p.append(f"  - `demo.rs` visual/interactive scenarios & CLI switches: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` across `213` match arms — reconciled from preliminary `234` count — + `{vt['counts']['cli_harness_switches']}` CLI switches)")
-    p.append(f"- **Deduplication Outcomes**: `{dsum['defect_duplicate_and_root_cause_groups']}` unique `DUP-*` root-cause groups (`{dsum['raw_defect_findings_consolidated']}` raw findings -> `{dsum['canonical_defects_produced']}` canonical `DEF-*`, net reduction `{dsum['net_defect_reduction']}`), `{len(dr['requirement_merge_groups'])}` requirement merge groups (`{dsum['raw_requirement_entries_consolidated']}` raw requirement entries -> `{dsum['canonical_requirements_produced']}` canonical `REQ-*`), `{dsum['explicit_splits']}` explicit splits, `{dsum['superseded_entries']}` superseded proposals, `{dsum['unresolved_conflicts_and_contradictions']}` explicit conflict dispositions.")
+    p.append(f"  - `demo.rs` reference catalog: `{vt['counts']['total_demo_entries']}` tokens (`213` distinct `apply_flags` scenario arms + `36` alias tokens across `22` multi-flag arms = `249` unique flags — reconciled from preliminary `234` — + `{vt['counts']['cli_harness_switches']}` CLI switches; `18` executed Desktop PNG screenshots, `0` executed Legacy UI tour behavioral tests)")
+    p.append(f"- **Deduplication & Conflict Taxonomy Outcomes (`SPEC-004`)**: `{dsum['defect_duplicate_and_root_cause_groups']}` unique `DUP-*` root-cause groups (`{dsum['raw_defect_findings_consolidated']}` raw findings -> `{dsum['canonical_defects_produced']}` canonical `DEF-*`, net reduction `{dsum['net_defect_reduction']}`), `{len(dr['requirement_merge_groups'])}` requirement merge groups (`{dsum['raw_requirement_entries_consolidated']}` raw requirement entries -> `{dsum['canonical_requirements_produced']}` canonical `REQ-*`), `{dsum['explicit_splits']}` explicit splits, `{dsum['superseded_entries']}` superseded proposals, `{dsum['unresolved_conflicts_and_contradictions']}` documented conflict dispositions (`{dsum.get('conflicts_pending_owner_decision', 0)}` pending owner decision / proposed ADR, `{dsum.get('conflicts_with_approved_resolution', 0)}` approved technical resolutions).")
     if mcs:
-        p.append(f"- **Exhaustive Code & Module Coverage (`100%`)**: `{mcs.get('zapfast_desktop_src_modules', 0)}` Desktop `src/` modules, `{mcs.get('zapfast_desktop_post_c50a0d5_commits', 0)}` post-`c50a0d5` Desktop commits, `{mcs.get('zapfast_legacy_ffi_exports', 0)}` Legacy FFI C ABI symbols, `{mcs.get('zapfast_legacy_files', 0)}` Legacy files, and `{mcs.get('ninegram_files', 0)}` Ninegram donor files.\n")
+        p.append(f"- **Structural Inventory Coverage (`100%` enumeration, distinct from behavioral verification per `SPEC-006`)**: `{mcs.get('zapfast_desktop_src_modules', 0)}` Desktop `src/` modules, `{mcs.get('zapfast_desktop_post_c50a0d5_commits', 0)}` post-`c50a0d5` Desktop commits, `{mcs.get('zapfast_legacy_ffi_exports', 0)}` Legacy FFI C ABI symbols, `{mcs.get('zapfast_legacy_files', 0)}` Legacy files, and `{mcs.get('ninegram_files', 0)}` Ninegram donor files.\n")
 
     p.append("## 3. Owner Requirement `FULL_PRODUCT_PARITY` & Approved Exceptions (`EXC-0001..EXC-0012`)\n")
     p.append("Under `FULL_PRODUCT_PARITY`, **no desktop capability may be dropped implicitly**. Only explicitly approved constraints/exclusions below are permitted; every other desktop workflow has full normative parity (`PARITY_REQUIRED` / `LEGACY_KEEP`).\n")
@@ -205,14 +205,15 @@ def main():
 
     mc = tr.get("module_coverage", {})
     if mc:
-        a.append("## 7. Exhaustive Four-Repository Module & Symbol Coverage (`TRACEABILITY.json`)\n")
-        a.append("| Inventory Surface | Count | Mapping Target |")
-        a.append("|---|---|---|")
-        a.append(f"| `crmne/zapfast @ c50a0d5` `src/` modules | `{len(mc.get('zapfast_desktop_modules', []))}` | `REQ-*`, `EXC-*`, `DISP-*` (`100%` mapped) |")
-        a.append(f"| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `{len(mc.get('zapfast_post_c50a0d5_commits', []))}` | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |")
-        a.append(f"| `LMhdez/zapfast-legacy` C ABI / FFI exports | `{len(mc.get('zapfast_legacy_ffi_exports', []))}` | `REQ-*`, `TASK-*` (`100%` mapped) |")
-        a.append(f"| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `{len(mc.get('zapfast_legacy_files', []))}` | `REQ-*`, `TASK-*`, `DISP-*` (`100%` mapped) |")
-        a.append(f"| `IlyaBOT/ninegram` (`336fe61`) donor files | `{len(mc.get('ninegram_files', []))}` | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` mapped) |")
+        a.append("## 7. Structural Inventory vs Behavioral Verification Coverage (`TRACEABILITY.json`, `SPEC-006`)\n")
+        a.append("> Note (`SPEC-006`): `100%` structural enumeration confirms every upstream and downstream module, commit, file, and FFI export is accounted for and mapped to canonical requirements/dispositions. It does **not** constitute behavioral verification; behavioral verification is tracked separately in `ACCEPTANCE.json` (`TEST-0001..TEST-0058`).\n")
+        a.append("| Inventory Surface | Count | Scope | Mapping Target |")
+        a.append("|---|---|---|---|")
+        a.append(f"| `crmne/zapfast @ c50a0d5` `src/` modules | `{len(mc.get('zapfast_desktop_modules', []))}` | Structural | `REQ-*`, `EXC-*`, `DISP-*` (`100%` enumerated) |")
+        a.append(f"| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `{len(mc.get('zapfast_post_c50a0d5_commits', []))}` | Structural | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |")
+        a.append(f"| `LMhdez/zapfast-legacy` C ABI / FFI exports | `{len(mc.get('zapfast_legacy_ffi_exports', []))}` | Structural | `REQ-*`, `TASK-*` (`100%` enumerated) |")
+        a.append(f"| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `{len(mc.get('zapfast_legacy_files', []))}` | Structural | `REQ-*`, `TASK-*`, `DISP-*` (`100%` enumerated) |")
+        a.append(f"| `IlyaBOT/ninegram` (`336fe61`) donor files | `{len(mc.get('ninegram_files', []))}` | Structural | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` enumerated) |")
         a.append("")
     (REPO / "ARCHITECTURE.md").write_text("\n".join(a), encoding="utf-8")
 
@@ -225,7 +226,7 @@ def main():
     u.append(f"- **Total Cataloged Visual Surfaces/States**: `{vi['total_visual_items']}` (`VIS-0001..VIS-0076`)")
     u.append(f"- **Total Mapped Interaction Flows**: `{im['total_interactions']}` (`UX-0001..UX-0064`)")
     drec = vt.get("demo_count_reconciliation", {})
-    u.append(f"- **Total Demo Flags & CLI Switches Reconciled**: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` across `{drec.get('exact_apply_flags_match_arms', 213)}` match arms — reconciled from preliminary `{drec.get('preliminary_estimate', 234)}` count — + `{vt['counts']['cli_harness_switches']}` CLI switches)\n")
+    u.append(f"- **Demo Reference Breakdown (`SPEC-005`)**: `{drec.get('exact_apply_flags_match_arms', 213)}` distinct `apply_flags` match-arm scenarios (`{drec.get('apply_flags_alias_arms', 22)}` alias arms contributing `+{drec.get('apply_flags_extra_alias_tokens', 36)}` alias tokens -> `{vt['counts']['apply_flags_scenarios']}` unique flag tokens, reconciled from preliminary `{drec.get('preliminary_estimate', 234)}`) + `{vt['counts']['cli_harness_switches']}` CLI switches = `{vt['counts']['total_demo_entries']}` cataloged tokens; `{drec.get('captured_desktop_reference_screenshots', 18)}` executed Desktop `--demo-shot` PNGs; `{drec.get('executed_legacy_behavioral_demo_tests', 0)}` executed Legacy UI tour behavioral tests (`TASK-0041` / `TEST-0054` OPEN).\n")
 
     u.append("## 1. Root Cause of Current Legacy Visual Failures (`VISUAL-DIFF-REPORT.json`)\n")
     u.append("| Diff ID | Surface | Severity | Desktop Reference | Legacy Current Defect | Disposition |")

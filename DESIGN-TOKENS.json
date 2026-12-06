@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T13:26:05Z",
+  "generated_at_utc": "2026-12-06T13:41:02Z",
   "upstream_baseline": {
     "repo": "crmne/zapfast",
     "commit": "c50a0d511930b4b56630b4deaa77449f8dc46d4c"

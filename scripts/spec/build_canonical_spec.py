@@ -863,10 +863,51 @@ superseded = [
     {"original_id": "ZFL-A05-012", "superseded_aspect": "Offline-CI completion vs UI/privacy parity", "superseded_by": f"REQ-0069 / REQ-0100 / {def_link}", "justification": f"Link preview Rust helper passed offline CI without server privacy pre-check (REQ-0100), SSRF guard, or UIKit structured card rendering; reconciled into {def_link}."},
 ]
 contradictions = [
-    {"conflict_id": "CONF-001", "parties": ["AGENTS.md (English UI)", "crmne/zapfast i18n.rs (23 languages)"], "disposition": "EXC-0008 (OPEN_OWNER_CONFIRMATION)", "resolution": "Keep complete English UI for immediate target parity while preserving i18n abstraction & RTL/Bidi text support; multi-language PO bundles require explicit owner approval."},
-    {"conflict_id": "CONF-002", "parties": ["crmne/zapfast v0.21.3 tag (a6f0f62)", "A13 baseline (c50a0d5, +92)", "crmne/zapfast HEAD (bd13e95, +35)"], "disposition": "EXC-0012 (OPEN_OWNER_CONFIRMATION)", "resolution": "Owner running Desktop commit is unconfirmed; specification covers v0.21.3..bd13e95 explicitly and tags post-c50a0d5 enhancements separately."},
-    {"conflict_id": "CONF-003", "parties": ["crmne/zapfast whatsapp-rust (719f294)", "Legacy whatsapp-rust (c0d5bac, +237)", "whatsapp-rust HEAD (f4eb3421, +21)"], "disposition": "ADR-0013 (PROPOSED)", "resolution": "Do NOT downgrade or silently upgrade c0d5bac; expose already-present c0d5bac features first and evaluate f4eb3421 PDO sync via separate ADR."},
-    {"conflict_id": "CONF-004", "parties": ["Legacy zfl_live.rs R9382 (128 MiB ceiling)", "Legacy ZFLLiveBackend.m U1567 (no arbitrary ceiling)"], "disposition": f"{def_media_limit} / D06", "resolution": "Unified bounded streaming disk-checked contract across Rust and UIKit without arbitrary 32 MiB product cap."},
+    {
+        "conflict_id": "CONF-001",
+        "status": "PENDING_OWNER_DECISION",
+        "decision_authority": "OWNER_CONFIRMATION_REQUIRED",
+        "owner_action_required": "Confirm whether non-English UI PO bundles remain deferred (EXC-0008 / AGENTS.md English UI).",
+        "parties": ["AGENTS.md (English UI)", "crmne/zapfast i18n.rs (23 languages)"],
+        "disposition": "EXC-0008 (OPEN_OWNER_CONFIRMATION)",
+        "resolution": "Keep complete English UI for immediate target parity while preserving i18n abstraction & RTL/Bidi text support; multi-language PO bundles require explicit owner approval.",
+    },
+    {
+        "conflict_id": "CONF-002",
+        "status": "PENDING_OWNER_DECISION",
+        "decision_authority": "OWNER_CONFIRMATION_REQUIRED",
+        "owner_action_required": "Confirm exact ZapFast Desktop revision run by owner (v0.21.3 tag a6f0f62 vs c50a0d5 vs bd13e95).",
+        "parties": ["crmne/zapfast v0.21.3 tag (a6f0f62)", "A13 baseline (c50a0d5, +92)", "crmne/zapfast HEAD (bd13e95, +35)"],
+        "disposition": "EXC-0012 (OPEN_OWNER_CONFIRMATION)",
+        "resolution": "Owner running Desktop commit is unconfirmed; specification covers v0.21.3..bd13e95 explicitly and tags post-c50a0d5 enhancements separately.",
+    },
+    {
+        "conflict_id": "CONF-003",
+        "status": "PROPOSED_ADR_PENDING_OWNER",
+        "decision_authority": "OWNER_ADR_APPROVAL_REQUIRED",
+        "owner_action_required": "Approve or defer ADR-0013 before upgrading whatsapp-rust past c0d5bac to f4eb3421+.",
+        "parties": ["crmne/zapfast whatsapp-rust (719f294)", "Legacy whatsapp-rust (c0d5bac, +237)", "whatsapp-rust HEAD (f4eb3421, +21 over c0d5bac / +258 over 719f294)"],
+        "disposition": "ADR-0013 (PROPOSED)",
+        "resolution": "Do NOT downgrade or silently upgrade c0d5bac; expose already-present c0d5bac features first and evaluate f4eb3421 PDO sync via separate ADR.",
+    },
+    {
+        "conflict_id": "CONF-004",
+        "status": "APPROVED_RESOLUTION",
+        "decision_authority": "TECHNICAL_SPEC_APPROVED_BY_D06",
+        "owner_action_required": "None (resolved under mandatory rule D06 without arbitrary 32 MiB product cap).",
+        "parties": ["Legacy zfl_live.rs R9382 (128 MiB ceiling)", "Legacy ZFLLiveBackend.m U1567 (no arbitrary ceiling)"],
+        "disposition": f"{def_media_limit} / D06 (RESOLVED)",
+        "resolution": "Unified bounded streaming disk-checked contract across Rust and UIKit without arbitrary 32 MiB product cap.",
+    },
+    {
+        "conflict_id": "CONF-005",
+        "status": "APPROVED_RESOLUTION",
+        "decision_authority": "APPROVED_ADR_0008_AND_G1_3",
+        "owner_action_required": "None unless owner later requests multi-device writer coordination or changes H04 Option A.",
+        "parties": ["H04 / P8-FINAL-04 multi-device archive writer", "Single local POSIX flock + ZFLANC4 writer"],
+        "disposition": "EXC-0006 / ADR-0008 Option A (APPROVED)",
+        "resolution": "Approved single-writer local archive (H04 Option A) plus G1.3 F/X fallbacks (EXC-0001..EXC-0005).",
+    },
 ]
 
 DEDUP_REPORT = {
@@ -910,6 +951,8 @@ DEDUP_REPORT = {
         "explicit_splits": len(splits),
         "superseded_entries": len(superseded),
         "unresolved_conflicts_and_contradictions": len(contradictions),
+        "conflicts_pending_owner_decision": sum(1 for c in contradictions if c["status"] in ("PENDING_OWNER_DECISION", "PROPOSED_ADR_PENDING_OWNER")),
+        "conflicts_with_approved_resolution": sum(1 for c in contradictions if c["status"] == "APPROVED_RESOLUTION"),
     },
     "defect_duplicate_groups": dup_groups,
     "requirement_merge_groups": req_merges,
@@ -919,22 +962,34 @@ DEDUP_REPORT = {
 }
 (ROOT / "DEDUPLICATION-REPORT.json").write_text(json.dumps(DEDUP_REPORT, indent=2) + "\n")
 
-# Update SOURCE-INVENTORY.json cleanly (including 234->249 demo count reconciliation)
+# Update SOURCE-INVENTORY.json cleanly (including SPEC-001 ancestry & SPEC-005 demo breakdown)
 src_inv["counts"]["ingested_original_identifiers"]["cref_completed_cp29"] = len(ext.NEW_CREFS)
 src_inv["counts"]["ingested_original_identifiers"]["cref_total"] = len(crefs_data) + len(ext.NEW_CREFS)
 src_inv["counts"]["ingested_original_identifiers"]["a13_completed_findings"] = len(ext.NEW_A13_FINDINGS)
 src_inv["counts"]["ingested_original_identifiers"]["a13_total_findings"] = 106 + len(ext.NEW_A13_FINDINGS)
 src_inv["counts"]["ingested_original_identifiers"]["total_original_identifiers"] = len(orig_map)
+if "revisions" in src_inv and "whatsapp_rust" in src_inv["revisions"]:
+    src_inv["revisions"]["whatsapp_rust"]["delta_legacy_ahead_of_desktop_commits"] = 237
+    src_inv["revisions"]["whatsapp_rust"]["delta_head_ahead_of_legacy_commits"] = 21
+    src_inv["revisions"]["whatsapp_rust"]["delta_head_ahead_of_desktop_commits"] = 258
+    src_inv["revisions"]["whatsapp_rust"]["ancestry_verified_by_git_rev_list"] = (
+        "linear: 719f294 (desktop) +237-> c0d5bac (legacy, merge-base) +21-> f4eb3421 (upstream HEAD); total 719f294..f4eb3421 = +258"
+    )
 src_inv["demo_count_reconciliation"] = {
     "preliminary_count_reported": 234,
     "verified_apply_flags_unique_count": 249,
     "verified_apply_flags_match_arms": 213,
+    "verified_apply_flags_alias_arms": 22,
+    "verified_apply_flags_extra_alias_tokens": 36,
     "verified_cli_demo_switches": 12,
     "total_demo_scenarios_cataloged": 261,
+    "captured_desktop_reference_screenshots": 18,
+    "executed_legacy_behavioral_demo_tests": 0,
     "delta_explanation": (
-        "Early census regex matched 225 single-line flag arms + 9 preliminary switches = 234. "
-        "Exact AST/string extraction of crmne/zapfast src/demo.rs::apply_flags yields 213 match arms "
-        "covering 249 unique non-empty flags (+12 top-level --demo* CLI switches in src/main.rs / DEMO.md = 261 scenarios)."
+        "SPEC-005: Early census regex matched 225 single-line flag arms + 9 preliminary switches = 234. "
+        "Exact AST/string extraction of crmne/zapfast src/demo.rs::apply_flags yields 213 distinct match arms "
+        "(scenarios), 22 of which define multi-flag aliases (+36 extra tokens = 249 unique flag strings), plus 12 CLI --demo* switches = 261 cataloged tokens. "
+        "18 reference PNGs were executed headless against ZapFast Desktop; 0 Legacy synthetic tour UI behavioral tests have been executed yet (TASK-0041 / TEST-0054 OPEN)."
     ),
     "evidence_file": "scripts/spec/data/demo_flags_249.json",
 }
@@ -942,7 +997,7 @@ for ev in src_inv["evidence"]:
     if ev["id"] == "EVD-0007":
         ev["summary"] = (
             "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; "
-            "432 tracked blobs, 158 src/ modules, 249 unique apply_flags demo flags across 213 match arms + 12 CLI switches = 261 scenarios)."
+            "432 tracked blobs, 158 src/ modules, 213 apply_flags scenarios / 249 unique tokens + 12 CLI switches = 261)."
         )
 src_inv["a13_cp29_new_crefs"] = [
     {"id": c[0], "reference_file_and_range": c[1], "ref_crosslink": c[2], "code_behavior": c[3], "target_evidence": c[4], "state": c[5], "proposed_acceptance": c[6]}

@@ -8,8 +8,8 @@
   "phase": "SPECIFICATION_COMPLETE_PENDING_T26_IMPLEMENTATION_AND_PHYSICAL",
   "completed_units": [
     "UNIT-01: Mandatory ingestion of Issue #4, Issue #5 (68 comments verified), PR #1-3, 9 branches, agy/*.json, docs/*, ADRs 0001-0008",
-    "UNIT-02: Upstream revision audit (zapfast v0.21.3/c50a0d5/bd13e95, whatsapp-rust 719f294/c0d5bac/f4eb3421, ninegram 336fe61) & A13 completion (158/158 src/ modules, 35 post-c50a0d5 commits, 249 apply_flags across 213 match arms + 12 CLI switches = 261 demo scenarios reconciled from preliminary 234 count, 79 Legacy FFI exports, 255 Legacy files, 71 Ninegram files)",
-    "UNIT-03: Semantic deduplication & core JSONs (102 REQs, 12 EXCs, 113 atomic single-root-cause DEFs across 48 standalone A00-A11/SMOKE + 65 reconciled/split A12/A13/reopened findings with fixed SMOKE-02/03/05 mappings and 47 unique DUP-001..DUP-047 groups, 41 TASKs, 58 TESTs, 14 ADRs, 1,141/1,141 original IDs mapped)",
+    "UNIT-02: Upstream revision audit (zapfast v0.21.3/c50a0d5/bd13e95, whatsapp-rust 719f294/c0d5bac/f4eb3421 [237/21/258 git ancestry], ninegram 336fe61) & A13 completion (158/158 src/ modules, 35 post-c50a0d5 commits, 213 match arms / 249 apply_flags + 12 CLI switches = 261 demo tokens, 79 Legacy FFI exports, 255 Legacy files, 71 Ninegram files)",
+    "UNIT-03: Semantic deduplication & core JSONs (102 REQs, 12 EXCs, 115 atomic single-root-cause DEFs across 49 standalone A00-A11/SMOKE + 66 reconciled/split A12/A13/reopened findings preserving SMOKE-03 presentation & SMOKE-05 physical pairing independently, 47 unique DUP-001..DUP-047 groups, 41 TASKs, 58 TESTs, 14 ADRs, 1,141/1,141 original IDs mapped)",
     "UNIT-04: Critical engineering & superiority assessment (ENGINE-CAPABILITY-MATRIX, UPSTREAM-COMPARISON, ARCHITECTURAL-DISPOSITIONS, SUPERIORITY-EVIDENCE)",
     "UNIT-05: Visual & interaction deliverables (DESIGN-TOKENS with all 10 fastframe-theme presets, ASSET-INVENTORY 116 assets/GPL rejection, COMPONENT-INVENTORY, VISUAL-INVENTORY 76 VIS, INTERACTION-MATRIX 64 UX, VISUAL-TRACEABILITY 261 demo entries, VISUAL-DIFF-REPORT, VISUAL-ACCEPTANCE)",
     "UNIT-06: Built real ZapFast Desktop --features demo binary and captured all 18/18 reference PNGs at 1280x800 under Xvfb with SHA-256 and non-blank pixel variance verification in spec/reference-screenshots/ & SCREENSHOT-MANIFEST.json",
@@ -51,8 +51,9 @@
       "legacy_pinned_sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
       "desktop_0_21_3_pinned_sha": "719f29498124acaede51c555c8f1c7a1c423fb3d",
       "latest_main_head_sha": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
-      "delta_legacy_vs_desktop_commits": 237,
-      "delta_head_vs_legacy_commits": 258
+      "delta_legacy_ahead_of_desktop_commits": 237,
+      "delta_head_ahead_of_legacy_commits": 21,
+      "delta_head_ahead_of_desktop_commits": 258
     },
     "ninegram": {
       "repo": "IlyaBOT/ninegram",

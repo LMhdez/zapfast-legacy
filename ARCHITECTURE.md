@@ -172,12 +172,14 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 | `ADR-0013` | `PROPOSED` | Evaluate controlled whatsapp-rust pin bump (c0d5bac -> f4eb3421+) ONLY via separate authorized ADR after parity core stabilizes | `whatsapp-rust HEAD adds PDO full-history sync on demand (#2192), offline pull pacing (#2194), and SQLite perf (#2186/#2187); must NOT be silently upgraded.` |
 | `ADR-0014` | `PROPOSED` | Replace UIDocumentPickerViewController-only sticker import with autonomous app-owned inbox + iOS 9 Photo Library + local maker cropper | `ZFL-A12-010: helper file-provider extensions reliably fail on iOS 9.3.5; autonomous import + cropper eliminates helper dependency.` |
 
-## 7. Exhaustive Four-Repository Module & Symbol Coverage (`TRACEABILITY.json`)
+## 7. Structural Inventory vs Behavioral Verification Coverage (`TRACEABILITY.json`, `SPEC-006`)
 
-| Inventory Surface | Count | Mapping Target |
-|---|---|---|
-| `crmne/zapfast @ c50a0d5` `src/` modules | `158` | `REQ-*`, `EXC-*`, `DISP-*` (`100%` mapped) |
-| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `35` | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |
-| `LMhdez/zapfast-legacy` C ABI / FFI exports | `79` | `REQ-*`, `TASK-*` (`100%` mapped) |
-| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `255` | `REQ-*`, `TASK-*`, `DISP-*` (`100%` mapped) |
-| `IlyaBOT/ninegram` (`336fe61`) donor files | `71` | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` mapped) |
+> Note (`SPEC-006`): `100%` structural enumeration confirms every upstream and downstream module, commit, file, and FFI export is accounted for and mapped to canonical requirements/dispositions. It does **not** constitute behavioral verification; behavioral verification is tracked separately in `ACCEPTANCE.json` (`TEST-0001..TEST-0058`).
+
+| Inventory Surface | Count | Scope | Mapping Target |
+|---|---|---|---|
+| `crmne/zapfast @ c50a0d5` `src/` modules | `158` | Structural | `REQ-*`, `EXC-*`, `DISP-*` (`100%` enumerated) |
+| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `35` | Structural | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |
+| `LMhdez/zapfast-legacy` C ABI / FFI exports | `79` | Structural | `REQ-*`, `TASK-*` (`100%` enumerated) |
+| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `255` | Structural | `REQ-*`, `TASK-*`, `DISP-*` (`100%` enumerated) |
+| `IlyaBOT/ninegram` (`336fe61`) donor files | `71` | Structural | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` enumerated) |

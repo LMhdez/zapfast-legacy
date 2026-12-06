@@ -441,6 +441,45 @@ def validate_repo(root: pathlib.Path, write_report: bool = True) -> dict:
           len(mc_missing_zf) == 0 and len(mc_zf) == 158 and len(mc_commits) == 35 and len(mc_ffi) == 79 and len(mc_leg) == 255 and len(mc_ng) == 71,
           f"zf={len(mc_zf)}/158, commits={len(mc_commits)}/35, ffi={len(mc_ffi)}/79, legacy={len(mc_leg)}/255, ninegram={len(mc_ng)}/71, missing_zf={mc_missing_zf[:5]}")
 
+    # 9b. SPEC-001..006 fidelity checks
+    wr_rev = si.get("revisions", {}).get("whatsapp_rust", {})
+    spec_001_ok = (
+        wr_rev.get("delta_legacy_ahead_of_desktop_commits") == 237
+        and wr_rev.get("delta_head_ahead_of_legacy_commits") == 21
+        and wr_rev.get("delta_head_ahead_of_desktop_commits") == 258
+    )
+    smoke05_defs = [d for d in di["defects"] if "SMOKE-05" in d["original_ids"]]
+    smoke03_defs = [d for d in di["defects"] if "SMOKE-03" in d["original_ids"]]
+    spec_002_ok = (
+        len(smoke05_defs) == 1
+        and smoke05_defs[0]["original_ids"] == ["SMOKE-05"]
+        and not any("ZFL-A12-002" in oid for oid in smoke05_defs[0]["original_ids"])
+    )
+    spec_003_ok = (
+        len(smoke03_defs) == 1
+        and "01.01.70" in smoke03_defs[0]["root_cause"]
+        and "Ninegram" in smoke03_defs[0]["root_cause"]
+        and "0.1.0" in smoke03_defs[0]["root_cause"]
+    )
+    spec_004_ok = (
+        all(c.get("status") in ("PENDING_OWNER_DECISION", "PROPOSED_ADR_PENDING_OWNER", "APPROVED_RESOLUTION") for c in dr["unresolved_conflicts"])
+        and any(c.get("status") == "APPROVED_RESOLUTION" for c in dr["unresolved_conflicts"])
+        and any(c.get("status") == "PENDING_OWNER_DECISION" for c in dr["unresolved_conflicts"])
+    )
+    spec_005_ok = (
+        vt_rec.get("exact_apply_flags_match_arms") == 213
+        and vt_rec.get("apply_flags_alias_arms") == 22
+        and vt_rec.get("apply_flags_extra_alias_tokens") == 36
+        and "executed_legacy_behavioral_demo_tests" in vt_rec
+    )
+    spec_006_ok = (
+        mc.get("coverage_scope") == "STRUCTURAL_INVENTORY_COVERAGE_ONLY"
+        and "behavioral_coverage_summary" in mc
+    )
+    check("spec_001_to_006_consistency",
+          spec_001_ok and spec_002_ok and spec_003_ok and spec_004_ok and spec_005_ok and spec_006_ok,
+          f"SPEC001={spec_001_ok}, SPEC002={spec_002_ok}, SPEC003={spec_003_ok}, SPEC004={spec_004_ok}, SPEC005={spec_005_ok}, SPEC006={spec_006_ok}")
+
     # 10. Doc-to-JSON consistency checks
     doc_mismatches = []
     prod_md = (root / "PRODUCT.md").read_text(encoding="utf-8")

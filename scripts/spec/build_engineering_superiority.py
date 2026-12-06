@@ -11,7 +11,9 @@ ENGINE_CAPABILITY_MATRIX = {
         "legacy_pin": "c0d5bac823da23e23d0b749de947241fb5e67000",
         "upstream_head": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
         "delta_legacy_ahead_of_desktop": 237,
-        "delta_head_ahead_of_legacy": 21
+        "delta_head_ahead_of_legacy": 21,
+        "delta_head_ahead_of_desktop": 258,
+        "ancestry_note": "Linear git ancestry: 719f294 +237-> c0d5bac (merge-base) +21-> f4eb3421 (total +258 ahead of 719f294)."
     },
     "capabilities": [
         {"id": "ENG-001", "area": "Memory/Cache", "commit": "acdd6dc6 (#1936)", "available_in": ["c0d5bac", "f4eb3421"], "absent_in_desktop_pin": True, "legacy_wired": False, "title": "Configurable Signal cache capacity for constrained hosts", "impact": "Directly targets 512MB A5 memory bounds without custom fork.", "recommended_action": "EXTEND / wire capacity tuning in zfl_live.rs"},

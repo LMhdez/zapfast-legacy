@@ -40,7 +40,11 @@
       "desktop_0_21_3_pinned_sha": "719f29498124acaede51c555c8f1c7a1c423fb3d",
       "latest_main_head_sha": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
       "delta_legacy_vs_desktop_commits": 237,
-      "delta_head_vs_legacy_commits": 258
+      "delta_head_vs_legacy_commits": 258,
+      "delta_legacy_ahead_of_desktop_commits": 237,
+      "delta_head_ahead_of_legacy_commits": 21,
+      "delta_head_ahead_of_desktop_commits": 258,
+      "ancestry_verified_by_git_rev_list": "linear: 719f294 (desktop) +237-> c0d5bac (legacy, merge-base) +21-> f4eb3421 (upstream HEAD); total 719f294..f4eb3421 = +258"
     },
     "ninegram": {
       "repo": "IlyaBOT/ninegram",
@@ -3794,7 +3798,7 @@
       "kind": "upstream_desktop_baseline",
       "repo": "crmne/zapfast",
       "sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
-      "summary": "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; 432 tracked blobs, 158 src/ modules, 249 unique apply_flags demo flags across 213 match arms + 12 CLI switches = 261 scenarios)."
+      "summary": "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; 432 tracked blobs, 158 src/ modules, 213 apply_flags scenarios / 249 unique tokens + 12 CLI switches = 261)."
     },
     {
       "id": "EVD-0008",
@@ -5122,16 +5126,40 @@
     "preliminary_count_reported": 234,
     "verified_apply_flags_unique_count": 249,
     "verified_apply_flags_match_arms": 213,
+    "verified_apply_flags_alias_arms": 22,
+    "verified_apply_flags_extra_alias_tokens": 36,
     "verified_cli_demo_switches": 12,
     "total_demo_scenarios_cataloged": 261,
-    "delta_explanation": "Early census regex matched 225 single-line flag arms + 9 preliminary switches = 234. Exact AST/string extraction of crmne/zapfast src/demo.rs::apply_flags yields 213 match arms covering 249 unique non-empty flags (+12 top-level --demo* CLI switches in src/main.rs / DEMO.md = 261 scenarios).",
+    "captured_desktop_reference_screenshots": 18,
+    "executed_legacy_behavioral_demo_tests": 0,
+    "delta_explanation": "SPEC-005: Early census regex matched 225 single-line flag arms + 9 preliminary switches = 234. Exact AST/string extraction of crmne/zapfast src/demo.rs::apply_flags yields 213 distinct match arms (scenarios), 22 of which define multi-flag aliases (+36 extra tokens = 249 unique flag strings), plus 12 CLI --demo* switches = 261 cataloged tokens. 18 reference PNGs were executed headless against ZapFast Desktop; 0 Legacy synthetic tour UI behavioral tests have been executed yet (TASK-0041 / TEST-0054 OPEN).",
     "evidence_file": "scripts/spec/data/demo_flags_249.json"
   },
   "module_coverage_summary": {
+    "coverage_scope": "STRUCTURAL_INVENTORY_COVERAGE_ONLY",
     "zapfast_desktop_src_modules": 158,
     "zapfast_desktop_post_c50a0d5_commits": 35,
     "zapfast_legacy_ffi_exports": 79,
     "zapfast_legacy_files": 255,
-    "ninegram_files": 71
+    "ninegram_files": 71,
+    "behavioral_coverage_summary": {
+      "legacy_foundation_verified_offline_ci_pending_physical": [
+        "TEST-0001",
+        "TEST-0002",
+        "TEST-0003",
+        "TEST-0013",
+        "TEST-0014",
+        "TEST-0015",
+        "TEST-0055",
+        "TEST-0056"
+      ],
+      "legacy_partial_offline_with_open_parity_or_eng_defects": 34,
+      "ui_and_feature_parity_unverified_pending_implementation": 40,
+      "physical_or_live_blocked_gates": [
+        "TEST-0052",
+        "TEST-0057",
+        "TEST-0058"
+      ]
+    }
   }
 }

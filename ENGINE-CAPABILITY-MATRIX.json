@@ -6,7 +6,9 @@
     "legacy_pin": "c0d5bac823da23e23d0b749de947241fb5e67000",
     "upstream_head": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
     "delta_legacy_ahead_of_desktop": 237,
-    "delta_head_ahead_of_legacy": 21
+    "delta_head_ahead_of_legacy": 21,
+    "delta_head_ahead_of_desktop": 258,
+    "ancestry_note": "Linear git ancestry: 719f294 +237-> c0d5bac (merge-base) +21-> f4eb3421 (total +258 ahead of 719f294)."
   },
   "capabilities": [
     {

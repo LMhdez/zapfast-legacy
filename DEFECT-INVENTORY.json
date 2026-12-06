@@ -2,22 +2,22 @@
   "schema_version": 1,
   "generated_at_utc": "2026-12-06T12:25:00Z",
   "counts": {
-    "total_canonical_defects": 113,
-    "a00_a11_smoke_standalone_entries": 48,
-    "a00_a11_smoke_semantically_merged_entries": 32,
-    "atomic_reconciled_open_and_reopened_entries": 65,
+    "total_canonical_defects": 115,
+    "a00_a11_smoke_standalone_entries": 49,
+    "a00_a11_smoke_semantically_merged_entries": 31,
+    "atomic_reconciled_open_and_reopened_entries": 66,
     "by_severity": {
-      "P1": 87,
-      "P2": 23,
+      "P1": 88,
+      "P2": 24,
       "P3": 3
     },
     "by_status": {
       "FIXED_OFFLINE_CI": 14,
-      "FIXED_OFFLINE_CI_PENDING_PHYSICAL": 28,
+      "FIXED_OFFLINE_CI_PENDING_PHYSICAL": 29,
       "OPEN_ENGINEERING_DEFECT": 12,
       "OPEN_PARITY_GAP": 28,
       "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL": 6,
-      "REOPENED_AT_PARITY_AFTER_OFFLINE_CI": 25
+      "REOPENED_AT_PARITY_AFTER_OFFLINE_CI": 26
     }
   },
   "non_defect_notes": [
@@ -117,6 +117,45 @@
     },
     {
       "id": "DEF-0003",
+      "severity": "P1",
+      "domain": "AUTH_SESSION",
+      "title": "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError/LoggedOut subscriptions & allowlisted rejections left UI hung.",
+      "symptoms": [
+        "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
+      "affected_reqs": [
+        "REQ-0009",
+        "REQ-0012"
+      ],
+      "remediation_tasks": [
+        "TASK-0005"
+      ],
+      "verification_tests": [
+        "TEST-0007"
+      ],
+      "evidence_ids": [
+        "EVD-0004",
+        "EVD-0001",
+        "EVD-0003",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-05"
+      ],
+      "legacy_locations": [
+        "native/abi/zfl_live.rs",
+        "native/ui/ZFLLiveBackend.m"
+      ],
+      "desktop_reference": [
+        "src/backend/worker.rs:L4275-L4289 (PairSuccess vs Connected, auto-reconnect on 515)",
+        "src/ui/login.rs"
+      ],
+      "deduplication_note": "Standalone historical SMOKE-05 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0007, physical device verification pending T26."
+    },
+    {
+      "id": "DEF-0004",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Chave JSON evidence_revision duplicada",
@@ -152,7 +191,7 @@
       "deduplication_note": "Standalone historical ZFL-A00-001 fix in agy/offline-engineering-evidence.json, agy/test_readiness.py; offline CI verified at ad238cd via TEST-0001, physical device verification pending T26."
     },
     {
-      "id": "DEF-0004",
+      "id": "DEF-0005",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "CLI inv\u00e1lido no verificador de pacote",
@@ -188,7 +227,7 @@
       "deduplication_note": "Standalone historical ZFL-A00-002 fix in docs/ssh-acceptance-runbook.md; offline CI verified at ad238cd via TEST-0001, physical device verification pending T26."
     },
     {
-      "id": "DEF-0005",
+      "id": "DEF-0006",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Quiesc\u00eancia/processo incorreto no pr\u00e9-flight",
@@ -224,7 +263,7 @@
       "deduplication_note": "Standalone historical ZFL-A00-003 fix in docs/ssh-acceptance-runbook.md; offline CI verified at ad238cd via TEST-0054, physical device verification pending T26."
     },
     {
-      "id": "DEF-0006",
+      "id": "DEF-0007",
       "severity": "P1",
       "domain": "FOUNDATION_ABI",
       "title": "Limite l\u00f3gico do identificador de handle",
@@ -259,7 +298,7 @@
       "deduplication_note": "Standalone historical ZFL-A01-001 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0003, physical device verification pending T26."
     },
     {
-      "id": "DEF-0007",
+      "id": "DEF-0008",
       "severity": "P1",
       "domain": "FOUNDATION_ABI",
       "title": "Destroy/close de stale handle inconsistente",
@@ -294,7 +333,7 @@
       "deduplication_note": "Standalone historical ZFL-A01-002 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0003, physical device verification pending T26."
     },
     {
-      "id": "DEF-0008",
+      "id": "DEF-0009",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Digest toolchain n\u00e3o validado",
@@ -333,7 +372,7 @@
       "deduplication_note": "Standalone historical ZFL-A01-004 fix in scripts/verify-toolchain-archive.py, .github/workflows/zapfast-p43.yml; offline CI verified at ad238cd via TEST-0001, physical device verification pending T26."
     },
     {
-      "id": "DEF-0009",
+      "id": "DEF-0010",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
       "title": "Muta\u00e7\u00e3o antes de validar output FFI",
@@ -367,7 +406,7 @@
       "deduplication_note": "Standalone historical ZFL-A01-005 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0003, physical device verification pending T26."
     },
     {
-      "id": "DEF-0010",
+      "id": "DEF-0011",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Ledger de nonces n\u00e3o autenticada integralmente",
@@ -404,7 +443,7 @@
       "deduplication_note": "Standalone historical ZFL-A02-001 fix in native/archive/zfl_archive_db.rs, native/archive/zfl_archive_identity.rs; offline CI verified at ad238cd via TEST-0013, physical device verification pending T26."
     },
     {
-      "id": "DEF-0011",
+      "id": "DEF-0012",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Valida\u00e7\u00e3o RO de janelas pending incompleta",
@@ -439,7 +478,7 @@
       "deduplication_note": "Standalone historical ZFL-A02-002 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0014, physical device verification pending T26."
     },
     {
-      "id": "DEF-0012",
+      "id": "DEF-0013",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Journal de promo\u00e7\u00e3o sem autentica\u00e7\u00e3o/frescura suficiente",
@@ -475,7 +514,7 @@
       "deduplication_note": "Standalone historical ZFL-A02-003 fix in native/archive/zfl_archive_identity.rs, native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0015, physical device verification pending T26."
     },
     {
-      "id": "DEF-0013",
+      "id": "DEF-0014",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Helper de epoch incompat\u00edvel com nova identidade ap\u00f3s restore",
@@ -510,7 +549,7 @@
       "deduplication_note": "Standalone historical ZFL-A02-004 fix in native/archive/zfl_archive_identity.rs; offline CI verified at ad238cd via TEST-0014, physical device verification pending T26."
     },
     {
-      "id": "DEF-0014",
+      "id": "DEF-0015",
       "severity": "P2",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Staging sem exclus\u00e3o da origem",
@@ -545,7 +584,7 @@
       "deduplication_note": "Standalone historical ZFL-A02-005 fix in native/archive/zfl_archive_identity.rs; offline CI verified at ad238cd via TEST-0015, physical device verification pending T26."
     },
     {
-      "id": "DEF-0015",
+      "id": "DEF-0016",
       "severity": "P1",
       "domain": "AUTH_SESSION",
       "title": "Pairing code retirado n\u00e3o invalidado",
@@ -580,7 +619,7 @@
       "deduplication_note": "Standalone historical ZFL-A03-007 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0007, physical device verification pending T26."
     },
     {
-      "id": "DEF-0016",
+      "id": "DEF-0017",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Muta\u00e7\u00f5es n\u00e3o persistidas",
@@ -617,7 +656,7 @@
       "deduplication_note": "Standalone historical ZFL-A04-003 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0029, physical device verification pending T26."
     },
     {
-      "id": "DEF-0017",
+      "id": "DEF-0018",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Forward sem pending correlacionado",
@@ -653,7 +692,7 @@
       "deduplication_note": "Standalone historical ZFL-A04-007 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0030, physical device verification pending T26."
     },
     {
-      "id": "DEF-0018",
+      "id": "DEF-0019",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Envelope multim\u00e9dia incompat\u00edvel",
@@ -688,7 +727,7 @@
       "deduplication_note": "Standalone historical ZFL-A05-001 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0040, physical device verification pending T26."
     },
     {
-      "id": "DEF-0019",
+      "id": "DEF-0020",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Metadados tardios n\u00e3o enriquecem mensagens",
@@ -723,7 +762,7 @@
       "deduplication_note": "Standalone historical ZFL-A05-004 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0040, physical device verification pending T26."
     },
     {
-      "id": "DEF-0020",
+      "id": "DEF-0021",
       "severity": "P2",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "Fallback Lottie com identificadores incompat\u00edveis",
@@ -757,7 +796,7 @@
       "deduplication_note": "Standalone historical ZFL-A05-005 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0046, physical device verification pending T26."
     },
     {
-      "id": "DEF-0021",
+      "id": "DEF-0022",
       "severity": "P2",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "Container WebP sem imagem aceite",
@@ -791,7 +830,7 @@
       "deduplication_note": "Standalone historical ZFL-A05-006 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0046, physical device verification pending T26."
     },
     {
-      "id": "DEF-0022",
+      "id": "DEF-0023",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Gera\u00e7\u00f5es incompat\u00edveis no v\u00eddeo RX",
@@ -826,7 +865,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-001 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0023",
+      "id": "DEF-0024",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Evento terminal sem identidade de chamada",
@@ -861,7 +900,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-002 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0024",
+      "id": "DEF-0025",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Comandos sem identidade/resultado",
@@ -896,7 +935,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-003 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0025",
+      "id": "DEF-0026",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Fallback codec n\u00e3o ligado",
@@ -930,7 +969,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-004 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0026",
+      "id": "DEF-0027",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "\u00c1udio de grupo perde identidade/decoder",
@@ -966,7 +1005,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-005 fix in native/ui/ZFLLifecycle.h, native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0027",
+      "id": "DEF-0028",
       "severity": "P2",
       "domain": "CALLS_VOIP",
       "title": "Opus >60ms n\u00e3o decodific\u00e1vel",
@@ -1001,7 +1040,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-006 fix in native/ui/ZFLLifecycle.h, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0028",
+      "id": "DEF-0029",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Assun\u00e7\u00e3o de CMBlockBuffer cont\u00edguo",
@@ -1035,7 +1074,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-007 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0029",
+      "id": "DEF-0030",
       "severity": "P2",
       "domain": "CALLS_VOIP",
       "title": "AEC alegado sem implementa\u00e7\u00e3o expl\u00edcita",
@@ -1069,7 +1108,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-008 fix in agy/implementation-evidence.json; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0030",
+      "id": "DEF-0031",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Prepara\u00e7\u00e3o AV/permissions falha silenciosamente",
@@ -1103,7 +1142,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-009 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0031",
+      "id": "DEF-0032",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Bridge da chamada seguinte presa \u00e0 gera\u00e7\u00e3o",
@@ -1138,7 +1177,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-010 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0032",
+      "id": "DEF-0033",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Identidade de v\u00eddeo truncada/PID opcional",
@@ -1174,7 +1213,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-011 fix in native/ui/ZFLLifecycle.h, native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0033",
+      "id": "DEF-0034",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Callback tardio expulsa slot v\u00e1lido",
@@ -1209,7 +1248,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-012 fix in native/ui/ZFLLifecycle.h, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0034",
+      "id": "DEF-0035",
       "severity": "P2",
       "domain": "CALLS_VOIP",
       "title": "Limites AU divergentes sem recovery",
@@ -1244,7 +1283,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-013 fix in native/abi/zfl_live.rs, native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0035",
+      "id": "DEF-0036",
       "severity": "P2",
       "domain": "CALLS_VOIP",
       "title": "Interruption/route reativa \u00e1udio fora de estado",
@@ -1278,7 +1317,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-014 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0036",
+      "id": "DEF-0037",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Teardown/decodeQ sem sincroniza\u00e7\u00e3o de token",
@@ -1312,7 +1351,7 @@
       "deduplication_note": "Standalone historical ZFL-A06-015 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0037",
+      "id": "DEF-0038",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
       "title": "Amplifica\u00e7\u00e3o query di\u00e1logos",
@@ -1348,7 +1387,7 @@
       "deduplication_note": "Standalone historical ZFL-A07-001 fix in native/archive/zfl_archive_db.rs; offline CI verified at ad238cd via TEST-0005, physical device verification pending T26."
     },
     {
-      "id": "DEF-0038",
+      "id": "DEF-0039",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
       "title": "Telemetria s\u00edncrona na main thread",
@@ -1383,7 +1422,7 @@
       "deduplication_note": "Standalone historical ZFL-A07-003 fix in native/ui/ZFLLiveBackend.m; offline CI verified at ad238cd via TEST-0005, physical device verification pending T26."
     },
     {
-      "id": "DEF-0039",
+      "id": "DEF-0040",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "RSS benchmark n\u00e3o isolado",
@@ -1420,7 +1459,7 @@
       "deduplication_note": "Standalone historical ZFL-A07-004 fix in scripts/t24-synthetic-benchmark.py; offline CI verified at ad238cd via TEST-0005, physical device verification pending T26."
     },
     {
-      "id": "DEF-0040",
+      "id": "DEF-0041",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Guard sidecar fail-open",
@@ -1456,7 +1495,7 @@
       "deduplication_note": "Standalone historical ZFL-A09-001 fix in docs/ssh-acceptance-runbook.md, scripts/test-voip-p0-contracts.py; offline CI verified at ad238cd via TEST-0058, physical device verification pending T26."
     },
     {
-      "id": "DEF-0041",
+      "id": "DEF-0042",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Backup/rollback e isolamento insuficientes",
@@ -1491,7 +1530,7 @@
       "deduplication_note": "Standalone historical ZFL-A09-002 fix in docs/ssh-acceptance-runbook.md, scripts/test-voip-p0-contracts.py; offline CI verified at ad238cd via TEST-0058, physical device verification pending T26."
     },
     {
-      "id": "DEF-0042",
+      "id": "DEF-0043",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Probe fora da janela cold-start/correla\u00e7\u00e3o",
@@ -1526,7 +1565,7 @@
       "deduplication_note": "Standalone historical ZFL-A09-003 fix in docs/ssh-acceptance-runbook.md, scripts/test-voip-p0-contracts.py; offline CI verified at ad238cd via TEST-0058, physical device verification pending T26."
     },
     {
-      "id": "DEF-0043",
+      "id": "DEF-0044",
       "severity": "P3",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Falso positivo de wiring textual",
@@ -1563,7 +1602,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-001 fix in scripts/test-integration-end-to-end.py, scripts/test-ui-residual-contracts.py; offline CI verified at ad238cd via TEST-0054, physical device verification pending T26."
     },
     {
-      "id": "DEF-0044",
+      "id": "DEF-0045",
       "severity": "P3",
       "domain": "ARCHIVE_DURABILITY",
       "title": "H03 sem readback/tamper de arquivo promovido",
@@ -1597,7 +1636,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-002 fix in native/abi/zfl_live.rs; offline CI verified at ad238cd via TEST-0015, physical device verification pending T26."
     },
     {
-      "id": "DEF-0045",
+      "id": "DEF-0046",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Verifica\u00e7\u00e3o Mach-O/CodeDirectory insuficiente",
@@ -1632,7 +1671,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-003 fix in scripts/verify_macho_ipa.py, scripts/test-p7-security-packaging.py; offline CI verified at ad238cd via TEST-0001, physical device verification pending T26."
     },
     {
-      "id": "DEF-0046",
+      "id": "DEF-0047",
       "severity": "P3",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "IDs de defeitos/evid\u00eancia trocados",
@@ -1667,7 +1706,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-004 fix in agy/fix-audit-01-evidence.json, agy/test_fix_audit_evidence.py; offline CI verified at ad238cd via TEST-0054, physical device verification pending T26."
     },
     {
-      "id": "DEF-0047",
+      "id": "DEF-0048",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Regress\u00f5es agy ausentes da qualifica\u00e7\u00e3o demonstrada",
@@ -1709,7 +1748,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-005 fix in agy/qualify_residual.py, agy/ci_global.py; offline CI verified at ad238cd via TEST-0001, physical device verification pending T26."
     },
     {
-      "id": "DEF-0048",
+      "id": "DEF-0049",
       "severity": "P2",
       "domain": "CALLS_VOIP",
       "title": "Asser\u00e7\u00e3o de disposal removida",
@@ -1743,7 +1782,7 @@
       "deduplication_note": "Standalone historical ZFL-A10-006 fix in scripts/test-voip-p0-contracts.py; offline CI verified at ad238cd via TEST-0048, physical device verification pending T26."
     },
     {
-      "id": "DEF-0049",
+      "id": "DEF-0050",
       "severity": "P1",
       "domain": "UI_DESIGN_SYSTEM",
       "title": "Ninegram 3-tab UITabBar chrome, UITableView gaps, reload jank & missing iPad 52pt Navigation Rail",
@@ -1795,7 +1834,7 @@
       "deduplication_note": "Reconciled SMOKE-02 (basic Ninegram split/theme gaps patched in patch-live-donor.py) + ZFL-A07-002 (global table reload) + ZFL-A12-008 + A13-010 + A13-114 into the single architectural shell/rail/theme parity defect."
     },
     {
-      "id": "DEF-0050",
+      "id": "DEF-0051",
       "severity": "P1",
       "domain": "CHATS_NAVIGATION",
       "title": "Chat list lacks filter chips (All/Unread/Favorites/Groups/Labels), 20 local colored labels & draft/tick/typing row chrome",
@@ -1838,7 +1877,7 @@
       "deduplication_note": "Split out from oversized DEF-0090 as an independent chat-list row/filter/label root cause."
     },
     {
-      "id": "DEF-0051",
+      "id": "DEF-0052",
       "severity": "P1",
       "domain": "AUTH_SESSION",
       "title": "Multi-account isolation, Keychain namespacing, Account Switcher popover & pairing UI incomplete",
@@ -1881,7 +1920,7 @@
       "deduplication_note": "Semantically reconciled ZFL-A03-006 (UI state reset) with A13-081 (full multi-account backend isolation, mute bell & switcher UI)."
     },
     {
-      "id": "DEF-0052",
+      "id": "DEF-0053",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "ZFLDisplayText single-NSString concatenation inside Ninegram 90-line UILabel NGMessageCell",
@@ -1926,7 +1965,7 @@
       "deduplication_note": "Root-cause consolidation: A12-012 (bubble hierarchy), A12-016 (badges concatenated), A13-008 (flattened rich content), A13-107 (90L NGMessageCell limit)."
     },
     {
-      "id": "DEF-0053",
+      "id": "DEF-0054",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Missing graphical delivery ticks, broken self-chat own-read rank & missing Message Info sheet",
@@ -1970,7 +2009,7 @@
       "deduplication_note": "Unified delivery/read visualization and per-recipient receipt sheet findings (A12-013, A13-005, A13-020, A13-116)."
     },
     {
-      "id": "DEF-0054",
+      "id": "DEF-0055",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Reactions hardcoded to 2 choices, text-flattened, lacking tap-to-toggle & actor ordering barrier",
@@ -2015,14 +2054,59 @@
       "deduplication_note": "Reconciled historical ZFL-A04-004 reaction portion with A12-014, A13-003 (2-emoji truncation), and A13-093 (actor barrier). Note: A13-123 reaction click-toggle tracked via REQ-0039 & pin part via DEF-PIN."
     },
     {
-      "id": "DEF-0055",
+      "id": "DEF-0056",
+      "severity": "P2",
+      "domain": "UI_DESIGN_SYSTEM",
+      "title": "SMOKE-03 presentation leaks: Ninegram branding copy, wrong 0.1.0 version metadata, 01.01.70 epoch-0 timestamps, 'Self' placeholder & ZFLAccount scroll gap",
+      "root_cause": "Original Issue #5 (comment 7437920583) & fix-audit-01 observed: (1) donor copy 'Ninegram keeps the first release simple and fast.', (2) Settings displaying inherited '0.1.0' and 'Native Rust \u00b7 direct chat preview' instead of verified ZapFast Legacy build identity, (3) disconnected self-chat rendering Unix epoch '01.01.70' via ZFLLiveBackend.m:L2299 when last message timestamp is absent, (4) placeholder 'Self' label leaks, (5) gray horizontal band in Chats, and (6) fixed non-scrollable ZFLAccount view.",
+      "symptoms": [
+        "SMOKE-03 presentation leaks: Ninegram branding copy, wrong 0.1.0 version metadata, 01.01.70 epoch-0 timestamps, 'Self' placeholder & ZFLAccount scroll gap",
+        "[SMOKE-03] Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+      ],
+      "remediation_status": "REOPENED_AT_PARITY_AFTER_OFFLINE_CI",
+      "affected_reqs": [
+        "REQ-0023",
+        "REQ-0083",
+        "REQ-0085",
+        "REQ-0090"
+      ],
+      "remediation_tasks": [
+        "TASK-0017",
+        "TASK-0035"
+      ],
+      "verification_tests": [
+        "TEST-0018",
+        "TEST-0050"
+      ],
+      "evidence_ids": [
+        "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
+        "EVD-0010",
+        "EVD-0012"
+      ],
+      "original_ids": [
+        "SMOKE-03"
+      ],
+      "legacy_locations": [
+        "native/ui/patch-live-donor.py:L363",
+        "native/ui/ZFLLiveBackend.m:L2299,ZFLAccount"
+      ],
+      "desktop_reference": [
+        "src/ui/chats.rs (omit empty timestamp)",
+        "src/ui/settings.rs (ZapFast version & branding)",
+        "src/account.rs"
+      ],
+      "deduplication_note": "SPEC-003: Preserved ALL original Issue #5 SMOKE-03 presentation defects independently of PN/LID merge (comment 7437920583 + fix-audit-01)."
+    },
+    {
+      "id": "DEF-0057",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
-      "title": "Raw @lid / participant / 'Self' / hex IDs leaked in chats, quotes & directory due to incomplete PN/LID merge",
-      "root_cause": "ContactDirectory alias projection drops or overwrites human display names, leaks placeholder 'Self' or epoch-0 labels (SMOKE-03 partial fix), and exposes raw @lid digits or hex message IDs in bubbles/quotes/mentions; directory refusal state is masked.",
+      "title": "Raw @lid / participant / hex IDs leaked in chats, quotes & directory due to incomplete PN/LID merge",
+      "root_cause": "ContactDirectory alias projection drops or overwrites human display names, leaks literal 'Participant' tokens, and exposes raw @lid digits or hex message IDs in bubbles/quotes/mentions; directory refusal state is masked.",
       "symptoms": [
-        "Raw @lid / participant / 'Self' / hex IDs leaked in chats, quotes & directory due to incomplete PN/LID merge",
-        "[SMOKE-03] Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+        "Raw @lid / participant / hex IDs leaked in chats, quotes & directory due to incomplete PN/LID merge",
         "[ZFL-A04-001] Identidade participante perdida nas muta\u00e7\u00f5es",
         "[ZFL-A04-008] Associa\u00e7\u00e3o LID/PN incorreta"
       ],
@@ -2047,7 +2131,6 @@
         "EVD-0012"
       ],
       "original_ids": [
-        "SMOKE-03",
         "ZFL-A04-001",
         "ZFL-A04-008",
         "ZFL-A12-003",
@@ -2057,17 +2140,16 @@
       ],
       "legacy_locations": [
         "native/ui/ZFLLiveBackend.m (quote/chat title formatter)",
-        "native/abi/zfl_live.rs:R3432-3442 (ContactDirectory PN/LID merge)",
-        "native/ui/patch-live-donor.py (SMOKE-03 patch)"
+        "native/abi/zfl_live.rs:R3432-3442 (ContactDirectory PN/LID merge)"
       ],
       "desktop_reference": [
         "src/backend/worker/contact_names.rs",
         "src/mentions.rs"
       ],
-      "deduplication_note": "Semantically reconciled SMOKE-03 (epoch-0/'Self' leak), ZFL-A04-001 (lost participant identity), ZFL-A04-008 (PN/LID association), A12-003/004/005, and A13-091 under one identity-resolution root cause."
+      "deduplication_note": "Semantically reconciled ZFL-A04-001 (lost participant identity), ZFL-A04-008 (PN/LID association), A12-003/004/005, and A13-091 under one identity-resolution root cause."
     },
     {
-      "id": "DEF-0056",
+      "id": "DEF-0058",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
       "title": "Profile pictures (PFP) not fetched/cached in UIKit; NGDialog hardcodes WA/ME initials",
@@ -2106,30 +2188,26 @@
       "deduplication_note": "Distinct end-to-end avatar pipeline parity gap (ZFL-A12-007)."
     },
     {
-      "id": "DEF-0057",
+      "id": "DEF-0059",
       "severity": "P1",
       "domain": "AUTH_SESSION",
       "title": "Background lifecycle disconnects engine without seamless resume; ActionQueue drops blocks on generation mismatch & status shows presence",
-      "root_cause": "SMOKE-05 & ZFL-A03-001/002 added post-pairing 515 reconnect and offline guard tests, but real iOS suspension disconnects session without transparent reconnect, enqueueEngineAction (U3694) silently drops blocks across generations, and peer presence strings overwrite overall connection banner.",
+      "root_cause": "ZFL-A03-001/002 added offline reconnect guard tests, but real iOS suspension disconnects session without transparent reconnect, enqueueEngineAction (U3694) silently drops blocks across generations, and peer presence strings overwrite overall connection banner.",
       "symptoms": [
         "Background lifecycle disconnects engine without seamless resume; ActionQueue drops blocks on generation mismatch & status shows presence",
-        "[SMOKE-05] Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
         "[ZFL-A03-001] Guard Rust n\u00e3o governa reconex\u00e3o real",
         "[ZFL-A03-002] ActionQueue n\u00e3o ligada \u00e0 gera\u00e7\u00e3o autorizada"
       ],
       "remediation_status": "REOPENED_AT_PARITY_AFTER_OFFLINE_CI",
       "affected_reqs": [
-        "REQ-0009",
         "REQ-0012",
         "REQ-0082"
       ],
       "remediation_tasks": [
-        "TASK-0005",
         "TASK-0007",
         "TASK-0034"
       ],
       "verification_tests": [
-        "TEST-0007",
         "TEST-0010"
       ],
       "evidence_ids": [
@@ -2139,7 +2217,6 @@
         "EVD-0012"
       ],
       "original_ids": [
-        "SMOKE-05",
         "ZFL-A03-001",
         "ZFL-A03-002",
         "ZFL-A12-002",
@@ -2150,16 +2227,16 @@
       ],
       "legacy_locations": [
         "native/ui/ZFLLiveBackend.m:U2028,U3694",
-        "native/abi/zfl_live.rs (ReconnectGenerationGuard & 515 handler)"
+        "native/abi/zfl_live.rs (ReconnectGenerationGuard)"
       ],
       "desktop_reference": [
         "src/backend/worker/link_watch.rs",
         "src/ui/mod.rs (top connection banner vs conversation presence)"
       ],
-      "deduplication_note": "Semantically reconciled SMOKE-05 + ZFL-A03-001/002 offline reconnect fixes with A12-002/006 and A13-041/042/043 real iOS lifecycle, ActionQueue drop, and presence/status confusion."
+      "deduplication_note": "Semantically reconciled ZFL-A03-001/002 offline reconnect guards with A12-002/006 and A13-041/042/043 real iOS lifecycle, ActionQueue drop, and presence/status confusion (physical pairing SMOKE-05 preserved independently per SPEC-002)."
     },
     {
-      "id": "DEF-0058",
+      "id": "DEF-0060",
       "severity": "P1",
       "domain": "AUTH_SESSION",
       "title": "Unlink/quarantine non-atomic file move, false unlink success report & probe missing credential check",
@@ -2203,7 +2280,7 @@
       "deduplication_note": "Reconciled ZFL-A03-005 with A13-044/045/046 session quarantine atomicity & credential probe."
     },
     {
-      "id": "DEF-0059",
+      "id": "DEF-0061",
       "severity": "P1",
       "domain": "AUTH_SESSION",
       "title": "Proxy URL stored in plan only (SetProxySafe) without wiring WebSocket, media CDN, link preview, or Happy Eyeballs",
@@ -2240,7 +2317,7 @@
       "deduplication_note": "Consolidated all proxy bypass & Happy Eyeballs transport findings (A13-001, A13-047, A13-124)."
     },
     {
-      "id": "DEF-0060",
+      "id": "DEF-0062",
       "severity": "P1",
       "domain": "HISTORY_SEARCH_DRAFTS",
       "title": "On-demand phone history emits false answered=true when empty, blocks empty-first-message & drops chunks",
@@ -2283,7 +2360,7 @@
       "deduplication_note": "Semantically reconciled ZFL-A04-012 (live/import projection divergence) + A12-001 + A13-026."
     },
     {
-      "id": "DEF-0061",
+      "id": "DEF-0063",
       "severity": "P1",
       "domain": "HISTORY_SEARCH_DRAFTS",
       "title": "Durable per-chat/account drafts missing H01 protection; send-concurrency clobbers newer draft & discard loses draft",
@@ -2329,7 +2406,7 @@
       "deduplication_note": "Reconciled historical ZFL-A04-011 draft fix with A13-063/065/082/112 draft protection, concurrency, undo, and staging-discard parity."
     },
     {
-      "id": "DEF-0062",
+      "id": "DEF-0064",
       "severity": "P1",
       "domain": "HISTORY_SEARCH_DRAFTS",
       "title": "Transcript unread divider, mention jump, floating date pill, scroll continuity & 3-pin banner/synced-pin restore missing",
@@ -2375,7 +2452,7 @@
       "deduplication_note": "Consolidated transcript navigation anchors & pinned messages parity (note A13-123 reaction click-toggle tracked in reaction DEF)."
     },
     {
-      "id": "DEF-0063",
+      "id": "DEF-0065",
       "severity": "P1",
       "domain": "CHATS_NAVIGATION",
       "title": "App-state one-way bootstrap, optimistic lock/archive/mute UI, CSV mark-read ABI & unversioned unread race",
@@ -2423,7 +2500,7 @@
       "deduplication_note": "Reconciled ZFL-A04-005 + A13-035/036/037/088; preserves CP14 correction that Desktop labels remain strictly local."
     },
     {
-      "id": "DEF-0064",
+      "id": "DEF-0066",
       "severity": "P1",
       "domain": "CHATS_NAVIGATION",
       "title": "Deep links (wa.me, whatsapp://send, chat.whatsapp.com invite) & draft-safe composer prefill absent",
@@ -2460,7 +2537,7 @@
       "deduplication_note": "Exact consolidation of A13-060 (target link routing) and A13-126 (external openURL boundary)."
     },
     {
-      "id": "DEF-0065",
+      "id": "DEF-0067",
       "severity": "P1",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "Sticker collection identity collisions, read-error masking, capacity truncation & missing bidirectional favorite/recent sync",
@@ -2505,7 +2582,7 @@
       "deduplication_note": "Reconciled ZFL-A05-010 storage collision + A12-009 + A13-075/086/087 sticker sync & read-error gaps."
     },
     {
-      "id": "DEF-0066",
+      "id": "DEF-0068",
       "severity": "P1",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "Sticker import fails on iOS 9.3.5 helper UIDocumentPicker, validates only metadata & prematurely releases upload reservation",
@@ -2547,7 +2624,7 @@
       "deduplication_note": "Split SBOM/import cleanly: helper-app import + metadata-only WebP validation (A13-099) + premature upload reservation bugs consolidated here (ADR-0014)."
     },
     {
-      "id": "DEF-0067",
+      "id": "DEF-0069",
       "severity": "P1",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "Unified 3-tab Emoji (CLDR)/GIF (GIPHY)/Sticker visual picker & Sticker Maker UI absent",
@@ -2588,7 +2665,7 @@
       "deduplication_note": "Exact consolidation of ZFL-A12-011 and A13-113."
     },
     {
-      "id": "DEF-0068",
+      "id": "DEF-0070",
       "severity": "P1",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Own Profile view lacks Photo/About/Linked-Devices UI, pre-ACK mutates display_name & had non-scrollable ZFLAccount",
@@ -2626,7 +2703,7 @@
       "deduplication_note": "Split out from DEF-0094 (Profile UI + pre-ACK mutation); cross-linked to SMOKE-03's initial ZFLAccount scrolling fix."
     },
     {
-      "id": "DEF-0069",
+      "id": "DEF-0071",
       "severity": "P1",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Searchable 8-section Settings & versioned JSON migration missing; technical debug rows exposed in product UI",
@@ -2664,7 +2741,7 @@
       "deduplication_note": "Split out from DEF-0094 to isolate Settings architecture & Controls tab separation."
     },
     {
-      "id": "DEF-0070",
+      "id": "DEF-0072",
       "severity": "P1",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Streaming Chat Export hardcoded non-cancellable (cancelled=0), 16-page capped, omits timestamps/senders/media ZIP & leaks deleted rows",
@@ -2707,7 +2784,7 @@
       "deduplication_note": "Reconciled ZFL-A04-013 temp ownership fix with A13-016/028/079/080 export job cancellation, 16-page cap, ZIP format & deletion cursor."
     },
     {
-      "id": "DEF-0071",
+      "id": "DEF-0073",
       "severity": "P2",
       "domain": "HISTORY_SEARCH_DRAFTS",
       "title": "Global & In-Chat Search lacks Calendar day picker, pagination indicator & locked-chat boundary",
@@ -2748,7 +2825,7 @@
       "deduplication_note": "Separated Search truncation/calendar parity cleanly from Chat Export DEF."
     },
     {
-      "id": "DEF-0072",
+      "id": "DEF-0074",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Packaged SBOM uses partial subset & emits NOASSERTION for dependency versions and licenses",
@@ -2789,7 +2866,7 @@
       "deduplication_note": "Split out SBOM completeness/NOASSERTION from DEF-0109 and reconciled semantically with ZFL-A01-003."
     },
     {
-      "id": "DEF-0073",
+      "id": "DEF-0075",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Missing cargo-audit advisory gate & host-vs-ARMv7 checkout/assembly qualification drift",
@@ -2831,7 +2908,7 @@
       "deduplication_note": "Split supply-chain/advisory/ARM-assembly checkout verification cleanly from SBOM NOASSERTION."
     },
     {
-      "id": "DEF-0074",
+      "id": "DEF-0076",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Automated synthetic offline tour (249 flags) & visual regression harness missing",
@@ -2869,7 +2946,7 @@
       "deduplication_note": "Split DEF-0095: A12-017/A13-053 audit/spec completed here while automated UI tour harness remains TASK-0041."
     },
     {
-      "id": "DEF-0075",
+      "id": "DEF-0077",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Physical iPad2,4 A5 visual & interaction parity screenshot acceptance gate (A12-018) pending",
@@ -2907,7 +2984,7 @@
       "deduplication_note": "Preserved A12-018 as an independent mandatory physical visual acceptance gate per owner rule."
     },
     {
-      "id": "DEF-0076",
+      "id": "DEF-0078",
       "severity": "P1",
       "domain": "RICH_CONTENT",
       "title": "Poll protocol uses option-name strings instead of option hashes/secrets & rejects empty-hash vote withdrawal",
@@ -2946,7 +3023,7 @@
       "deduplication_note": "Split out poll wire/hash/withdrawal protocol defects from poll UI/results defects."
     },
     {
-      "id": "DEF-0077",
+      "id": "DEF-0079",
       "severity": "P1",
       "domain": "RICH_CONTENT",
       "title": "Poll Creation dialog, interactive ballot card, Voters Results sheet & incomplete-history policy missing",
@@ -2982,7 +3059,7 @@
       "deduplication_note": "Split out Poll UI & voter-results presentation from Poll wire-hash protocol bug."
     },
     {
-      "id": "DEF-0078",
+      "id": "DEF-0080",
       "severity": "P1",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
       "title": "7 WhatsApp Server Privacy categories & Blocked Contacts manager missing; ZFL-A03-004 only tested local presence toggle",
@@ -3022,7 +3099,7 @@
       "deduplication_note": "Reconciled historical ZFL-A03-004 privacy truthfulness finding with A13-006 full 7-category server privacy & blocklist gap."
     },
     {
-      "id": "DEF-0079",
+      "id": "DEF-0081",
       "severity": "P1",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
       "title": "Chat Lock optimistic state (U3825) & inconsistent exclusion across Search/Export/Forward/Starred/Stickers",
@@ -3059,7 +3136,7 @@
       "deduplication_note": "Separated Chat Lock boundary enforcement (A13-070, A13-074) from 7 Server Privacy categories."
     },
     {
-      "id": "DEF-0080",
+      "id": "DEF-0082",
       "severity": "P1",
       "domain": "CHATS_NAVIGATION",
       "title": "Whole chat Clear Chat & Delete Chat UI/ABI route missing",
@@ -3098,7 +3175,7 @@
       "deduplication_note": "Split out cleanly from oversized DEF-0098."
     },
     {
-      "id": "DEF-0081",
+      "id": "DEF-0083",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
       "title": "Contact, Channel & Group Info Drawer (Media/Docs/Links tabs, Common Groups, Invite Links, 2-Step New Group) missing",
@@ -3137,7 +3214,7 @@
       "deduplication_note": "Split out cleanly from oversized DEF-0098."
     },
     {
-      "id": "DEF-0082",
+      "id": "DEF-0084",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
       "title": "Disappearing timer writes local _ephemeralSeconds optimistically without server IQ readback & timer eviction bug",
@@ -3180,7 +3257,7 @@
       "deduplication_note": "Split from DEF-0098 & semantically reconciled with ZFL-A04-006 + ZFL-A04-009."
     },
     {
-      "id": "DEF-0083",
+      "id": "DEF-0085",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
       "title": "Group creation/admin ops mask server rejection by conflating timeout with success/error",
@@ -3222,7 +3299,7 @@
       "deduplication_note": "Split from DEF-0098 & semantically reconciled with ZFL-A04-002."
     },
     {
-      "id": "DEF-0084",
+      "id": "DEF-0086",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Inline MP4/PTV video player, Motion Photo inline play & cross-chat 44pt WSOLA voice bar absent",
@@ -3263,7 +3340,7 @@
       "deduplication_note": "Split out inline video/PTV/voice bar parity from DEF-0099."
     },
     {
-      "id": "DEF-0085",
+      "id": "DEF-0087",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Full-window Media Viewer lacks zoom/pan, bottom album filmstrip, group sender header & image crop/rotate editor",
@@ -3302,7 +3379,7 @@
       "deduplication_note": "Split out full Media Viewer & Image Editor from DEF-0099."
     },
     {
-      "id": "DEF-0086",
+      "id": "DEF-0088",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Document card lacks 2-line filename wrap & page count; UIDocumentInteractionController ownership/cleanup risk",
@@ -3341,7 +3418,7 @@
       "deduplication_note": "Reconciled ZFL-A05-011 with A13-013/033 Document card & Open-In cleanup."
     },
     {
-      "id": "DEF-0087",
+      "id": "DEF-0089",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Media cache storage stats, per-category eviction & missing-file recovery without restart absent",
@@ -3380,7 +3457,7 @@
       "deduplication_note": "Split out per-category cache lifecycle & Settings > Files stats from DEF-0099."
     },
     {
-      "id": "DEF-0088",
+      "id": "DEF-0090",
       "severity": "P1",
       "domain": "ACCESSIBILITY_ERGONOMICS",
       "title": "VoiceOver accessible labels/focus restoration, lock redaction & hardware UIKeyCommand shortcuts missing",
@@ -3420,7 +3497,7 @@
       "deduplication_note": "Consolidated VoiceOver & keyboard shortcut ergonomics (A13-012, A13-064)."
     },
     {
-      "id": "DEF-0089",
+      "id": "DEF-0091",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Text-only forwarding strips media/context; Multi-Select range drag & formatted transcript copy absent",
@@ -3459,7 +3536,7 @@
       "deduplication_note": "Consolidated forwarding & multi-select transcript copy (A13-014, A13-058)."
     },
     {
-      "id": "DEF-0090",
+      "id": "DEF-0092",
       "severity": "P1",
       "domain": "RICH_CONTENT",
       "title": "Cross-layer interactive_buttons JSON schema mismatch & cleanArchive* strips rich protobuf payload fields",
@@ -3499,7 +3576,7 @@
       "deduplication_note": "Root-cause ABI schema drift & lossless raw payload stripping (A13-015, A13-022)."
     },
     {
-      "id": "DEF-0091",
+      "id": "DEF-0093",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Sent media local persistence gap & archive-commit vs upload ordering race",
@@ -3538,7 +3615,7 @@
       "deduplication_note": "Split out from oversized DEF-0104: local sent media archival ordering."
     },
     {
-      "id": "DEF-0092",
+      "id": "DEF-0094",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Auxiliary JSON/mutation logs bypass H01-H03 AEAD durability & load full log into BTreeMap (R5786)",
@@ -3578,7 +3655,7 @@
       "deduplication_note": "Split out from oversized DEF-0104 -> directly addressed by proposed ADR-0012 (TASK-0010)."
     },
     {
-      "id": "DEF-0093",
+      "id": "DEF-0095",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
       "title": "Async archive-open read-only race (U1795) & silent nonce-wipe lacks user recovery prompt (U1931)",
@@ -3617,7 +3694,7 @@
       "deduplication_note": "Split out from oversized DEF-0104: async mode=2 open & nonce-wipe UX."
     },
     {
-      "id": "DEF-0094",
+      "id": "DEF-0096",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Revoked message clears body text while keeping mediaReference clickable in UI",
@@ -3650,7 +3727,7 @@
       "deduplication_note": "Atomic revoked-media tap safety defect (A13-021)."
     },
     {
-      "id": "DEF-0095",
+      "id": "DEF-0097",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Contradictory 128 MiB limit (R9382 vs U1567), hardcoded 12x Ogg reserve & main-thread sync image decode",
@@ -3700,7 +3777,7 @@
       "deduplication_note": "Reconciled historical ZFL-A05-002/003 size/disk-budget fixes with A13-029/030/100 buffer/decode defects."
     },
     {
-      "id": "DEF-0096",
+      "id": "DEF-0098",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "VoIP call setup/termination/busy FSM races & mismatched signaling termination codes",
@@ -3738,7 +3815,7 @@
       "deduplication_note": "Split out VoIP signaling/busy FSM races from oversized DEF-0108."
     },
     {
-      "id": "DEF-0097",
+      "id": "DEF-0099",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Fixed 352x288 VoIP video without adaptive bitrate; camera switch drops working input on failure & VT/camera setup races",
@@ -3776,7 +3853,7 @@
       "deduplication_note": "Split out video bitrate/camera rollback/VT setup from DEF-0108."
     },
     {
-      "id": "DEF-0098",
+      "id": "DEF-0100",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "AudioQueue buffer/Opus framing/health telemetry mismatches across Rust core & iOS AudioUnit pipeline",
@@ -3813,7 +3890,7 @@
       "deduplication_note": "Split out AudioQueue/Opus/health alignment from DEF-0108."
     },
     {
-      "id": "DEF-0099",
+      "id": "DEF-0101",
       "severity": "P1",
       "domain": "CALLS_VOIP",
       "title": "Divergent Call History stores (U4183 order bug), missing Calls Tab, Group Multi-Tile Grid, PiP & Minimized Strip UI",
@@ -3856,7 +3933,7 @@
       "deduplication_note": "Split out Calls UI & call-history store from DEF-0108 and reconciled ZFL-A06-016 with A13-121."
     },
     {
-      "id": "DEF-0100",
+      "id": "DEF-0102",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Media albums (protocol & loose w/ pause split) missing; zfl_live skips album containers",
@@ -3894,7 +3971,7 @@
       "deduplication_note": "Exact consolidation of A13-055 (album ingestion skip) and A13-108 (UIKit album grid missing)."
     },
     {
-      "id": "DEF-0101",
+      "id": "DEF-0103",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Group Private Reply routing & quote source context missing",
@@ -3930,7 +4007,7 @@
       "deduplication_note": "Split out from DEF-0111: independent group-to-1:1 reply routing parity gap."
     },
     {
-      "id": "DEF-0102",
+      "id": "DEF-0104",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "WhatsApp rich text markup (*bold*/code/quotes/lists/clickable spans) & mixed RTL/Bidi ordering absent",
@@ -3967,7 +4044,7 @@
       "deduplication_note": "Split out from DEF-0111: pure-Rust markup.rs & bidi.rs reuse solves both A13-057 and A13-109."
     },
     {
-      "id": "DEF-0103",
+      "id": "DEF-0105",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Ninegram 79-line NGChatInputBar lacks multiline auto-grow, @mention (@all guard), :emoji:, formatting & Enter toggle",
@@ -4007,7 +4084,7 @@
       "deduplication_note": "Split out from DEF-0111: composer UIKit replacement root cause."
     },
     {
-      "id": "DEF-0104",
+      "id": "DEF-0106",
       "severity": "P1",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
       "title": "Local App Lock UI, salted slow verifier, auto-lock timer, wrong-password backoff & unlink forgot-password missing",
@@ -4044,7 +4121,7 @@
       "deduplication_note": "Exact consolidation of A13-061 (backend verifier) and A13-118 (UI lock screen & idle timer)."
     },
     {
-      "id": "DEF-0105",
+      "id": "DEF-0107",
       "severity": "P2",
       "domain": "GROUPS_CONTACTS",
       "title": "Received broadcast messages rejected instead of routed into sender 1:1 chat w/ list receipt context",
@@ -4079,7 +4156,7 @@
       "deduplication_note": "Atomic received broadcast routing parity gap (A13-062)."
     },
     {
-      "id": "DEF-0106",
+      "id": "DEF-0108",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Batch attachment restart can replay submitted/uncertain items; cancellation clears reservation prematurely",
@@ -4117,7 +4194,7 @@
       "deduplication_note": "Reconciled historical ZFL-A05-009 batch enqueue bug with A13-066/067 state-machine defects."
     },
     {
-      "id": "DEF-0107",
+      "id": "DEF-0109",
       "severity": "P1",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
       "title": "PTT capture limit, generation ownership, Ogg peak waveform & audio playback completion truthfulness",
@@ -4159,7 +4236,7 @@
       "deduplication_note": "Reconciled ZFL-A05-007/008 with A13-084/085 voice recorder & player ownership gaps."
     },
     {
-      "id": "DEF-0108",
+      "id": "DEF-0110",
       "severity": "P1",
       "domain": "RICH_CONTENT",
       "title": "Link Preview UI card, server privacy pre-check & debounced composer dismiss missing",
@@ -4199,7 +4276,7 @@
       "deduplication_note": "Reconciled ZFL-A05-012 (offline link metadata) explicitly with missing privacy check & card rendering (REQ-0069/0100)."
     },
     {
-      "id": "DEF-0109",
+      "id": "DEF-0111",
       "severity": "P1",
       "domain": "RICH_CONTENT",
       "title": "Rich modals & interactive cards missing (Interactive/Carousel/Location/vCard/Forward review/Shortcuts dialogs)",
@@ -4244,7 +4321,7 @@
       "deduplication_note": "Rich card & modal dialog parity gap (A13-119; polls/new-group tracked in their own dedicated atomic DEFs)."
     },
     {
-      "id": "DEF-0110",
+      "id": "DEF-0112",
       "severity": "P2",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Locale 12/24h date-time formatting & English vs 23-language PO scope disposition",
@@ -4281,7 +4358,7 @@
       "deduplication_note": "Localization / date formatting / AGENTS.md English scope reconciliation defect (A13-122 / EXC-0008)."
     },
     {
-      "id": "DEF-0111",
+      "id": "DEF-0113",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "User-accessible redacted diagnostic log export & unified safety.rs SSRF/path sanitizer missing",
@@ -4320,7 +4397,7 @@
       "deduplication_note": "Diagnostic redaction & unified safety sanitizer parity gap (A13-127)."
     },
     {
-      "id": "DEF-0112",
+      "id": "DEF-0114",
       "severity": "P1",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
       "title": "Notification filter bypass (ZFL-A03-003), presence TTL exhaustion & missing 10-min repeat throttle / 32-item cap",
@@ -4360,7 +4437,7 @@
       "deduplication_note": "Semantically reconciled ZFL-A03-003 & ZFL-A07-005 with A13-040 notification throttle coherence."
     },
     {
-      "id": "DEF-0113",
+      "id": "DEF-0115",
       "severity": "P1",
       "domain": "FOUNDATION_ABI",
       "title": "Monolithic zfl_live.rs (14,830L) & ZFLLiveBackend.m (7,138L) coupling and untyped FFI JSON contracts",

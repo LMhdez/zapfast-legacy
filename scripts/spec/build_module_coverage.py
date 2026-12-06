@@ -210,12 +210,24 @@ def main():
         })
 
     coverage_bundle = {
+        "coverage_scope": "STRUCTURAL_INVENTORY_COVERAGE_ONLY",
+        "behavioral_distinction_note": (
+            "SPEC-006: Counts below reflect 100% structural enumeration and requirement/disposition mapping "
+            "across all 4 repositories. Structural mapping does NOT imply behavioral pass; behavioral verification "
+            "is tracked separately per TEST-0001..TEST-0058."
+        ),
         "counts": {
             "zapfast_desktop_src_modules": len(zf_cov),
             "zapfast_desktop_post_c50a0d5_commits": len(post_cov),
             "zapfast_legacy_ffi_exports": len(ffi_cov),
             "zapfast_legacy_files": len(legacy_file_cov),
             "ninegram_files": len(ninegram_cov),
+        },
+        "behavioral_coverage_summary": {
+            "legacy_foundation_verified_offline_ci_pending_physical": ["TEST-0001", "TEST-0002", "TEST-0003", "TEST-0013", "TEST-0014", "TEST-0015", "TEST-0055", "TEST-0056"],
+            "legacy_partial_offline_with_open_parity_or_eng_defects": 34,
+            "ui_and_feature_parity_unverified_pending_implementation": 40,
+            "physical_or_live_blocked_gates": ["TEST-0052", "TEST-0057", "TEST-0058"],
         },
         "zapfast_desktop_modules": zf_cov,
         "zapfast_post_c50a0d5_commits": post_cov,
@@ -224,7 +236,11 @@ def main():
         "ninegram_files": ninegram_cov,
     }
 
-    si["module_coverage_summary"] = coverage_bundle["counts"]
+    si["module_coverage_summary"] = {
+        "coverage_scope": "STRUCTURAL_INVENTORY_COVERAGE_ONLY",
+        **coverage_bundle["counts"],
+        "behavioral_coverage_summary": coverage_bundle["behavioral_coverage_summary"],
+    }
     tr["module_coverage"] = coverage_bundle
     tr["summary_counts"]["module_coverage_totals"] = coverage_bundle["counts"]
 
