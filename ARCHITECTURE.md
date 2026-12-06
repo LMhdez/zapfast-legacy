@@ -69,73 +69,73 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 - **Rationale**: ProductionAnchor ZFLANC4 O(1) commit chain, flock WriterLease, H03 ZFLREC4 streaming recovery, and H04 Option A provide stronger single-device crash/tamper integrity than Desktop SQLCipher alone.
 - **Tradeoffs**: Slightly higher write I/O (173-byte append); must benchmark on A5 flash.
 - **Risks**: Aux stores bypassing H01 (mitigated by DISP-02).
-- **Alternatives**: P; l; a; i; n;  ; S; Q; L; C; i; p; h; e; r;  ; (; r; e; j; e; c; t; e; d; :;  ; l; a; c; k; s;  ; i; n; t; e; r; i; o; r;  ; d; e; l; e; t; i; o; n;  ; d; e; t; e; c; t; i; o; n;  ; &;  ; c; r; a; s; h; -; w; i; n; d; o; w;  ; n; o; n; c; e;  ; b; u; r; n; ); .
+- **Alternatives**: Plain SQLCipher (rejected: lacks interior deletion detection & crash-window nonce burn).
 
 ### `DISP-02` — Auxiliary Stores (Drafts, Stickers, AppState, Call Log, Settings) (`REFACTOR`)
 - **Rationale**: Legacy auxiliary JSON/plist files bypass H01-H03 durability and risk silent data loss/desync (A13-076). Consolidate into encrypted archive SQLite tables + versioned settings JSON.
 - **Tradeoffs**: Requires clean schema migration.
 - **Risks**: Migration regression on existing lab DBs.
-- **Alternatives**: L; e; a; v; e;  ; s; e; p; a; r; a; t; e;  ; J; S; O; N;  ; f; i; l; e; s;  ; (; r; e; j; e; c; t; e; d; :;  ; v; i; o; l; a; t; e; s;  ; d; u; r; a; b; i; l; i; t; y;  ; p; a; r; i; t; y; ); .
+- **Alternatives**: Leave separate JSON files (rejected: violates durability parity).
 
 ### `DISP-03` — FFI Token Registries (LIVE_REGISTRY / ARCHIVE_REGISTRY) & ZFLVoipMediaBridge (`LEGACY_SUPERIOR`)
 - **Rationale**: Eliminates raw pointer aliasing across ObjC/Rust threads and CoreAudio RT thread crashes.
 - **Tradeoffs**: Small mutex borrow overhead.
 - **Risks**: Registry slot exhaustion if handles leaked (covered by TEST-0003).
-- **Alternatives**: R; a; w;  ; p; o; i; n; t; e; r;  ; F; F; I;  ; (; r; e; j; e; c; t; e; d; :;  ; c; a; u; s; e; d;  ; 3; 9;  ; U; B;  ; a; l; i; a; s; i; n; g;  ; s; i; t; e; s; ); .
+- **Alternatives**: Raw pointer FFI (rejected: caused 39 UB aliasing sites).
 
 ### `DISP-04` — Monolithic zfl_live.rs (14.8kL) & ZFLLiveBackend.m (7.1kL) FFI Boundary (`REFACTOR`)
 - **Rationale**: Monolithic files and ad-hoc JSON strings caused interactive_buttons/poll/archive schema drift. Split into focused domain modules with typed C/JSON DTOs.
 - **Tradeoffs**: Upfront modularization effort (TASK-0002).
 - **Risks**: Temporary refactor churn; mitigated by cumulative host suite.
-- **Alternatives**: K; e; e; p;  ; a; d; d; i; n; g;  ; t; o;  ; 1; 4; .; 8; k; L;  ; f; i; l; e;  ; (; r; e; j; e; c; t; e; d; :;  ; u; n; m; a; i; n; t; a; i; n; a; b; l; e; ); .
+- **Alternatives**: Keep adding to 14.8kL file (rejected: unmaintainable).
 
 ### `DISP-05` — whatsapp-rust Engine Pin (c0d5bac) (`EXTEND`)
 - **Rationale**: Legacy already pins 237-commit newer c0d5bac with Signal cache cap, MediaRetryNotification, MLow VoIP, zero chrono/anyhow. Wire those already-present capabilities first; evaluate f4eb3421 PDO sync separately via ADR-0013.
 - **Tradeoffs**: Defers PDO full-sync optimization until authorized.
 - **Risks**: Unwired features remain dead until exposed.
-- **Alternatives**: D; o; w; n; g; r; a; d; e;  ; t; o;  ; 7; 1; 9; f; 2; 9; 4;  ; (; p; r; o; h; i; b; i; t; e; d; ); ;;  ; s; i; l; e; n; t;  ; u; p; g; r; a; d; e;  ; t; o;  ; f; 4; e; b; 3; 4; 2; 1;  ; (; p; r; o; h; i; b; i; t; e; d;  ; b; y;  ; A; G; E; N; T; S; .; m; d; ); .
+- **Alternatives**: Downgrade to 719f294 (prohibited); silent upgrade to f4eb3421 (prohibited by AGENTS.md).
 
 ### `DISP-06` — Pure-Rust Desktop Core Logic (markup, bidi, mentions, geo, sticker_meta, sticker_search, timestretch, video_rate, safety, transcript, target, privacy, app_lock) (`ADOPT_UPSTREAM`)
 - **Rationale**: Zero egui dependencies, MIT-licensed, heavily unit-tested in Desktop. Adopting directly in Rust avoids ObjC reimplementation bugs and guarantees identical parsing/behavior.
 - **Tradeoffs**: Exposing clean C ABI DTOs from Rust to UIKit.
 - **Risks**: Binary size increase on ARMv7 (measure in T24/T25).
-- **Alternatives**: R; e; i; m; p; l; e; m; e; n; t;  ; p; a; r; s; e; r; s;  ; i; n;  ; O; b; j; C;  ; (; r; e; j; e; c; t; e; d; :;  ; e; r; r; o; r; -; p; r; o; n; e;  ; d; i; v; e; r; g; e; n; c; e; ); .
+- **Alternatives**: Reimplement parsers in ObjC (rejected: error-prone divergence).
 
 ### `DISP-07` — Transport & Proxy (Happy Eyeballs + SOCKS5/HTTP) (`ADOPT_UPSTREAM`)
 - **Rationale**: Desktop transport.rs + proxy.rs fixes Legacy's fake SetProxySafe and adds RFC 8305 IPv4/IPv6 dialing.
 - **Tradeoffs**: None.
 - **Risks**: Proxy DNS leak if socks5h mishandled (test explicitly).
-- **Alternatives**: K; e; e; p;  ; T; o; k; i; o; W; e; b; S; o; c; k; e; t; T; r; a; n; s; p; o; r; t; F; a; c; t; o; r; y;  ; w; i; t; h; o; u; t;  ; p; r; o; x; y;  ; (; r; e; j; e; c; t; e; d; :;  ; A; 1; 3; -; 0; 0; 1; /; A; 1; 3; -; 0; 4; 7; ); .
+- **Alternatives**: Keep TokioWebSocketTransportFactory without proxy (rejected: A13-001/A13-047).
 
 ### `DISP-08` — Ninegram NGMessageCell (90L), NGChatInputBar (79L) & ZFLDisplayText Concatenation (`REPLACE`)
 - **Rationale**: Single UILabel + ZFLDisplayText structurally cannot deliver structured bubbles, ticks outside body, anchored reactions, albums, rich cards, or rich composer.
 - **Tradeoffs**: Major UIKit view work (TASK-0011..0013, 0017..0020).
 - **Risks**: Table scroll performance on A5 (mitigated by layout caching & offscreen pause).
-- **Alternatives**: K; e; e; p;  ; p; a; t; c; h; i; n; g;  ; N; G; M; e; s; s; a; g; e; C; e; l; l;  ; (; r; e; j; e; c; t; e; d; :;  ; r; o; o; t;  ; c; a; u; s; e;  ; o; f;  ; A; 1; 2; /; A; 1; 3;  ; U; I;  ; f; a; i; l; u; r; e; s; ); .
+- **Alternatives**: Keep patching NGMessageCell (rejected: root cause of A12/A13 UI failures).
 
 ### `DISP-09` — Desktop UI Framework (egui / eframe / fastframe / Wayland / tray / updater) (`REJECT_UPSTREAM`)
 - **Rationale**: egui/eframe/OpenGL desktop stack & desktop tray/autostart/updater are unsuitable for iOS 9.3.5 512MB; adapt visual design tokens & UX semantics to native UIKit.
 - **Tradeoffs**: UIKit layer must maintain visual parity separately.
 - **Risks**: Visual drift (mitigated by VISUAL-ACCEPTANCE.json & screenshot diffs).
-- **Alternatives**: P; o; r; t;  ; e; g; u; i;  ; t; o;  ; i; O; S;  ; 9;  ; (; r; e; j; e; c; t; e; d;  ; b; y;  ; A; D; R; -; 0; 0; 0; 1; /; 0; 0; 0; 3; ); .
+- **Alternatives**: Port egui to iOS 9 (rejected by ADR-0001/0003).
 
 ### `DISP-10` — ARMv7 Media & VoIP Hardware Pipeline (VideoToolbox, AudioQueue, libwebp 1.6.0, opus 1.6.1) (`HYBRID`)
 - **Rationale**: Keep Legacy hardware VideoToolbox/AudioQueue + static libwebp/opus; integrate Desktop video_rate.rs adaptive tiers, camera rollback/fps fix, and WSOLA timestretch.rs.
 - **Tradeoffs**: Hardware codec edge cases on iOS 9.3.5 require T26 verification.
 - **Risks**: A5 thermal/CPU limits under 720p (start 480p/540p adaptive).
-- **Alternatives**: S; o; f; t; w; a; r; e;  ; H; .; 2; 6; 4;  ; o; n;  ; A; 5;  ; (; r; e; j; e; c; t; e; d; :;  ; C; P; U;  ; p; r; o; h; i; b; i; t; i; v; e; ); .
+- **Alternatives**: Software H.264 on A5 (rejected: CPU prohibitive).
 
 ### `DISP-11` — Desktop GPL-2.0 Pidgin Sound Files (receive.wav, alert.wav) (`REJECT_UPSTREAM`)
 - **Rationale**: Pidgin sounds in crmne/zapfast are GPL-2.0, incompatible with MIT/non-GPL iOS app distribution.
 - **Tradeoffs**: Use iOS system alert sounds or CC0/MIT audio assets.
 - **Risks**: None.
-- **Alternatives**: I; n; c; l; u; d; e;  ; G; P; L;  ; w; a; v; s;  ; (; r; e; j; e; c; t; e; d; :;  ; l; i; c; e; n; s; e;  ; c; o; n; t; a; m; i; n; a; t; i; o; n; ); .
+- **Alternatives**: Include GPL wavs (rejected: license contamination).
 
 ### `DISP-12` — Desktop Demo Feature & Legacy ZFLArchiveDemoBackend (`HYBRID`)
 - **Rationale**: Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 234 demo states for visual regression.
 - **Tradeoffs**: Excluded from Normal release IPA via D05.
 - **Risks**: Demo data leaking into Normal IPA (guarded by TEST-0050).
-- **Alternatives**: R; e; m; o; v; e;  ; d; e; m; o;  ; c; a; n; a; r; y;  ; (; r; e; j; e; c; t; e; d;  ; b; y;  ; D; 1; 1; ); .
+- **Alternatives**: Remove demo canary (rejected by D11).
 
 ## 5. Demonstrated Superiority vs Unvalidated Hypotheses (`SUPERIORITY-EVIDENCE.json`)
 

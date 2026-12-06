@@ -181,7 +181,8 @@ def main():
         a.append(f"- **Rationale**: {d['rationale']}")
         a.append(f"- **Tradeoffs**: {d['tradeoffs']}")
         a.append(f"- **Risks**: {d['risks']}")
-        a.append(f"- **Alternatives**: {'; '.join(d['alternatives'])}\n")
+        alts = d["alternatives"] if isinstance(d["alternatives"], str) else "; ".join(d["alternatives"])
+        a.append(f"- **Alternatives**: {alts}\n")
 
     a.append("## 5. Demonstrated Superiority vs Unvalidated Hypotheses (`SUPERIORITY-EVIDENCE.json`)\n")
     a.append("### 5.1 Demonstrated Architectural & Security Superiorities\n")
@@ -286,7 +287,7 @@ def main():
     ip = []
     ip.append("# IMPLEMENTATION-PLAN.md — Phased Roadmap, Defect Remediation & Qualification Strategy\n")
     ip.append(f"- **Total Canonical Tasks**: `{len(tasks)}` (strict acyclic dependency DAG)")
-    ip.append(f"- **Total Tracked Defects**: `{len(defs)}` (`P0`: `{def_by_sev['P0']}`, `P1`: `{def_by_sev['P1']}`, `P2`: `{def_by_sev['P2']}`)")
+    ip.append(f"- **Total Tracked Defects**: `{len(defs)}` (`P0`: `{def_by_sev['P0']}`, `P1`: `{def_by_sev['P1']}`, `P2`: `{def_by_sev['P2']}`, `P3`: `{def_by_sev['P3']}`)")
     ip.append(f"- **Total Verification Suites**: `{len(tests)}` (`TEST-0001..TEST-0058`)\n")
 
     ip.append("## 1. Engineering Execution Principles (`AGENTS.md` + `FULL_PRODUCT_PARITY`)\n")

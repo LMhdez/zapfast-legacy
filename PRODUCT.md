@@ -308,10 +308,10 @@ Under `FULL_PRODUCT_PARITY`, **no desktop capability may be dropped implicitly**
 | ID | Priority | Title | Disposition | Legacy Maturity | Visual Parity | Tasks | Tests |
 |---|---|---|---|---|---|---|---|
 | `REQ-0083` | `P1` | Searchable 8-Section Settings & Durable Settings Migration | `R+` | `NOT_PORTED` | `NOT_PORTED` | TASK-0035 | TEST-0050 |
-| `REQ-0084` | `P1` | 21-Role Semantic Palette, Built-In Presets, Custom Themes & Wallpaper | `R+` | `PARTIAL` | `FAIL` | TASK-0012, TASK-0035 | TEST-0050 |
+| `REQ-0084` | `P1` | 21-Role Semantic Palette, Built-In Presets, Custom Themes & Wallpaper | `R+` | `PARTIAL` | `FAIL` | TASK-0011, TASK-0012, TASK-0035 | TEST-0050 |
 | `REQ-0085` | `P1` | Account Profile (Photo, Display Name, About) & Linked Devices List | `R+` | `PARTIAL` | `FAIL` | TASK-0035 | TEST-0050 |
 | `REQ-0086` | `P1` | Safe Streaming Chat Export (UTF-8 Text + Optional Media Archive) | `R+` | `PARTIAL` | `FAIL` | TASK-0036 | TEST-0051 |
-| `REQ-0087` | `P2` | English UI Mandate, Locale Time/Date Formatting & Bundled Fonts/Icons | `R` | `PARTIAL` | `FAIL` | TASK-0012, TASK-0035 | TEST-0050 |
+| `REQ-0087` | `P2` | English UI Mandate, Locale Time/Date Formatting & Bundled Fonts/Icons | `R` | `PARTIAL` | `FAIL` | TASK-0011, TASK-0012, TASK-0035 | TEST-0050 |
 | `REQ-0098` | `P1` | Files, Cache, Download Folder & Log Management in Settings | `R+` | `PARTIAL` | `FAIL` | TASK-0035 | TEST-0050 |
 
 - **`REQ-0083` (Searchable 8-Section Settings & Durable Settings Migration)**: Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration—separating user settings from technical diagnostics. *(Mapped from 6 original IDs; Defects: DEF-0094; ADRs: ADR-0009)*

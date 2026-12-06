@@ -29,10 +29,10 @@
       "id": "DEF-0001",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "title": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declaração AGY, não confirmação causal)",
       "root_cause": "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist.",
       "symptoms": [
-        "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+        "Missing PNG tab/app icon assets in Payload bundle and missing CFBundleShortVersionString/CFBundleIcons in Info.plist. (declaração AGY, não confirmação causal)"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -75,17 +75,18 @@
       "id": "DEF-0002",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "title": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declaração AGY, não confirmação causal)",
       "root_cause": "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings.",
       "symptoms": [
-        "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+        "iPad UITableView footer/split-view background gaps, unimplemented Theme/Density pickers without DisclosureIndicator, non-popover iPad action sheets, and leftover Ninegram branding strings. (declaração AGY, não confirmação causal)"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
         "REQ-0012"
       ],
       "remediation_tasks": [
-        "TASK-0007"
+        "TASK-0007",
+        "TASK-0011"
       ],
       "verification_tests": [
         "TEST-0010"
@@ -110,10 +111,10 @@
       "id": "DEF-0003",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "title": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declaração AGY, não confirmação causal)",
       "root_cause": "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view.",
       "symptoms": [
-        "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+        "Epoch-0 timestamp rendering as 01.01.70, placeholder 'Self' chat label leaks, and fixed non-scrollable ZFLAccount view. (declaração AGY, não confirmação causal)"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -145,10 +146,10 @@
       "id": "DEF-0004",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "title": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declaração AGY, não confirmação causal)",
       "root_cause": "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI.",
       "symptoms": [
-        "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+        "Broken/unpaired session SQLite left stale files blocking pairing/resume without inspection or safe quarantine, plus noisy raw internal error tokens in UI. (declaração AGY, não confirmação causal)"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -181,10 +182,10 @@
       "id": "DEF-0005",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)",
+      "title": "Reconexão pós-pairing 515, subscrições de eventos e estados bloqueados na UI (declaração AGY, não confirmação causal)",
       "root_cause": "Unconditional client.set_auto_reconnect(false) before bot.spawn() caused WhatsApp 515 post-PairSuccess disconnect to abort in lifecycle.rs, Event::Disconnected tore down pre-ready loop, and missing DevicePropsOverride + PairError/PairingCodeError/LoggedOut subscriptions & allowlisted rejections left UI hung.",
       "symptoms": [
-        "Reconex\u00e3o p\u00f3s-pairing 515, subscri\u00e7\u00f5es de eventos e estados bloqueados na UI (declara\u00e7\u00e3o AGY, n\u00e3o confirma\u00e7\u00e3o causal)"
+        "Reconexão pós-pairing 515, subscrições de eventos e estados bloqueados na UI (declaração AGY, não confirmação causal)"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -251,10 +252,10 @@
       "id": "DEF-0007",
       "severity": "P1",
       "domain": "FOUNDATION_ABI",
-      "title": "CLI inv\u00e1lido no verificador de pacote",
+      "title": "CLI inválido no verificador de pacote",
       "root_cause": "The SSH acceptance runbook used an invalid flag and argument list for the eight-argument package verifier.",
       "symptoms": [
-        "CLI inv\u00e1lido no verificador de pacote"
+        "CLI inválido no verificador de pacote"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -285,10 +286,10 @@
       "id": "DEF-0008",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "Quiesc\u00eancia/processo incorreto no pr\u00e9-flight",
+      "title": "Quiescência/processo incorreto no pré-flight",
       "root_cause": "The SSH runbook checked ZapFast instead of ZapFastPreview and suppressed SSH quiescence failures.",
       "symptoms": [
-        "Quiesc\u00eancia/processo incorreto no pr\u00e9-flight"
+        "Quiescência/processo incorreto no pré-flight"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -319,10 +320,10 @@
       "id": "DEF-0009",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
-      "title": "Limite l\u00f3gico do identificador de handle",
+      "title": "Limite lógico do identificador de handle",
       "root_cause": "Handle sequence wrapped via modulo instead of saturating non-wrapping bounds.",
       "symptoms": [
-        "Limite l\u00f3gico do identificador de handle"
+        "Limite lógico do identificador de handle"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -387,10 +388,10 @@
       "id": "DEF-0011",
       "severity": "P1",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "SBOM/atribui\u00e7\u00e3o incompletos no IPA",
+      "title": "SBOM/atribuição incompletos no IPA",
       "root_cause": "Packaged SBOM omitted concrete linkage and notice evidence, listed non-distributed dependencies and emitted invalid SPDX expressions.",
       "symptoms": [
-        "SBOM/atribui\u00e7\u00e3o incompletos no IPA"
+        "SBOM/atribuição incompletos no IPA"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -424,10 +425,10 @@
       "id": "DEF-0012",
       "severity": "P1",
       "domain": "FOUNDATION_ABI",
-      "title": "Digest toolchain n\u00e3o validado",
+      "title": "Digest toolchain não validado",
       "root_cause": "iOSToolchain-x86_64.tar.xz recorded SHA-256 after download instead of fail-closed verification before tar extraction.",
       "symptoms": [
-        "Digest toolchain n\u00e3o validado"
+        "Digest toolchain não validado"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -460,10 +461,10 @@
       "id": "DEF-0013",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
-      "title": "Muta\u00e7\u00e3o antes de validar output FFI",
+      "title": "Mutação antes de validar output FFI",
       "root_cause": "zfl_live_export_chat, zfl_live_voice_recorder_op, and zfl_live_batch_state_op created files or mutated state before checking output buffer pointers and capacity.",
       "symptoms": [
-        "Muta\u00e7\u00e3o antes de validar output FFI"
+        "Mutação antes de validar output FFI"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -494,10 +495,10 @@
       "id": "DEF-0014",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
-      "title": "Ledger de nonces n\u00e3o autenticada integralmente",
+      "title": "Ledger de nonces não autenticada integralmente",
       "root_cause": "Chain omitted per-slot burned nonces and slot indices from zfl_nonce_v1.",
       "symptoms": [
-        "Ledger de nonces n\u00e3o autenticada integralmente"
+        "Ledger de nonces não autenticada integralmente"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -530,10 +531,10 @@
       "id": "DEF-0015",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
-      "title": "Valida\u00e7\u00e3o RO de janelas pending incompleta",
+      "title": "Validação RO de janelas pending incompleta",
       "root_cause": "mode=2 anchored read-only open bypassed Window C/D, tail AEAD, and pending_meta_tag reconciliation checks.",
       "symptoms": [
-        "Valida\u00e7\u00e3o RO de janelas pending incompleta"
+        "Validação RO de janelas pending incompleta"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -564,10 +565,10 @@
       "id": "DEF-0016",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
-      "title": "Journal de promo\u00e7\u00e3o sem autentica\u00e7\u00e3o/frescura suficiente",
+      "title": "Journal de promoção sem autenticação/frescura suficiente",
       "root_cause": "Promotion journal ZFLPRM1 lacked MAC/tx_id/pre+post state binding, active marker exclusion, and stale replay checks.",
       "symptoms": [
-        "Journal de promo\u00e7\u00e3o sem autentica\u00e7\u00e3o/frescura suficiente"
+        "Journal de promoção sem autenticação/frescura suficiente"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -599,10 +600,10 @@
       "id": "DEF-0017",
       "severity": "P1",
       "domain": "ARCHIVE_DURABILITY",
-      "title": "Helper de epoch incompat\u00edvel com nova identidade ap\u00f3s restore",
+      "title": "Helper de epoch incompatível com nova identidade após restore",
       "root_cause": "Obsolete bump_epoch_after_restore conflicted with permanent read-only restored archive invariant.",
       "symptoms": [
-        "Helper de epoch incompat\u00edvel com nova identidade ap\u00f3s restore"
+        "Helper de epoch incompatível com nova identidade após restore"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -633,10 +634,10 @@
       "id": "DEF-0018",
       "severity": "P2",
       "domain": "ARCHIVE_DURABILITY",
-      "title": "Staging sem exclus\u00e3o da origem",
+      "title": "Staging sem exclusão da origem",
       "root_cause": "stage_recovery_copy did not acquire WriterLease or validate the copied staging DB before sealing staged.manifest.",
       "symptoms": [
-        "Staging sem exclus\u00e3o da origem"
+        "Staging sem exclusão da origem"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -667,10 +668,10 @@
       "id": "DEF-0019",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "Guard Rust n\u00e3o governa reconex\u00e3o real",
+      "title": "Guard Rust não governa reconexão real",
       "root_cause": "background/disconnected pre-marked clean teardown and consumed retry budget before joined zfl_live_destroy; fixed single authority on joined teardown, op=4 disarm on stop, and tryForegroundResume budget consumption.",
       "symptoms": [
-        "Guard Rust n\u00e3o governa reconex\u00e3o real"
+        "Guard Rust não governa reconexão real"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -702,10 +703,10 @@
       "id": "DEF-0020",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "ActionQueue n\u00e3o ligada \u00e0 gera\u00e7\u00e3o autorizada",
+      "title": "ActionQueue não ligada à geração autorizada",
       "root_cause": "_actionQueue blocks read unlocked _engine pointers across tick teardown; guarded with _engineLock, _engineGen generation check, and _inFlightActions tracking.",
       "symptoms": [
-        "ActionQueue n\u00e3o ligada \u00e0 gera\u00e7\u00e3o autorizada"
+        "ActionQueue não ligada à geração autorizada"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -771,10 +772,10 @@
       "id": "DEF-0022",
       "severity": "P1",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
-      "title": "Prefer\u00eancias presen\u00e7a/privacidade sem confirma\u00e7\u00e3o",
+      "title": "Preferências presença/privacidade sem confirmação",
       "root_cause": "Presence updates dropped on stop without flush and ObjC ignored return/sent status; fixed graceful stop SetPresencePrefs flush and rc/sent status tracking.",
       "symptoms": [
-        "Prefer\u00eancias presen\u00e7a/privacidade sem confirma\u00e7\u00e3o"
+        "Preferências presença/privacidade sem confirmação"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -875,10 +876,10 @@
       "id": "DEF-0025",
       "severity": "P1",
       "domain": "AUTH_SESSION",
-      "title": "Pairing code retirado n\u00e3o invalidado",
+      "title": "Pairing code retirado não invalidado",
       "root_cause": "Withdrawn pair_code_refresh (force_manual=false) kept stale _code/_codeExpiry until TTL, pairing_error/terminal_fault omitted _terminal=YES allowing late code/connected resurrection, clean=true on stopped masked existing terminal faults, and AuthSignal channel had bounded(8) without draining trailing Failed after Connected.",
       "symptoms": [
-        "Pairing code retirado n\u00e3o invalidado"
+        "Pairing code retirado não invalidado"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -910,10 +911,10 @@
       "id": "DEF-0026",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
-      "title": "Identidade participante perdida nas muta\u00e7\u00f5es",
+      "title": "Identidade participante perdida nas mutações",
       "root_cause": "Group message lookups selected first row by (dialog, rawId) ignoring participant, outbound edit/revoke omitted ownership validation, and MessageRef::new passed None for group participant blocking inbound group react/delete-for-me/star.",
       "symptoms": [
-        "Identidade participante perdida nas muta\u00e7\u00f5es"
+        "Identidade participante perdida nas mutações"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -946,10 +947,10 @@
       "id": "DEF-0027",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
-      "title": "Sucesso falso na administra\u00e7\u00e3o de grupos",
+      "title": "Sucesso falso na administração de grupos",
       "root_cause": "Group add/remove/promote/demote ignored per-target ParticipantChangeResponse status codes (e.g. 403 invite-required), and create_group discarded subject/metadata without updating local group summaries.",
       "symptoms": [
-        "Sucesso falso na administra\u00e7\u00e3o de grupos"
+        "Sucesso falso na administração de grupos"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -981,10 +982,10 @@
       "id": "DEF-0028",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
-      "title": "Muta\u00e7\u00f5es n\u00e3o persistidas",
+      "title": "Mutações não persistidas",
       "root_cause": "Message mutations updated only RAM (_messages, omitting _olderRows) without appending to an authenticated mutation log; reopened archive pages, search, and export showed unedited/unrevoked/deleted rows.",
       "symptoms": [
-        "Muta\u00e7\u00f5es n\u00e3o persistidas"
+        "Mutações não persistidas"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1017,10 +1018,10 @@
       "id": "DEF-0029",
       "severity": "P1",
       "domain": "MESSAGING_CORE",
-      "title": "Rea\u00e7\u00f5es/votos incrementais sem reconcilia\u00e7\u00e3o por autor",
+      "title": "Reações/votos incrementais sem reconciliação por autor",
       "root_cause": "Reactions and poll votes incremented counts monotonically without per-actor/voter reconciliation, copy properties dropped mutability, and inbound poll_update events were not decrypted via polls().decrypt_vote_raw.",
       "symptoms": [
-        "Rea\u00e7\u00f5es/votos incrementais sem reconcilia\u00e7\u00e3o por autor"
+        "Reações/votos incrementais sem reconciliação por autor"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1052,10 +1053,10 @@
       "id": "DEF-0030",
       "severity": "P1",
       "domain": "CHATS_NAVIGATION",
-      "title": "App-state/lock otimista sem rollback fi\u00e1vel",
+      "title": "App-state/lock otimista sem rollback fiável",
       "root_cause": "Optimistic app-state toggles ignored enqueue failures, lacked op_id snapshot rollback on NACK, and omitted fail-closed handling when lock status timed out or remained uncertain.",
       "symptoms": [
-        "App-state/lock otimista sem rollback fi\u00e1vel"
+        "App-state/lock otimista sem rollback fiável"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1159,10 +1160,10 @@
       "id": "DEF-0033",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
-      "title": "Associa\u00e7\u00e3o LID/PN incorreta",
+      "title": "Associação LID/PN incorreta",
       "root_cause": "Outgoing messages used sender_alt (own LID) instead of recipient_alt when populating ContactDirectory for the peer dialog, and allowed own PN/LID insertion.",
       "symptoms": [
-        "Associa\u00e7\u00e3o LID/PN incorreta"
+        "Associação LID/PN incorreta"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1193,10 +1194,10 @@
       "id": "DEF-0034",
       "severity": "P1",
       "domain": "GROUPS_CONTACTS",
-      "title": "Eviction de timer reautoriza a\u00e7\u00f5es",
+      "title": "Eviction de timer reautoriza ações",
       "root_cause": "TimerObservations evicted old restricted entries at cap=64, causing absent chats to pass archive_allowed/send verification without an explicit seconds=0 observation.",
       "symptoms": [
-        "Eviction de timer reautoriza a\u00e7\u00f5es"
+        "Eviction de timer reautoriza ações"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1263,10 +1264,10 @@
       "id": "DEF-0036",
       "severity": "P1",
       "domain": "HISTORY_SEARCH_DRAFTS",
-      "title": "Draft perdido antes de confirma\u00e7\u00e3o ou em erro",
+      "title": "Draft perdido antes de confirmação ou em erro",
       "root_cause": "zfl_live_draft_set/get ignored corrupt/unreadable JSON errors and overwrote the file, sendText cleared drafts before confirmed submission, and archiveAccountKey fell back to bogus default-account.",
       "symptoms": [
-        "Draft perdido antes de confirma\u00e7\u00e3o ou em erro"
+        "Draft perdido antes de confirmação ou em erro"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1298,10 +1299,10 @@
       "id": "DEF-0037",
       "severity": "P2",
       "domain": "HISTORY_SEARCH_DRAFTS",
-      "title": "Proje\u00e7\u00e3o live/import/reopen divergente",
+      "title": "Projeção live/import/reopen divergente",
       "root_cause": "History import omitted context/rich/link-preview projection, submitted context events omitted context, archiveMessage allowlist dropped context/rich, and group view-once dropped outer participant.",
       "symptoms": [
-        "Proje\u00e7\u00e3o live/import/reopen divergente"
+        "Projeção live/import/reopen divergente"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1333,10 +1334,10 @@
       "id": "DEF-0038",
       "severity": "P2",
       "domain": "SETTINGS_THEMES_I18N",
-      "title": "Export plaintext tempor\u00e1rio sem ownership seguro",
+      "title": "Export plaintext temporário sem ownership seguro",
       "root_cause": "export_chat_bundle staged with non-exclusive write without 0o600/sync_all/size cap or AtomicBool cancel, and UI wrote to predictable NSTemporaryDirectory without generation/lock recheck.",
       "symptoms": [
-        "Export plaintext tempor\u00e1rio sem ownership seguro"
+        "Export plaintext temporário sem ownership seguro"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1368,10 +1369,10 @@
       "id": "DEF-0039",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
-      "title": "Envelope multim\u00e9dia incompat\u00edvel",
+      "title": "Envelope multimédia incompatível",
       "root_cause": "archive_message rejected ptv/gif types and inline_media keys (gif_playback, ptv, lottie, width, height, page_count, mime, render_route, export_plan), while archiveMessage and record:submitted:into: omitted PTV/GIF handling.",
       "symptoms": [
-        "Envelope multim\u00e9dia incompat\u00edvel"
+        "Envelope multimédia incompatível"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1438,10 +1439,10 @@
       "id": "DEF-0041",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
-      "title": "Budget de disco/expans\u00e3o desligado do job",
+      "title": "Budget de disco/expansão desligado do job",
       "root_cause": "MediaReceivePolicy::from_path bypassed disk headroom (None) and UI released upload reservations immediately after enqueue instead of holding across in-flight transfer and media decode expansion.",
       "symptoms": [
-        "Budget de disco/expans\u00e3o desligado do job"
+        "Budget de disco/expansão desligado do job"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1473,10 +1474,10 @@
       "id": "DEF-0042",
       "severity": "P1",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
-      "title": "Metadados tardios n\u00e3o enriquecem mensagens",
+      "title": "Metadados tardios não enriquecem mensagens",
       "root_cause": "Duplicate message hydration skipped media/rich updates and had no archive mutlog enrich op to upgrade incomplete archived rows across reopen.",
       "symptoms": [
-        "Metadados tardios n\u00e3o enriquecem mensagens"
+        "Metadados tardios não enriquecem mensagens"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1508,10 +1509,10 @@
       "id": "DEF-0043",
       "severity": "P2",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
-      "title": "Fallback Lottie com identificadores incompat\u00edveis",
+      "title": "Fallback Lottie com identificadores incompatíveis",
       "root_cause": "UI checked only lottie_fallback_placeholder while Rust sticker_render_route emitted unsupported_lottie_placeholder.",
       "symptoms": [
-        "Fallback Lottie com identificadores incompat\u00edveis"
+        "Fallback Lottie com identificadores incompatíveis"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1680,10 +1681,10 @@
       "id": "DEF-0048",
       "severity": "P1",
       "domain": "VOICE_AUDIO_STICKERS_GIFS",
-      "title": "Colis\u00e3o identidade sticker/storage",
+      "title": "Colisão identidade sticker/storage",
       "root_cause": "ZFLStickerViewController keyed local cache by filename+length in a shared ZFLStickers directory with non-atomic writes after indexing.",
       "symptoms": [
-        "Colis\u00e3o identidade sticker/storage"
+        "Colisão identidade sticker/storage"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1748,10 +1749,10 @@
       "id": "DEF-0050",
       "severity": "P2",
       "domain": "RICH_CONTENT",
-      "title": "Link preview omite thumbnail/descri\u00e7\u00e3o",
+      "title": "Link preview omite thumbnail/descrição",
       "root_cause": "ZFLDisplayText omitted link_preview description and record:submitted:into: omitted bounded rich.thumb thumbnail decoding.",
       "symptoms": [
-        "Link preview omite thumbnail/descri\u00e7\u00e3o"
+        "Link preview omite thumbnail/descrição"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1782,10 +1783,10 @@
       "id": "DEF-0051",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Gera\u00e7\u00f5es incompat\u00edveis no v\u00eddeo RX",
+      "title": "Gerações incompatíveis no vídeo RX",
       "root_cause": "zfl_live_voip_pull_video_ex returned upstream registration.generation instead of local call_generation and did not filter downgraded upstream video generations.",
       "symptoms": [
-        "Gera\u00e7\u00f5es incompat\u00edveis no v\u00eddeo RX"
+        "Gerações incompatíveis no vídeo RX"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1887,10 +1888,10 @@
       "id": "DEF-0054",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Fallback codec n\u00e3o ligado",
+      "title": "Fallback codec não ligado",
       "root_cause": "call_audio_codec_switched/fixed only matched 'pcm' substring and could misroute Opus vs MLOW/PCM audio mode labels.",
       "symptoms": [
-        "Fallback codec n\u00e3o ligado"
+        "Fallback codec não ligado"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1921,10 +1922,10 @@
       "id": "DEF-0055",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "\u00c1udio de grupo perde identidade/decoder",
+      "title": "Áudio de grupo perde identidade/decoder",
       "root_cause": "Single shared Opus decoder corrupted stateful group call audio streams across participants.",
       "symptoms": [
-        "\u00c1udio de grupo perde identidade/decoder"
+        "Áudio de grupo perde identidade/decoder"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1957,10 +1958,10 @@
       "id": "DEF-0056",
       "severity": "P2",
       "domain": "CALLS_VOIP",
-      "title": "Opus >60ms n\u00e3o decodific\u00e1vel",
+      "title": "Opus >60ms não decodificável",
       "root_cause": "AudioQueue output buffers allocated only 960 samples instead of ZFL_OPUS_MAX_FRAME_SAMPLES (1920 samples / 3840 bytes).",
       "symptoms": [
-        "Opus >60ms n\u00e3o decodific\u00e1vel"
+        "Opus >60ms não decodificável"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -1992,10 +1993,10 @@
       "id": "DEF-0057",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Assun\u00e7\u00e3o de CMBlockBuffer cont\u00edguo",
+      "title": "Assunção de CMBlockBuffer contíguo",
       "root_cause": "ZFLVoipVTEncodeCB ignored lengthAtOffset from CMBlockBufferGetDataPointer on non-contiguous H.264 encoder output.",
       "symptoms": [
-        "Assun\u00e7\u00e3o de CMBlockBuffer cont\u00edguo"
+        "Assunção de CMBlockBuffer contíguo"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2026,10 +2027,10 @@
       "id": "DEF-0058",
       "severity": "P2",
       "domain": "CALLS_VOIP",
-      "title": "AEC alegado sem implementa\u00e7\u00e3o expl\u00edcita",
+      "title": "AEC alegado sem implementação explícita",
       "root_cause": "Implementation evidence claimed VoiceChat AEC via AudioQueue even though AudioQueue does not use VoiceProcessingIO.",
       "symptoms": [
-        "AEC alegado sem implementa\u00e7\u00e3o expl\u00edcita"
+        "AEC alegado sem implementação explícita"
       ],
       "remediation_status": "FIXED_OFFLINE_CI",
       "affected_reqs": [
@@ -2060,10 +2061,10 @@
       "id": "DEF-0059",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Prepara\u00e7\u00e3o AV/permissions falha silenciosamente",
+      "title": "Preparação AV/permissions falha silenciosamente",
       "root_cause": "acceptCall omitted recordPermission check, startAudioIfNeeded/startVideoCaptureIfNeeded set started state without checking OSStatus/NSError, and toggleSpeaker flipped UI before port override succeeded.",
       "symptoms": [
-        "Prepara\u00e7\u00e3o AV/permissions falha silenciosamente"
+        "Preparação AV/permissions falha silenciosamente"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2094,10 +2095,10 @@
       "id": "DEF-0060",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Bridge da chamada seguinte presa \u00e0 gera\u00e7\u00e3o",
+      "title": "Bridge da chamada seguinte presa à geração",
       "root_cause": "incoming_call omitted generation ID so _currentCallGen remained 0 for accepted incoming calls.",
       "symptoms": [
-        "Bridge da chamada seguinte presa \u00e0 gera\u00e7\u00e3o"
+        "Bridge da chamada seguinte presa à geração"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2129,10 +2130,10 @@
       "id": "DEF-0061",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Identidade de v\u00eddeo truncada/PID opcional",
+      "title": "Identidade de vídeo truncada/PID opcional",
       "root_cause": "Decode callback packed (pid<<2)|ori into pointer cast causing pid aliasing in group calls; replaced with 64-bit stream_key selection and heap ZFLVoipDecodeFrameTag.",
       "symptoms": [
-        "Identidade de v\u00eddeo truncada/PID opcional"
+        "Identidade de vídeo truncada/PID opcional"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2165,10 +2166,10 @@
       "id": "DEF-0062",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Callback tardio expulsa slot v\u00e1lido",
+      "title": "Callback tardio expulsa slot válido",
       "root_cause": "Late decode error callback invoked zfl_voip_decoder_pool_select (which could allocate or evict active LRU slots); replaced with non-mutating zfl_voip_decoder_pool_lookup_epoch.",
       "symptoms": [
-        "Callback tardio expulsa slot v\u00e1lido"
+        "Callback tardio expulsa slot válido"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2235,10 +2236,10 @@
       "id": "DEF-0064",
       "severity": "P2",
       "domain": "CALLS_VOIP",
-      "title": "Interruption/route reativa \u00e1udio fora de estado",
+      "title": "Interruption/route reativa áudio fora de estado",
       "root_cause": "AVAudioSessionInterruptionTypeEnded restarted AudioQueues without checking _audioStarted, _audioPaused, and AVAudioSessionInterruptionOptionShouldResume.",
       "symptoms": [
-        "Interruption/route reativa \u00e1udio fora de estado"
+        "Interruption/route reativa áudio fora de estado"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2269,10 +2270,10 @@
       "id": "DEF-0065",
       "severity": "P1",
       "domain": "CALLS_VOIP",
-      "title": "Teardown/decodeQ sem sincroniza\u00e7\u00e3o de token",
+      "title": "Teardown/decodeQ sem sincronização de token",
       "root_cause": "cleanupCall cleared bridge asymmetrically while decodeQ/videoQ callbacks could still touch _engine or decoder pool; fixed with atomic engine/alive clear and deadlock-safe queue drain before releasing _bridge.",
       "symptoms": [
-        "Teardown/decodeQ sem sincroniza\u00e7\u00e3o de token"
+        "Teardown/decodeQ sem sincronização de token"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2338,10 +2339,10 @@
       "id": "DEF-0067",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
-      "title": "Amplifica\u00e7\u00e3o query di\u00e1logos",
+      "title": "Amplificação query diálogos",
       "root_cause": "FixtureArchive::dialogs correlated scalar subquery re-evaluated per row when recent rows were skewed into one dominant chat.",
       "symptoms": [
-        "Amplifica\u00e7\u00e3o query di\u00e1logos"
+        "Amplificação query diálogos"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2407,10 +2408,10 @@
       "id": "DEF-0069",
       "severity": "P2",
       "domain": "FOUNDATION_ABI",
-      "title": "Telemetria s\u00edncrona na main thread",
+      "title": "Telemetria síncrona na main thread",
       "root_cause": "saveDiagnostics wrote the diagnostics plist synchronously on the main thread on every counter increment.",
       "symptoms": [
-        "Telemetria s\u00edncrona na main thread"
+        "Telemetria síncrona na main thread"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2441,10 +2442,10 @@
       "id": "DEF-0070",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "RSS benchmark n\u00e3o isolado",
+      "title": "RSS benchmark não isolado",
       "root_cause": "RUSAGE_SELF high-water accounting included the launcher footprint and masked controlled resident allocations.",
       "symptoms": [
-        "RSS benchmark n\u00e3o isolado"
+        "RSS benchmark não isolado"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2475,10 +2476,10 @@
       "id": "DEF-0071",
       "severity": "P2",
       "domain": "PRIVACY_LOCK_NOTIFICATIONS",
-      "title": "Presen\u00e7a retida sem TTL/cap",
+      "title": "Presença retida sem TTL/cap",
       "root_cause": "_presenceByDialog retained unbounded per-dialog entries across unavailable/paused transitions without TTL, cap, or reset clearing.",
       "symptoms": [
-        "Presen\u00e7a retida sem TTL/cap"
+        "Presença retida sem TTL/cap"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2580,10 +2581,10 @@
       "id": "DEF-0074",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "Probe fora da janela cold-start/correla\u00e7\u00e3o",
+      "title": "Probe fora da janela cold-start/correlação",
       "root_cause": "Runbook staged SSH status request after active foreground launch despite one-shot ZFLSSHQualificationStatus reading only once on activation, omitted scripts/p7-ssh-status.py prepare/verify, and conflated status response with RSS report.",
       "symptoms": [
-        "Probe fora da janela cold-start/correla\u00e7\u00e3o"
+        "Probe fora da janela cold-start/correlação"
       ],
       "remediation_status": "FIXED_OFFLINE_CI_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2686,10 +2687,10 @@
       "id": "DEF-0077",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "Verifica\u00e7\u00e3o Mach-O/CodeDirectory insuficiente",
+      "title": "Verificação Mach-O/CodeDirectory insuficiente",
       "root_cause": "CodeDirectory validation allowed incomplete signed code coverage and skipped the DER entitlement hash when slot -7 was undeclared.",
       "symptoms": [
-        "Verifica\u00e7\u00e3o Mach-O/CodeDirectory insuficiente"
+        "Verificação Mach-O/CodeDirectory insuficiente"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2721,10 +2722,10 @@
       "id": "DEF-0078",
       "severity": "P3",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "IDs de defeitos/evid\u00eancia trocados",
+      "title": "IDs de defeitos/evidência trocados",
       "root_cause": "The evidence mapped duplicate JSON keys, invalid runbook CLI, incorrect quiescence process and textual FFI tests to the wrong IDs.",
       "symptoms": [
-        "IDs de defeitos/evid\u00eancia trocados"
+        "IDs de defeitos/evidência trocados"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2756,10 +2757,10 @@
       "id": "DEF-0079",
       "severity": "P2",
       "domain": "PACKAGING_QUALIFICATION",
-      "title": "Regress\u00f5es agy ausentes da qualifica\u00e7\u00e3o demonstrada",
+      "title": "Regressões agy ausentes da qualificação demonstrada",
       "root_cause": "The four qualification runs did not establish execution of the AGY duplicate-key and CI provenance regressions.",
       "symptoms": [
-        "Regress\u00f5es agy ausentes da qualifica\u00e7\u00e3o demonstrada"
+        "Regressões agy ausentes da qualificação demonstrada"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2796,10 +2797,10 @@
       "id": "DEF-0080",
       "severity": "P2",
       "domain": "CALLS_VOIP",
-      "title": "Asser\u00e7\u00e3o de disposal removida",
+      "title": "Asserção de disposal removida",
       "root_cause": "The test moved the first generation rollover before the disposal assertion and lost proof of release for the three remaining handles.",
       "symptoms": [
-        "Asser\u00e7\u00e3o de disposal removida"
+        "Asserção de disposal removida"
       ],
       "remediation_status": "REMEDIATED_OFFLINE_CI_AT_AD238CD_PENDING_PHYSICAL",
       "affected_reqs": [
@@ -2915,7 +2916,7 @@
       "severity": "P1",
       "domain": "MESSAGING_CORE",
       "title": "Reactions truncated to 2 options, flattened in text, missing click-toggle & actor ordering",
-      "root_cause": "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691).",
+      "root_cause": "Message action sheet hardcodes only 👍 and ❤️, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691).",
       "symptoms": [
         "Reactions truncated to 2 options, flattened in text, missing click-toggle & actor ordering"
       ],
@@ -2944,10 +2945,10 @@
         "A13-123"
       ],
       "legacy_locations": [
-        "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
+        "Message action sheet hardcodes only 👍 and ❤️, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
       ],
       "desktop_reference": [
-        "Message action sheet hardcodes only \ud83d\udc4d and \u2764\ufe0f, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
+        "Message action sheet hardcodes only 👍 and ❤️, reactions are appended as plain text, tap-existing-pill toggle (#1318) & reactor popover are absent, and reaction removal discards per-actor ordering barrier (R5679-5691)."
       ],
       "deduplication_note": "Merged A12-014 + A13-003 (2-emoji menu) + A13-093 (actor ordering barrier) + A13-123 (click-toggle & pins part split cleanly with DEF-0104)."
     },
@@ -3417,6 +3418,7 @@
         "REQ-0092"
       ],
       "remediation_tasks": [
+        "TASK-0011",
         "TASK-0041",
         "TASK-0043",
         "TASK-0044"

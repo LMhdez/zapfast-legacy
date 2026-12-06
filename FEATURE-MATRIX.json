@@ -1135,7 +1135,7 @@
       "id": "REQ-0028",
       "domain": "MESSAGING_CORE",
       "title": "Structured Message Bubble Layout & Visual Hierarchy",
-      "description": "Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar + color name), reply quote block, rich content body, timestamp, status ticks outside body, and reaction pills\u2014zero protocol/telemetry text concatenation.",
+      "description": "Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar + color name), reply quote block, rich content body, timestamp, status ticks outside body, and reaction pills—zero protocol/telemetry text concatenation.",
       "priority": "P0",
       "normative_disposition": "R",
       "version_applicability": "all",
@@ -2241,7 +2241,7 @@
       "id": "REQ-0054",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Bounded File-Backed Media Transport (>32 MiB) & Cancel/Progress",
-      "description": "Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verification, and expired-media phone re-upload request\u2014no arbitrary 32 MiB product cap.",
+      "description": "Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verification, and expired-media phone re-upload request—no arbitrary 32 MiB product cap.",
       "priority": "P0",
       "normative_disposition": "R",
       "version_applicability": "all",
@@ -3560,7 +3560,7 @@
       "id": "REQ-0083",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Searchable 8-Section Settings & Durable Settings Migration",
-      "description": "Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration\u2014separating user settings from technical diagnostics.",
+      "description": "Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration—separating user settings from technical diagnostics.",
       "priority": "P1",
       "normative_disposition": "R+",
       "version_applicability": "v0.21.3..bd13e95",
@@ -3622,6 +3622,7 @@
         "CREF-290"
       ],
       "task_ids": [
+        "TASK-0011",
         "TASK-0012",
         "TASK-0035"
       ],
@@ -3746,6 +3747,7 @@
         "CREF-324"
       ],
       "task_ids": [
+        "TASK-0011",
         "TASK-0012",
         "TASK-0035"
       ],

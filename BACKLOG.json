@@ -374,8 +374,14 @@
       "paths": [
         "native/ui"
       ],
-      "req_ids": [],
-      "def_ids": [],
+      "req_ids": [
+        "REQ-0084",
+        "REQ-0087"
+      ],
+      "def_ids": [
+        "DEF-0002",
+        "DEF-0095"
+      ],
       "test_ids": [
         "TEST-0050",
         "TEST-0057"

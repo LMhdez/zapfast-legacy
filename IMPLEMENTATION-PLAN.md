@@ -1,7 +1,7 @@
 # IMPLEMENTATION-PLAN.md — Phased Roadmap, Defect Remediation & Qualification Strategy
 
 - **Total Canonical Tasks**: `41` (strict acyclic dependency DAG)
-- **Total Tracked Defects**: `123` (`P0`: `0`, `P1`: `90`, `P2`: `29`)
+- **Total Tracked Defects**: `123` (`P0`: `0`, `P1`: `90`, `P2`: `29`, `P3`: `4`)
 - **Total Verification Suites**: `58` (`TEST-0001..TEST-0058`)
 
 ## 1. Engineering Execution Principles (`AGENTS.md` + `FULL_PRODUCT_PARITY`)
@@ -136,7 +136,7 @@
 
 | Task ID | Domain | Title | Depends On | REQs | DEFs | Verification Tests |
 |---|---|---|---|---|---|---|
-| `TASK-0011` | `UI_DESIGN_SYSTEM` | Implement Design Tokens (21-Role Palette, Built-in Themes, Typography, 94 Vector Icons) | TASK-0002 | 0 REQs | 0 DEFs | TEST-0050, TEST-0057 |
+| `TASK-0011` | `UI_DESIGN_SYSTEM` | Implement Design Tokens (21-Role Palette, Built-in Themes, Typography, 94 Vector Icons) | TASK-0002 | 2 REQs | 2 DEFs | TEST-0050, TEST-0057 |
 | `TASK-0012` | `UI_DESIGN_SYSTEM` | Build Adaptive iPad Navigation Rail & 3-Pane/1-Pane UISplitViewController Shell | TASK-0011 | 3 REQs | 1 DEFs | TEST-0017, TEST-0050 |
 | `TASK-0013` | `UI_DESIGN_SYSTEM` | Build Structured Bubble UIKit Cell, Footer Ticks & Anchored Reaction Pills | TASK-0011 | 2 REQs | 2 DEFs | TEST-0023, TEST-0025 |
 | `TASK-0014` | `AUTH_SESSION` | Build Dedicated Login & Linking UIKit Card (QR + Phone Code + Sync Progress) | TASK-0005, TASK-0011 | 1 REQs | 0 DEFs | TEST-0007 |
