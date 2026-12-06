@@ -47,6 +47,9 @@ int32_t zfl_core_app_lock_create(
     const uint8_t *pass_ptr, uint32_t pass_len, uint8_t *out, uint32_t cap, uint32_t *written);
 
 uint32_t zfl_core_app_lock_wait_seconds(uint32_t failures);
+int32_t zfl_core_giphy_page(const uint8_t *raw, uint32_t len, uint32_t offset,
+                           uint8_t *out, uint32_t cap, uint32_t *written);
+int32_t zfl_core_giphy_media_allowed(const uint8_t *raw, uint32_t len);
 
 int32_t zfl_core_wsola_speed_up_f32(
     const float *in_ptr, uint32_t in_len, float factor, float *out_ptr, uint32_t out_cap, uint32_t *written);

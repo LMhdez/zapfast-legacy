@@ -9,6 +9,7 @@
     NSArray<NSString *> *_emojis;
     NSArray<NSDictionary *> *_stickers;
     NSArray<NSDictionary *> *_gifs;
+    UILabel *_gifStatus;
 }
 
 - (void)viewDidLoad {
@@ -17,6 +18,12 @@
     _emojis = @[@"❤️", @"😂", @"👍", @"😮", @"😢", @"🙏", @"🔥", @"🎉", @"😍", @"🤔", @"👏", @"🦆"];
     _stickers = @[];
     _gifs = @[];
+    _gifStatus=[[UILabel alloc] init];
+    _gifStatus.font=[UIFont systemFontOfSize:11];
+    _gifStatus.textColor=[ZFLThemeManager sharedManager].currentPalette.secondaryColor;
+    _gifStatus.textAlignment=NSTextAlignmentCenter;
+    _gifStatus.hidden=YES;
+    [self.view addSubview:_gifStatus];
 
     _tabs = [[UISegmentedControl alloc] initWithItems:@[@"Emoji", @"GIF", @"Stickers"]];
     _tabs.selectedSegmentIndex = _selectedTab;
@@ -66,15 +73,17 @@
     CGFloat h = self.view.bounds.size.height;
     _tabs.frame = CGRectMake(12.0, 10.0, w - 24.0, 30.0);
     _searchField.frame = CGRectMake(12.0, 48.0, w - 24.0, 34.0);
-    CGFloat footerH = (_selectedTab == ZFLPickerTabStickers) ? 38.0 : 0.0;
+    CGFloat footerH = (_selectedTab == ZFLPickerTabStickers || _selectedTab == ZFLPickerTabGif) ? 38.0 : 0.0;
     _grid.frame = CGRectMake(0.0, 90.0, w, fmax(0.0, h - 90.0 - footerH));
     _importButton.frame = CGRectMake(12.0, h - 36.0, w - 24.0, 32.0);
+    _gifStatus.frame=CGRectMake(10,h-36,w-20,32);
 }
 
 - (void)setSelectedTab:(ZFLPickerTab)selectedTab {
     _selectedTab = selectedTab;
     _tabs.selectedSegmentIndex = selectedTab;
     _importButton.hidden = (selectedTab != ZFLPickerTabStickers);
+    _gifStatus.hidden = (selectedTab != ZFLPickerTabGif);
     [_grid reloadData];
     [self.view setNeedsLayout];
 }
@@ -89,8 +98,20 @@
     if (_selectedTab == ZFLPickerTabGif) [_grid reloadData];
 }
 
+- (void)setGifStatus:(NSString*)status {
+    _gifStatus.text=status.length?status:@"Powered by GIPHY";
+    _gifStatus.accessibilityLabel=_gifStatus.text;
+}
+
 - (void)handleTabChange:(UISegmentedControl *)sender {
     [self setSelectedTab:(ZFLPickerTab)sender.selectedSegmentIndex];
+    [self handleSearchChanged:_searchField];
+}
+
+- (void)viewDidDisappear:(BOOL)animated {
+    [super viewDidDisappear:animated];
+    if((self.isBeingDismissed||self.navigationController.isBeingDismissed)
+        &&[self.delegate respondsToSelector:@selector(mediaPickerDidClose:)]) [self.delegate mediaPickerDidClose:self];
 }
 
 - (void)handleSearchChanged:(UITextField *)sender {
@@ -118,7 +139,10 @@
         lbl.text = _emojis[(NSUInteger)indexPath.item];
         lbl.font = [UIFont systemFontOfSize:26.0];
     } else if (_selectedTab == ZFLPickerTabGif) {
-        lbl.text = @"GIF";
+        NSString *title=_gifs[indexPath.item][@"title"];
+        lbl.text = title.length?title:@"GIF";
+        lbl.numberOfLines=3;
+        cell.accessibilityLabel=[NSString stringWithFormat:@"Preview GIF: %@",lbl.text];
         lbl.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightSemibold];
         lbl.textColor = [ZFLThemeManager sharedManager].currentPalette.accentColor;
     } else {
@@ -128,6 +152,13 @@
     }
     [cell.contentView addSubview:lbl];
     return cell;
+}
+
+- (void)collectionView:(UICollectionView*)collectionView willDisplayCell:(UICollectionViewCell*)cell
+    forItemAtIndexPath:(NSIndexPath*)indexPath {
+    if(_selectedTab==ZFLPickerTabGif&&indexPath.item+3>=(NSInteger)_gifs.count&&
+       [self.delegate respondsToSelector:@selector(mediaPickerDidRequestNextGifPage:)])
+        [self.delegate mediaPickerDidRequestNextGifPage:self];
 }
 
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {

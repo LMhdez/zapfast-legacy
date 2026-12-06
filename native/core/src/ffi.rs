@@ -244,6 +244,23 @@ pub extern "C" fn zfl_core_app_lock_wait_seconds(failures: u32) -> u32 {
 }
 
 #[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_giphy_page(
+    raw: *const u8, len: u32, offset: u32, out: *mut u8, cap: u32, written: *mut u32,
+) -> i32 {
+    if raw.is_null() || len > 262_144 { return -1; }
+    let bytes = unsafe { slice::from_raw_parts(raw, len as usize) };
+    let Some(page) = crate::giphy::page(bytes, offset as usize) else { return -1; };
+    unsafe { write_out(&page.to_string(), out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_giphy_media_allowed(raw: *const u8, len: u32) -> i32 {
+    if len > 2048 { return 0; }
+    let Some(raw) = (unsafe { read_utf8(raw, len) }) else { return 0; };
+    i32::from(crate::giphy::media_url(raw).is_some())
+}
+
+#[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_core_wsola_speed_up_f32(
     in_ptr: *const f32,
     in_len: u32,

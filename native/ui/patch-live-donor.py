@@ -32,6 +32,11 @@ patch("App/NGAppCoordinator.m", [
     self.window.rootViewController = self.tabBarController;
     UIWindow *appWindow = self.window;
     dispatch_async(dispatch_get_main_queue(), ^{ ZFLAttachAppLock(appWindow); });'''),
+    ('        [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];', """        [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];
+        UIViewController *pane=self.tabBarController.viewControllers.firstObject;
+        if([pane isKindOfClass:[ZFLSplitViewController class]]){
+            [(ZFLSplitViewController*)pane showDetailViewController:self.splitDetailNavigationController sender:self];
+        }"""),
     ('        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];\n    }\n}\n\n@end\n', '''        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];
     }
 }

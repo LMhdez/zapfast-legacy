@@ -16,6 +16,9 @@ typedef NS_ENUM(NSInteger, ZFLPickerTab) {
 - (void)mediaPicker:(ZFLMediaPickerViewController *)picker didSelectGifReference:(NSDictionary *)gifMeta;
 - (void)mediaPickerDidRequestImportStickerPack:(ZFLMediaPickerViewController *)picker;
 - (void)mediaPicker:(ZFLMediaPickerViewController *)picker didSearchQuery:(NSString *)query tab:(ZFLPickerTab)tab;
+@optional
+- (void)mediaPickerDidRequestNextGifPage:(ZFLMediaPickerViewController *)picker;
+- (void)mediaPickerDidClose:(ZFLMediaPickerViewController *)picker;
 @end
 
 /// 420x400 3-tab Emoji/GIF/Sticker Popover + Sticker Pack Import UI (TASK-0029 / VIS-0050).
@@ -26,6 +29,7 @@ typedef NS_ENUM(NSInteger, ZFLPickerTab) {
 
 - (void)setStickerEntries:(NSArray<NSDictionary *> *)stickers;
 - (void)setGifResults:(NSArray<NSDictionary *> *)gifs;
+- (void)setGifStatus:(NSString *)status;
 
 @end
 

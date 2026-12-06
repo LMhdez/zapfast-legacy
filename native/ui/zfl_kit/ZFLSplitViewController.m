@@ -1,5 +1,6 @@
 #import "ZFLSplitViewController.h"
 #import "ZFLDesignTokens.h"
+#import "ZFLIcons.h"
 
 @implementation ZFLSplitViewController {
     UIViewController *_masterVC;
@@ -25,6 +26,20 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self.view addSubview:_navigationRail];
+    _compactBottomBar=[[UIToolbar alloc] init];
+    NSMutableArray *items=[NSMutableArray array];
+    NSArray *labels=@[@"Chats",@"Calls",@"Starred",@"Archived",@"Locked",@"Settings",@"Account"];
+    ZFLIconKind icons[]={ZFLIconChats,ZFLIconCalls,ZFLIconStarred,ZFLIconArchived,ZFLIconLocked,ZFLIconSettings,ZFLIconAccount};
+    for(NSUInteger i=0;i<labels.count;i++){
+        if(i>0)[items addObject:[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:NULL]];
+        UIImage *image=[[ZFLIcons imageForIcon:icons[i] size:20 color:UIColor.blackColor] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        UIBarButtonItem *button=[[UIBarButtonItem alloc] initWithImage:image style:UIBarButtonItemStylePlain target:self action:@selector(compactDestination:)];
+        button.tag=(NSInteger)i;
+        button.accessibilityLabel=labels[i];
+        [items addObject:button];
+    }
+    _compactBottomBar.items=items;
+    [self.view addSubview:_compactBottomBar];
     _masterDivider = [[UIView alloc] init];
     [self.view addSubview:_masterDivider];
 
@@ -59,6 +74,7 @@
     [super viewDidLayoutSubviews];
     CGSize sz = self.view.bounds.size;
     BOOL wide = sz.width >= ZFLMetricNarrowBreakpoint;
+    _compactBottomBar.hidden=wide;
 
     if (wide) {
         _navigationRail.hidden = NO;
@@ -80,9 +96,12 @@
         _navigationRail.hidden = YES;
         _masterDivider.hidden = YES;
         _masterVC.view.hidden = _showingDetailInNarrowMode;
-        _masterVC.view.frame = self.view.bounds;
+        CGRect content=CGRectMake(0,0,sz.width,fmax(0,sz.height-44));
+        _masterVC.view.frame = content;
         _detailVC.view.hidden = !_showingDetailInNarrowMode;
-        _detailVC.view.frame = self.view.bounds;
+        _detailVC.view.frame = content;
+        _compactBottomBar.frame=CGRectMake(0,content.size.height,sz.width,44);
+        [self.view bringSubviewToFront:_compactBottomBar];
     }
 }
 
@@ -142,6 +161,17 @@
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
     (void)sender;
     [self setDetailViewController:vc animated:YES];
+}
+
+- (void)showMasterPane {
+    _showingDetailInNarrowMode=NO;
+    [self.view setNeedsLayout];
+}
+
+- (void)compactDestination:(UIBarButtonItem*)button {
+    ZFLRailDestination destination=(ZFLRailDestination)button.tag;
+    _navigationRail.selectedDestination=destination;
+    [_navigationRail.delegate navigationRail:_navigationRail didSelectDestination:destination];
 }
 
 - (void)navigationRail:(ZFLNavigationRailView *)rail didSelectDestination:(ZFLRailDestination)destination {

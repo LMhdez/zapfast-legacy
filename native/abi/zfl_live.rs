@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::Path, sync::{Arc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 
-pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 20]> =
+pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 22]> =
     std::sync::LazyLock::new(|| [
         zfl_core::ffi::zfl_core_abi_version as *const () as usize,
         zfl_core::ffi::zfl_core_build_identity_json as *const () as usize,
@@ -23,6 +23,8 @@ pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 20]
         zfl_core::ffi::zfl_core_app_lock_verify as *const () as usize,
         zfl_core::ffi::zfl_core_app_lock_create as *const () as usize,
         zfl_core::ffi::zfl_core_app_lock_wait_seconds as *const () as usize,
+        zfl_core::ffi::zfl_core_giphy_page as *const () as usize,
+        zfl_core::ffi::zfl_core_giphy_media_allowed as *const () as usize,
         zfl_core::ffi::zfl_core_wsola_speed_up_f32 as *const () as usize,
         zfl_core::ffi::zfl_core_validate_proxy_redacted as *const () as usize,
         zfl_core::ffi::zfl_core_quarantine_session_atomic as *const () as usize,
@@ -13180,6 +13182,7 @@ pub unsafe extern "C" fn zfl_live_cleanup_temp(path: *const u8, n: u32) -> i32 {
                 let name = entry.file_name();
                 let ns = name.to_string_lossy();
                 let is_temp = ns.starts_with("zfl-media-")
+                    || ns.starts_with("zfl-gif-")
                     || ns.starts_with("zfl-tmp-")
                     || ns.starts_with("zfl-ptt-")
                     || ns.starts_with("zfl-export-")
@@ -13324,6 +13327,27 @@ struct ZipCdEntry {
     offset: u32,
 }
 
+struct ZipEntryContent<'a> {
+    file: &'a mut std::fs::File,
+    cancel: &'a AtomicBool,
+    crc: u32,
+    size: u32,
+}
+
+impl std::io::Write for ZipEntryContent<'_> {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if self.cancel.load(Ordering::Acquire) {
+            return Err(std::io::Error::other("export_cancelled"));
+        }
+        let written = std::io::Write::write(self.file, data)?;
+        self.size = u32::try_from(written).ok().and_then(|n| self.size.checked_add(n))
+            .ok_or_else(|| std::io::Error::other("ZIP entry size overflow"))?;
+        self.crc = crc32_update(self.crc, &data[..written]);
+        Ok(written)
+    }
+    fn flush(&mut self) -> std::io::Result<()> { std::io::Write::flush(self.file) }
+}
+
 struct StreamingZipWriter {
     file: std::fs::File,
     offset: u32,
@@ -13345,53 +13369,46 @@ impl StreamingZipWriter {
         })
     }
 
-    fn write_entry_bytes(&mut self, name: &str, data: &[u8]) -> std::io::Result<()> {
-        use std::io::Write as _;
-        let mut reader = std::io::Cursor::new(data);
-        let cancel = AtomicBool::new(false);
-        self.write_entry_reader(name, &mut reader, &cancel)
-            .map_err(|e| std::io::Error::other(e))
-    }
-
     fn write_entry_reader<R: std::io::Read>(
         &mut self,
         name: &str,
         reader: &mut R,
         cancel: &AtomicBool,
     ) -> Result<(), &'static str> {
+        self.write_entry(name, cancel, |content| {
+            use std::io::Write as _;
+            let mut chunk = [0u8; 16384];
+            loop {
+                if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+                let n = reader.read(&mut chunk).map_err(|_| "read_failed")?;
+                if n == 0 { return Ok(()); }
+                content.write_all(&chunk[..n]).map_err(|_| "write_failed")?;
+            }
+        })
+    }
+
+    fn write_entry(
+        &mut self,
+        name: &str,
+        cancel: &AtomicBool,
+        write: impl FnOnce(&mut ZipEntryContent<'_>) -> Result<(), &'static str>,
+    ) -> Result<(), &'static str> {
         use std::io::{Seek as _, SeekFrom, Write as _};
-        if cancel.load(Ordering::Relaxed) {
-            return Err("export_cancelled");
-        }
+        if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+        if self.entries.len() >= u16::MAX as usize { return Err("zip_overflow"); }
         let name_bytes = name.as_bytes();
         let name_len = u16::try_from(name_bytes.len()).map_err(|_| "name_too_long")?;
         let local_offset = self.offset;
         let mut header = [0u8; 30];
         header[0..4].copy_from_slice(&0x0403_4B50u32.to_le_bytes());
-        header[4..6].copy_from_slice(&20u16.to_le_bytes()); // version needed
-        header[6..8].copy_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 filename flag
-        header[8..10].copy_from_slice(&0u16.to_le_bytes()); // stored (0)
+        header[4..6].copy_from_slice(&20u16.to_le_bytes());
+        header[6..8].copy_from_slice(&0x0800u16.to_le_bytes());
         header[26..28].copy_from_slice(&name_len.to_le_bytes());
         self.file.write_all(&header).map_err(|_| "write_failed")?;
         self.file.write_all(name_bytes).map_err(|_| "write_failed")?;
-
-        let mut crc = 0u32;
-        let mut total_size = 0u32;
-        let mut buf = [0u8; 16384];
-        loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("export_cancelled");
-            }
-            let n = reader.read(&mut buf).map_err(|_| "read_failed")?;
-            if n == 0 {
-                break;
-            }
-            crc = crc32_update(crc, &buf[..n]);
-            total_size = total_size
-                .checked_add(u32::try_from(n).map_err(|_| "zip_overflow")?)
-                .ok_or("zip_overflow")?;
-            self.file.write_all(&buf[..n]).map_err(|_| "write_failed")?;
-        }
+        let mut content = ZipEntryContent { file: &mut self.file, cancel, crc: 0, size: 0 };
+        write(&mut content)?;
+        let (crc, total_size) = (content.crc, content.size);
         let end_pos = self.file.stream_position().map_err(|_| "seek_failed")?;
         // Backfill CRC32, compressed size, uncompressed size in local header
         self.file
@@ -13459,6 +13476,60 @@ pub(crate) struct StreamingZipExportResult {
     pub omitted_missing_media: usize,
 }
 
+struct ExportStage(std::path::PathBuf);
+
+impl Drop for ExportStage {
+    fn drop(&mut self) {
+        let _ = rollback_failed_export(&self.0);
+    }
+}
+
+fn visit_export_rows(
+    archive: &mut PersonalArchiveInner,
+    dialog: &str,
+    watermark: i64,
+    cancel: &AtomicBool,
+    mut visit: impl FnMut(i64, i64, &str, &Value) -> Result<(), &'static str>,
+) -> Result<(), &'static str> {
+    if dialog != "self" && !canonical_account(dialog) && !canonical_group(dialog) {
+        return Err("invalid_dialog");
+    }
+    let (route, _) = archive.keys.tokens(dialog, "page").ok_or("invalid_dialog")?;
+    let mut after = (0, 0);
+    loop {
+        if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+        let rows = archive.db.export_page(&route, watermark, after, PERSONAL_PAGE)
+            .map_err(|_| "archive_page_failed")?;
+        if rows.is_empty() { return Ok(()); }
+        for row in rows {
+            if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+            if row.seq <= 0 || row.seq > watermark || (row.timestamp, row.seq) <= after {
+                return Err("archive_order_invalid");
+            }
+            after = (row.timestamp, row.seq);
+            let token: &[u8; 32] = row.message_token.as_slice().try_into().map_err(|_| "archive_identity_invalid")?;
+            let plain = archive.keys.open(&route, token, row.timestamp, &row.sealed).ok_or("archive_authentication_failed")?;
+            let mut event: Value = serde_json::from_slice(&plain).map_err(|_| "archive_decode_failed")?;
+            let (stored_dialog, id, timestamp) = archive_message(&event).ok_or("archive_identity_invalid")?;
+            let storage_id = archive_storage_id(&event, stored_dialog, id).ok_or("archive_identity_invalid")?;
+            if stored_dialog != dialog || timestamp != row.timestamp
+                || archive.keys.tokens(dialog, &storage_id) != Some((route, *token)) {
+                return Err("archive_identity_invalid");
+            }
+            if archive.mutations.apply_to_event(dialog, &storage_id, &mut event) {
+                visit(row.seq, row.timestamp, &storage_id, &event)?;
+            }
+        }
+    }
+}
+
+fn export_protected(event: &Value) -> bool {
+    ["revoked", "unsupported", "protected", "view_once", "locked"]
+        .iter().any(|key| event.get(*key).and_then(Value::as_bool) == Some(true))
+        || event.pointer("/rich/kind").and_then(Value::as_str) == Some("protected_view_once")
+        || event.pointer("/media/view_once").and_then(Value::as_bool) == Some(true)
+}
+
 pub(crate) fn export_chat_zip_streaming(
     archive: &mut PersonalArchiveInner,
     dialog: &str,
@@ -13468,191 +13539,102 @@ pub(crate) fn export_chat_zip_streaming(
     media_files: &std::collections::HashMap<String, std::path::PathBuf>,
     cancel: &AtomicBool,
 ) -> Result<StreamingZipExportResult, &'static str> {
-    if cancel.load(Ordering::Relaxed) {
-        return Err("export_cancelled");
-    }
-    if dest_dir
-        .components()
-        .any(|c| matches!(c, std::path::Component::ParentDir))
-    {
+    use std::{io::Write as _, os::unix::fs::OpenOptionsExt as _};
+    if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+    if !dest_dir.is_absolute()
+        || dest_dir.components().any(|part| matches!(part, std::path::Component::ParentDir))
+        || !std::fs::symlink_metadata(dest_dir).is_ok_and(|meta| meta.is_dir()) {
         return Err("invalid_destination");
     }
     let clean_name = zfl_core::safety::safe_download_file_name(dest_filename, "zapfast-export.zip");
     let seq = EXPORT_STAGE_SEQ.fetch_add(1, Ordering::Relaxed);
-    let stage_path = dest_dir.join(format!("{clean_name}.{}.{seq}.part", std::process::id()));
+    let stage_path = dest_dir.join(format!(".{clean_name}.{}.{seq}.part", std::process::id()));
     let final_path = dest_dir.join(&clean_name);
-
-    let wm = archive.db.watermark().map_err(|_| "archive_unavailable")?;
-    let mut before = (4_102_444_801i64, i64::MAX);
-    let mut transcript_rows: Vec<(i64, String, String, String)> = Vec::new();
-    let mut media_candidates: Vec<(String, std::path::PathBuf)> = Vec::new();
-    let mut omitted_protected = 0usize;
-    let mut omitted_missing_media = 0usize;
-
-    loop {
-        if cancel.load(Ordering::Relaxed) {
-            return Err("export_cancelled");
-        }
-        let Some(page_bytes) = archive.page(Some(dialog), wm, before) else {
-            return Err("archive_page_failed");
-        };
-        let Ok(page_val) = serde_json::from_slice::<Value>(&page_bytes) else {
-            return Err("archive_decode_failed");
-        };
-        let page_rows = page_val
-            .get("rows")
-            .and_then(Value::as_array)
-            .cloned()
-            .unwrap_or_default();
-        if page_rows.is_empty() {
-            break;
-        }
-        for r in &page_rows {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("export_cancelled");
-            }
-            if r.get("revoked").and_then(Value::as_bool) == Some(true)
-                || r.get("unsupported").and_then(Value::as_bool) == Some(true)
-                || r.get("protected").and_then(Value::as_bool) == Some(true)
-            {
-                omitted_protected += 1;
-                continue;
-            }
-            let ts = r.get("timestamp").and_then(Value::as_i64).unwrap_or(0);
-            let msg_id = r.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
-            let author = if r.get("outgoing").and_then(Value::as_bool) == Some(true) {
-                "Me".to_owned()
-            } else {
-                r.get("participant")
-                    .and_then(Value::as_str)
-                    .unwrap_or(dialog)
-                    .to_owned()
-            };
-            let text = r.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
-            let media_hint = r.get("media").and_then(|m| m.get("type")).and_then(Value::as_str);
-            let line_body = if let Some(mt) = media_hint {
-                if text.is_empty() {
-                    format!("[{mt}]")
-                } else {
-                    format!("[{mt}] {text}")
-                }
-            } else {
-                text
-            };
-            if include_media && media_hint.is_some() {
-                if let Some(local_path) = media_files.get(&msg_id) {
-                    if zfl_core::safety::can_open_attachment(local_path) {
-                        let raw_fname = r
-                            .get("media")
-                            .and_then(|m| m.get("export_plan"))
-                            .and_then(|ep| ep.get("filename"))
-                            .and_then(Value::as_str)
-                            .or_else(|| local_path.file_name().and_then(|n| n.to_str()))
-                            .unwrap_or("attachment.bin");
-                        let safe_entry = format!(
-                            "media/{}",
-                            zfl_core::safety::safe_download_file_name(raw_fname, "attachment.bin")
-                        );
-                        media_candidates.push((safe_entry, local_path.clone()));
-                    } else {
-                        omitted_missing_media += 1;
-                    }
-                } else {
-                    omitted_missing_media += 1;
-                }
-            }
-            transcript_rows.push((ts, author, msg_id, line_body));
-        }
-        if page_val.get("more").and_then(Value::as_bool) != Some(true) {
-            break;
-        }
-        let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
-        let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
-        if (bts, bseq) >= before {
-            break;
-        }
-        before = (bts, bseq);
-    }
-
-    // Reverse chronological pages back into oldest-first transcript order
-    transcript_rows.reverse();
-    let mut transcript_buf = Vec::new();
-    let borrowed: Vec<(i64, &str, &str)> = transcript_rows
-        .iter()
-        .map(|(ts, author, _, body)| (*ts, author.as_str(), body.as_str()))
-        .collect();
-    zfl_core::settings_export::export_utf8_transcript(&mut transcript_buf, &borrowed, cancel)
-        .map_err(|_| "export_cancelled")?;
-
     let mut zip = StreamingZipWriter::create(&stage_path).map_err(|_| "write_failed")?;
-    if zip.write_entry_bytes("transcript.txt", &transcript_buf).is_err() {
-        drop(zip);
-        let _ = rollback_failed_export(&stage_path);
-        return Err("write_failed");
-    }
-    let meta_json = serde_json::to_vec_pretty(&json!({
-        "dialog": dialog,
-        "exported_messages": transcript_rows.len(),
-        "omitted_protected": omitted_protected,
-        "omitted_missing_media": omitted_missing_media,
-        "include_media": include_media,
-    }))
-    .unwrap_or_default();
-    if zip.write_entry_bytes("export-manifest.json", &meta_json).is_err() {
-        drop(zip);
-        let _ = rollback_failed_export(&stage_path);
-        return Err("write_failed");
-    }
+    let _stage = ExportStage(stage_path.clone());
+    let watermark = archive.db.watermark().map_err(|_| "archive_unavailable")?;
+    let mut exported_messages = 0;
+    let mut omitted_protected = 0;
+    let mut omitted_missing_media = 0;
+    let mut exported_media = 0;
 
-    let mut exported_media = 0usize;
-    let mut used_names = std::collections::HashSet::new();
-    for (entry_name, src_path) in media_candidates {
-        if cancel.load(Ordering::Relaxed) {
-            drop(zip);
-            let _ = rollback_failed_export(&stage_path);
-            return Err("export_cancelled");
-        }
-        let unique_name = if used_names.insert(entry_name.clone()) {
-            entry_name
-        } else {
-            exported_media += 1;
-            format!("media/{exported_media}_{}", entry_name.trim_start_matches("media/"))
-        };
-        let Ok(mut src_file) = std::fs::File::open(&src_path) else {
-            omitted_missing_media += 1;
-            continue;
-        };
-        if zip.write_entry_reader(&unique_name, &mut src_file, cancel).is_err() {
-            drop(zip);
-            let _ = rollback_failed_export(&stage_path);
-            return Err(if cancel.load(Ordering::Relaxed) {
-                "export_cancelled"
+    zip.write_entry("transcript.txt", cancel, |content| {
+        visit_export_rows(archive, dialog, watermark, cancel, |_, timestamp, _, event| {
+            if export_protected(event) {
+                omitted_protected += 1;
+                return Ok(());
+            }
+            let author = if event.get("outgoing").and_then(Value::as_bool) == Some(true) {
+                "Me"
             } else {
-                "write_failed"
-            });
-        }
-        exported_media += 1;
+                event.get("sender_name").and_then(Value::as_str)
+                    .filter(|name| !name.is_empty()).unwrap_or("Sender")
+            };
+            let text = event.get("text").and_then(Value::as_str).unwrap_or("");
+            let body = match event.pointer("/media/type").and_then(Value::as_str) {
+                Some(kind) => format!("[{kind}] {text}"),
+                None => text.to_owned(),
+            };
+            zfl_core::settings_export::export_utf8_transcript(content, &[(timestamp, author, &body)], cancel)
+                .map_err(|_| if cancel.load(Ordering::Acquire) { "export_cancelled" } else { "write_failed" })?;
+            exported_messages += 1;
+            Ok(())
+        })
+    })?;
+
+    if include_media {
+        let mut names = std::collections::HashSet::new();
+        visit_export_rows(archive, dialog, watermark, cancel, |seq, _, storage_id, event| {
+            if export_protected(event) || event.pointer("/media/type").and_then(Value::as_str).is_none() {
+                return Ok(());
+            }
+            let Some(path) = media_files.get(storage_id).filter(|path| zfl_core::safety::can_open_attachment(path)) else {
+                omitted_missing_media += 1;
+                return Ok(());
+            };
+            // Only regular files supplied by the app-owned downloaded-media index.
+            let Ok(mut source) = std::fs::OpenOptions::new().read(true)
+                .custom_flags(if cfg!(target_os = "ios") || cfg!(target_os = "macos") { 0x100 } else { 0x20000 })
+                .open(path) else {
+                omitted_missing_media += 1;
+                return Ok(());
+            };
+            if !source.metadata().is_ok_and(|meta| meta.is_file()) {
+                omitted_missing_media += 1;
+                return Ok(());
+            }
+            let raw_name = event.pointer("/media/export_plan/filename").and_then(Value::as_str)
+                .or_else(|| path.file_name().and_then(|name| name.to_str())).unwrap_or("attachment.bin");
+            let filename = zfl_core::safety::safe_download_file_name(raw_name, "attachment.bin");
+            let mut name = format!("media/{filename}");
+            if !names.insert(name.clone()) {
+                name = format!("media/{seq}-{filename}");
+                if !names.insert(name.clone()) { return Err("duplicate_export_entry"); }
+            }
+            zip.write_entry_reader(&name, &mut source, cancel)?;
+            exported_media += 1;
+            Ok(())
+        })?;
     }
 
-    if cancel.load(Ordering::Relaxed) {
-        drop(zip);
-        let _ = rollback_failed_export(&stage_path);
+    let summary = serde_json::to_vec_pretty(&json!({
+        "exported_messages":exported_messages,"exported_media":exported_media,
+        "omitted_protected":omitted_protected,"omitted_missing_media":omitted_missing_media,
+        "include_media":include_media,
+    })).map_err(|_| "manifest_failed")?;
+    zip.write_entry("export-manifest.json", cancel, |content| {
+        content.write_all(&summary).map_err(|_| "write_failed")
+    })?;
+    zip.finish().map_err(|_| "write_failed")?;
+    if cancel.load(Ordering::Acquire) { return Err("export_cancelled"); }
+    // Exclusive publication avoids replacing a prior export.
+    std::fs::hard_link(&stage_path, &final_path).map_err(|_| "commit_failed")?;
+    if cancel.load(Ordering::Acquire) {
+        let _ = std::fs::remove_file(&final_path);
         return Err("export_cancelled");
     }
-    if zip.finish().is_err() {
-        let _ = rollback_failed_export(&stage_path);
-        return Err("write_failed");
-    }
-    if std::fs::rename(&stage_path, &final_path).is_err() {
-        let _ = rollback_failed_export(&stage_path);
-        return Err("commit_failed");
-    }
     Ok(StreamingZipExportResult {
-        path: final_path,
-        exported_messages: transcript_rows.len(),
-        exported_media,
-        omitted_protected,
-        omitted_missing_media,
+        path: final_path, exported_messages, exported_media, omitted_protected, omitted_missing_media,
     })
 }
 
@@ -13687,6 +13669,7 @@ pub unsafe extern "C" fn zfl_live_export_start(
     let Some(arc) = archive_borrow(h) else { return -1; };
     if dialog.is_null() || dest_dir.is_null() || filename.is_null() || out_job_id.is_null()
         || dm == 0 || dm > 256 || ddm == 0 || ddm > 1024 || fm == 0 || fm > 128
+        || include_media > 1 || mm_len > 131_072 || (mm_len > 0 && media_map_json.is_null())
     {
         return -1;
     }
@@ -13752,7 +13735,11 @@ pub unsafe extern "C" fn zfl_live_export_start(
             Err(_) => json!({"done": true, "ok": false, "cancelled": false, "error": "lock_poisoned"}),
         };
         if let Ok(mut slot) = job_bg.result.lock() {
-            *slot = Some(out_val);
+            *slot = Some(if job_bg.cancel.load(Ordering::Acquire) {
+                discard_export_result(out_val)
+            } else {
+                out_val
+            });
         }
         job_bg.done.store(true, Ordering::Release);
     });
@@ -13802,7 +13789,31 @@ pub unsafe extern "C" fn zfl_live_export_cancel(job_id: u64) -> i32 {
         .ok()
         .and_then(|map| map.get(&job_id).cloned());
     let Some(job) = job else { return -2; };
+    cancel_export(&job);
+    0
+}
+
+fn discard_export_result(result: Value) -> Value {
+    if let Some(path) = result.get("path").and_then(Value::as_str) {
+        let _ = std::fs::remove_file(path);
+    }
+    json!({"done": true, "ok": false, "cancelled": true, "error": "export_cancelled"})
+}
+
+fn cancel_export(job: &ActiveExportJob) {
     job.cancel.store(true, Ordering::Release);
+    if let Ok(mut result) = job.result.lock() {
+        if let Some(finished) = result.take() {
+            *result = Some(discard_export_result(finished));
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_export_discard(job_id: u64) -> i32 {
+    let job = export_jobs().lock().ok().and_then(|mut map| map.remove(&job_id));
+    let Some(job) = job else { return -2; };
+    cancel_export(&job);
     0
 }
 
@@ -16244,7 +16255,7 @@ mod agy_fix_01_tests {
         use wacore::net::HttpClient as _;
 
         // IMP-001/002: Verify zfl_core FFI table survives and C ABI calls execute from zfl_live
-        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 18);
+        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 22);
         assert!(ZFL_CORE_RETAINED_FFI_SYMBOLS.iter().all(|&ptr| ptr != 0));
         assert_eq!(zfl_core::ffi::zfl_core_abi_version(), 1);
 
@@ -16400,6 +16411,15 @@ mod agy_fix_01_tests {
             "archive_eligible": true
         });
         assert_eq!(reopened.append(ev_media, &[2u8; 12]), FixtureWrite::Inserted);
+        for i in 0..137u32 {
+            let mut nonce = [3u8; 12];
+            nonce[8..].copy_from_slice(&i.to_be_bytes());
+            assert_eq!(reopened.append(json!({
+                "kind":"message","dialog":"self","id":format!("page-row-{i}"),"outgoing":true,
+                "timestamp":1_700_000_400 - i64::from(i / 2),"text":format!("fixture export row {i}"),
+                "archive_eligible":true,
+            }), &nonce), FixtureWrite::Inserted);
+        }
         let export_dir = dir.join("exports");
         std::fs::create_dir_all(&export_dir).unwrap();
         let cancel_false = std::sync::Arc::new(AtomicBool::new(false));
@@ -16416,12 +16436,24 @@ mod agy_fix_01_tests {
         )
         .unwrap();
         assert!(zip_res.path.exists());
-        assert_eq!(zip_res.exported_messages, 2);
+        assert_eq!(zip_res.exported_messages, 139);
         assert_eq!(zip_res.exported_media, 1);
         let zip_bytes = std::fs::read(&zip_res.path).unwrap();
         assert!(zip_bytes.starts_with(b"PK\x03\x04"));
         assert!(zip_bytes.windows(14).any(|w| w == b"transcript.txt"));
         assert!(zip_bytes.windows(18).any(|w| w == b"media/vacation.jpg"));
+        let find = |text: &[u8]| zip_bytes.windows(text.len()).position(|w| w == text).unwrap();
+        assert!(find(b"fixture export row 136") < find(b"fixture export row 0\n"));
+        assert!(find(b"fixture export row 0\n") < find(b"fixture export row 1\n"));
+        assert!(find(b"2023-11-14T22:17:02Z") < find(b"fixture export row 136"));
+        assert!(export_protected(&json!({"rich":{"kind":"protected_view_once"}})));
+        assert!(export_protected(&json!({"media":{"view_once":true}})));
+        assert!(export_protected(&json!({"locked":true})));
+        let duplicate = export_chat_zip_streaming(
+            &mut reopened, "self", &export_dir, "chat-export.zip", false, &media_map, &cancel_false,
+        );
+        assert_eq!(duplicate.err(), Some("commit_failed"));
+        assert_eq!(std::fs::read(&zip_res.path).unwrap(), zip_bytes);
 
         // Cancelled export produces Err and leaves no stale output
         let cancel_true = std::sync::Arc::new(AtomicBool::new(true));
@@ -16436,6 +16468,20 @@ mod agy_fix_01_tests {
         );
         assert!(cancelled.is_err());
         assert!(!export_dir.join("cancelled.zip").exists());
+        let interrupted = export_dir.join("during-write.part");
+        {
+            use std::io::Write as _;
+            let mut staged = StreamingZipWriter::create(&interrupted).unwrap();
+            let _cleanup = ExportStage(interrupted.clone());
+            let cancel = AtomicBool::new(false);
+            assert_eq!(staged.write_entry("transcript.txt", &cancel, |entry| {
+                entry.write_all(b"first fixture row\n").unwrap();
+                cancel.store(true, Ordering::Release);
+                assert!(entry.write_all(b"second fixture row\n").is_err());
+                Err("export_cancelled")
+            }), Err("export_cancelled"));
+        }
+        assert!(!interrupted.exists());
 
         drop(reopened);
         let _ = std::fs::remove_dir_all(&dir);

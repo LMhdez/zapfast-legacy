@@ -94,11 +94,39 @@ pub fn export_utf8_transcript<W: Write>(
         if cancel.load(Ordering::Relaxed) {
             return Err("cancelled");
         }
-        let line = format!("[{ts}] {author}: {text}\n");
+        let line = format!("[{}] {}: {text}\n", utc_timestamp(*ts)?, author.replace(['\n','\r'], " "));
         writer.write_all(line.as_bytes()).map_err(|_| "io error")?;
         written += line.len();
     }
     Ok(written)
+}
+
+fn utc_timestamp(timestamp: i64) -> Result<String, &'static str> {
+    if !(0..=4_102_444_800).contains(&timestamp) {
+        return Err("timestamp outside archive range");
+    }
+    let mut days = timestamp / 86_400;
+    let mut year = 1970;
+    let leap = |year: i64| year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    loop {
+        let length = 365 + i64::from(leap(year));
+        if days < length {
+            break;
+        }
+        days -= length;
+        year += 1;
+    }
+    let lengths = [31, 28 + i64::from(leap(year)), 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mut month = 1;
+    for length in lengths {
+        if days < length {
+            break;
+        }
+        days -= length;
+        month += 1;
+    }
+    let (day, hour, minute, second) = (days + 1, timestamp / 3600 % 24, timestamp / 60 % 60, timestamp % 60);
+    Ok(format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z"))
 }
 
 /// iPad Hardware Keyboard Shortcuts table (TASK-0037).
@@ -166,5 +194,13 @@ mod tests {
         assert!(!redacted.contains("15550001111"));
         assert!(!redacted.contains("pw"));
         assert!(redacted.contains("[REDACTED]"));
+    }
+
+    #[test]
+    fn transcript_uses_explicit_utc_and_keeps_utf8() {
+        let mut output = Vec::new();
+        let cancel = AtomicBool::new(false);
+        export_utf8_transcript(&mut output, &[(951_827_696, "Ada\nname", "Olá")], &cancel).unwrap();
+        assert_eq!(String::from_utf8(output).unwrap(), "[2000-02-29T12:34:56Z] Ada name: Olá\n");
     }
 }

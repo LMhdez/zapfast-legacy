@@ -294,6 +294,14 @@ impl FixtureArchive {
             .bind::<BigInt,_>(i64::from(limit))
             .load::<ArchivePageRow>(&mut self.db).map_err(|_|())
     }
+    pub fn export_page(&mut self,route:&[u8;32],watermark:i64,after:(i64,i64),limit:u32)->Result<Vec<ArchivePageRow>,()>{
+        if watermark<0||after.0<0||after.1<0||!(1..=32).contains(&limit){return Err(());}
+        diesel::sql_query("SELECT seq,timestamp,message_token,sealed FROM zfl_archive_v1 \
+            WHERE route_token=? AND seq<=? AND (timestamp,seq)>(?,?) ORDER BY timestamp ASC,seq ASC LIMIT ?")
+            .bind::<Binary,_>(route.as_slice()).bind::<BigInt,_>(watermark)
+            .bind::<BigInt,_>(after.0).bind::<BigInt,_>(after.1).bind::<BigInt,_>(i64::from(limit))
+            .load::<ArchivePageRow>(&mut self.db).map_err(|_|())
+    }
     pub fn write_aux_once<F>(&mut self,nonce:&[u8;12],aux_kind:i64,key_token:&[u8;32],timestamp:i64,seal:F)->Result<(),()>
     where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
         if self.read_only || !(1..=32).contains(&aux_kind) || !(1..=4102444800).contains(&timestamp) { return Err(()); }

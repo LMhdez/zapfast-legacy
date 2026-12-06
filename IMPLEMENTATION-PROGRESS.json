@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T15:34:20Z",
+  "updated_at_utc": "2026-12-06T15:52:00Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
@@ -65,7 +65,7 @@
       "COMPONENT_IMPLEMENTED": 10,
       "BLOCKED": 4
     },
-    "next_executable_task": "Implement IMP-014/015/016 and close IMP-017 integrity gaps. Continue canonical acceptance task-by-task.",
+    "next_executable_task": "Authenticate auxiliary SQLite history in the H01 chain and exercise crash recovery. Continue canonical acceptance task-by-task.",
     "final_accepted": false
   },
   "verified_commits": [],
@@ -669,6 +669,16 @@
           47665521985
         ],
         "failure": "Both ARMv7 previews failed at the donor rich-composer import inside an Objective-C class extension. Executable cases were skipped in the P4.3 gate. Exact global branch provenance rejected the ref."
+      },
+      {
+        "sha": "36cb7e6f6df53eb568fc0c2905ca5c20b74e92f4",
+        "runs": [
+          47667740542,
+          47667740487,
+          47667740555,
+          47667740504
+        ],
+        "failure": "Both P4.3 executable tour gates passed. Both builds then failed on an unused Objective-C wrapper. Identity found a stale retained-symbol count. Global reached the identity suite and failed there."
       }
     ],
     "current_evidence": [
@@ -701,6 +711,47 @@
           "TEST-0054"
         ],
         "scope": "Exact-branch evidence schema, descendant policy and fail-closed synthetic provenance tests. Live GitHub qualification is recorded against completed exact SHAs."
+      },
+      {
+        "id": "IMP-014",
+        "tasks": [
+          "TASK-0036"
+        ],
+        "requirements": [
+          "REQ-0086"
+        ],
+        "tests": [
+          "TEST-0051"
+        ],
+        "scope": "Authenticated keyset paging writes the UTF-8 UTC transcript directly into a ZIP entry. A second bounded pass handles optional backend media references. Publication is exclusive and cancellation removes incomplete output. UIKit exposes transcript export; connecting owned downloaded media to the export option remains pending."
+      },
+      {
+        "id": "IMP-015",
+        "tasks": [
+          "TASK-0012",
+          "TASK-0017"
+        ],
+        "requirements": [
+          "REQ-0022"
+        ],
+        "tests": [
+          "TEST-0017",
+          "TEST-0020"
+        ],
+        "scope": "Separate Chats, Calls, Archived, Starred, and Locked list destinations with Settings and Account routes. Lock metadata is redacted. Starred currently uses loaded rows and Locked still requires a separate folder-authentication flow."
+      },
+      {
+        "id": "IMP-016",
+        "tasks": [
+          "TASK-0029"
+        ],
+        "requirements": [
+          "REQ-0066"
+        ],
+        "tests": [
+          "TEST-0046"
+        ],
+        "scope": "Pinned host core fixtures verify search, trending, bounds, transport policy, and rejected provider records. UIKit previews the downloaded low-resolution rendition and submits it through the real GIF attachment operation. Provider-account and device verification remain pending."
       }
     ],
     "executed_host_tour_fixtures": 21,

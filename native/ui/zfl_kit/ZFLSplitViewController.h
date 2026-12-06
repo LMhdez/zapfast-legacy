@@ -15,8 +15,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithMasterViewController:(UIViewController *)master
                         detailViewController:(UIViewController *)detail;
 - (void)setMasterViewController:(UIViewController *)master;
-- (void)setDetailViewController:(UIViewController *)detail animated:(BOOL)animated;
+- (void)setDetailViewController:(nullable UIViewController *)detail animated:(BOOL)animated;
 - (void)showDetailViewController:(UIViewController *)vc sender:(nullable id)sender;
+- (void)showMasterPane;
 - (void)setCompactSidebar:(BOOL)compact animated:(BOOL)animated;
 
 @end
