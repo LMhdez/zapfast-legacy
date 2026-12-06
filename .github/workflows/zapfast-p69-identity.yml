@@ -1,9 +1,10 @@
 name: P6.9A archive identity laboratory
 on:
   push:
-    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01]
+    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity]
     paths:
       - 'native/archive/**'
+      - 'native/core/**'
       - 'native/media/**'
       - 'native/abi/zfl_live.rs'
       - 'native/ui/**'
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - 'native/archive/**'
+      - 'native/core/**'
       - 'native/media/**'
       - 'native/abi/zfl_live.rs'
       - 'native/ui/**'
@@ -47,6 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 scripts/wire_zfl_core.py --core native/core --upstream upstream
           storage=upstream/storages/sqlite-storage/src
           cp native/archive/zfl_archive_db.rs "$storage/"
           cp native/archive/schema-v1.sql "$storage/zfl-schema-v1.sql"

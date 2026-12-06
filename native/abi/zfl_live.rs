@@ -6,6 +6,567 @@ use serde_json::{json, Value};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::Path, sync::{Arc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 
+pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 18]> =
+    std::sync::LazyLock::new(|| [
+        zfl_core::ffi::zfl_core_abi_version as *const () as usize,
+        zfl_core::ffi::zfl_core_build_identity_json as *const () as usize,
+        zfl_core::ffi::zfl_core_sanitize_link_preview_url as *const () as usize,
+        zfl_core::ffi::zfl_core_sanitize_external_url as *const () as usize,
+        zfl_core::ffi::zfl_core_safe_filename as *const () as usize,
+        zfl_core::ffi::zfl_core_can_open_attachment as *const () as usize,
+        zfl_core::ffi::zfl_core_parse_geo as *const () as usize,
+        zfl_core::ffi::zfl_core_parse_deep_link as *const () as usize,
+        zfl_core::ffi::zfl_core_parse_markup_json as *const () as usize,
+        zfl_core::ffi::zfl_core_message_is_rtl as *const () as usize,
+        zfl_core::ffi::zfl_core_ogg_reserve_bytes as *const () as usize,
+        zfl_core::ffi::zfl_core_migrate_account_dir as *const () as usize,
+        zfl_core::ffi::zfl_core_app_lock_verify as *const () as usize,
+        zfl_core::ffi::zfl_core_wsola_speed_up_f32 as *const () as usize,
+        zfl_core::ffi::zfl_core_validate_proxy_redacted as *const () as usize,
+        zfl_core::ffi::zfl_core_quarantine_session_atomic as *const () as usize,
+        zfl_core::ffi::zfl_core_parse_vcard_json as *const () as usize,
+        zfl_core::ffi::zfl_core_redact_log as *const () as usize,
+    ]);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfl_live_retain_core_ffi(index: u32) -> usize {
+    ZFL_CORE_RETAINED_FFI_SYMBOLS.get(index as usize).copied().unwrap_or(0)
+}
+
+static GLOBAL_PROXY_URL: std::sync::RwLock<Option<zfl_core::proxy_transport::ProxyConfig>> =
+    std::sync::RwLock::new(None);
+
+pub(crate) fn set_global_proxy_internal(url: Option<String>) -> Result<(), String> {
+    let parsed = match url {
+        None => None,
+        Some(ref raw) if raw.trim().is_empty() => None,
+        Some(raw) => Some(zfl_core::proxy_transport::ProxyConfig::parse(raw.trim())?),
+    };
+    let mut guard = GLOBAL_PROXY_URL
+        .write()
+        .map_err(|_| "proxy state lock poisoned".to_owned())?;
+    *guard = parsed;
+    Ok(())
+}
+
+fn current_global_proxy() -> Option<zfl_core::proxy_transport::ProxyConfig> {
+    GLOBAL_PROXY_URL.read().ok().and_then(|g| g.clone())
+}
+
+fn no_proxy_rules() -> String {
+    std::env::var("NO_PROXY")
+        .or_else(|_| std::env::var("no_proxy"))
+        .unwrap_or_default()
+}
+
+pub(crate) struct ZflProxyStreamDialer;
+
+#[async_trait::async_trait]
+impl whatsapp_rust_tokio_transport::StreamDialer for ZflProxyStreamDialer {
+    async fn dial(
+        &self,
+        host: &str,
+        port: u16,
+    ) -> Result<whatsapp_rust_tokio_transport::BoxedStream, whatsapp_rust_tokio_transport::TokioTransportError> {
+        let no_proxy = no_proxy_rules();
+        if let Some(proxy) = current_global_proxy()
+            .filter(|_| !zfl_core::proxy_transport::bypassed(host, &no_proxy))
+        {
+            let target_host = host.to_owned();
+            let std_stream = tokio::task::spawn_blocking(move || {
+                proxy.connect_tunnel_blocking(&target_host, port)
+            })
+            .await
+            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, format!("proxy join: {e}")))??;
+            std_stream.set_nonblocking(true)?;
+            let stream = tokio::net::TcpStream::from_std(std_stream)?;
+            return Ok(Box::new(stream));
+        }
+        let stream = tokio::net::TcpStream::connect((host, port)).await?;
+        Ok(Box::new(stream))
+    }
+}
+
+#[derive(Clone)]
+pub(crate) struct ZflProxyHttpClient {
+    direct: crate::http::UreqHttpClient,
+    tls_config: Arc<rustls::ClientConfig>,
+}
+
+impl ZflProxyHttpClient {
+    pub(crate) fn new() -> Self {
+        let _ = rustls::crypto::ring::default_provider().install_default();
+        let mut roots = rustls::RootCertStore::empty();
+        roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+        let tls_config = rustls::ClientConfig::builder()
+            .with_root_certificates(roots)
+            .with_no_client_auth();
+        Self {
+            direct: crate::http::UreqHttpClient::new(),
+            tls_config: Arc::new(tls_config),
+        }
+    }
+
+    fn proxied_target_for_request(
+        &self,
+        request: &wacore::net::HttpRequest,
+    ) -> Result<Option<(zfl_core::proxy_transport::ProxyConfig, String, u16, bool, String)>, wacore::net::HttpError> {
+        let parsed = url::Url::parse(&request.url)
+            .map_err(|e| wacore::net::HttpError::adapter(std::io::Error::new(std::io::ErrorKind::InvalidInput, format!("invalid url: {e}"))))?;
+        let is_https = match parsed.scheme() {
+            "https" => true,
+            "http" => false,
+            other => {
+                return Err(wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("unsupported scheme: {other}"),
+                )));
+            }
+        };
+        let host = parsed
+            .host_str()
+            .ok_or_else(|| {
+                wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "missing host",
+                ))
+            })?
+            .trim_matches(|c| c == '[' || c == ']')
+            .to_owned();
+        let port = parsed.port_or_known_default().unwrap_or(if is_https { 443 } else { 80 });
+        let no_proxy = no_proxy_rules();
+        let Some(proxy) = current_global_proxy()
+            .filter(|_| !zfl_core::proxy_transport::bypassed(&host, &no_proxy))
+        else {
+            return Ok(None);
+        };
+        let mut req_target = parsed.path().to_owned();
+        if req_target.is_empty() {
+            req_target.push('/');
+        }
+        if let Some(q) = parsed.query() {
+            req_target.push('?');
+            req_target.push_str(q);
+        }
+        Ok(Some((proxy, host, port, is_https, req_target)))
+    }
+
+    fn open_tunnel_http_stream(
+        tls_config: Arc<rustls::ClientConfig>,
+        proxy: zfl_core::proxy_transport::ProxyConfig,
+        host: &str,
+        port: u16,
+        is_https: bool,
+    ) -> Result<Box<dyn ZflReadWrite>, wacore::net::HttpError> {
+        let tcp = proxy
+            .connect_tunnel_blocking(host, port)
+            .map_err(wacore::net::HttpError::from)?;
+        let _ = tcp.set_read_timeout(Some(Duration::from_secs(30)));
+        let _ = tcp.set_write_timeout(Some(Duration::from_secs(30)));
+        if !is_https {
+            return Ok(Box::new(tcp));
+        }
+        let sni = if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+            rustls::pki_types::ServerName::IpAddress(ip.into())
+        } else {
+            rustls::pki_types::ServerName::try_from(host.to_owned()).map_err(|_| {
+                wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "invalid TLS SNI host",
+                ))
+            })?
+        };
+        let conn = rustls::ClientConnection::new(tls_config, sni)
+            .map_err(wacore::net::HttpError::adapter)?;
+        Ok(Box::new(rustls::StreamOwned::new(conn, tcp)))
+    }
+
+    fn send_http_request_and_read_head(
+        stream: &mut dyn ZflReadWrite,
+        request: &wacore::net::HttpRequest,
+        host: &str,
+        port: u16,
+        is_https: bool,
+        req_target: &str,
+        upload: Option<(&mut dyn std::io::Read, u64)>,
+    ) -> Result<(u16, Option<u64>, bool, Vec<u8>), wacore::net::HttpError> {
+        let default_port = if is_https { 443 } else { 80 };
+        let host_header = if port == default_port {
+            host.to_owned()
+        } else if host.contains(':') {
+            format!("[{host}]:{port}")
+        } else {
+            format!("{host}:{port}")
+        };
+        let mut head = format!(
+            "{} {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\n",
+            request.method, req_target, host_header
+        );
+        let mut has_ua = false;
+        let mut has_ae = false;
+        for (k, v) in &request.headers {
+            let lower = k.to_ascii_lowercase();
+            if matches!(lower.as_str(), "host" | "connection" | "content-length" | "transfer-encoding") {
+                continue;
+            }
+            if lower == "user-agent" {
+                has_ua = true;
+            } else if lower == "accept-encoding" {
+                has_ae = true;
+            }
+            if k.contains('\r') || k.contains('\n') || v.contains('\r') || v.contains('\n') {
+                return Err(wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    "invalid HTTP header",
+                )));
+            }
+            head.push_str(k);
+            head.push_str(": ");
+            head.push_str(v);
+            head.push_str("\r\n");
+        }
+        if !has_ua {
+            head.push_str("User-Agent: WhatsApp/2.3000.0\r\n");
+        }
+        if !has_ae {
+            head.push_str("Accept-Encoding: identity\r\n");
+        }
+        let body_len = upload
+            .as_ref()
+            .map(|(_, len)| *len)
+            .or_else(|| request.body.as_ref().map(|b| b.len() as u64));
+        if let Some(len) = body_len {
+            head.push_str(&format!("Content-Length: {len}\r\n"));
+        }
+        head.push_str("\r\n");
+        stream.write_all(head.as_bytes()).map_err(wacore::net::HttpError::from)?;
+        if let Some((reader, len)) = upload {
+            let mut copied = 0u64;
+            let mut buf = [0u8; 16 * 1024];
+            while copied < len {
+                let to_read = usize::min(buf.len(), (len - copied) as usize);
+                let n = reader.read(&mut buf[..to_read]).map_err(wacore::net::HttpError::from)?;
+                if n == 0 {
+                    return Err(wacore::net::HttpError::from(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        "upload reader ended early",
+                    )));
+                }
+                stream.write_all(&buf[..n]).map_err(wacore::net::HttpError::from)?;
+                copied += n as u64;
+            }
+        } else if let Some(ref b) = request.body {
+            if !b.is_empty() {
+                stream.write_all(b).map_err(wacore::net::HttpError::from)?;
+            }
+        }
+        stream.flush().map_err(wacore::net::HttpError::from)?;
+
+        let mut hdr_buf = Vec::with_capacity(1024);
+        let mut tmp = [0u8; 2048];
+        let hdr_end = loop {
+            if let Some(pos) = hdr_buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                break pos + 4;
+            }
+            if hdr_buf.len() >= 64 * 1024 {
+                return Err(wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "HTTP response headers exceed 64 KiB",
+                )));
+            }
+            let n = stream.read(&mut tmp).map_err(wacore::net::HttpError::from)?;
+            if n == 0 {
+                return Err(wacore::net::HttpError::from(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "EOF before HTTP response headers",
+                )));
+            }
+            hdr_buf.extend_from_slice(&tmp[..n]);
+        };
+        let leftover = hdr_buf[hdr_end..].to_vec();
+        let hdr_str = String::from_utf8_lossy(&hdr_buf[..hdr_end - 4]);
+        let mut lines = hdr_str.split("\r\n");
+        let status_line = lines.next().unwrap_or("");
+        let status_code = status_line
+            .split_whitespace()
+            .nth(1)
+            .and_then(|s| s.parse::<u16>().ok())
+            .ok_or_else(|| {
+                wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "malformed HTTP status line",
+                ))
+            })?;
+        let mut content_length: Option<u64> = None;
+        let mut chunked = false;
+        for line in lines {
+            if let Some((name, val)) = line.split_once(':') {
+                let lname = name.trim().to_ascii_lowercase();
+                if lname == "content-length" {
+                    content_length = val.trim().parse::<u64>().ok();
+                } else if lname == "transfer-encoding" && val.to_ascii_lowercase().contains("chunked") {
+                    chunked = true;
+                }
+            }
+        }
+        Ok((status_code, content_length, chunked, leftover))
+    }
+
+    fn execute_proxied_blocking(
+        tls_config: Arc<rustls::ClientConfig>,
+        proxy: zfl_core::proxy_transport::ProxyConfig,
+        host: String,
+        port: u16,
+        is_https: bool,
+        req_target: String,
+        request: wacore::net::HttpRequest,
+        upload: Option<(wacore::net::UploadBody, u64)>,
+    ) -> Result<wacore::net::HttpResponse, wacore::net::HttpError> {
+        let mut stream = Self::open_tunnel_http_stream(tls_config, proxy, &host, port, is_https)?;
+        let (status, content_len, chunked, leftover) = match upload {
+            Some((mut body_reader, len)) => Self::send_http_request_and_read_head(
+                &mut *stream,
+                &request,
+                &host,
+                port,
+                is_https,
+                &req_target,
+                Some((&mut *body_reader, len)),
+            )?,
+            None => Self::send_http_request_and_read_head(
+                &mut *stream,
+                &request,
+                &host,
+                port,
+                is_https,
+                &req_target,
+                None,
+            )?,
+        };
+        let mut reader = ZflProxyBodyReader::new(stream, leftover, content_len, chunked);
+        let mut out = Vec::new();
+        let mut buf = [0u8; 8192];
+        let max_bytes: usize = 64 * 1024 * 1024;
+        loop {
+            let n = std::io::Read::read(&mut reader, &mut buf).map_err(wacore::net::HttpError::from)?;
+            if n == 0 {
+                break;
+            }
+            if out.len().saturating_add(n) > max_bytes {
+                return Err(wacore::net::HttpError::adapter(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "HTTP response exceeded buffer cap",
+                )));
+            }
+            out.extend_from_slice(&buf[..n]);
+        }
+        Ok(wacore::net::HttpResponse::new(status, out))
+    }
+}
+
+trait ZflReadWrite: std::io::Read + std::io::Write + Send {}
+impl<T: std::io::Read + std::io::Write + Send> ZflReadWrite for T {}
+
+struct ZflProxyBodyReader {
+    stream: Box<dyn ZflReadWrite>,
+    buf: Vec<u8>,
+    pos: usize,
+    content_length: Option<u64>,
+    read_so_far: u64,
+    chunked: bool,
+    chunk_rem: Option<usize>,
+    done: bool,
+}
+
+impl ZflProxyBodyReader {
+    fn new(
+        stream: Box<dyn ZflReadWrite>,
+        leftover: Vec<u8>,
+        content_length: Option<u64>,
+        chunked: bool,
+    ) -> Self {
+        Self {
+            stream,
+            buf: leftover,
+            pos: 0,
+            content_length,
+            read_so_far: 0,
+            chunked,
+            chunk_rem: None,
+            done: matches!(content_length, Some(0)) && !chunked,
+        }
+    }
+
+    fn read_raw(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if self.pos < self.buf.len() {
+            let take = usize::min(out.len(), self.buf.len() - self.pos);
+            out[..take].copy_from_slice(&self.buf[self.pos..self.pos + take]);
+            self.pos += take;
+            if self.pos >= self.buf.len() {
+                self.buf.clear();
+                self.pos = 0;
+            }
+            return Ok(take);
+        }
+        self.stream.read(out)
+    }
+
+    fn read_line_crlf(&mut self) -> std::io::Result<String> {
+        let mut line = Vec::new();
+        let mut b = [0u8; 1];
+        loop {
+            if self.read_raw(&mut b)? == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::UnexpectedEof,
+                    "EOF reading HTTP chunk header",
+                ));
+            }
+            if b[0] == b'\n' {
+                if line.ends_with(b"\r") {
+                    line.pop();
+                }
+                return Ok(String::from_utf8_lossy(&line).to_string());
+            }
+            line.push(b[0]);
+            if line.len() > 4096 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::InvalidData,
+                    "chunk header line too long",
+                ));
+            }
+        }
+    }
+}
+
+impl std::io::Read for ZflProxyBodyReader {
+    fn read(&mut self, out: &mut [u8]) -> std::io::Result<usize> {
+        if self.done || out.is_empty() {
+            return Ok(0);
+        }
+        if !self.chunked {
+            let max_take = match self.content_length {
+                Some(total) => {
+                    let rem = total.saturating_sub(self.read_so_far);
+                    if rem == 0 {
+                        self.done = true;
+                        return Ok(0);
+                    }
+                    usize::min(out.len(), rem as usize)
+                }
+                None => out.len(),
+            };
+            let n = self.read_raw(&mut out[..max_take])?;
+            self.read_so_far = self.read_so_far.saturating_add(n as u64);
+            if n == 0 || matches!(self.content_length, Some(total) if self.read_so_far >= total) {
+                self.done = true;
+            }
+            return Ok(n);
+        }
+        loop {
+            match self.chunk_rem {
+                Some(0) => {
+                    let _ = self.read_line_crlf()?;
+                    self.chunk_rem = None;
+                }
+                Some(rem) => {
+                    let max_take = usize::min(out.len(), rem);
+                    let n = self.read_raw(&mut out[..max_take])?;
+                    if n == 0 {
+                        return Err(std::io::Error::new(
+                            std::io::ErrorKind::UnexpectedEof,
+                            "EOF inside HTTP chunk",
+                        ));
+                    }
+                    self.chunk_rem = Some(rem - n);
+                    return Ok(n);
+                }
+                None => {
+                    let line = self.read_line_crlf()?;
+                    let hex_len = line.split(';').next().unwrap_or("").trim();
+                    let sz = usize::from_str_radix(hex_len, 16).map_err(|_| {
+                        std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid chunk size")
+                    })?;
+                    if sz == 0 {
+                        self.done = true;
+                        return Ok(0);
+                    }
+                    self.chunk_rem = Some(sz);
+                }
+            }
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl wacore::net::HttpClient for ZflProxyHttpClient {
+    async fn execute(
+        &self,
+        request: wacore::net::HttpRequest,
+    ) -> Result<wacore::net::HttpResponse, wacore::net::HttpError> {
+        let Some((proxy, host, port, is_https, req_target)) = self.proxied_target_for_request(&request)? else {
+            return self.direct.execute(request).await;
+        };
+        let tls = self.tls_config.clone();
+        tokio::task::spawn_blocking(move || {
+            Self::execute_proxied_blocking(tls, proxy, host, port, is_https, req_target, request, None)
+        })
+        .await
+        .map_err(|e| wacore::net::HttpError::adapter(std::io::Error::new(std::io::ErrorKind::Other, format!("http proxy join: {e}"))))?
+    }
+
+    fn supports_streaming(&self) -> bool {
+        true
+    }
+
+    fn execute_streaming(
+        &self,
+        request: wacore::net::HttpRequest,
+    ) -> Result<wacore::net::StreamingHttpResponse, wacore::net::HttpError> {
+        let Some((proxy, host, port, is_https, req_target)) = self.proxied_target_for_request(&request)? else {
+            return self.direct.execute_streaming(request);
+        };
+        let mut stream = Self::open_tunnel_http_stream(self.tls_config.clone(), proxy, &host, port, is_https)?;
+        let (status, content_len, chunked, leftover) = Self::send_http_request_and_read_head(
+            &mut *stream,
+            &request,
+            &host,
+            port,
+            is_https,
+            &req_target,
+            None,
+        )?;
+        Ok(wacore::net::StreamingHttpResponse::new(
+            status,
+            Box::new(ZflProxyBodyReader::new(stream, leftover, content_len, chunked)),
+        ))
+    }
+
+    fn supports_upload_streaming(&self) -> bool {
+        true
+    }
+
+    fn execute_upload(
+        &self,
+        request: wacore::net::HttpRequest,
+        body: wacore::net::UploadBody,
+        content_length: u64,
+    ) -> Result<wacore::net::HttpResponse, wacore::net::HttpError> {
+        let Some((proxy, host, port, is_https, req_target)) = self.proxied_target_for_request(&request)? else {
+            return self.direct.execute_upload(request, body, content_length);
+        };
+        Self::execute_proxied_blocking(
+            self.tls_config.clone(),
+            proxy,
+            host,
+            port,
+            is_https,
+            req_target,
+            request,
+            Some((body, content_length)),
+        )
+    }
+}
+
 const MAX_TEXT: usize = 4096;
 const MAX_EVENT: usize = 32768;
 const MAX_THUMB: usize = 12 * 1024;
@@ -1749,21 +2310,32 @@ fn history_import_event(entry:&waproto::whatsapp::HistorySyncMsg,dialog:&str,raw
         event["participant"]=json!(participant);
     }
     event["archive_eligible"]=json!(true);
+    {
+        let raw_proto = waproto::codec::message_to_vec(msg);
+        if !raw_proto.is_empty() && raw_proto.len() <= 6000 {
+            event["raw"] = json!(STANDARD.encode(&raw_proto));
+        }
+    }
     Some(event)
 }
-struct ImportedChunk {rows:std::collections::VecDeque<Vec<u8>>,partial:bool}
+struct ImportedChunk {
+    rows: std::collections::VecDeque<Vec<u8>>,
+    partial: bool,
+    raw_entries: usize,
+    skipped_rows: usize,
+}
 fn import_chunk<F>(compressed:&[u8],account:&str,verified:&F)->Result<ImportedChunk,()>
 where F:Fn(&crate::Jid)->Option<String>{
     if !canonical_account(account)||compressed.is_empty()||compressed.len()>IMPORT_COMPRESSED_MAX{return Err(());}
     let mut stream=wacore::history_sync::HistorySyncStream::new(compressed,IMPORT_INFLATED_MAX);
-    let mut result=ImportedChunk{rows:Default::default(),partial:false};
+    let mut result=ImportedChunk{rows:Default::default(),partial:false,raw_entries:0,skipped_rows:0};
     let mut routes=std::collections::HashSet::new();
     let mut size=0usize;
     while let Some(bytes)=stream.next_conversation_bytes().map_err(|_|())?{
-        if bytes.len()>IMPORT_CONVERSATION_MAX{result.partial=true;continue;}
+        if bytes.len()>IMPORT_CONVERSATION_MAX{result.partial=true;result.skipped_rows+=1;continue;}
         let mut conv=waproto::whatsapp::Conversation::default();
         waproto::codec::conversation_merge_from_slice(&mut conv,bytes).map_err(|_|())?;
-        let Some(pn)=(if canonical_group(&conv.id){Some(conv.id.clone())}else{history_route(&conv.id,verified)})else{result.partial=true;continue;};
+        let Some(pn)=(if canonical_group(&conv.id){Some(conv.id.clone())}else{history_route(&conv.id,verified)})else{result.partial=true;result.skipped_rows+=conv.messages.len().max(1);continue;};
         let raw=conv.id.parse::<crate::Jid>().map_err(|_|())?.to_non_ad_string();
         // Locked/unknown-lock routes and known expiring conversations are
         // excluded. A conflicting duplicate route rejects this whole chunk.
@@ -1771,15 +2343,16 @@ where F:Fn(&crate::Jid)->Option<String>{
         if routes.len()>512{return Err(());}
         if conv.locked!=Some(false)||conv.ephemeral_expiration.unwrap_or(0)>0||
             conv.after_read_duration.unwrap_or(0)>0||conv.acp2_history_withheld.unwrap_or(false){
-            result.partial=true;continue;
+            result.partial=true;result.skipped_rows+=conv.messages.len().max(1);continue;
         }
         let dialog=if pn==account{"self"}else{pn.as_str()};
         for entry in &conv.messages{
-            let Some(event)=history_import_event(entry,dialog,&raw)else{result.partial=true;continue;};
+            result.raw_entries+=1;
+            let Some(event)=history_import_event(entry,dialog,&raw)else{result.partial=true;result.skipped_rows+=1;continue;};
             let body=serde_json::to_vec(&event).map_err(|_|())?;
             if body.len()>ARCHIVE_ENVELOPE_MAX-ARCHIVE_OVERHEAD||
                 result.rows.len()>=IMPORT_ROWS_MAX||size.saturating_add(body.len())>IMPORT_BYTES_MAX{
-                result.partial=true;continue;
+                result.partial=true;result.skipped_rows+=1;continue;
             }
             size+=body.len();result.rows.push_back(body);
         }
@@ -1877,6 +2450,7 @@ pub // One explicit phone request at a time; no automatic retry or prefetch.
 // Correlate with the exact engine-generated PDO ID, not progress=100.
 const PHONE_HISTORY_COUNT:i32=32;
 const PHONE_HISTORY_TIMEOUT:Duration=Duration::from_secs(45);
+#[derive(Clone)]
 struct OlderRequest {dialog:String,id:String,from_me:bool,stamp:i64}
 impl OlderRequest {
     fn valid(&self)->bool{
@@ -1891,6 +2465,13 @@ impl OlderRequest {
             v.get("timestamp").and_then(Value::as_i64).is_some_and(|t|t<=self.stamp))
     }
 }
+struct OlderChunkResolution {
+    answered: bool,
+    eligible_rows: usize,
+    skipped_rows: usize,
+    partial: bool,
+    empty_response: bool,
+}
 struct PendingOlder {
     request:OlderRequest,session:String,until:std::time::Instant,answered:bool,
 }
@@ -1898,6 +2479,20 @@ impl PendingOlder {
     fn matches(&self,chunk:&wacore::types::events::LazyHistorySync)->bool{
         std::time::Instant::now()<self.until&&chunk.sync_type()==6&&
             chunk.peer_data_request_session_id()==Some(self.session.as_str())
+    }
+    fn resolve_chunk(&mut self, rows: &mut std::collections::VecDeque<Vec<u8>>, partial: bool, skipped_before: usize) -> OlderChunkResolution {
+        let before_len = rows.len();
+        rows.retain(|r| self.request.matches_row(r));
+        let matched = rows.len();
+        let skipped_rows = skipped_before.saturating_add(before_len.saturating_sub(matched));
+        self.answered = matched > 0;
+        OlderChunkResolution {
+            answered: self.answered,
+            eligible_rows: matched,
+            skipped_rows,
+            partial,
+            empty_response: matched == 0,
+        }
     }
 }
 pub(crate) fn offline_older_request_contract()->bool{
@@ -1908,9 +2503,19 @@ pub(crate) fn offline_older_request_contract()->bool{
     if !req.matches_row(&row(&req.dialog,"older",199))||!req.matches_row(&row(&req.dialog,"tie",200))||
         req.matches_row(&row(&req.dialog,"anchor",200))||req.matches_row(&row(&req.dialog,"new",201))||
         req.matches_row(&row("15550000002@s.whatsapp.net","older",199)){return false;}
-    let pending=PendingOlder{request:req,session:"test-session".into(),until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false};
+    let mut pending=PendingOlder{request:req,session:"test-session".into(),until:std::time::Instant::now()+PHONE_HISTORY_TIMEOUT,answered:false};
     let event=|kind,session:Option<&str>|LazyHistorySync::new(vec![1].into(),1,kind,Some(0),Some(100))
         .with_peer_data_request_session_id(session.map(str::to_owned));
+    let mut empty_rows = std::collections::VecDeque::from(vec![row("15550000002@s.whatsapp.net","older",199)]);
+    let empty_res = pending.resolve_chunk(&mut empty_rows, false, 0);
+    if pending.answered || empty_res.answered || !empty_res.empty_response || empty_res.eligible_rows != 0 || empty_res.skipped_rows != 1 {
+        return false;
+    }
+    let mut ok_rows = std::collections::VecDeque::from(vec![row("15550000001@s.whatsapp.net","older",199)]);
+    let ok_res = pending.resolve_chunk(&mut ok_rows, false, 0);
+    if !pending.answered || !ok_res.answered || ok_res.empty_response || ok_res.eligible_rows != 1 {
+        return false;
+    }
     pending.matches(&event(6,Some("test-session")))&&!pending.matches(&event(6,Some("other")))&&
         !pending.matches(&event(6,None))&&!pending.matches(&event(3,Some("test-session")))&&
         !OlderRequest{dialog:"self".into(),id:"a".into(),from_me:false,stamp:1}.valid()&&
@@ -3109,8 +3714,8 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
     let mut builder=Bot::builder()
         .with_backend(store)
         .with_runtime(crate::TokioRuntime)
-        .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new())
-        .with_http_client(crate::http::UreqHttpClient::new())
+        .with_transport_factory(crate::transport::TokioWebSocketTransportFactory::new().with_dialer(ZflProxyStreamDialer))
+        .with_http_client(ZflProxyHttpClient::new())
         .with_noise_cert_policy(wacore::noise::NoiseCertPolicy::Strict)
         .with_presence_policy(crate::features::PresencePolicy::Manual)
         .with_device_props(zfl_device_props)
@@ -3222,6 +3827,16 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             let poll_vote_ct=base.poll_update_message.as_option().and_then(|pu|pu.vote.as_option()).and_then(|v|Some((v.enc_payload.clone()?,v.enc_iv.clone()?)));
             let poll_secret=base.message_context_info.as_option().and_then(|c|c.message_secret.clone());
             let poll_creator=sender_jid.to_non_ad_string();
+            let raw_b64 = if valid && id.len() <= 256 {
+                let enc = waproto::codec::message_to_vec(&ctx.message);
+                if !enc.is_empty() && enc.len() <= 6000 {
+                    Some(STANDARD.encode(enc))
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
             let item=if valid && id.len()<=256 {
                 let ctx_proj=extract_context_projection(&ctx.message);
                 match classify_message(&ctx.message) {
@@ -3241,6 +3856,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         }
                         let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":"","timestamp":timestamp,"media":media});
                         if let Some(c)=ctx_proj {v["context"]=c;}
+                        if let Some(ref r)=raw_b64 {v["raw"]=json!(r);}
                         Some(v)
                     }
                     MessageClassification::Text(text) => {
@@ -3249,6 +3865,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                             if let Some(lp)=project_link_preview(ext) {v["rich"]=lp;}
                         }
                         if let Some(c)=ctx_proj {v["context"]=c;}
+                        if let Some(ref r)=raw_b64 {v["raw"]=json!(r);}
                         Some(v)
                     }
                     MessageClassification::Unsupported => {
@@ -3256,10 +3873,13 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         if let (Some(summary), Some(obj))=(rich_text, rich_obj) {
                             let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":summary,"rich":obj,"unsupported":false,"timestamp":timestamp});
                             if let Some(c)=ctx_proj {v["context"]=c;}
+                            if let Some(ref r)=raw_b64 {v["raw"]=json!(r);}
                             Some(v)
                         } else {
                             let marker=explicit_unsupported_marker(base).unwrap_or("[Unsupported message]");
-                            Some(json!({"kind":"message","outgoing":outgoing,"id":id,"text":marker,"unsupported":true,"timestamp":timestamp}))
+                            let mut v=json!({"kind":"message","outgoing":outgoing,"id":id,"text":marker,"unsupported":true,"timestamp":timestamp});
+                            if let Some(ref r)=raw_b64 {v["raw"]=json!(r);}
+                            Some(v)
                         }
                     }
                     MessageClassification::Skip => None,
@@ -3888,8 +4508,15 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
         }
         if pending_older.as_ref().is_some_and(|p|std::time::Instant::now()>=p.until){
             if let Some(p)=pending_older.take(){
-                emit(&tx,&stop,json!({"kind":"history_phone_result","dialog":p.request.dialog,
-                    "answered":p.answered}));
+                emit(&tx,&stop,json!({
+                    "kind":"history_phone_result",
+                    "dialog":p.request.dialog,
+                    "answered":p.answered,
+                    "outcome":"timeout",
+                    "eligible_rows":0,
+                    "skipped_rows":0,
+                    "partial":history_partial.load(Ordering::Acquire),
+                }));
             }
         }
         if let Ok(request)=older_cmds.try_recv(){
@@ -3922,6 +4549,9 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             if let Ok(chunk)=chunk_rx.try_recv(){
                 let on_demand=chunk.sync_type()==6;
                 if on_demand&&!pending_older.as_ref().is_some_and(|p|p.matches(&chunk)){continue;}
+                let sync_type=chunk.sync_type();
+                let progress_pct=chunk.progress();
+                let chunk_order=chunk.chunk_order();
                 let snapshot=client.persistence_manager().get_device_snapshot();
                 let account=snapshot.pn.as_ref().and_then(pn_dialog);
                 if let Some(account)=account{
@@ -3938,16 +4568,67 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                         Ok(mut parsed)=>{
                             if parsed.partial {history_partial.store(true,Ordering::Release);}
                             if on_demand{
-                                if let Some(p)=pending_older.as_mut(){
+                                if let Some(mut p)=pending_older.take(){
                                     if p.matches(&chunk){
-                                        parsed.rows.retain(|row|p.request.matches_row(row));
-                                        p.answered=true;
-                                    }else{parsed.rows.clear();}
+                                        let res=p.resolve_chunk(&mut parsed.rows,parsed.partial,parsed.skipped_rows);
+                                        emit(&tx,&stop,json!({
+                                            "kind":"history_phone_result",
+                                            "dialog":p.request.dialog,
+                                            "answered":res.answered,
+                                            "outcome":if res.empty_response{"empty"}else if res.partial{"partial"}else{"rows"},
+                                            "eligible_rows":res.eligible_rows,
+                                            "skipped_rows":res.skipped_rows,
+                                            "partial":res.partial,
+                                        }));
+                                    }else{
+                                        parsed.rows.clear();
+                                        pending_older=Some(p);
+                                    }
                                 }else{parsed.rows.clear();}
+                            }else{
+                                emit(&tx,&stop,json!({
+                                    "kind":"history_progress",
+                                    "sync_type":sync_type,
+                                    "progress":progress_pct,
+                                    "chunk_order":chunk_order,
+                                    "raw_entries":parsed.raw_entries,
+                                    "eligible_rows":parsed.rows.len(),
+                                    "skipped_rows":parsed.skipped_rows,
+                                    "empty":parsed.rows.is_empty(),
+                                    "partial":parsed.partial,
+                                }));
                             }
                             history_rows=parsed.rows;
                         }
-                        Err(())=>history_partial.store(true,Ordering::Release),
+                        Err(())=>{
+                            history_partial.store(true,Ordering::Release);
+                            if on_demand{
+                                if let Some(p)=pending_older.take(){
+                                    emit(&tx,&stop,json!({
+                                        "kind":"history_phone_result",
+                                        "dialog":p.request.dialog,
+                                        "answered":false,
+                                        "outcome":"decode_error",
+                                        "eligible_rows":0,
+                                        "skipped_rows":0,
+                                        "partial":true,
+                                    }));
+                                }
+                            }else{
+                                emit(&tx,&stop,json!({
+                                    "kind":"history_progress",
+                                    "sync_type":sync_type,
+                                    "progress":progress_pct,
+                                    "chunk_order":chunk_order,
+                                    "raw_entries":0,
+                                    "eligible_rows":0,
+                                    "skipped_rows":0,
+                                    "empty":true,
+                                    "partial":true,
+                                    "decode_error":true,
+                                }));
+                            }
+                        }
                     }
                 }else{history_partial.store(true,Ordering::Release);}
             }
@@ -3957,7 +4638,11 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
             match history_tx.try_send(row){
                 Ok(())=>{},
                 Err(async_channel::TrySendError::Full(row))=>{history_rows.push_front(row);break;},
-                Err(async_channel::TrySendError::Closed(_))=>{history_rows.clear();break;},
+                Err(async_channel::TrySendError::Closed(_))=>{
+                    history_partial.store(true,Ordering::Release);
+                    history_rows.clear();
+                    break;
+                },
             }
         }
         if let Ok(command)=cmds.try_recv() {
@@ -4718,6 +5403,10 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                             client.profile().set_push_name(&disp),
                                         ).await.is_ok_and(|r| r.is_ok());
                                         (ok, if ok { status_tag } else { "profile_update_failed" }, "profile_name", false)
+                                    }
+                                    3 => {
+                                        let ok = set_global_proxy_internal(proxy_url.clone()).is_ok();
+                                        (ok, if ok { status_tag } else { "invalid_proxy_url" }, "proxy_update", false)
                                     }
                                     4 if confirmed && device_id == 1 => {
                                         let ok = matches!(
@@ -6095,7 +6784,10 @@ fn archive_message(v:&Value)->Option<(&str,&str,i64)>{
     if let Some(rich)=v.get("rich"){if !valid_archive_rich(rich){return None;}}
     if let Some(u)=v.get("unsupported"){u.as_bool()?;}
     if let Some(f)=v.get("forwarded"){f.as_bool()?;}
-    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported"|"forwarded"|"context"|"rich")){return None;}
+    if let Some(raw)=v.get("raw"){
+        if !raw.as_str().is_some_and(|s|!s.is_empty()&&s.len()<=8192){return None;}
+    }
+    if v.as_object()?.keys().any(|k|!matches!(k.as_str(),"kind"|"dialog"|"id"|"outgoing"|"timestamp"|"text"|"media"|"participant"|"unsupported"|"forwarded"|"context"|"rich"|"raw")){return None;}
     Some((dialog,id,stamp))
 }
 impl PersonalArchiveInner {
@@ -6472,6 +7164,17 @@ impl PersonalArchiveInner {
             let keep=self.mutations.apply_to_event(&d_owned,&storage_id,&mut event);
             next=(timestamp,seq);
             if !keep{continue;}
+            if let Some(raw_b64)=event.as_object_mut().and_then(|o|o.remove("raw")).and_then(|v|v.as_str().map(str::to_owned)){
+                if event.get("rich").is_none()&&event.get("context").is_none(){
+                    if let Ok(raw_bytes)=STANDARD.decode(&raw_b64){
+                        if let Ok(pb)=waproto::codec::message_decode(&raw_bytes){
+                            if let Some(ctx)=extract_context_projection(&pb){event["context"]=ctx;}
+                            let (_rt,ro)=enrich_rich_projection(&pb);
+                            if let Some(obj)=ro{event["rich"]=obj;}
+                        }
+                    }
+                }
+            }
             if dialogs{
                 let text=event.get("text")?.as_str()?.chars().take(160).collect::<String>();
                 let media=event.get("media").and_then(|m|m.get("type")).and_then(Value::as_str);
@@ -6615,6 +7318,96 @@ impl PersonalArchiveInner {
         event["storage_id"]=json!(storage_id);
         self.mutations.append_mutation(&self.keys,&self.id,&self.account,event,nonce)
     }
+    fn aux_tokens(&self,aux_kind:i64,key:&str)->Option<([u8;32],[u8;32])>{
+        if !(1..=32).contains(&aux_kind)||key.is_empty()||key.len()>256{return None;}
+        let scope=format!("zfl_aux_v2:{aux_kind}");
+        self.keys.tokens(&scope,key)
+    }
+    fn aux_put(&mut self,aux_kind:i64,key:&str,payload:&[u8],timestamp:i64)->Result<(),()>{
+        use crate::zfl_archive_identity::hardening::{
+            self,ANCHOR_FLAG_RESTORED_READONLY,PENDING_PHASE_CLEAN,PENDING_PHASE_COMMIT,
+        };
+        if self.read_only||payload.len()>49152||!(1..=4_102_444_800).contains(&timestamp){return Err(());}
+        if self.anchor.as_ref().is_none_or(|a|(a.flags & ANCHOR_FLAG_RESTORED_READONLY)!=0 || a.pending_phase!=PENDING_PHASE_CLEAN){
+            return Err(());
+        }
+        let (aux_route,key_tok)=self.aux_tokens(aux_kind,key).ok_or(())?;
+        let env=zfl_core::raw_archive::LosslessMessageEnvelope{
+            schema_version:2,
+            message_id:key.to_owned(),
+            dialog_id:format!("aux:{aux_kind}"),
+            timestamp,
+            raw_protobuf:payload.to_vec(),
+            preserved_meta:json!({"kind":aux_kind}),
+        };
+        let sealed_plain=env.seal_json_bytes().map_err(|_|())?;
+        if sealed_plain.len()>65000||ArchiveKeys::aad(&aux_route,&key_tok,timestamp).is_none(){
+            return Err(());
+        }
+        let cur_anchor=self.anchor.clone().ok_or(())?;
+        let next_counter=cur_anchor.reserved_counter.checked_add(1).ok_or(())?;
+        let next_gen_pre=cur_anchor.generation.checked_add(1).ok_or(())?;
+        let pending_slot=cur_anchor.committed_nonce_slot.checked_add(1).ok_or(())?;
+        let mut epoch_nonce=[0u8;12];
+        epoch_nonce[0..4].copy_from_slice(&cur_anchor.nonce_epoch.to_be_bytes());
+        epoch_nonce[4..12].copy_from_slice(&next_counter.to_be_bytes());
+        let pre_anchor=hardening::ProductionAnchor::seal_new(
+            &self.master,&self.id,self.account.as_bytes(),
+            next_gen_pre,cur_anchor.nonce_epoch,next_counter,cur_anchor.flags,
+            cur_anchor.committed_seq,cur_anchor.committed_nonce_slot,cur_anchor.committed_chain,
+            PENDING_PHASE_COMMIT,epoch_nonce,cur_anchor.committed_seq,pending_slot,[0u8;32],
+        ).map_err(|_|())?;
+        hardening::save_production_anchor_monotonic(&self.anchor_path,&pre_anchor,&self.master,&self.id,self.account.as_bytes()).map_err(|_|())?;
+        self.anchor=Some(pre_anchor.clone());
+
+        let write_res=self.db.write_aux_once(&epoch_nonce,aux_kind,&key_tok,timestamp,|reserved|{
+            self.keys.seal_fixture(reserved,&aux_route,&key_tok,timestamp,&sealed_plain)
+        });
+        if write_res.is_err(){
+            let _=Self::reconcile_anchor(&mut self.db,&self.keys,&self.anchor_path,pre_anchor,&self.master,&self.id,self.account.as_bytes())
+                .map(|updated|{self.anchor=Some(updated);});
+            return Err(());
+        }
+        let (cur_seq,cur_slot,_)=self.db.watermarks_and_tail()?;
+        if cur_seq as u64!=cur_anchor.committed_seq || cur_slot as u64!=pending_slot{
+            return Err(());
+        }
+        let next_chain=hardening::logical_burned_nonce_step(
+            &self.master,&self.id,&cur_anchor.committed_chain,&epoch_nonce,pending_slot,
+        ).map_err(|_|())?;
+        let next_gen_post=pre_anchor.generation.checked_add(1).ok_or(())?;
+        let post_anchor=hardening::ProductionAnchor::seal_new(
+            &self.master,&self.id,self.account.as_bytes(),
+            next_gen_post,cur_anchor.nonce_epoch,next_counter,cur_anchor.flags,
+            cur_anchor.committed_seq,pending_slot,next_chain,PENDING_PHASE_CLEAN,[0u8;12],0,0,[0u8;32],
+        ).map_err(|_|())?;
+        hardening::save_production_anchor_monotonic(&self.anchor_path,&post_anchor,&self.master,&self.id,self.account.as_bytes()).map_err(|_|())?;
+        self.anchor=Some(post_anchor);
+        Ok(())
+    }
+    fn aux_get(&mut self,aux_kind:i64,key:&str)->Option<Vec<u8>>{
+        let (aux_route,key_tok)=self.aux_tokens(aux_kind,key)?;
+        let row=self.db.read_aux(aux_kind,&key_tok).ok()??;
+        let plain=self.keys.open(&aux_route,&key_tok,row.timestamp,&row.sealed)?;
+        let env=zfl_core::raw_archive::LosslessMessageEnvelope::unseal_json_bytes(&plain).ok()?;
+        Some(env.raw_protobuf)
+    }
+    fn aux_page(&mut self,aux_kind:i64,after_seq:i64,limit:u32)->Option<Vec<(i64,i64,Vec<u8>)>>{
+        if !(1..=32).contains(&aux_kind)||after_seq<0{return None;}
+        let rows=self.db.page_aux(aux_kind,after_seq,limit.clamp(1,64)).ok()?;
+        let scope=format!("zfl_aux_v2:{aux_kind}");
+        let mut out=Vec::with_capacity(rows.len());
+        for row in rows{
+            let key_tok:[u8;32]=row.key_token.as_slice().try_into().ok()?;
+            // Verify AEAD using deterministic key token mapped back from LosslessMessageEnvelope or derive auxiliary scope
+            // Note: aux_route is deterministic from keys.tokens(&scope, ...) — inspect by reading raw_route = sha256(scope)
+            let aux_route=self.keys.tokens(&scope,"any")?.0;
+            let plain=self.keys.open(&aux_route,&key_tok,row.timestamp,&row.sealed)?;
+            let env=zfl_core::raw_archive::LosslessMessageEnvelope::unseal_json_bytes(&plain).ok()?;
+            out.push((row.seq,row.timestamp,env.raw_protobuf));
+        }
+        Some(out)
+    }
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_open(path:*const u8,n:u32,master:*const u8,id:*const u8,
@@ -6674,6 +7467,60 @@ pub unsafe extern "C" fn zfl_personal_archive_dialogs(h:*mut PersonalArchive,wat
     unsafe{*n=bytes.len() as u32;}
     if (cap as usize)<bytes.len(){return 2;}
     unsafe{std::ptr::copy_nonoverlapping(bytes.as_ptr(),out,bytes.len());}0
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_aux_put(
+    h:*mut PersonalArchive,
+    aux_kind:i64,
+    key_ptr:*const u8,
+    key_len:u32,
+    val_ptr:*const u8,
+    val_len:u32,
+    timestamp:i64,
+)->i32{
+    let Some(arc)=archive_borrow(h)else{return -1;};
+    if key_ptr.is_null()||val_ptr.is_null()||key_len==0||key_len>256||val_len>49152{return -1;}
+    let Ok(key)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(key_ptr,key_len as usize)})else{return -1;};
+    let val=unsafe{std::slice::from_raw_parts(val_ptr,val_len as usize)};
+    let Ok(mut inner)=arc.lock()else{return -2;};
+    if inner.aux_put(aux_kind,key,val,timestamp).is_ok(){0}else{-2}
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_aux_get(
+    h:*mut PersonalArchive,
+    aux_kind:i64,
+    key_ptr:*const u8,
+    key_len:u32,
+    out:*mut u8,
+    cap:u32,
+    n:*mut u32,
+)->i32{
+    let Some(arc)=archive_borrow(h)else{return -1;};
+    if key_ptr.is_null()||out.is_null()||n.is_null()||key_len==0||key_len>256{return -1;}
+    let Ok(key)=std::str::from_utf8(unsafe{std::slice::from_raw_parts(key_ptr,key_len as usize)})else{return -1;};
+    let Ok(mut inner)=arc.lock()else{return -2;};
+    let Some(val)=inner.aux_get(aux_kind,key)else{return 1;};
+    copy_json_out(&val,out,cap,n)
+}
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_personal_archive_aux_page(
+    h:*mut PersonalArchive,
+    aux_kind:i64,
+    after_seq:i64,
+    limit:u32,
+    out:*mut u8,
+    cap:u32,
+    n:*mut u32,
+)->i32{
+    let Some(arc)=archive_borrow(h)else{return -1;};
+    if out.is_null()||n.is_null(){return -1;}
+    let Ok(mut inner)=arc.lock()else{return -2;};
+    let Some(rows)=inner.aux_page(aux_kind,after_seq,limit)else{return -2;};
+    let page=serde_json::to_vec(&json!({
+        "rows":rows.iter().map(|(seq,ts,bytes)|json!({"seq":seq,"timestamp":ts,"data":STANDARD.encode(bytes)})).collect::<Vec<_>>(),
+        "next_seq":rows.last().map_or(after_seq,|(seq,_,_)|*seq),
+    })).unwrap_or_default();
+    copy_json_out(&page,out,cap,n)
 }
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_personal_archive_close(slot:*mut *mut PersonalArchive)->i32{
@@ -12456,6 +13303,578 @@ pub unsafe extern "C" fn zfl_live_export_chat(
     copy_json_out(written_path.to_string_lossy().as_bytes(), out_path, cap, n)
 }
 
+fn crc32_update(mut crc: u32, data: &[u8]) -> u32 {
+    crc = !crc;
+    for &b in data {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            let mask = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mask);
+        }
+    }
+    !crc
+}
+
+struct ZipCdEntry {
+    name: Vec<u8>,
+    crc32: u32,
+    size: u32,
+    offset: u32,
+}
+
+struct StreamingZipWriter {
+    file: std::fs::File,
+    offset: u32,
+    entries: Vec<ZipCdEntry>,
+}
+
+impl StreamingZipWriter {
+    fn create(path: &Path) -> std::io::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(path)?;
+        Ok(Self {
+            file,
+            offset: 0,
+            entries: Vec::new(),
+        })
+    }
+
+    fn write_entry_bytes(&mut self, name: &str, data: &[u8]) -> std::io::Result<()> {
+        use std::io::Write as _;
+        let mut reader = std::io::Cursor::new(data);
+        let cancel = AtomicBool::new(false);
+        self.write_entry_reader(name, &mut reader, &cancel)
+            .map_err(|e| std::io::Error::other(e))
+    }
+
+    fn write_entry_reader<R: std::io::Read>(
+        &mut self,
+        name: &str,
+        reader: &mut R,
+        cancel: &AtomicBool,
+    ) -> Result<(), &'static str> {
+        use std::io::{Seek as _, SeekFrom, Write as _};
+        if cancel.load(Ordering::Relaxed) {
+            return Err("export_cancelled");
+        }
+        let name_bytes = name.as_bytes();
+        let name_len = u16::try_from(name_bytes.len()).map_err(|_| "name_too_long")?;
+        let local_offset = self.offset;
+        let mut header = [0u8; 30];
+        header[0..4].copy_from_slice(&0x0403_4B50u32.to_le_bytes());
+        header[4..6].copy_from_slice(&20u16.to_le_bytes()); // version needed
+        header[6..8].copy_from_slice(&0x0800u16.to_le_bytes()); // UTF-8 filename flag
+        header[8..10].copy_from_slice(&0u16.to_le_bytes()); // stored (0)
+        header[26..28].copy_from_slice(&name_len.to_le_bytes());
+        self.file.write_all(&header).map_err(|_| "write_failed")?;
+        self.file.write_all(name_bytes).map_err(|_| "write_failed")?;
+
+        let mut crc = 0u32;
+        let mut total_size = 0u32;
+        let mut buf = [0u8; 16384];
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("export_cancelled");
+            }
+            let n = reader.read(&mut buf).map_err(|_| "read_failed")?;
+            if n == 0 {
+                break;
+            }
+            crc = crc32_update(crc, &buf[..n]);
+            total_size = total_size
+                .checked_add(u32::try_from(n).map_err(|_| "zip_overflow")?)
+                .ok_or("zip_overflow")?;
+            self.file.write_all(&buf[..n]).map_err(|_| "write_failed")?;
+        }
+        let end_pos = self.file.stream_position().map_err(|_| "seek_failed")?;
+        // Backfill CRC32, compressed size, uncompressed size in local header
+        self.file
+            .seek(SeekFrom::Start(u64::from(local_offset) + 14))
+            .map_err(|_| "seek_failed")?;
+        self.file
+            .write_all(&crc.to_le_bytes())
+            .map_err(|_| "write_failed")?;
+        self.file
+            .write_all(&total_size.to_le_bytes())
+            .map_err(|_| "write_failed")?;
+        self.file
+            .write_all(&total_size.to_le_bytes())
+            .map_err(|_| "write_failed")?;
+        self.file
+            .seek(SeekFrom::Start(end_pos))
+            .map_err(|_| "seek_failed")?;
+        self.offset = u32::try_from(end_pos).map_err(|_| "zip_overflow")?;
+        self.entries.push(ZipCdEntry {
+            name: name_bytes.to_vec(),
+            crc32: crc,
+            size: total_size,
+            offset: local_offset,
+        });
+        Ok(())
+    }
+
+    fn finish(mut self) -> std::io::Result<()> {
+        use std::io::Write as _;
+        let cd_start = self.offset;
+        let mut cd_size = 0u32;
+        for entry in &self.entries {
+            let name_len = u16::try_from(entry.name.len()).unwrap_or(u16::MAX);
+            let mut cd = [0u8; 46];
+            cd[0..4].copy_from_slice(&0x0201_4B50u32.to_le_bytes());
+            cd[4..6].copy_from_slice(&20u16.to_le_bytes());
+            cd[6..8].copy_from_slice(&20u16.to_le_bytes());
+            cd[8..10].copy_from_slice(&0x0800u16.to_le_bytes());
+            cd[16..20].copy_from_slice(&entry.crc32.to_le_bytes());
+            cd[20..24].copy_from_slice(&entry.size.to_le_bytes());
+            cd[24..28].copy_from_slice(&entry.size.to_le_bytes());
+            cd[28..30].copy_from_slice(&name_len.to_le_bytes());
+            cd[42..46].copy_from_slice(&entry.offset.to_le_bytes());
+            self.file.write_all(&cd)?;
+            self.file.write_all(&entry.name)?;
+            cd_size = cd_size.saturating_add(46 + u32::from(name_len));
+        }
+        let count = u16::try_from(self.entries.len()).unwrap_or(u16::MAX);
+        let mut eocd = [0u8; 22];
+        eocd[0..4].copy_from_slice(&0x0605_4B50u32.to_le_bytes());
+        eocd[8..10].copy_from_slice(&count.to_le_bytes());
+        eocd[10..12].copy_from_slice(&count.to_le_bytes());
+        eocd[12..16].copy_from_slice(&cd_size.to_le_bytes());
+        eocd[16..20].copy_from_slice(&cd_start.to_le_bytes());
+        self.file.write_all(&eocd)?;
+        self.file.sync_all()
+    }
+}
+
+pub(crate) struct StreamingZipExportResult {
+    pub path: std::path::PathBuf,
+    pub exported_messages: usize,
+    pub exported_media: usize,
+    pub omitted_protected: usize,
+    pub omitted_missing_media: usize,
+}
+
+pub(crate) fn export_chat_zip_streaming(
+    archive: &mut PersonalArchiveInner,
+    dialog: &str,
+    dest_dir: &Path,
+    dest_filename: &str,
+    include_media: bool,
+    media_files: &std::collections::HashMap<String, std::path::PathBuf>,
+    cancel: &AtomicBool,
+) -> Result<StreamingZipExportResult, &'static str> {
+    if cancel.load(Ordering::Relaxed) {
+        return Err("export_cancelled");
+    }
+    if dest_dir
+        .components()
+        .any(|c| matches!(c, std::path::Component::ParentDir))
+    {
+        return Err("invalid_destination");
+    }
+    let clean_name = zfl_core::safety::safe_download_file_name(dest_filename, "zapfast-export.zip");
+    let seq = EXPORT_STAGE_SEQ.fetch_add(1, Ordering::Relaxed);
+    let stage_path = dest_dir.join(format!("{clean_name}.{}.{seq}.part", std::process::id()));
+    let final_path = dest_dir.join(&clean_name);
+
+    let wm = archive.db.watermark().map_err(|_| "archive_unavailable")?;
+    let mut before = (4_102_444_801i64, i64::MAX);
+    let mut transcript_rows: Vec<(i64, String, String, String)> = Vec::new();
+    let mut media_candidates: Vec<(String, std::path::PathBuf)> = Vec::new();
+    let mut omitted_protected = 0usize;
+    let mut omitted_missing_media = 0usize;
+
+    loop {
+        if cancel.load(Ordering::Relaxed) {
+            return Err("export_cancelled");
+        }
+        let Some(page_bytes) = archive.page(Some(dialog), wm, before) else {
+            return Err("archive_page_failed");
+        };
+        let Ok(page_val) = serde_json::from_slice::<Value>(&page_bytes) else {
+            return Err("archive_decode_failed");
+        };
+        let page_rows = page_val
+            .get("rows")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        if page_rows.is_empty() {
+            break;
+        }
+        for r in &page_rows {
+            if cancel.load(Ordering::Relaxed) {
+                return Err("export_cancelled");
+            }
+            if r.get("revoked").and_then(Value::as_bool) == Some(true)
+                || r.get("unsupported").and_then(Value::as_bool) == Some(true)
+                || r.get("protected").and_then(Value::as_bool) == Some(true)
+            {
+                omitted_protected += 1;
+                continue;
+            }
+            let ts = r.get("timestamp").and_then(Value::as_i64).unwrap_or(0);
+            let msg_id = r.get("id").and_then(Value::as_str).unwrap_or("").to_owned();
+            let author = if r.get("outgoing").and_then(Value::as_bool) == Some(true) {
+                "Me".to_owned()
+            } else {
+                r.get("participant")
+                    .and_then(Value::as_str)
+                    .unwrap_or(dialog)
+                    .to_owned()
+            };
+            let text = r.get("text").and_then(Value::as_str).unwrap_or("").to_owned();
+            let media_hint = r.get("media").and_then(|m| m.get("type")).and_then(Value::as_str);
+            let line_body = if let Some(mt) = media_hint {
+                if text.is_empty() {
+                    format!("[{mt}]")
+                } else {
+                    format!("[{mt}] {text}")
+                }
+            } else {
+                text
+            };
+            if include_media && media_hint.is_some() {
+                if let Some(local_path) = media_files.get(&msg_id) {
+                    if zfl_core::safety::can_open_attachment(local_path) {
+                        let raw_fname = r
+                            .get("media")
+                            .and_then(|m| m.get("export_plan"))
+                            .and_then(|ep| ep.get("filename"))
+                            .and_then(Value::as_str)
+                            .or_else(|| local_path.file_name().and_then(|n| n.to_str()))
+                            .unwrap_or("attachment.bin");
+                        let safe_entry = format!(
+                            "media/{}",
+                            zfl_core::safety::safe_download_file_name(raw_fname, "attachment.bin")
+                        );
+                        media_candidates.push((safe_entry, local_path.clone()));
+                    } else {
+                        omitted_missing_media += 1;
+                    }
+                } else {
+                    omitted_missing_media += 1;
+                }
+            }
+            transcript_rows.push((ts, author, msg_id, line_body));
+        }
+        if page_val.get("more").and_then(Value::as_bool) != Some(true) {
+            break;
+        }
+        let bts = page_val.get("before_timestamp").and_then(Value::as_i64).unwrap_or(0);
+        let bseq = page_val.get("before_seq").and_then(Value::as_i64).unwrap_or(0);
+        if (bts, bseq) >= before {
+            break;
+        }
+        before = (bts, bseq);
+    }
+
+    // Reverse chronological pages back into oldest-first transcript order
+    transcript_rows.reverse();
+    let mut transcript_buf = Vec::new();
+    let borrowed: Vec<(i64, &str, &str)> = transcript_rows
+        .iter()
+        .map(|(ts, author, _, body)| (*ts, author.as_str(), body.as_str()))
+        .collect();
+    zfl_core::settings_export::export_utf8_transcript(&mut transcript_buf, &borrowed, cancel)
+        .map_err(|_| "export_cancelled")?;
+
+    let mut zip = StreamingZipWriter::create(&stage_path).map_err(|_| "write_failed")?;
+    if zip.write_entry_bytes("transcript.txt", &transcript_buf).is_err() {
+        drop(zip);
+        let _ = rollback_failed_export(&stage_path);
+        return Err("write_failed");
+    }
+    let meta_json = serde_json::to_vec_pretty(&json!({
+        "dialog": dialog,
+        "exported_messages": transcript_rows.len(),
+        "omitted_protected": omitted_protected,
+        "omitted_missing_media": omitted_missing_media,
+        "include_media": include_media,
+    }))
+    .unwrap_or_default();
+    if zip.write_entry_bytes("export-manifest.json", &meta_json).is_err() {
+        drop(zip);
+        let _ = rollback_failed_export(&stage_path);
+        return Err("write_failed");
+    }
+
+    let mut exported_media = 0usize;
+    let mut used_names = std::collections::HashSet::new();
+    for (entry_name, src_path) in media_candidates {
+        if cancel.load(Ordering::Relaxed) {
+            drop(zip);
+            let _ = rollback_failed_export(&stage_path);
+            return Err("export_cancelled");
+        }
+        let unique_name = if used_names.insert(entry_name.clone()) {
+            entry_name
+        } else {
+            exported_media += 1;
+            format!("media/{exported_media}_{}", entry_name.trim_start_matches("media/"))
+        };
+        let Ok(mut src_file) = std::fs::File::open(&src_path) else {
+            omitted_missing_media += 1;
+            continue;
+        };
+        if zip.write_entry_reader(&unique_name, &mut src_file, cancel).is_err() {
+            drop(zip);
+            let _ = rollback_failed_export(&stage_path);
+            return Err(if cancel.load(Ordering::Relaxed) {
+                "export_cancelled"
+            } else {
+                "write_failed"
+            });
+        }
+        exported_media += 1;
+    }
+
+    if cancel.load(Ordering::Relaxed) {
+        drop(zip);
+        let _ = rollback_failed_export(&stage_path);
+        return Err("export_cancelled");
+    }
+    if zip.finish().is_err() {
+        let _ = rollback_failed_export(&stage_path);
+        return Err("write_failed");
+    }
+    if std::fs::rename(&stage_path, &final_path).is_err() {
+        let _ = rollback_failed_export(&stage_path);
+        return Err("commit_failed");
+    }
+    Ok(StreamingZipExportResult {
+        path: final_path,
+        exported_messages: transcript_rows.len(),
+        exported_media,
+        omitted_protected,
+        omitted_missing_media,
+    })
+}
+
+struct ActiveExportJob {
+    cancel: Arc<AtomicBool>,
+    done: AtomicBool,
+    result: std::sync::Mutex<Option<Value>>,
+}
+
+static EXPORT_JOBS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<u64, Arc<ActiveExportJob>>>> =
+    std::sync::OnceLock::new();
+static NEXT_EXPORT_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn export_jobs() -> &'static std::sync::Mutex<std::collections::HashMap<u64, Arc<ActiveExportJob>>> {
+    EXPORT_JOBS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_export_start(
+    h: *mut PersonalArchive,
+    dialog: *const u8,
+    dm: u32,
+    dest_dir: *const u8,
+    ddm: u32,
+    filename: *const u8,
+    fm: u32,
+    include_media: u32,
+    media_map_json: *const u8,
+    mm_len: u32,
+    out_job_id: *mut u64,
+) -> i32 {
+    let Some(arc) = archive_borrow(h) else { return -1; };
+    if dialog.is_null() || dest_dir.is_null() || filename.is_null() || out_job_id.is_null()
+        || dm == 0 || dm > 256 || ddm == 0 || ddm > 1024 || fm == 0 || fm > 128
+    {
+        return -1;
+    }
+    let Ok(dlg) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, dm as usize) }) else { return -1; };
+    let Ok(dest) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dest_dir, ddm as usize) }) else { return -1; };
+    let Ok(fname) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(filename, fm as usize) }) else { return -1; };
+    let mut media_map = std::collections::HashMap::new();
+    if !media_map_json.is_null() && mm_len > 0 {
+        if let Ok(raw) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(media_map_json, mm_len as usize) }) {
+            if let Ok(Value::Object(obj)) = serde_json::from_str::<Value>(raw) {
+                for (k, v) in obj {
+                    if let Some(p) = v.as_str() {
+                        media_map.insert(k, std::path::PathBuf::from(p));
+                    }
+                }
+            }
+        }
+    }
+    let job_id = NEXT_EXPORT_ID.fetch_add(1, Ordering::Relaxed);
+    let job = Arc::new(ActiveExportJob {
+        cancel: Arc::new(AtomicBool::new(false)),
+        done: AtomicBool::new(false),
+        result: std::sync::Mutex::new(None),
+    });
+    if let Ok(mut map) = export_jobs().lock() {
+        map.insert(job_id, job.clone());
+    } else {
+        return -2;
+    }
+    unsafe { *out_job_id = job_id; }
+    let dlg = dlg.to_owned();
+    let dest = std::path::PathBuf::from(dest);
+    let fname = fname.to_owned();
+    let job_bg = job.clone();
+    thread::spawn(move || {
+        let out_val = match arc.lock() {
+            Ok(mut guard) => match export_chat_zip_streaming(
+                &mut guard,
+                &dlg,
+                &dest,
+                &fname,
+                include_media != 0,
+                &media_map,
+                &job_bg.cancel,
+            ) {
+                Ok(res) => json!({
+                    "done": true,
+                    "ok": true,
+                    "cancelled": false,
+                    "path": res.path.to_string_lossy(),
+                    "exported_messages": res.exported_messages,
+                    "exported_media": res.exported_media,
+                    "omitted_protected": res.omitted_protected,
+                    "omitted_missing_media": res.omitted_missing_media,
+                }),
+                Err(err) => json!({
+                    "done": true,
+                    "ok": false,
+                    "cancelled": err == "export_cancelled" || job_bg.cancel.load(Ordering::Relaxed),
+                    "error": err,
+                }),
+            },
+            Err(_) => json!({"done": true, "ok": false, "cancelled": false, "error": "lock_poisoned"}),
+        };
+        if let Ok(mut slot) = job_bg.result.lock() {
+            *slot = Some(out_val);
+        }
+        job_bg.done.store(true, Ordering::Release);
+    });
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_export_poll(
+    job_id: u64,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if out.is_null() || n.is_null() {
+        return -1;
+    }
+    let job = export_jobs()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&job_id).cloned());
+    let Some(job) = job else { return -2; };
+    if !job.done.load(Ordering::Acquire) {
+        let pending = serde_json::to_vec(&json!({
+            "done": false,
+            "cancelled": job.cancel.load(Ordering::Relaxed),
+        }))
+        .unwrap_or_default();
+        return copy_json_out(&pending, out, cap, n);
+    }
+    let val = job
+        .result
+        .lock()
+        .ok()
+        .and_then(|r| r.clone())
+        .unwrap_or_else(|| json!({"done": true, "ok": false}));
+    if let Ok(mut map) = export_jobs().lock() {
+        map.remove(&job_id);
+    }
+    let bytes = serde_json::to_vec(&val).unwrap_or_default();
+    copy_json_out(&bytes, out, cap, n)
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_export_cancel(job_id: u64) -> i32 {
+    let job = export_jobs()
+        .lock()
+        .ok()
+        .and_then(|map| map.get(&job_id).cloned());
+    let Some(job) = job else { return -2; };
+    job.cancel.store(true, Ordering::Release);
+    0
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_set_proxy(proxy_ptr: *const u8, proxy_len: u32) -> i32 {
+    if proxy_len == 0 || proxy_ptr.is_null() {
+        return match set_global_proxy_internal(None) {
+            Ok(()) => 0,
+            Err(_) => -2,
+        };
+    }
+    let Ok(raw) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(proxy_ptr, proxy_len as usize) }) else {
+        return -1;
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return match set_global_proxy_internal(None) {
+            Ok(()) => 0,
+            Err(_) => -2,
+        };
+    }
+    match set_global_proxy_internal(Some(trimmed.to_owned())) {
+        Ok(()) => 0,
+        Err(_) => -2,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_fetch_link_preview(
+    url_ptr: *const u8,
+    url_len: u32,
+    out: *mut u8,
+    cap: u32,
+    n: *mut u32,
+) -> i32 {
+    if url_ptr.is_null() || out.is_null() || n.is_null() || url_len == 0 || url_len > 2048 {
+        return -1;
+    }
+    let Ok(raw) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(url_ptr, url_len as usize) }) else {
+        return -1;
+    };
+    let Some(safe_url) = zfl_core::safety::link_preview_url(raw) else {
+        return -2;
+    };
+    let http = ZflProxyHttpClient::new();
+    let req = wacore::net::HttpRequest::get(safe_url.clone())
+        .with_header("User-Agent", "WhatsApp/2.3000.0")
+        .with_header("Accept", "text/html,application/xhtml+xml");
+    let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        Ok(r) => r,
+        Err(_) => return -2,
+    };
+    use wacore::net::HttpClient as _;
+    let Ok(resp) = rt.block_on(http.execute(req)) else {
+        return -2;
+    };
+    let body = String::from_utf8_lossy(&resp.body);
+    let extract_tag = |open: &str, close: &str| -> Option<String> {
+        let lo = body.to_lowercase();
+        let start = lo.find(open)? + open.len();
+        let end = lo[start..].find(close)? + start;
+        let v = body[start..end].trim();
+        (!v.is_empty()).then(|| v.chars().take(240).collect())
+    };
+    let title = extract_tag("<title>", "</title>").unwrap_or_else(|| safe_url.clone());
+    let json = serde_json::to_vec(&json!({
+        "url": safe_url,
+        "status": resp.status_code,
+        "title": title,
+    }))
+    .unwrap_or_default();
+    copy_json_out(&json, out, cap, n)
+}
+
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn zfl_live_reconnect_gate(
     op: u32,
@@ -14814,6 +16233,210 @@ mod agy_fix_01_tests {
         assert!(!tmp_sweep.join("zfl-voice-orphan").exists());
         assert!(!tmp_sweep.join("zapfast-export-orphan.json").exists());
         let _ = std::fs::remove_dir_all(&tmp_sweep);
+    }
+
+    #[test]
+    fn imp_001_004_005_006_008_production_routes_integration() {
+        use std::io::{Read as _, Write as _};
+        use std::net::TcpListener;
+        use wacore::net::HttpClient as _;
+
+        // IMP-001/002: Verify zfl_core FFI table survives and C ABI calls execute from zfl_live
+        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 18);
+        assert!(ZFL_CORE_RETAINED_FFI_SYMBOLS.iter().all(|&ptr| ptr != 0));
+        assert_eq!(zfl_core::ffi::zfl_core_abi_version(), 1);
+
+        // IMP-004: PendingOlder NEVER sets answered=true when 0 matching eligible rows remain
+        let req = OlderRequest {
+            dialog: "15550000001@s.whatsapp.net".into(),
+            id: "anchor".into(),
+            from_me: false,
+            stamp: 200,
+        };
+        let mut p_empty = PendingOlder {
+            request: req.clone(),
+            session: "pdo-empty".into(),
+            until: std::time::Instant::now() + PHONE_HISTORY_TIMEOUT,
+            answered: false,
+        };
+        let mut wrong_rows = std::collections::VecDeque::from(vec![
+            serde_json::to_vec(&json!({"dialog":"15550000002@s.whatsapp.net","id":"x","timestamp":100})).unwrap(),
+            serde_json::to_vec(&json!({"dialog":"15550000001@s.whatsapp.net","id":"newer","timestamp":250})).unwrap(),
+        ]);
+        let res_empty = p_empty.resolve_chunk(&mut wrong_rows, false, 1);
+        assert!(!p_empty.answered);
+        assert!(!res_empty.answered);
+        assert!(res_empty.empty_response);
+        assert_eq!(res_empty.eligible_rows, 0);
+        assert_eq!(res_empty.skipped_rows, 3);
+
+        let mut p_ok = PendingOlder {
+            request: req,
+            session: "pdo-ok".into(),
+            until: std::time::Instant::now() + PHONE_HISTORY_TIMEOUT,
+            answered: false,
+        };
+        let mut valid_rows = std::collections::VecDeque::from(vec![
+            serde_json::to_vec(&json!({"dialog":"15550000001@s.whatsapp.net","id":"older-1","timestamp":150})).unwrap(),
+        ]);
+        let res_ok = p_ok.resolve_chunk(&mut valid_rows, false, 0);
+        assert!(p_ok.answered);
+        assert!(res_ok.answered);
+        assert!(!res_ok.empty_response);
+        assert_eq!(res_ok.eligible_rows, 1);
+
+        // IMP-005: Real loopback HTTP CONNECT proxy routes BOTH WebSocket StreamDialer and HTTP Media/Preview HttpClient
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy_addr = listener.local_addr().unwrap();
+        let captured_targets: std::sync::Arc<std::sync::Mutex<Vec<String>>> = Default::default();
+        let cap_srv = captured_targets.clone();
+        let srv = std::thread::spawn(move || {
+            for _ in 0..2 {
+                if let Ok((mut s, _)) = listener.accept() {
+                    let mut buf = [0u8; 512];
+                    if let Ok(n) = s.read(&mut buf) {
+                        let req_txt = String::from_utf8_lossy(&buf[..n]).to_string();
+                        cap_srv.lock().unwrap().push(req_txt.clone());
+                        if req_txt.starts_with("CONNECT ") {
+                            let _ = s.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n");
+                            let mut inner = [0u8; 256];
+                            if let Ok(m) = s.read(&mut inner) {
+                                let inner_txt = String::from_utf8_lossy(&inner[..m]);
+                                if inner_txt.starts_with("GET /cdn ") {
+                                    let _ = s.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nPING");
+                                } else {
+                                    let _ = s.write_all(b"PROXY_TUNNEL_OK");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        let proxy_url = format!("http://127.0.0.1:{}", proxy_addr.port());
+        set_global_proxy_internal(Some(proxy_url)).unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+            use whatsapp_rust_tokio_transport::StreamDialer as _;
+            let dialer = ZflProxyStreamDialer;
+            let mut stream = dialer.dial("web.whatsapp.com", 443).await.unwrap();
+            stream.write_all(b"NOISE_HELLO").await.unwrap();
+            let mut back = [0u8; 32];
+            let k = stream.read(&mut back).await.unwrap();
+            assert_eq!(&back[..k], b"PROXY_TUNNEL_OK");
+
+            let http = ZflProxyHttpClient::new();
+            let resp = http.execute(wacore::net::HttpRequest::get("http://media.whatsapp.net/cdn")).await.unwrap();
+            assert_eq!(resp.status_code, 200);
+            assert_eq!(resp.body, b"PING");
+        });
+        let _ = set_global_proxy_internal(None);
+        let _ = srv.join();
+        let seen = captured_targets.lock().unwrap();
+        assert_eq!(seen.len(), 2);
+        assert!(seen[0].starts_with("CONNECT web.whatsapp.com:443"));
+        assert!(seen[1].starts_with("CONNECT media.whatsapp.net:80"));
+        assert!(zfl_core::safety::link_preview_url("http://127.0.0.1/secret").is_none());
+
+        // IMP-006 + IMP-008: PersonalArchive lossless raw protobuf + H01 aux table + streaming cancellable media ZIP export
+        let dir = std::env::temp_dir().join(format!("zfl-imp-006-008-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let arch_dir = dir.join("ZapFastArchiveV1");
+        std::fs::DirBuilder::new().mode(0o700).create(&dir).unwrap();
+        std::fs::DirBuilder::new().mode(0o700).create(&arch_dir).unwrap();
+        let db_path = arch_dir.join("archive.sqlite");
+        let master = [0x42u8; 32];
+        let id = [0x77u8; 32];
+        let account = "15550009999@s.whatsapp.net";
+        let mut inner = PersonalArchiveInner::open_mode(&db_path, &master, &id, account, 1).unwrap();
+        let raw_b64 = STANDARD.encode(b"\x0a\x0bhello-proto");
+        let msg_ev = json!({
+            "kind": "message",
+            "dialog": "self",
+            "id": "m-raw-1",
+            "outgoing": true,
+            "timestamp": 1_700_000_123i64,
+            "text": "Hello with raw",
+            "raw": raw_b64,
+            "archive_eligible": true
+        });
+        assert_eq!(inner.append(msg_ev, &[1u8; 12]), FixtureWrite::Inserted);
+
+        // H01-protected aux table write, read, bounded paging, reopen & read-only enforcement
+        assert!(inner.aux_put(1, "draft:self", b"unsent draft text", 1_700_000_200).is_ok());
+        assert_eq!(inner.aux_get(1, "draft:self").as_deref(), Some(b"unsent draft text".as_slice()));
+        let aux_pg = inner.aux_page(1, 0, 8).unwrap();
+        assert_eq!(aux_pg.len(), 1);
+        drop(inner);
+
+        // Verify H01 anchor + chain reconciles cleanly across reopen!
+        let mut reopened = PersonalArchiveInner::open_mode(&db_path, &master, &id, account, 0).unwrap();
+        assert_eq!(reopened.aux_get(1, "draft:self").as_deref(), Some(b"unsent draft text".as_slice()));
+
+        // Read-only mode=2 rejects aux writes but authenticates reads
+        let mut ro = PersonalArchiveInner::open_mode(&db_path, &master, &id, account, 2).unwrap();
+        assert!(ro.aux_put(1, "draft:self", b"blocked", 1_700_000_300).is_err());
+        assert_eq!(ro.aux_get(1, "draft:self").as_deref(), Some(b"unsent draft text".as_slice()));
+        drop(ro);
+
+        // Streaming ZIP export with media + cancellation check
+        let media_file = dir.join("sample.jpg");
+        std::fs::write(&media_file, b"\xff\xd8\xff\xe0JPEG").unwrap();
+        let ev_media = json!({
+            "kind": "message",
+            "dialog": "self",
+            "id": "m-media-1",
+            "outgoing": true,
+            "timestamp": 1_700_000_222i64,
+            "text": "",
+            "media": {
+                "type": "photo",
+                "mime": "image/jpeg",
+                "export_plan": {"filename": "vacation.jpg"}
+            },
+            "archive_eligible": true
+        });
+        assert_eq!(reopened.append(ev_media, &[2u8; 12]), FixtureWrite::Inserted);
+        let export_dir = dir.join("exports");
+        std::fs::create_dir_all(&export_dir).unwrap();
+        let cancel_false = std::sync::Arc::new(AtomicBool::new(false));
+        let mut media_map = std::collections::HashMap::new();
+        media_map.insert("m-media-1".to_owned(), media_file.clone());
+        let zip_res = export_chat_zip_streaming(
+            &mut reopened,
+            "self",
+            &export_dir,
+            "chat-export.zip",
+            true,
+            &media_map,
+            &cancel_false,
+        )
+        .unwrap();
+        assert!(zip_res.path.exists());
+        assert_eq!(zip_res.exported_messages, 2);
+        assert_eq!(zip_res.exported_media, 1);
+        let zip_bytes = std::fs::read(&zip_res.path).unwrap();
+        assert!(zip_bytes.starts_with(b"PK\x03\x04"));
+        assert!(zip_bytes.windows(14).any(|w| w == b"transcript.txt"));
+        assert!(zip_bytes.windows(18).any(|w| w == b"media/vacation.jpg"));
+
+        // Cancelled export produces Err and leaves no stale output
+        let cancel_true = std::sync::Arc::new(AtomicBool::new(true));
+        let cancelled = export_chat_zip_streaming(
+            &mut reopened,
+            "self",
+            &export_dir,
+            "cancelled.zip",
+            true,
+            &media_map,
+            &cancel_true,
+        );
+        assert!(cancelled.is_err());
+        assert!(!export_dir.join("cancelled.zip").exists());
+
+        drop(reopened);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
 

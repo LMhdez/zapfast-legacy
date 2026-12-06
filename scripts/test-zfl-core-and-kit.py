@@ -121,6 +121,24 @@ class ZFLCoreAndKitTests(unittest.TestCase):
         zfl_live = (ROOT / "native" / "abi" / "zfl_live.rs").read_text()
         self.assertIn('"title": label, "label": label', zfl_live)
 
+    def test_backend_core_ffi_externs_match_header_and_rust_exports(self):
+        import re
+        header = (CORE_DIR / "include" / "zfl_core.h").read_text()
+        backend = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+        zfl_live = (ROOT / "native" / "abi" / "zfl_live.rs").read_text()
+        declared = set(re.findall(r"\b(zfl_core_[a-z0-9_]+)\s*\(", header))
+        used = set(re.findall(r"\b(zfl_core_[a-z0-9_]+)\s*\(", backend))
+        self.assertTrue(used, "backend never calls zfl_core")
+        self.assertFalse(used - declared, f"backend calls undeclared zfl_core symbols: {used - declared}")
+        # Every public core C symbol is retained for the linker in the production engine (IMP-001/002).
+        self.assertIn("ZFL_CORE_RETAINED_FFI_SYMBOLS", zfl_live)
+        for sym in declared:
+            self.assertIn(sym, zfl_live, f"{sym} not retained by zfl_live.rs")
+        # Production wiring script exists and is applied by the ARMv7 workflow.
+        wf = (ROOT / ".github" / "workflows" / "zapfast-p43.yml").read_text()
+        self.assertIn("wire_zfl_core.py", wf)
+        self.assertIn("implementation/full-product-parity", wf)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

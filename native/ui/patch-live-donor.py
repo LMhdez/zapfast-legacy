@@ -15,7 +15,7 @@ patch("Core/Services/NGServiceContainer.m", [
     ('_backend = [[NGMockMessagingBackend alloc] init];', '_backend = ZFLApplicationBackend();'),
 ])
 patch("App/NGAppCoordinator.m", [
-    ('@interface NGAppCoordinator ()', 'extern void ZFLAttachAccount(UITabBarController *);\n\n@interface NGAppCoordinator ()'),
+    ('@interface NGAppCoordinator ()', '#import "../ZFLKit/ZFLSplitViewController.h"\nextern void ZFLAttachAccount(UITabBarController *);\n\n@interface NGAppCoordinator ()'),
     ('    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:nil tag:1];',
      '    UIImage *settingsIcon = [[UIImage imageNamed:@"tab-settings"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:settingsIcon tag:1];'),
     ('        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
@@ -44,9 +44,10 @@ patch("App/NGAppCoordinator.m", [
             bar.barTintColor = [NGTheme surfaceColor];
             bar.tintColor = [NGTheme accentColor];
             [bar setTitleTextAttributes:@{NSForegroundColorAttributeName:[NGTheme primaryTextColor], NSFontAttributeName:[NGTheme navigationTitleFont]}];
-        } else if ([vc isKindOfClass:[UISplitViewController class]]) {
+        } else if ([vc isKindOfClass:[UISplitViewController class]] || [vc isKindOfClass:[ZFLSplitViewController class]]) {
             vc.view.backgroundColor = [NGTheme backgroundColor];
-            for (UIViewController *sub in ((UISplitViewController *)vc).viewControllers) {
+            NSArray *subs = [vc isKindOfClass:[UISplitViewController class]] ? ((UISplitViewController *)vc).viewControllers : ((ZFLSplitViewController *)vc).viewControllers;
+            for (UIViewController *sub in subs) {
                 if ([sub isKindOfClass:[UINavigationController class]]) {
                     UINavigationBar *bar = ((UINavigationController *)sub).navigationBar;
                     bar.barTintColor = [NGTheme surfaceColor];
@@ -69,6 +70,7 @@ patch("UI/Chats/NGChatsViewController.m", [
     ('static NSString * const NGDialogCellIdentifier = @"NGDialogCell";', '''extern BOOL ZFLPersonalIsBackend(id);
 extern void ZFLPersonalChatsMenu(id,UIViewController *);
 extern void ZFLPersonalOpenSearch(id,UIViewController *,NSString *);
+extern void ZFLPersonalOpenAccountSwitcher(id,UIBarButtonItem *,UIViewController *);
 
 static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
     ('    self.view.backgroundColor = [NGTheme backgroundColor];', '    self.view.backgroundColor = [NGTheme surfaceColor];'),
@@ -79,8 +81,11 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:)
         name:@"ZFLAppearanceDidChangeNotification" object:nil];
     if(ZFLPersonalIsBackend(self.backend)){
-        self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Menu"
+        UIBarButtonItem *menuBtn=[[UIBarButtonItem alloc]initWithTitle:@"Menu"
             style:UIBarButtonItemStylePlain target:self action:@selector(zflChatsMenu)];
+        UIBarButtonItem *acctBtn=[[UIBarButtonItem alloc]initWithTitle:@"Accounts"
+            style:UIBarButtonItemStylePlain target:self action:@selector(zflOpenAccounts:)];
+        self.navigationItem.rightBarButtonItems=@[menuBtn, acctBtn];
         self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc]initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(zflOpenSearch)];
     }'''),
     ('- (void)reloadDialogs {', '''- (void)dealloc {
@@ -100,6 +105,7 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
     [self.tableView reloadData];
 }
 - (void)zflChatsMenu { ZFLPersonalChatsMenu(self.backend,self); }
+- (void)zflOpenAccounts:(UIBarButtonItem *)sender { ZFLPersonalOpenAccountSwitcher(self.backend,sender,self); }
 - (void)zflOpenSearch { ZFLPersonalOpenSearch(self.backend,self,nil); }
 
 - (void)reloadDialogs {'''),
@@ -144,6 +150,7 @@ static NSString * const NGMessageCellIdentifier'''),
         ZFLPersonalLoadDraft(self.backend,self.dialog.identifier,^(NSString *draft){
             if(weakChat&&draft.length)[weakChat.inputBar setDraftTextIfEmpty:draft];
         });
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflInsertEmojiNote:) name:@"ZFLInsertComposerEmoji" object:nil];
     }'''),
     ('    [super viewDidAppear:animated];', '''    [super viewDidAppear:animated];
     ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,YES);'''),
@@ -176,7 +183,14 @@ static NSString * const NGMessageCellIdentifier'''),
     ZFLPersonalOpenMedia(self.backend,rows[indexPath.row],self);
 }
 - (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {'''),
-    ('- (void)reloadMessages {', '''- (void)liveChanged:(NSNotification *)note {
+    ('- (void)reloadMessages {', '''- (void)zflInsertEmojiNote:(NSNotification *)note {
+    NSString *dlg=[note.userInfo[@"dialog"] isKindOfClass:[NSString class]]?note.userInfo[@"dialog"]:@"";
+    NSString *em=[note.userInfo[@"emoji"] isKindOfClass:[NSString class]]?note.userInfo[@"emoji"]:@"";
+    if(em.length&&(!dlg.length||[dlg isEqual:self.dialog.identifier])){
+        [self.inputBar appendComposerText:em];
+    }
+}
+- (void)liveChanged:(NSNotification *)note {
     if(ZFLArchiveDemoIsBackend(self.backend)){
         self.navigationItem.prompt=ZFLArchiveDemoStatus(self.backend);
         self.navigationItem.rightBarButtonItem.enabled=ZFLArchiveDemoCanLoad(self.backend);
@@ -217,6 +231,7 @@ static NSString * const NGMessageCellIdentifier'''),
     if(ip.row>=rows.count)return;
     ZFLPersonalLongPressMessage(self.backend,rows[ip.row],self.dialog.identifier,self);
 }
+- (void)chatInputBarDidTapAttach:(NGChatInputBar *)inputBar { [self zflAttach]; }
 - (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar { ZFLPersonalToggleVoice(self.backend,self.dialog.identifier,self); }
 - (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar { ZFLPersonalOpenStickers(self.backend,self.dialog.identifier,self); }
 - (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text {
@@ -355,13 +370,13 @@ static NSString * const NGMessageCellIdentifier'''),
 ])
 patch("UI/Chat/NGChatInputBar.h", [
     ('- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;',
-     '- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;\n@optional\n- (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar;\n- (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text;'),
+     '- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;\n@optional\n- (void)chatInputBarDidTapAttach:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar;\n- (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text;'),
     ('@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;',
-     '@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;\n- (void)restoreDraftIfEmpty:(NSString *)text;\n- (void)setDraftTextIfEmpty:(NSString *)text;\n- (void)setVoiceRecording:(BOOL)recording;'),
+     '@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;\n- (void)restoreDraftIfEmpty:(NSString *)text;\n- (void)setDraftTextIfEmpty:(NSString *)text;\n- (void)appendComposerText:(NSString *)addition;\n- (void)setVoiceRecording:(BOOL)recording;'),
 ])
 patch("UI/Chat/NGChatInputBar.m", [
     ('@property (nonatomic, strong) UIButton *sendButton;',
-     '@property (nonatomic, strong) UIButton *sendButton;\n@property (nonatomic, strong) UIButton *voiceButton;\n@property (nonatomic, strong) UIButton *stickerButton;'),
+     '#import "../ZFLKit/ZFLRichComposerView.h"\n@interface NGChatInputBar (ZFLRich) <ZFLRichComposerDelegate>\n@end\n@property (nonatomic, strong) UIButton *sendButton;\n@property (nonatomic, strong) UIButton *voiceButton;\n@property (nonatomic, strong) UIButton *stickerButton;\n@property (nonatomic, strong) ZFLRichComposerView *richComposer;'),
     ('        _textField.delegate = self;',
      '        _textField.delegate = self;\n        [_textField addTarget:self action:@selector(textFieldChanged) forControlEvents:UIControlEventEditingChanged];'),
     ('        [self addSubview:_sendButton];', '''        [self addSubview:_sendButton];
@@ -374,47 +389,108 @@ patch("UI/Chat/NGChatInputBar.m", [
         _voiceButton = [UIButton buttonWithType:UIButtonTypeSystem];
         [_voiceButton setTitle:@"Mic" forState:UIControlStateNormal];
         [_voiceButton addTarget:self action:@selector(voiceButtonPressed) forControlEvents:UIControlEventTouchUpInside];
-        [self addSubview:_voiceButton];'''),
+        [self addSubview:_voiceButton];
+
+        _richComposer = [[ZFLRichComposerView alloc] initWithFrame:self.bounds];
+        _richComposer.delegate = self;
+        _richComposer.enterSendsMessage = YES;
+        [self addSubview:_richComposer];
+        _textField.hidden = YES;
+        _sendButton.hidden = YES;
+        _stickerButton.hidden = YES;
+        _voiceButton.hidden = YES;'''),
     ('    self.sendButton.frame = CGRectMake(width - buttonWidth - 10.0, floor((height - 34.0) * 0.5), buttonWidth, 34.0);\n    self.textField.frame = CGRectMake(10.0, floor((height - fieldHeight) * 0.5), width - buttonWidth - 30.0, fieldHeight);',
      '''    self.stickerButton.frame = CGRectMake(6.0, floor((height - 34.0) * 0.5), 36.0, 34.0);
     self.voiceButton.frame = CGRectMake(44.0, floor((height - 34.0) * 0.5), 36.0, 34.0);
     self.sendButton.frame = CGRectMake(width - buttonWidth - 10.0, floor((height - 34.0) * 0.5), buttonWidth, 34.0);
-    self.textField.frame = CGRectMake(84.0, floor((height - fieldHeight) * 0.5), MAX(40.0, width - buttonWidth - 100.0), fieldHeight);'''),
+    self.textField.frame = CGRectMake(84.0, floor((height - fieldHeight) * 0.5), MAX(40.0, width - buttonWidth - 100.0), fieldHeight);
+    self.richComposer.frame = self.bounds;'''),
     ('- (void)sendButtonPressed {', '''- (void)restoreDraftIfEmpty:(NSString *)text {
-    if(self.textField.text.length==0) self.textField.text=text;
+    if(self.richComposer.text.length==0) self.richComposer.text=text?:@"";
+    if(self.textField.text.length==0) self.textField.text=text?:@"";
 }
 - (void)setDraftTextIfEmpty:(NSString *)text { [self restoreDraftIfEmpty:text]; }
+- (void)appendComposerText:(NSString *)addition {
+    if(!addition.length)return;
+    NSString *next=[(self.richComposer.text?:@"") stringByAppendingString:addition];
+    self.richComposer.text=next;
+    self.textField.text=next;
+}
 - (void)setVoiceRecording:(BOOL)recording { [self.voiceButton setTitle:recording?@"Stop":@"Mic" forState:UIControlStateNormal]; }
 - (void)voiceButtonPressed { if([self.delegate respondsToSelector:@selector(chatInputBarDidTapVoice:)])[self.delegate chatInputBarDidTapVoice:self]; }
 - (void)stickerButtonPressed { if([self.delegate respondsToSelector:@selector(chatInputBarDidTapStickers:)])[self.delegate chatInputBarDidTapStickers:self]; }
 - (void)textFieldChanged { if([self.delegate respondsToSelector:@selector(chatInputBar:didChangeText:)])[self.delegate chatInputBar:self didChangeText:self.textField.text?:@""]; }
+- (void)richComposer:(ZFLRichComposerView *)composer didSubmitText:(NSString *)text {
+    self.textField.text=text?:@"";
+    if([self.delegate respondsToSelector:@selector(chatInputBar:didSendText:)])[self.delegate chatInputBar:self didSendText:text?:@""];
+    self.richComposer.text=@"";
+    self.textField.text=@"";
+}
+- (void)richComposerDidTapAttach:(ZFLRichComposerView *)composer { if([self.delegate respondsToSelector:@selector(chatInputBarDidTapAttach:)])[self.delegate chatInputBarDidTapAttach:self]; }
+- (void)richComposerDidTapStickerPicker:(ZFLRichComposerView *)composer { [self stickerButtonPressed]; }
+- (void)richComposerDidTapVoiceButton:(ZFLRichComposerView *)composer { [self voiceButtonPressed]; }
+- (void)richComposerDidDismissBanner:(ZFLRichComposerView *)composer { [composer setReplyBannerTitle:nil preview:nil isEdit:NO]; }
+- (void)richComposer:(ZFLRichComposerView *)composer didChangeText:(NSString *)text {
+    self.textField.text=text?:@"";
+    if([self.delegate respondsToSelector:@selector(chatInputBar:didChangeText:)])[self.delegate chatInputBar:self didChangeText:text?:@""];
+}
 
 - (void)sendButtonPressed {'''),
 ])
 patch("UI/Chat/NGMessageCell.m", [
-    ('static CGFloat const NGBubbleHorizontalPadding', 'extern NSString *ZFLDisplayText(NGMessage *);\nextern UIImage *ZFLInlineImage(NGMessage *);\nextern CGFloat ZFLInlineHeight(NGMessage *);\n\nstatic CGFloat const NGBubbleHorizontalPadding'),
-    ('@property (nonatomic, strong) UILabel *messageLabel;', '@property (nonatomic, strong) UILabel *messageLabel;\n@property (nonatomic, strong) UIImageView *inlineImageView;'),
+    ('static CGFloat const NGBubbleHorizontalPadding', '''#import "../ZFLKit/ZFLMessageBubbleCell.h"
+#import "../ZFLKit/ZFLIcons.h"
+#import "../ZFLKit/ZFLDesignTokens.h"
+extern NSString *ZFLDisplayText(NGMessage *);
+extern UIImage *ZFLInlineImage(NGMessage *);
+extern CGFloat ZFLInlineHeight(NGMessage *);
+extern ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *);
+
+static CGFloat const NGBubbleHorizontalPadding'''),
+    ('@property (nonatomic, strong) UILabel *messageLabel;', '''@property (nonatomic, strong) UILabel *messageLabel;
+@property (nonatomic, strong) UIImageView *inlineImageView;
+@property (nonatomic, strong) UIImageView *zflTickView;
+@property (nonatomic, strong) UILabel *zflTimestampLabel;'''),
     ('        [_bubbleView addSubview:_messageLabel];', '''        [_bubbleView addSubview:_messageLabel];
         _inlineImageView=[[UIImageView alloc]initWithFrame:CGRectZero];
         _inlineImageView.contentMode=UIViewContentModeScaleAspectFit;
         _inlineImageView.clipsToBounds=YES;
-        [_bubbleView addSubview:_inlineImageView];'''),
+        [_bubbleView addSubview:_inlineImageView];
+        _zflTickView=[[UIImageView alloc]initWithFrame:CGRectZero];
+        _zflTickView.contentMode=UIViewContentModeScaleAspectFit;
+        [_bubbleView addSubview:_zflTickView];
+        _zflTimestampLabel=[[UILabel alloc]initWithFrame:CGRectZero];
+        _zflTimestampLabel.font=[UIFont systemFontOfSize:10.0];
+        _zflTimestampLabel.textAlignment=NSTextAlignmentRight;
+        [_bubbleView addSubview:_zflTimestampLabel];'''),
     ('    return ceil(textBounds.size.height) + (NGBubbleVerticalPadding * 2.0) + (NGBubbleTopBottomSpacing * 2.0);',
      '''    CGFloat preview=ZFLInlineHeight(message);
     return ceil(textBounds.size.height) + (NGBubbleVerticalPadding * 2.0) +
-        (NGBubbleTopBottomSpacing * 2.0) + (preview>0?preview+6.0:0);'''),
+        (NGBubbleTopBottomSpacing * 2.0) + (preview>0?preview+6.0:0) + 14.0;'''),
     ('    self.message = message;', '''    self.message = message;
     self.inlineImageView.image=ZFLInlineImage(message);
-    self.inlineImageView.hidden=self.inlineImageView.image==nil;'''),
+    self.inlineImageView.hidden=self.inlineImageView.image==nil;
+    ZFLMessageBubbleViewModel *vm=ZFLBubbleViewModelForMessage(message);
+    ZFLThemePalette *pal=[ZFLThemeManager sharedManager].currentPalette;
+    self.messageLabel.textAlignment=vm.rtl?NSTextAlignmentRight:NSTextAlignmentLeft;
+    self.messageLabel.textColor=pal.textColor;
+    self.zflTimestampLabel.text=vm.timestampText?:@"";
+    self.zflTimestampLabel.textColor=pal.secondaryColor;
+    self.zflTickView.image=(vm.outgoing && vm.receiptState!=ZFLReceiptVisualNone)?[ZFLIcons receiptTickImageForState:vm.receiptState color:(vm.receiptState>=ZFLReceiptVisualRead?pal.readColor:pal.secondaryColor)]:nil;
+    self.zflTickView.hidden=(self.zflTickView.image==nil);'''),
     ('    CGFloat textWidth = ceil(textBounds.size.width);',
      '''    CGFloat preview=self.inlineImageView.image?ZFLInlineHeight(self.message):0;
     CGFloat previewWidth=preview>0?MIN(maxTextWidth,160.0):0;
-    CGFloat textWidth = MAX(ceil(textBounds.size.width),previewWidth);'''),
+    CGFloat textWidth = MAX(MAX(ceil(textBounds.size.width),previewWidth), 64.0);'''),
     ('    CGFloat bubbleHeight = textHeight + (NGBubbleVerticalPadding * 2.0);',
-     '    CGFloat bubbleHeight = textHeight + (NGBubbleVerticalPadding * 2.0) + (preview>0?preview+6.0:0);'),
+     '    CGFloat bubbleHeight = textHeight + (NGBubbleVerticalPadding * 2.0) + (preview>0?preview+6.0:0) + 14.0;'),
     ('    self.messageLabel.frame = CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,\n                                                        NGBubbleVerticalPadding,',
      '''    self.inlineImageView.frame=CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,
         NGBubbleVerticalPadding,previewWidth,preview));
+    self.zflTimestampLabel.frame=CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,
+        bubbleHeight-15.0,MAX(20.0,bubbleWidth-(NGBubbleHorizontalPadding*2.0)-(self.zflTickView.hidden?0.0:18.0)),12.0));
+    self.zflTickView.frame=CGRectIntegral(CGRectMake(bubbleWidth-NGBubbleHorizontalPadding-14.0,
+        bubbleHeight-15.0,14.0,12.0));
     self.messageLabel.frame = CGRectIntegral(CGRectMake(NGBubbleHorizontalPadding,
                                                         NGBubbleVerticalPadding+(preview>0?preview+6.0:0),'''),
     ('    return maxBubbleWidth - (NGBubbleHorizontalPadding * 2.0);',
@@ -424,7 +500,7 @@ patch("UI/Chat/NGMessageCell.m", [
     ('[self.message.text boundingRectWithSize:', '[ZFLDisplayText(self.message) boundingRectWithSize:'),
 ])
 patch("UI/Settings/NGSettingsViewController.m", [
-    ('@interface NGSettingsViewController ()', 'extern void ZFLPersonalOpenControls(id,UIViewController *);\nextern NSString *ZFLBackendModeSummary(id);\n\n@interface NGSettingsViewController ()'),
+    ('@interface NGSettingsViewController ()', 'extern void ZFLPersonalOpenControls(id,UIViewController *);\nextern void ZFLPersonalOpenAccountSwitcher(id,UIBarButtonItem *,UIViewController *);\nextern NSString *ZFLBackendModeSummary(id);\n\n@interface NGSettingsViewController ()'),
     ('    self.tableView.dataSource = self;\n    self.tableView.delegate = self;', '''    self.tableView.dataSource = self;
     self.tableView.delegate = self;
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflReloadSettings:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
@@ -437,7 +513,7 @@ patch("UI/Settings/NGSettingsViewController.m", [
     ('@"Mock account"', '@"Manage in Account tab"'),
     ('@"+000 000 0000"', '@"Not displayed"'),
     ('@{@"title": @"Session", @"value": @"Manage in Account tab"},',
-     '@{@"title": @"Session", @"value": @"Manage in Account tab"},\n                @{@"title": @"Privacy, Account & Calls", @"value": @"", @"action": @"zfl-controls"},'),
+     '@{@"title": @"Session", @"value": @"Manage in Account tab"},\n                @{@"title": @"Switch Account", @"value": @"", @"action": @"zfl-accounts"},\n                @{@"title": @"Privacy, Account & Calls", @"value": @"", @"action": @"zfl-controls"},'),
     ('@{@"title": @"Theme", @"value": @"Classic Light"},',
      '@{@"title": @"Theme", @"value": [NGTheme currentThemeName], @"action": @"pick-theme"},'),
     ('@{@"title": @"Density", @"value": @"Compact"}',
@@ -451,6 +527,10 @@ patch("UI/Settings/NGSettingsViewController.m", [
     cell.accessoryType = interactive ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;'''),
     ('    if (![row[@"action"] isEqualToString:@"clear-cache"]) {\n        return;\n    }',
      '''    NSString *action = row[@"action"];
+    if ([action isEqualToString:@"zfl-accounts"]) {
+        ZFLPersonalOpenAccountSwitcher(self.serviceContainer.backend, nil, self);
+        return;
+    }
     if ([action isEqualToString:@"zfl-controls"]) {
         ZFLPersonalOpenControls(self.serviceContainer.backend, self);
         return;
@@ -530,6 +610,26 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 
 @implementation NGTheme
 
+static NSString *ZFLCachedThemeName = nil;
+static NSString *ZFLCachedDensityName = nil;
+
++ (void)zflEnsureInitialized {
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLThemeDefaultsKey];
+        if (!v || ![[self availableThemeNames] containsObject:v]) {
+            v = @"WhatsApp Dark";
+        }
+        ZFLCachedThemeName = [v copy];
+        NSString *d = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLDensityDefaultsKey];
+        if (![d isEqualToString:@"Compact"] && ![d isEqualToString:@"Comfortable"]) {
+            d = @"Comfortable";
+        }
+        ZFLCachedDensityName = [d copy];
+        [self zflSyncTokenManagerWithName:ZFLCachedThemeName];
+    });
+}
+
 + (NSArray<NSString *> *)availableThemeNames {
     return @[
         @"WhatsApp Dark", @"WhatsApp Light", @"Messages Dark", @"Messages Light",
@@ -547,17 +647,15 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 }
 
 + (NSString *)currentThemeName {
-    NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLThemeDefaultsKey];
-    if (v && [[self availableThemeNames] containsObject:v]) {
-        [self zflSyncTokenManagerWithName:v];
-        return v;
-    }
-    [self zflSyncTokenManagerWithName:@"WhatsApp Dark"];
-    return @"WhatsApp Dark";
+    [self zflEnsureInitialized];
+    return ZFLCachedThemeName ?: @"WhatsApp Dark";
 }
 
 + (void)setCurrentThemeName:(NSString *)themeName {
+    [self zflEnsureInitialized];
     if (![[self availableThemeNames] containsObject:themeName]) return;
+    if ([ZFLCachedThemeName isEqualToString:themeName]) return;
+    ZFLCachedThemeName = [themeName copy];
     [[NSUserDefaults standardUserDefaults] setObject:themeName forKey:ZFLThemeDefaultsKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [self zflSyncTokenManagerWithName:themeName];
@@ -566,13 +664,15 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 }
 
 + (NSString *)currentDensityName {
-    NSString *v = [[NSUserDefaults standardUserDefaults] stringForKey:ZFLDensityDefaultsKey];
-    if ([v isEqualToString:@"Comfortable"] || [v isEqualToString:@"Compact"]) return v;
-    return @"Comfortable";
+    [self zflEnsureInitialized];
+    return ZFLCachedDensityName ?: @"Comfortable";
 }
 
 + (void)setCurrentDensityName:(NSString *)densityName {
+    [self zflEnsureInitialized];
     if (![densityName isEqualToString:@"Compact"] && ![densityName isEqualToString:@"Comfortable"]) return;
+    if ([ZFLCachedDensityName isEqualToString:densityName]) return;
+    ZFLCachedDensityName = [densityName copy];
     [[NSUserDefaults standardUserDefaults] setObject:densityName forKey:ZFLDensityDefaultsKey];
     [[NSUserDefaults standardUserDefaults] synchronize];
     [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAppearanceDidChangeNotification" object:nil];
@@ -583,7 +683,7 @@ static NSString * const ZFLDensityDefaultsKey = @"ZFLDensityMode";
 }
 
 + (ZFLThemePalette *)zflPalette {
-    (void)[self currentThemeName];
+    [self zflEnsureInitialized];
     return [ZFLThemeManager sharedManager].currentPalette;
 }'''),
     ('+ (UIColor *)backgroundColor {\n    return [self colorWithHex:@"F2F5F7"];\n}',

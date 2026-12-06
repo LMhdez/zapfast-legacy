@@ -351,6 +351,9 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
 
 @implementation ZFLThemeManager {
     ZFLThemePalette *_currentPalette;
+    BOOL _hasBuiltInTheme;
+    ZFLBuiltInTheme _currentBuiltInTheme;
+    NSData *_currentCustomJSON;
 }
 
 + (instancetype)sharedManager {
@@ -365,12 +368,20 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
 - (instancetype)init {
     self = [super init];
     if (self) {
+        _hasBuiltInTheme = YES;
+        _currentBuiltInTheme = ZFLBuiltInThemeWhatsAppDark;
         _currentPalette = [ZFLThemePalette paletteForBuiltInTheme:ZFLBuiltInThemeWhatsAppDark];
     }
     return self;
 }
 
 - (void)applyBuiltInTheme:(ZFLBuiltInTheme)theme {
+    if (_hasBuiltInTheme && _currentBuiltInTheme == theme && _currentCustomJSON == nil) {
+        return;
+    }
+    _hasBuiltInTheme = YES;
+    _currentBuiltInTheme = theme;
+    _currentCustomJSON = nil;
     _currentPalette = [ZFLThemePalette paletteForBuiltInTheme:theme];
     [[NSNotificationCenter defaultCenter] postNotificationName:ZFLThemeDidChangeNotification object:self];
 }
@@ -378,6 +389,11 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
 - (BOOL)applyCustomThemeJSON:(NSData *)data error:(NSError **)error {
     ZFLThemePalette *p = [ZFLThemePalette paletteFromJSONData:data error:error];
     if (!p) return NO;
+    if (!_hasBuiltInTheme && _currentCustomJSON && [_currentCustomJSON isEqualToData:data]) {
+        return YES;
+    }
+    _hasBuiltInTheme = NO;
+    _currentCustomJSON = [data copy];
     _currentPalette = p;
     [[NSNotificationCenter defaultCenter] postNotificationName:ZFLThemeDidChangeNotification object:self];
     return YES;

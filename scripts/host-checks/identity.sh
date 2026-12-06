@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 set -euo pipefail
+python3 scripts/wire_zfl_core.py --core native/core --upstream upstream
 storage=upstream/storages/sqlite-storage/src
 cp native/archive/zfl_archive_db.rs "$storage/"
 cp native/archive/schema-v1.sql "$storage/zfl-schema-v1.sql"

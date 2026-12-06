@@ -42,7 +42,9 @@ class IntegrationWiringTests(unittest.TestCase):
             "zfl_live_batch_state_op",
             "zfl_live_media_cache_op",
             "zfl_live_cleanup_temp",
-            "zfl_live_export_chat",
+            "zfl_live_export_start",
+            "zfl_live_export_poll",
+            "zfl_live_export_cancel",
             "zfl_live_reconnect_gate",
             "zfl_live_voice_recorder_op",
             "zfl_live_call_start",
@@ -64,6 +66,7 @@ class IntegrationWiringTests(unittest.TestCase):
             self.assertIn(sym, p43, f"{sym} not audited in zapfast-p43.yml")
 
         for compat_sym in (
+            "zfl_live_export_chat",
             "zfl_live_message_action",
             "zfl_live_app_state_action",
             "zfl_live_forward_text",

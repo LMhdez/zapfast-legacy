@@ -182,10 +182,40 @@ pub fn write(bytes: &[u8], info: &StickerInfo) -> Option<Vec<u8>> {
     Some(out)
 }
 
+pub fn is_emoji_grapheme(grapheme: &str) -> bool {
+    if grapheme.is_empty() || grapheme.chars().all(|c| c.is_ascii() && !matches!(c, '#' | '*' | '0'..='9')) {
+        return false;
+    }
+    let has_vs16 = grapheme.contains('\u{FE0F}');
+    let has_keycap = grapheme.contains('\u{20E3}');
+    if has_keycap && grapheme.chars().next().is_some_and(|c| matches!(c, '#' | '*' | '0'..='9')) {
+        return true;
+    }
+    grapheme.chars().any(|c| {
+        let u = c as u32;
+        matches!(
+            u,
+            0x1F1E6..=0x1F1FF
+                | 0x1F300..=0x1FAFF
+                | 0x2600..=0x27BF
+                | 0x2B50
+                | 0x2B55
+                | 0x231A..=0x231B
+                | 0x23E9..=0x23FA
+                | 0x25AA..=0x25FE
+                | 0x2934..=0x2935
+                | 0x3030
+                | 0x303D
+                | 0x3297
+                | 0x3299
+        ) || (has_vs16 && matches!(u, 0x203C | 0x2049 | 0x2122 | 0x2139 | 0x2194..=0x21AA | 0x24C2))
+    })
+}
+
 pub fn clean_emojis(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     for grapheme in text.graphemes(true) {
-        if emojis::get(grapheme).is_some() && !found.iter().any(|seen| seen == grapheme) {
+        if is_emoji_grapheme(grapheme) && !found.iter().any(|seen| seen == grapheme) {
             found.push(grapheme.to_owned());
         }
     }

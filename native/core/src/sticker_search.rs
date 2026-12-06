@@ -19,21 +19,55 @@ fn plain(emoji: &str) -> String {
     emoji.chars().filter(|c| *c != '\u{fe0f}').collect()
 }
 
+const EMOJI_CATALOG: &[(&str, &str)] = &[
+    ("😀", "grinning face smile happy"),
+    ("😂", "face with tears of joy laugh lol funny"),
+    ("🤣", "rolling on the floor laughing rofl lol"),
+    ("😊", "smiling face with smiling eyes blush"),
+    ("😍", "smiling face with heart eyes love"),
+    ("😘", "face blowing a kiss"),
+    ("😭", "loudly crying face sad"),
+    ("😢", "crying face tear sad"),
+    ("😎", "smiling face with sunglasses cool"),
+    ("🤔", "thinking face hmm"),
+    ("👍", "thumbs up ok yes like +1"),
+    ("👎", "thumbs down dislike -1"),
+    ("👏", "clapping hands applause"),
+    ("🙏", "folded hands please thanks pray"),
+    ("🔥", "fire flame hot lit"),
+    ("❤️", "red heart love"),
+    ("❤", "red heart love"),
+    ("💔", "broken heart"),
+    ("💯", "hundred points 100"),
+    ("🎉", "party popper celebrate tada"),
+    ("✨", "sparkles"),
+    ("🐸", "frog face"),
+    ("🦆", "duck bird"),
+    ("🐶", "dog face puppy"),
+    ("🐱", "cat face kitty"),
+    ("☕", "hot beverage coffee cafe"),
+    ("🍕", "pizza"),
+    ("🚀", "rocket"),
+    ("⭐", "star"),
+    ("⚡", "high voltage zap lightning"),
+    ("✅", "check mark button"),
+    ("❌", "cross mark"),
+];
+
 fn named_emojis(word: &str) -> HashSet<String> {
     let mut found = HashSet::new();
-    if let Some(emoji) = emojis::get(word) {
-        found.insert(plain(emoji.as_str()));
+    let cleaned = plain(word);
+    if crate::sticker_meta::is_emoji_grapheme(word) || crate::sticker_meta::is_emoji_grapheme(&cleaned) {
+        found.insert(cleaned);
         return found;
     }
     let word = word.to_lowercase();
     if word.chars().count() < 2 {
         return found;
     }
-    for emoji in emojis::iter() {
-        let named = emoji.name().to_lowercase().contains(&word)
-            || emoji.shortcodes().any(|code| code.contains(&word));
-        if named {
-            found.insert(plain(emoji.as_str()));
+    for &(glyph, keywords) in EMOJI_CATALOG {
+        if keywords.contains(&word) {
+            found.insert(plain(glyph));
         }
     }
     found
@@ -55,7 +89,7 @@ pub fn search(library: &Library<'_>, query: &str) -> Vec<PathBuf> {
     let terms: Vec<HashSet<String>> = query
         .split_whitespace()
         .flat_map(|word| {
-            if emojis::get(word).is_some() || word.chars().all(|c| !c.is_alphanumeric()) {
+            if crate::sticker_meta::is_emoji_grapheme(word) || word.chars().all(|c| !c.is_alphanumeric()) {
                 word.graphemes(true).map(named_emojis).collect::<Vec<_>>()
             } else {
                 vec![named_emojis(word)]

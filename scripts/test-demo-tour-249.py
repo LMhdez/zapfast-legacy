@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
-"""Offline Synthetic Tour & Visual Reference Harness (TASK-0041 / SPEC-005).
-Covers all 213 match arms / 249 apply_flags tokens + 12 CLI switches = 261 scenarios
-against zfl_core pure-Rust/FFI models and 18/18 reference PNGs.
+"""Offline Synthetic Tour & Visual Reference Harness (TASK-0041 / SPEC-005 / IMP-009).
+
+Two clearly separated layers (SPEC-005):
+  * STATIC reference inventory: 213 match arms / 249 apply_flags tokens + 12 CLI switches and the
+    18 reference PNGs are checked for presence/identity only (not behavior).
+  * EXECUTABLE behavior: real zfl_core staticlib is built and a C driver (native/core/tests/tour_driver.c)
+    executes scenario rows through the production C ABI, and the UIKit wiring is asserted in the
+    backend/donor patch sources. Executed counts are reported, never conflated with the static inventory.
 """
 import json
 from pathlib import Path
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 
 sys.dont_write_bytecode = True
@@ -65,6 +73,82 @@ class SyntheticTour249Tests(unittest.TestCase):
             self.assertEqual(len(data), shot["size_bytes"])
             self.assertEqual(hashlib.sha256(data).hexdigest(), shot["sha256"])
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", f"Invalid PNG header: {png.name}")
+
+
+# (domain, expected_rc, input) -> each row is executed through the real zfl_core C ABI.
+TOUR_ROWS = [
+    ("rtl", 1, "\u0645\u0631\u062d\u0628\u0627"),
+    ("rtl", 0, "Hello *world*"),
+    ("rtl", 1, "\u05e9\u05dc\u05d5\u05dd"),
+    ("markup", 0, "Hello *world* and _italic_ and ~strike~ and `code`"),
+    ("geo", 0, "37.7749, -122.4194"),
+    ("geo", 0, "geo:48.8584,2.2945"),
+    ("geo", 1, "not coordinates"),
+    ("vcard", 0, "BEGIN:VCARD\\nVERSION:3.0\\nFN:Ada\\nTEL:+15550001111\\nEND:VCARD"),
+    ("proxy", 0, "socks5h://u:topsecret@127.0.0.1:1080"),
+    ("proxy", 0, "http://127.0.0.1:8080"),
+    ("proxy", 1, "ftp://127.0.0.1:21"),
+    ("ssrf", 0, "https://example.org/docs?v=1"),
+    ("ssrf", 1, "https://127.0.0.1/secret"),
+    ("ssrf", 1, "http://192.168.1.10/admin"),
+    ("ssrf", 1, "http://[::1]/x"),
+    ("external", 1, "javascript:alert(1)"),
+    ("external", 0, "https://example.org/"),
+    ("filename", 0, "../../etc/passwd"),
+    ("attach", 0, "/tmp/invoice.pdf.exe"),
+    ("attach", 1, "/tmp/invoice.pdf"),
+    ("redact", 0, "peer=15550001111@s.whatsapp.net proxy=socks5://u:pw@1.2.3.4:1080 ok"),
+]
+
+
+class ExecutableTourTests(unittest.TestCase):
+    def test_tour_rows_execute_through_real_core_c_abi(self):
+        cargo = shutil.which("cargo")
+        cc = shutil.which("clang") or shutil.which("gcc")
+        if not cargo or not cc:
+            self.skipTest("cargo and a C compiler are required for the executable tour")
+        core = ROOT / "native" / "core"
+        subprocess.run(["cargo", "+1.100.0", "build", "--offline", "--release"], cwd=core, check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        with tempfile.TemporaryDirectory(prefix="zfl-tour-") as td:
+            exe = Path(td) / "tour"
+            subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", str(core / "include"),
+                            str(core / "tests" / "tour_driver.c"), str(core / "target" / "release" / "libzfl_core.a"),
+                            "-lpthread", "-ldl", "-lm", "-o", str(exe)], check=True)
+            payload = "".join(f"{d}\t{rc}\t{text}\n" for d, rc, text in TOUR_ROWS)
+            res = subprocess.run([str(exe)], input=payload, capture_output=True, text=True)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn(f"TOUR executed={len(TOUR_ROWS)} failed=0", res.stdout)
+            self.assertEqual(res.stdout.count(" ok\n"), len(TOUR_ROWS))
+
+    def test_uikit_surfaces_are_wired_into_production_paths_not_just_compiled(self):
+        backend = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+        patch = (ROOT / "native" / "ui" / "patch-live-donor.py").read_text()
+        # Each ZFLKit surface must be instantiated/used from a real backend or donor-patched path.
+        self.assertIn("zflSplit.navigationRail.delegate=backend", backend)
+        self.assertIn("navigationRail:(ZFLNavigationRailView*)rail didSelectDestination:", backend)
+        for cls in ("ZFLSplitViewController", "ZFLLoginLinkingViewController",
+                    "ZFLAccountSwitcherPopover", "ZFLMediaPickerViewController",
+                    "ZFLCallsStageViewController", "ZFLSettingsSplitViewController"):
+            self.assertRegex(backend, rf"\[\[{cls}\s+alloc\]", f"{cls} never instantiated in ZFLLiveBackend.m")
+        self.assertIn("ZFLRichComposerView", patch)
+        self.assertIn("ZFLBubbleViewModelForMessage", patch)
+        self.assertIn("ZFLIcons", patch)
+        # Real backend operations behind the UI.
+        for sym in ("zfl_live_set_proxy", "zfl_live_fetch_link_preview", "zfl_live_export_start",
+                    "zfl_live_export_poll", "zfl_live_export_cancel", "zfl_personal_archive_aux_put",
+                    "zfl_personal_archive_aux_get", "zfl_core_redact_log", "zfl_core_message_is_rtl"):
+            self.assertIn(sym, backend, f"{sym} not called from the UIKit backend")
+
+    def test_theme_getters_do_not_mutate_or_renotify(self):
+        patch = (ROOT / "native" / "ui" / "patch-live-donor.py").read_text()
+        tokens = (ROOT / "native" / "ui" / "zfl_kit" / "ZFLDesignTokens.m").read_text()
+        # Getter reads the manager palette; sync happens once in dispatch_once initialization.
+        self.assertIn("return [ZFLThemeManager sharedManager].currentPalette;", patch)
+        self.assertIn("dispatch_once", patch)
+        # Manager short-circuits identical applications (no redundant notifications).
+        self.assertIn("_currentBuiltInTheme == theme && _currentCustomJSON == nil", tokens)
+        self.assertIn("[_currentCustomJSON isEqualToData:data]", tokens)
 
 
 if __name__ == "__main__":

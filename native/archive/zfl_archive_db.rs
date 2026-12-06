@@ -36,6 +36,19 @@ pub struct RecentArchiveRow {
     pub sealed:Vec<u8>,
 }
 #[derive(QueryableByName)]
+pub struct AuxArchiveRow {
+    #[diesel(sql_type=BigInt)]
+    pub seq:i64,
+    #[diesel(sql_type=BigInt)]
+    pub aux_kind:i64,
+    #[diesel(sql_type=Binary)]
+    pub key_token:Vec<u8>,
+    #[diesel(sql_type=BigInt)]
+    pub timestamp:i64,
+    #[diesel(sql_type=Binary)]
+    pub sealed:Vec<u8>,
+}
+#[derive(QueryableByName)]
 struct Count {
     #[diesel(sql_type=BigInt)]
     n:i64,
@@ -147,6 +160,17 @@ impl FixtureArchive {
         a.db.immediate_transaction::<_,diesel::result::Error,_>(|db|{
             db.batch_execute(include_str!("zfl-identity-v2.sql"))?;
             db.batch_execute("CREATE INDEX zfl_archive_recent_v1 ON zfl_archive_v1(timestamp DESC,seq DESC);")?;
+            db.batch_execute(
+                "CREATE TABLE IF NOT EXISTS zfl_archive_aux_v2 (\
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,\
+                    aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),\
+                    key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),\
+                    timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),\
+                    sealed BLOB NOT NULL CHECK(typeof(sealed)='blob' AND length(sealed) BETWEEN 29 AND 65536),\
+                    UNIQUE(aux_kind,key_token)\
+                );\
+                CREATE INDEX IF NOT EXISTS zfl_archive_aux_page_v2 ON zfl_archive_aux_v2(aux_kind,seq ASC);"
+            )?;
             let n=diesel::sql_query("INSERT INTO zfl_identity_v1(slot,format,archive_id,tag) VALUES(1,2,?,?)")
                 .bind::<Binary,_>(id.as_slice()).bind::<Binary,_>(tag.as_slice()).execute(db)?;
             if n!=1{return Err(diesel::result::Error::RollbackTransaction);}
@@ -206,6 +230,19 @@ impl FixtureArchive {
         drop(ro);
         let mut db=SqliteConnection::establish(&identity_uri(path)?.replace("?mode=ro&","?mode=rw&")).map_err(|_|())?;
         db.batch_execute("PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL; PRAGMA recursive_triggers=ON; PRAGMA foreign_keys=ON; PRAGMA cache_size=-512;").map_err(|_|())?;
+        db.immediate_transaction::<_,diesel::result::Error,_>(|conn|{
+            conn.batch_execute(
+                "CREATE TABLE IF NOT EXISTS zfl_archive_aux_v2 (\
+                    seq INTEGER PRIMARY KEY AUTOINCREMENT,\
+                    aux_kind INTEGER NOT NULL CHECK(typeof(aux_kind)='integer' AND aux_kind BETWEEN 1 AND 32),\
+                    key_token BLOB NOT NULL CHECK(typeof(key_token)='blob' AND length(key_token)=32),\
+                    timestamp INTEGER NOT NULL CHECK(typeof(timestamp)='integer' AND timestamp BETWEEN 1 AND 4102444800),\
+                    sealed BLOB NOT NULL CHECK(typeof(sealed)='blob' AND length(sealed) BETWEEN 29 AND 65536),\
+                    UNIQUE(aux_kind,key_token)\
+                );\
+                CREATE INDEX IF NOT EXISTS zfl_archive_aux_page_v2 ON zfl_archive_aux_v2(aux_kind,seq ASC);"
+            )
+        }).map_err(|_|())?;
         Ok(Self{db, read_only: false})
     }
     pub fn watermark(&mut self)->Result<i64,()>{
@@ -256,6 +293,44 @@ impl FixtureArchive {
             .bind::<BigInt,_>(before.0).bind::<BigInt,_>(before.1)
             .bind::<BigInt,_>(i64::from(limit))
             .load::<ArchivePageRow>(&mut self.db).map_err(|_|())
+    }
+    pub fn write_aux_once<F>(&mut self,nonce:&[u8;12],aux_kind:i64,key_token:&[u8;32],timestamp:i64,seal:F)->Result<(),()>
+    where F:FnOnce(&[u8;12])->Option<Vec<u8>> {
+        if self.read_only || !(1..=32).contains(&aux_kind) || !(1..=4102444800).contains(&timestamp) { return Err(()); }
+        self.reserve(nonce)?;
+        let sealed=seal(nonce).ok_or(())?;
+        if sealed.len()<29||sealed.len()>65536||sealed[0]!=1||sealed.get(1..13)!=Some(nonce.as_slice()){return Err(());}
+        let n=diesel::sql_query(
+            "INSERT INTO zfl_archive_aux_v2(aux_kind,key_token,timestamp,sealed) \
+             SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM zfl_nonce_v1 WHERE nonce=?) \
+             ON CONFLICT(aux_kind,key_token) DO UPDATE SET timestamp=excluded.timestamp,sealed=excluded.sealed"
+        )
+            .bind::<BigInt,_>(aux_kind)
+            .bind::<Binary,_>(key_token.as_slice())
+            .bind::<BigInt,_>(timestamp)
+            .bind::<Binary,_>(&sealed)
+            .bind::<Binary,_>(&sealed[1..13])
+            .execute(&mut self.db).map_err(|_|())?;
+        if n!=1{return Err(());}
+        Ok(())
+    }
+    fn has_aux_table(&mut self)->bool{
+        diesel::sql_query("SELECT COUNT(*) AS n FROM sqlite_master WHERE type='table' AND name='zfl_archive_aux_v2'")
+            .get_result::<Count>(&mut self.db).is_ok_and(|c|c.n==1)
+    }
+    pub fn read_aux(&mut self,aux_kind:i64,key_token:&[u8;32])->Result<Option<AuxArchiveRow>,()>{
+        if !(1..=32).contains(&aux_kind){return Err(());}
+        if !self.has_aux_table(){return Ok(None);}
+        diesel::sql_query("SELECT seq,aux_kind,key_token,timestamp,sealed FROM zfl_archive_aux_v2 WHERE aux_kind=? AND key_token=? AND length(sealed) BETWEEN 29 AND 65536")
+            .bind::<BigInt,_>(aux_kind).bind::<Binary,_>(key_token.as_slice())
+            .get_result::<AuxArchiveRow>(&mut self.db).optional().map_err(|_|())
+    }
+    pub fn page_aux(&mut self,aux_kind:i64,after_seq:i64,limit:u32)->Result<Vec<AuxArchiveRow>,()>{
+        if !(1..=32).contains(&aux_kind)||after_seq<0||!(1..=64).contains(&limit){return Err(());}
+        if !self.has_aux_table(){return Ok(Vec::new());}
+        diesel::sql_query("SELECT seq,aux_kind,key_token,timestamp,sealed FROM zfl_archive_aux_v2 WHERE aux_kind=? AND seq>? AND length(sealed) BETWEEN 29 AND 65536 ORDER BY seq ASC LIMIT ?")
+            .bind::<BigInt,_>(aux_kind).bind::<BigInt,_>(after_seq).bind::<BigInt,_>(i64::from(limit))
+            .load::<AuxArchiveRow>(&mut self.db).map_err(|_|())
     }
     // Synthetic fault only. Never used against an application archive.
     pub fn corrupt_page_fixture(&mut self,seq:i64)->Result<(),()>{

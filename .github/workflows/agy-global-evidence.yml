@@ -1,7 +1,7 @@
 name: AGY global evidence
 on:
   push:
-    branches: [prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01]
+    branches: [prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity]
     paths:
       - 'agy/implementation-evidence.json'
       - 'agy/offline-engineering-evidence.json'

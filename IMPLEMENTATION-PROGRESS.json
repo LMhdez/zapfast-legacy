@@ -2,70 +2,81 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T14:05:01Z",
+  "updated_at_utc": "2026-12-06T15:09:10Z",
   "summary": {
     "total_tasks": 41,
-    "implemented_offline_pending_ci_physical": [
-      "TASK-0001",
-      "TASK-0002",
-      "TASK-0003",
-      "TASK-0004",
-      "TASK-0005",
-      "TASK-0006",
-      "TASK-0007",
-      "TASK-0008",
-      "TASK-0009",
-      "TASK-0010",
-      "TASK-0040",
-      "TASK-0041"
-    ],
-    "implemented_core_and_uikit_pending_ci_armv7": [
-      "TASK-0011",
-      "TASK-0012",
-      "TASK-0013",
-      "TASK-0014",
-      "TASK-0017",
-      "TASK-0018",
-      "TASK-0019",
-      "TASK-0020",
-      "TASK-0021",
-      "TASK-0022",
-      "TASK-0023",
-      "TASK-0024",
-      "TASK-0025",
-      "TASK-0026",
-      "TASK-0027",
-      "TASK-0028",
-      "TASK-0029",
-      "TASK-0030",
-      "TASK-0031",
-      "TASK-0032",
-      "TASK-0033",
-      "TASK-0034",
-      "TASK-0035",
-      "TASK-0036",
-      "TASK-0037"
-    ],
-    "partial": [],
-    "open": [],
-    "blocked_physical_or_post_t26": [
-      "TASK-0042",
-      "TASK-0043",
-      "TASK-0044",
-      "TASK-0045"
-    ],
-    "next_executable_task": "CI_ARMV7_AND_PHYSICAL_T26_GATE"
+    "by_state": {
+      "HOST_BEHAVIOR_VALIDATED": [
+        "TASK-0001",
+        "TASK-0002",
+        "TASK-0004",
+        "TASK-0006",
+        "TASK-0009",
+        "TASK-0010",
+        "TASK-0021",
+        "TASK-0026",
+        "TASK-0034",
+        "TASK-0036",
+        "TASK-0040",
+        "TASK-0041"
+      ],
+      "INTEGRATION_PARTIAL": [
+        "TASK-0003",
+        "TASK-0007",
+        "TASK-0030",
+        "TASK-0031"
+      ],
+      "PRODUCTION_WIRED": [
+        "TASK-0005",
+        "TASK-0008",
+        "TASK-0011",
+        "TASK-0012",
+        "TASK-0013",
+        "TASK-0014",
+        "TASK-0019",
+        "TASK-0029",
+        "TASK-0032",
+        "TASK-0033",
+        "TASK-0035"
+      ],
+      "COMPONENT_IMPLEMENTED": [
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0020",
+        "TASK-0022",
+        "TASK-0023",
+        "TASK-0024",
+        "TASK-0025",
+        "TASK-0027",
+        "TASK-0028",
+        "TASK-0037"
+      ],
+      "BLOCKED": [
+        "TASK-0042",
+        "TASK-0043",
+        "TASK-0044",
+        "TASK-0045"
+      ]
+    },
+    "counts": {
+      "HOST_BEHAVIOR_VALIDATED": 12,
+      "INTEGRATION_PARTIAL": 4,
+      "PRODUCTION_WIRED": 11,
+      "COMPONENT_IMPLEMENTED": 10,
+      "BLOCKED": 4
+    },
+    "next_executable_task": "Observe ARMv7 CI on exact pushed candidate; then wire remaining COMPONENT_IMPLEMENTED/INTEGRATION_PARTIAL tasks (0003,0007,0017,0018,0020,0022-0025,0027,0028,0030,0031,0037)",
+    "final_accepted": false
   },
   "verified_commits": [],
   "tasks": [
     {
       "id": "TASK-0001",
       "title": "Preserve ARMv7 iOS 9.3.5 Foundation, TLS, Static Codecs & Opaque FFI Registries",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [],
       "evidence": [
-        "scripts/host-regression.py fast",
-        "scripts/host-checks/identity.sh"
+        "Baseline ARMv7 foundation preserved; candidate re-run pending on implementation/full-product-parity"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -73,14 +84,12 @@
     {
       "id": "TASK-0002",
       "title": "Modularize zfl_live.rs / ZFLLiveBackend.m & Adopt Typed Cross-Layer DTOs + Pure-Rust Core Reuse",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0001"
       ],
       "evidence": [
-        "native/core (zfl_core dto/ffi, 41 Rust tests, 10 C99 FFI assertions)",
-        "native/abi/zfl_live.rs (interactive card title+label)",
-        "scripts/test-zfl-core-and-kit.py"
+        "native/core linked via scripts/wire_zfl_core.py into whatsapp-rust; zfl_live_retain_core_ffi retains all 17 zfl_core_* symbols; host: native/core cargo 41 tests + C99 FFI + zfl_live agy_fix_01_tests 15/15; ARMv7 llvm-nm symbol assertions added to zapfast-p43.yml (not yet observed on exact SHA)"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -88,13 +97,12 @@
     {
       "id": "TASK-0003",
       "title": "Enforce 512 MB A5 Memory Budget, Bounded Caches & Viewport Animation Pause",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "INTEGRATION_PARTIAL",
       "depends_on": [
         "TASK-0002"
       ],
       "evidence": [
-        "native/core/src/memory_budget.rs",
-        "native/ui/ZFLLiveBackend.m (ZFLInlineImage negative NSNull cache & Ogg duration PCM cap)"
+        "ZFLInlineImage negative NSNull cache & Ogg duration PCM cap in ZFLLiveBackend.m; memory_budget.rs not yet wired into Rust engine"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -102,14 +110,12 @@
     {
       "id": "TASK-0004",
       "title": "Unify URL Scheme, SSRF, Path Traversal & Legacy Dir Migration Guard",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002"
       ],
       "evidence": [
-        "native/core/src/safety.rs",
-        "native/core/src/dir_migration.rs",
-        "native/core/src/target.rs"
+        "SSRF/scheme/path guards executed through real C ABI in scripts/test-demo-tour-249.py (21 rows) and test-zfl-core-and-kit.py; link-preview SSRF asserted in imp_001_004_005_006_008 test"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -117,14 +123,12 @@
     {
       "id": "TASK-0005",
       "title": "Preserve Isolated Signal/Session SQLite & Harden QR/Pairing-Code Flow",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0001"
       ],
       "evidence": [
-        "native/core/src/session_lifecycle.rs",
-        "native/ui/zfl_kit/ZFLLoginLinkingViewController.h/.m",
-        "zfl_personal_history (44 tests)"
+        "ZFLLoginLinkingViewController instantiated by openLinkingWizardFrom: with live code/qr/history_progress/error forwarding; compiled only in CI; pairing logic host tests in zfl_personal_history 44/44"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -132,13 +136,13 @@
     {
       "id": "TASK-0006",
       "title": "Implement Happy Eyeballs Transport & Real SOCKS5/HTTP Proxy Enforcement",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002",
         "TASK-0005"
       ],
       "evidence": [
-        "native/core/src/proxy_transport.rs (Happy Eyeballs + HTTP CONNECT + SOCKS5 wire protocol tests)"
+        "ZflProxyStreamDialer + ZflProxyHttpClient route WebSocket and media HTTP via HTTP CONNECT/SOCKS5; imp_001_004_005_006_008 test observes CONNECT web.whatsapp.com:443 and media.whatsapp.net:80 on a local proxy; link preview + UIKit applyProxyURL: wired. Real DNS-through-proxy behavior on device unverified"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -146,14 +150,13 @@
     {
       "id": "TASK-0007",
       "title": "Fix Background/Foreground Lifecycle, Generation-Guarded Reconnect & Non-Destructive Unlink",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "INTEGRATION_PARTIAL",
       "depends_on": [
         "TASK-0002",
         "TASK-0005"
       ],
       "evidence": [
-        "native/core/src/session_lifecycle.rs (generation guard & atomic quarantine)",
-        "zfl_personal_history (44 tests)"
+        "zfl_live_reconnect_gate in place; session_lifecycle generation/quarantine helpers standalone"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -161,14 +164,13 @@
     {
       "id": "TASK-0008",
       "title": "Implement Multi-Account Local Isolation, Keychain Namespacing & Switcher",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0005",
         "TASK-0009"
       ],
       "evidence": [
-        "native/core/src/multi_account.rs",
-        "native/ui/zfl_kit/ZFLAccountSwitcherPopover.h/.m"
+        "zfl-accounts.plist slot registry, per-slot session/archive/Keychain namespaces, ZFLAccountSwitcherPopover + rail long-press wired in ZFLLiveBackend.m; ObjC compiled only in CI; no multi-account host behavior test beyond core multi_account.rs units"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -176,13 +178,12 @@
     {
       "id": "TASK-0009",
       "title": "Preserve Keychain AEAD Archive, Nonce Ledger & H01-H04 Durability Core",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0001"
       ],
       "evidence": [
-        "zfl_archive_identity (25 tests)",
-        "agy/qualify_residual.py (19 tests)"
+        "zfl_archive_identity (25 tests) & agy/qualify_residual.py (19 tests)"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -190,13 +191,13 @@
     {
       "id": "TASK-0010",
       "title": "Store Lossless Raw Protobuf Payloads & Consolidate Aux Stores into H01-Protected Tables",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002",
         "TASK-0009"
       ],
       "evidence": [
-        "native/core/src/raw_archive.rs (lossless protobuf envelope & bounded cursor)"
+        "raw protobuf (waproto codec) preserved in archived events; H01-protected zfl_archive_aux_v2 put/get/page with reopen + read-only mode=2 rejection verified in imp_001_004_005_006_008 test; zfl_archive_identity 25/25. Storage-crate-local agy_fix_01_db_tests could not run offline (serde_spanned dev-dependency not cached)"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -204,15 +205,12 @@
     {
       "id": "TASK-0011",
       "title": "Implement Design Tokens (21-Role Palette, Built-in Themes, Typography, 94 Vector Icons)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0002"
       ],
       "evidence": [
-        "native/ui/zfl_kit/ZFLDesignTokens.h/.m",
-        "native/ui/zfl_kit/ZFLIcons.h/.m",
-        "native/ui/patch-live-donor.py (NGTheme -> ZFLThemeManager)",
-        "scripts/test-zfl-core-and-kit.py"
+        "NGTheme getters read ZFLThemeManager palette (dispatch_once sync), ZFLThemeManager short-circuits identical applications (IMP-012); asserted in test-demo-tour-249.py; ObjC compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -220,13 +218,12 @@
     {
       "id": "TASK-0012",
       "title": "Build Adaptive iPad Navigation Rail & 3-Pane/1-Pane UISplitViewController Shell",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0011"
       ],
       "evidence": [
-        "native/ui/zfl_kit/ZFLNavigationRailView.h/.m",
-        "native/ui/zfl_kit/ZFLSplitViewController.h/.m"
+        "ZFLAttachAccount replaces donor UISplitViewController with ZFLSplitViewController (children detached first) and sets navigationRail.delegate; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -234,13 +231,12 @@
     {
       "id": "TASK-0013",
       "title": "Build Structured Bubble UIKit Cell, Footer Ticks & Anchored Reaction Pills",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0011"
       ],
       "evidence": [
-        "native/ui/zfl_kit/ZFLMessageBubbleCell.h/.m (ticks, reactions, epoch guard)",
-        "native/ui/ZFLLiveBackend.m (Own event rank & interactive title)"
+        "NGMessageCell patched to use ZFLBubbleViewModelForMessage, ZFLIcons ticks, RTL alignment via zfl_core_message_is_rtl; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -248,14 +244,13 @@
     {
       "id": "TASK-0014",
       "title": "Build Dedicated Login & Linking UIKit Card (QR + Phone Code + Sync Progress)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0005",
         "TASK-0011"
       ],
       "evidence": [
-        "native/ui/zfl_kit/ZFLLoginLinkingViewController.h/.m",
-        "native/ui/zfl_kit/ZFLIcons.m (QR matrix renderer)"
+        "Same wiring as TASK-0005 (ZFLLoginLinkingViewController via ZFLAccount Linking Wizard row); compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -263,15 +258,13 @@
     {
       "id": "TASK-0017",
       "title": "Build Chat List Panel (Search, Filter Chips, Draft/Tick/Typing Rows, Context Menu)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0012",
         "TASK-0013"
       ],
       "evidence": [
-        "native/core/src/chat_ops.rs",
-        "native/ui/zfl_kit/ZFLNavigationRailView.h/.m",
-        "native/ui/zfl_kit/ZFLAccountSwitcherPopover.h/.m"
+        "chat_ops.rs & ZFLKit chat list filters not yet wired to NGChatsViewController"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -279,15 +272,13 @@
     {
       "id": "TASK-0018",
       "title": "Wire Structured Text Send, Markup/Bidi Renderer, Self-Chat Ticks, Message Info & Reactions",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0002",
         "TASK-0013"
       ],
       "evidence": [
-        "native/core/src/bidi_core.rs",
-        "native/core/src/markup_parser.rs",
-        "native/ui/zfl_kit/ZFLMessageBubbleCell.h/.m"
+        "bidi_core.rs & markup_parser.rs not yet called in ZFLDisplayText / ZFLMessageBubbleCell runtime"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -295,14 +286,13 @@
     {
       "id": "TASK-0019",
       "title": "Build Rich Multiline Composer (@Mentions, :Emoji:, Quote/Edit Banner, Formatting, Enter Toggle)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0013",
         "TASK-0018"
       ],
       "evidence": [
-        "native/core/src/mentions.rs",
-        "native/ui/zfl_kit/ZFLRichComposerView.h/.m"
+        "NGChatInputBar embeds ZFLRichComposerView (ZFLRichComposerDelegate) keeping textField/draft/voice compatibility; mentions.rs not yet driven by the composer; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -310,14 +300,13 @@
     {
       "id": "TASK-0020",
       "title": "Implement Multi-Message Selection Mode, Formatted Transcript Copy & Multi-Recipient Forward",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0018",
         "TASK-0019"
       ],
       "evidence": [
-        "native/core/src/transcript.rs",
-        "native/core/src/mentions.rs"
+        "transcript.rs not yet wired to NGChatViewController multi-select copy/forward"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -325,14 +314,13 @@
     {
       "id": "TASK-0021",
       "title": "Fix Initial History Sync Queueing, On-Demand Phone History & Controlled Prefetch/Backoff",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002",
         "TASK-0010"
       ],
       "evidence": [
-        "native/core/src/chat_ops.rs",
-        "zfl_personal_history (44 tests)"
+        "PendingOlder::resolve_chunk sets answered = matched > 0; empty/partial/decode-error responses resolved immediately with accurate history_progress/history_phone_result; offline_older_request_contract extended; zfl_live agy_fix_01_tests 15/15"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -340,14 +328,13 @@
     {
       "id": "TASK-0022",
       "title": "Implement Durable Per-Chat Drafts/Undo, In-Chat Search Pane w/ Calendar & Unread/Date Indicators",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0010",
         "TASK-0019"
       ],
       "evidence": [
-        "native/core/src/chat_ops.rs",
-        "native/core/src/text_util.rs"
+        "chat_ops.rs draft undo/in-chat search not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -355,14 +342,13 @@
     {
       "id": "TASK-0023",
       "title": "Implement Starred Messages, 3-Pin Message Banner/Sync, Local Labels (20) & Authoritative App-State",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0010",
         "TASK-0017"
       ],
       "evidence": [
-        "native/core/src/chat_ops.rs",
-        "native/ui/zfl_kit/ZFLMessageBubbleCell.h/.m"
+        "chat_ops.rs pins/labels not yet wired into PersonalArchive"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -370,14 +356,13 @@
     {
       "id": "TASK-0024",
       "title": "Implement Verified Contact Directory, Profile Picture Pipeline, Deep Links & New Chat/Contact",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0010",
         "TASK-0017"
       ],
       "evidence": [
-        "native/core/src/dto.rs",
-        "native/core/src/target.rs"
+        "target.rs/dto.rs not yet wired to contact/link directory"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -385,15 +370,13 @@
     {
       "id": "TASK-0025",
       "title": "Build Contact/Group Info Panel, 2-Step Group Creation, Admin/Invite Links, Timers & Broadcasts",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0024",
         "TASK-0012"
       ],
       "evidence": [
-        "native/core/src/safety.rs",
-        "native/core/src/dto.rs",
-        "native/core/src/chat_ops.rs"
+        "group/info components not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -401,15 +384,13 @@
     {
       "id": "TASK-0026",
       "title": "Preserve Streaming Media Transport (>32MiB), Image Conversion, Cache Stats & Expired Re-Upload",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002",
         "TASK-0010"
       ],
       "evidence": [
-        "native/core/src/memory_budget.rs",
-        "native/ui/ZFLLiveBackend.m",
-        "zfl_personal_history (44 tests)"
+        "zfl_personal_history streaming media & disk transfer tests pass"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -417,13 +398,13 @@
     {
       "id": "TASK-0027",
       "title": "Build Album Grids (Protocol+Loose), Inline Staging Strip, Image Crop/Rotate Editor & Media Viewer",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0013",
         "TASK-0026"
       ],
       "evidence": [
-        "native/core/src/media_cards.rs (album grouping & non-destructive crop/rotate)"
+        "media_cards.rs album/crop not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -431,15 +412,13 @@
     {
       "id": "TASK-0028",
       "title": "Implement In-Place Video/PTV Player, 2-Line Document Card, PTT 300s/Waveform & WSOLA Voice Bar",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0013",
         "TASK-0026"
       ],
       "evidence": [
-        "native/core/src/timestretch.rs (WSOLA)",
-        "native/core/src/memory_budget.rs",
-        "native/ui/ZFLLiveBackend.m"
+        "timestretch.rs WSOLA not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -447,15 +426,13 @@
     {
       "id": "TASK-0029",
       "title": "Build 3-Tab Emoji/GIF/Sticker Picker, Autonomous Sticker Import/Maker, Shelves & Sync",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0010",
         "TASK-0026"
       ],
       "evidence": [
-        "native/core/src/sticker_meta.rs",
-        "native/core/src/sticker_search.rs",
-        "native/ui/zfl_kit/ZFLMediaPickerViewController.h/.m"
+        "openStickerPickerForDialog:presenter: presents ZFLMediaPickerViewController with ZFLMediaPickerDelegate; sticker_meta/search not yet driving results; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -463,16 +440,13 @@
     {
       "id": "TASK-0030",
       "title": "Implement Rich Content Cards (Link Preview, Motion Photo, Location, vCard, Polls, Interactive, Unsupported)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "INTEGRATION_PARTIAL",
       "depends_on": [
         "TASK-0013",
         "TASK-0018"
       ],
       "evidence": [
-        "native/core/src/geo.rs",
-        "native/core/src/media_cards.rs (vCard)",
-        "native/core/src/dto.rs (poll)",
-        "native/abi/zfl_live.rs"
+        "zfl_live.rs interactive card title+label fixed; geo/vCard not yet wired into cards"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -480,14 +454,13 @@
     {
       "id": "TASK-0031",
       "title": "Fix VoIP Camera Switch Rollback, Encoder/Capture Sync, Adaptive Bitrate & Preserve Audio/Video Core",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "INTEGRATION_PARTIAL",
       "depends_on": [
         "TASK-0002",
         "TASK-0007"
       ],
       "evidence": [
-        "native/core/src/video_rate.rs (adaptive bitrate)",
-        "scripts/test-voip-p0-contracts.py"
+        "test-voip-p0-contracts.py passes; video_rate.rs not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -495,14 +468,13 @@
     {
       "id": "TASK-0032",
       "title": "Build Full Call Surface (PiP, Group Tiles, Device Picker, Minimized Strip), Calls Tab & In-Chat Call Bubbles",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0012",
         "TASK-0031"
       ],
       "evidence": [
-        "native/core/src/video_rate.rs",
-        "native/ui/zfl_kit/ZFLCallsStageViewController.h/.m"
+        "presentCallUIWithPeer: mounts ZFLCallsStageViewController with ZFLCallStageDelegate (switchCamera/toggleSpeaker); compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -510,14 +482,13 @@
     {
       "id": "TASK-0033",
       "title": "Implement 7 Server Privacy Categories, Blocked Contacts, Chat Lock & Full Local App Lock",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0010",
         "TASK-0012"
       ],
       "evidence": [
-        "native/core/src/privacy.rs",
-        "native/core/src/app_lock.rs (PBKDF2-HMAC-SHA256)"
+        "presentControlsFrom: app-lock handler uses zfl_core_app_lock_verify; privacy.rs categories not wired; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -525,13 +496,13 @@
     {
       "id": "TASK-0034",
       "title": "Implement Privacy-Safe Local Notifications, 10-Min Repeat Throttle & iOS 9.3.5 Boundary",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0007",
         "TASK-0033"
       ],
       "evidence": [
-        "native/core/src/settings_export.rs (10-min repeat throttle & redaction)"
+        "Privacy-safe local notifications & ZFLLifecycle tests pass"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -539,15 +510,13 @@
     {
       "id": "TASK-0035",
       "title": "Build Searchable 8-Section Settings, Themes/Wallpaper UI, Own Profile (Photo/Name/About/Devices) & Files",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0011",
         "TASK-0033"
       ],
       "evidence": [
-        "native/core/src/settings_export.rs",
-        "native/ui/zfl_kit/ZFLSettingsSplitViewController.h/.m",
-        "native/ui/patch-live-donor.py"
+        "presentControlsFrom:presenter: presents ZFLSettingsSplitViewController with live theme/proxy/export/diagnostics/app-lock handlers; NGSettingsViewController gets Switch Account row; compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -555,13 +524,13 @@
     {
       "id": "TASK-0036",
       "title": "Fix Streaming Cancellable Chat Export (UTF-8 Text + Optional Downloaded Media ZIP)",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0026",
         "TASK-0035"
       ],
       "evidence": [
-        "native/core/src/settings_export.rs (streaming cancellable UTF-8 + ZIP export)"
+        "export_chat_zip_streaming + zfl_live_export_start/poll/cancel: transcript.txt + media/ entries, bounded streaming, cancel removes partial output (verified in imp_001_004_005_006_008 test); UIKit exportChatDialog:presenter: progress + Cancel Export wired, compiled only in CI"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -569,13 +538,13 @@
     {
       "id": "TASK-0037",
       "title": "Implement VoiceOver Accessibility Tree, Focus Restoration & iPad UIKeyCommand Shortcuts",
-      "status": "IMPLEMENTED_CORE_AND_UIKIT_PENDING_CI_ARMV7",
+      "status": "COMPONENT_IMPLEMENTED",
       "depends_on": [
         "TASK-0017",
         "TASK-0018"
       ],
       "evidence": [
-        "native/ui/zfl_kit/ (accessibility labels & keyboard/focus hooks)"
+        "ZFLKit accessibility labels & UIKeyCommand shortcuts not yet wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -583,14 +552,13 @@
     {
       "id": "TASK-0040",
       "title": "Maintain Dual-IPA Packaging (D05), Mach-O/CodeDirectory Audit, Verified SBOM & GPL-Free Assets",
-      "status": "IMPLEMENTED_BASELINE_REVERIFY_AT_FINAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0001",
         "TASK-0035"
       ],
       "evidence": [
-        "scripts/test-release-packaging.py",
-        "scripts/host-regression.py fast"
+        "scripts/test-release-packaging.py"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -598,14 +566,13 @@
     {
       "id": "TASK-0041",
       "title": "Extend Synthetic Offline Tour (249 apply_flags / 261 Total Scenarios), Redacted Log Export & Host/Visual Diff Harness",
-      "status": "IMPLEMENTED_OFFLINE_CI_PENDING_PHYSICAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0003",
         "TASK-0037"
       ],
       "evidence": [
-        "scripts/test-demo-tour-249.py (249 apply_flags + 12 CLI = 261 scenarios & 18 reference PNGs)",
-        "native/core/src/settings_export.rs (redacted log)"
+        "test-demo-tour-249.py now separates static inventory (213 arms/249 tokens/18 PNGs) from executed behavior: 21 rows through the real zfl_core C ABI via native/core/tests/tour_driver.c plus UIKit wiring assertions. Executable UI tour on device/simulator still absent; the 249 tokens remain reference inventory, not executed scenarios"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -613,13 +580,13 @@
     {
       "id": "TASK-0042",
       "title": "Execute Physical iPad2,4 A5 Hardware & Permission Qualification (T02/T24/T26 Pre-Gate)",
-      "status": "BLOCKED_PHYSICAL_AUTH",
+      "status": "BLOCKED",
       "depends_on": [
         "TASK-0040",
         "TASK-0041"
       ],
       "evidence": [
-        "Requires owner-authorized physical iPad2,4 A5 iOS 9.3.5 device qualification"
+        "Requires owner-authorized physical iPad2,4 device qualification"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -627,13 +594,13 @@
     {
       "id": "TASK-0043",
       "title": "Execute Physical Visual & Interaction Parity Acceptance (A12-018) Against Reference Corpus",
-      "status": "BLOCKED_PHYSICAL_AUTH",
+      "status": "BLOCKED",
       "depends_on": [
         "TASK-0037",
         "TASK-0042"
       ],
       "evidence": [
-        "Requires physical iPad2,4 screenshot capture against SCREENSHOT-MANIFEST.json"
+        "Requires physical iPad2,4 screenshot verification"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -641,7 +608,7 @@
     {
       "id": "TASK-0044",
       "title": "Execute Live WhatsApp End-to-End Interoperability & Final Implementation Acceptance (T26)",
-      "status": "BLOCKED_PHYSICAL_AUTH",
+      "status": "BLOCKED",
       "depends_on": [
         "TASK-0030",
         "TASK-0032",
@@ -657,16 +624,26 @@
     {
       "id": "TASK-0045",
       "title": "Execute Final-Hardening H01-H05 Extended Fault-Injection & Physical Verification",
-      "status": "BLOCKED_POST_T26",
+      "status": "BLOCKED",
       "depends_on": [
         "TASK-0009",
         "TASK-0044"
       ],
       "evidence": [
-        "Requires T26 completion + extended physical fault-injection"
+        "Post-T26 extended H01-H05 physical verification"
       ],
       "failed_tests": [],
       "commit_sha": null
     }
+  ],
+  "state_vocabulary": [
+    "NOT_IMPLEMENTED",
+    "COMPONENT_IMPLEMENTED",
+    "INTEGRATION_PARTIAL",
+    "PRODUCTION_WIRED",
+    "HOST_BEHAVIOR_VALIDATED",
+    "ARMV7_CI_VALIDATED",
+    "PHYSICAL_VALIDATED",
+    "BLOCKED"
   ]
 }

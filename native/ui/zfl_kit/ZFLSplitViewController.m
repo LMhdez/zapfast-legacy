@@ -132,6 +132,18 @@
     }
 }
 
+- (NSArray<UIViewController *> *)viewControllers {
+    NSMutableArray *arr = [NSMutableArray array];
+    if (_masterVC) [arr addObject:_masterVC];
+    if (_detailVC) [arr addObject:_detailVC];
+    return arr;
+}
+
+- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
+    (void)sender;
+    [self setDetailViewController:vc animated:YES];
+}
+
 - (void)navigationRail:(ZFLNavigationRailView *)rail didSelectDestination:(ZFLRailDestination)destination {
     _showingDetailInNarrowMode = NO;
     [self.view setNeedsLayout];

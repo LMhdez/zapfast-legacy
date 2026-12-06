@@ -10,11 +10,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, strong, readonly) ZFLNavigationRailView *navigationRail;
 @property (nonatomic, assign, readonly, getter=isCompactSidebar) BOOL compactSidebar;
 @property (nonatomic, assign) CGFloat masterWidth;
+@property (nonatomic, copy, readonly) NSArray<UIViewController *> *viewControllers;
 
 - (instancetype)initWithMasterViewController:(UIViewController *)master
                         detailViewController:(UIViewController *)detail;
 - (void)setMasterViewController:(UIViewController *)master;
 - (void)setDetailViewController:(UIViewController *)detail animated:(BOOL)animated;
+- (void)showDetailViewController:(UIViewController *)vc sender:(nullable id)sender;
 - (void)setCompactSidebar:(BOOL)compact animated:(BOOL)animated;
 
 @end
