@@ -1,0 +1,3830 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-06T12:20:00Z",
+  "target_platform": {
+    "device": "iPad2,4",
+    "soc": "Apple A5 (ARMv7 32-bit)",
+    "ram_mb": 512,
+    "os": "iOS 9.3.5",
+    "ui_language": "English (per AGENTS.md; multi-language i18n explicitly tracked as exception/scope review)",
+    "companion_admin_host": "Raspberry Pi Zero 2 W (512 MB RAM, Raspbian 13 Trixie armv7l; SSH administration/qualification only, never mandatory runtime backend)"
+  },
+  "revisions": {
+    "zapfast_legacy": {
+      "repo": "LMhdez/zapfast-legacy",
+      "audited_baseline_branch": "fix/agy-audit-01",
+      "audited_baseline_sha": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+      "spec_branch": "docs/zfl-full-parity-spec",
+      "divergent_branches": {
+        "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
+        "implementation/agy-final-offline": "d2dc087918cef0cab51aea4042774ad8ed7cca15",
+        "implementation/agy-oneshot": "a42411c72f895325813e924b4b87e8ff4f392e47",
+        "prep/agy-oneshot": "4e43e2c8bd084735f2a98434a434bedcc13f71be",
+        "diagnostic/agy-g53-cloud": "cd248797b0774bc42690ca76e9b92018457ba1e2",
+        "qualification/p69-archive-identity": "86e7a1be104fea11a251d71dcae1945852b11db6",
+        "qualification/p68-recovery": "013d1fbd2eb1a5016ddd9fbdb562bc9b75f74db6",
+        "qualification/p68-host-persistence": "54802c5d2faa3a78d4c73061cbe180fa3a44fcee"
+      }
+    },
+    "zapfast_desktop": {
+      "repo": "crmne/zapfast",
+      "released_tag_v0_21_3_sha": "a6f0f624a4a82dbdc5b0b08e721794fbe943348a",
+      "a13_pinned_baseline_sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+      "latest_main_head_sha": "bd13e95bf2586ae09f205e8a217648fa26f9e4c0",
+      "owner_running_revision": "UNCONFIRMED",
+      "version_applicability_note": "Cargo.toml reports version 0.21.3 at tag v0.21.3 (a6f0f62), at A13 baseline (c50a0d5, +92 commits), and at latest main HEAD (bd13e95, +35 commits). Exact commit run by owner on desktop is unconfirmed; specification covers v0.21.3..bd13e95 explicitly and tags post-c50a0d5 enhancements separately."
+    },
+    "whatsapp_rust": {
+      "repo": "oxidezap/whatsapp-rust",
+      "legacy_pinned_sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
+      "desktop_0_21_3_pinned_sha": "719f29498124acaede51c555c8f1c7a1c423fb3d",
+      "latest_main_head_sha": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
+      "delta_legacy_vs_desktop_commits": 237,
+      "delta_head_vs_legacy_commits": 258
+    },
+    "ninegram": {
+      "repo": "IlyaBOT/ninegram",
+      "pinned_donor_sha": "336fe613098e4cba5f14de50a2d422b3ce1f8f5e",
+      "file_count": 71
+    }
+  },
+  "counts": {
+    "zapfast_desktop_tracked_blobs": 432,
+    "zapfast_desktop_src_modules": 158,
+    "zapfast_desktop_src_prior_cp20_28": 81,
+    "zapfast_desktop_src_completed_cp29": 77,
+    "zapfast_desktop_post_c50a0d5_commits": 35,
+    "zapfast_legacy_tracked_files": 255,
+    "zapfast_legacy_ffi_exports": 79,
+    "ninegram_files": 71,
+    "ingested_original_identifiers": {
+      "a00_a11_corrective_entries": 80,
+      "a00_a09_checkpoint_criteria": 92,
+      "a12_entries": 18,
+      "a13_existing_findings": 106,
+      "a13_non_defect_note_ids": 1,
+      "ref_documentary": 338,
+      "cref_existing_cp20_28": 234,
+      "g11_acceptance_rows": 38,
+      "g12_parity_groups": 50,
+      "g41_backlog_tasks": 31,
+      "g41_backlog_rows": 88
+    }
+  },
+  "zapfast_desktop_src_modules": [
+    {
+      "path": "src/a11y.rs",
+      "blob_sha": "6acd54af6943fb1dde96cb9f0d0aeb715a14d0e1",
+      "lines": 855,
+      "test_attributes": 14,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Spoken label composition, name marker, attachment state, delivery, reaction count",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/account.rs",
+      "blob_sha": "a2f5f1c4c3a9782ff1c170aaf08ebea7109d2a5c",
+      "lines": 400,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Per-owner runtime, identity fallback, unread unit, avatar dedup, settings and wallpaper",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/animation.rs",
+      "blob_sha": "fd70a8ee2523768c9338d76e9edb527ac008f05e",
+      "lines": 2176,
+      "test_attributes": 26,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Visibility-driven decode, poster upgrade, frame timing, bounded memory and fallback",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/announcer.rs",
+      "blob_sha": "83b4ca54cf4cc06233e8f36d8b80a3870be438f1",
+      "lines": 284,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Freshness, repeat, errors, private queue/slot invalidation",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/app.rs",
+      "blob_sha": "0eaf1c686fb7d43d649b82d5b3e7732c9f3cb97f",
+      "lines": 27818,
+      "test_attributes": 421,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_LARGE_PLUS_COMPLETION",
+      "responsibilities": "Frame action/event processing, paging, scroll ownership, deadlines",
+      "pub_item_count": 142
+    },
+    {
+      "path": "src/app/calls.rs",
+      "blob_sha": "d15133a5e294821a0b4d073864c4531dcbeb111e",
+      "lines": 1550,
+      "test_attributes": 28,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_PLUS_COMPLETION",
+      "responsibilities": "Call account ownership, lock redaction, placement timeout, tone and surface state",
+      "pub_item_count": 22
+    },
+    {
+      "path": "src/app_lock.rs",
+      "blob_sha": "e7bb7c9b503732211e806c25d1943fb81d300c96",
+      "lines": 644,
+      "test_attributes": 9,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Verifier policy, asynchronous checks, deferred targets, retry and release",
+      "pub_item_count": 31
+    },
+    {
+      "path": "src/appearance.rs",
+      "blob_sha": "2c078ba43e859818625bc26ba06d81a6a8a8d8f4",
+      "lines": 171,
+      "test_attributes": 4,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Desktop system appearance signal, unknown state and wake only on change",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/archive.rs",
+      "blob_sha": "36ee10e39979520f770b9309241f4cc6016147ac",
+      "lines": 7141,
+      "test_attributes": 107,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_LARGE_PLUS_COMPLETION",
+      "responsibilities": "Schema, nested savepoints, motion ownership and initial archive model",
+      "pub_item_count": 141
+    },
+    {
+      "path": "src/archive/broadcast_lists.rs",
+      "blob_sha": "b14cf879ca6d895d9ce43e2589ec95599f09bc29",
+      "lines": 1183,
+      "test_attributes": 24,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Broadcast provenance, migration transaction, conflict/tombstone guards",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/archive/calls.rs",
+      "blob_sha": "19fb7becb48940c53aec6f92f6c7e8164e5e8251",
+      "lines": 260,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Near-twin detection, stable history query, typed call entries",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/archive/chat_export.rs",
+      "blob_sha": "1dd2834402ae97324ec4762d1d49ed98bc775a66",
+      "lines": 538,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Snapshot, stable keyset pagination, live cancel, optional existing attachments",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/archive/drafts.rs",
+      "blob_sha": "31c3ea78d1233187ad938415a45b4297fb045804",
+      "lines": 94,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Encrypted archive row per chat, blank clear, timestamp, restart and chat removal",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/archive/encryption.rs",
+      "blob_sha": "44f1f7aaab0862eb76037e94affd68a41a850cec",
+      "lines": 600,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Keyring identity, copy/readback, key failure, read-only and transactional migration",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/archive/favorites.rs",
+      "blob_sha": "d301ed0f871dfc8fc014b7e66137731c31c3765e",
+      "lines": 306,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Ordered whole-list sync, queued intent, snapshot gate, migration",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/archive/labels.rs",
+      "blob_sha": "b3165e8a07274b5c4cfdd7aeac1893e4c52ed383",
+      "lines": 357,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Local label identity, normalization, transactional membership",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/archive/pins.rs",
+      "blob_sha": "2f1e165a8cbf1989ba517338cbfac7a6ff991ce1",
+      "lines": 210,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Timestamped pin/unpin, expiry, actor, cap, deleted-target guards",
+      "pub_item_count": 13
+    },
+    {
+      "path": "src/archive/polls.rs",
+      "blob_sha": "1bc2a5b1aaa61b5c1da5849c1bde0d3e2d25b4f9",
+      "lines": 276,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Poll secret, parent anchor, ordered votes, pending decryption",
+      "pub_item_count": 13
+    },
+    {
+      "path": "src/archive/receipts.rs",
+      "blob_sha": "7e96cc531fc0114ea33d0c6b7fe105789090578e",
+      "lines": 695,
+      "test_attributes": 10,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Expected audience, per-recipient times, early receipts, edit mapping, pruning",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/archive/reconcile.rs",
+      "blob_sha": "0cce78ae386da5550b913ed352c62c305f6c0fb5",
+      "lines": 79,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Transactional alias metadata merge, removal and timestamp precedence",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/archive/reconcile_tests.rs",
+      "blob_sha": "955b6b364a048a5e803de490bef4a35492a6eac0",
+      "lines": 250,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Atomic merge rollback and encrypted restart; star/pin/motion preservation",
+      "pub_item_count": 0
+    },
+    {
+      "path": "src/archive/stars.rs",
+      "blob_sha": "4cf080b4487a915b71dcbf84e40f8bb116775089",
+      "lines": 134,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Star timestamp/source precedence and eligible listing",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/archive/stickers.rs",
+      "blob_sha": "5d7186174b86460575446c80d360a16cc4cfcc5a",
+      "lines": 229,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Recent-removal tombstone, favorite sync state/CDN metadata and confirmation",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/audio.rs",
+      "blob_sha": "aadcfa6002ec26f605d3ca09e28e4448a759b9e1",
+      "lines": 1641,
+      "test_attributes": 26,
+      "ignored_tests": 3,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Playback ownership, pause/reopen, error recovery, decoded budget, capture",
+      "pub_item_count": 36
+    },
+    {
+      "path": "src/audio/microphone.rs",
+      "blob_sha": "42fe1ff6c346e2a1ae2a3357a84ea05c0720cee1",
+      "lines": 187,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Nonblocking ring, device negotiation and maintenance",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/audio/output.rs",
+      "blob_sha": "1823c5ec51d4c320cb828582dfbdbbf6f26e1733",
+      "lines": 526,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Shared output thread, idle maintenance, device generation",
+      "pub_item_count": 15
+    },
+    {
+      "path": "src/autostart.rs",
+      "blob_sha": "3c3436d1388ee646aa5b36786828b0874fc6a1ba",
+      "lines": 140,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "OS-authoritative login item, async read/change, unsupported state",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backdrop.rs",
+      "blob_sha": "5da42ecf30587ced8385dcec8fac8937f586c965",
+      "lines": 252,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Window transparency, active material and opaque fallback",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/backend.rs",
+      "blob_sha": "60a8d6cba6637f385a455b02288d60e337c7b36c",
+      "lines": 2026,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Startup permit, runtime ownership, command/event bridge, offline demo, shutdown",
+      "pub_item_count": 34
+    },
+    {
+      "path": "src/backend/picture_edit.rs",
+      "blob_sha": "194c9bca9ff56fa1809ccdb19a879d17a92dcb7f",
+      "lines": 398,
+      "test_attributes": 12,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Bounded preview, alpha, rotate/crop, content-addressed output",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/backend/read_sync.rs",
+      "blob_sha": "448e5d3e591930f86924d2bc21422320f941c436",
+      "lines": 128,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Single-flight read/unread, completion identity, shared backoff",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backend/sticker_import.rs",
+      "blob_sha": "46cb3a2e340737103669d22153327114280f3203",
+      "lines": 950,
+      "test_attributes": 11,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Signal/wastickers/WhatsApp pack import, metadata, animated conversion, bounded inflate",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/backend/sticker_maker.rs",
+      "blob_sha": "c4ed09ceb543023151c45e109be71c7ee4710183",
+      "lines": 149,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Square crop, alpha choice, lossy WebP, emoji metadata",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/backend/sticker_store.rs",
+      "blob_sha": "20853c386450eb9d4485e3b23e9f93ae9b4eb37b",
+      "lines": 293,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Content hash, local pack manifest, ordering, membership, saved files",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backend/worker.rs",
+      "blob_sha": "bd94440288cbeaf1e7153ebe3df7bbd1ad82de28",
+      "lines": 28495,
+      "test_attributes": 349,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_LARGE_PLUS_COMPLETION",
+      "responsibilities": "History classification, media deadlines, progress, durable-download confirmation and bounded writer",
+      "pub_item_count": 13
+    },
+    {
+      "path": "src/backend/worker/archive_chats.rs",
+      "blob_sha": "22ffa5efe95e1658fae4de9623bcc359b24df490",
+      "lines": 345,
+      "test_attributes": 8,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Canonical archive request, phone range, correlated confirmation and durable state",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/backend/worker/blocking.rs",
+      "blob_sha": "cf700bd41220f218cc9c7edd9896e75be0f23b32",
+      "lines": 510,
+      "test_attributes": 10,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Server-authoritative blocklist, generation and typed unsent restoration",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backend/worker/bot_names.rs",
+      "blob_sha": "83b2ae53c4a61f5fbd6128937cd434746a99c599",
+      "lines": 194,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Bot profile USync, connection dedup and generation-safe name hydration",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/backend/worker/bot_replies.rs",
+      "blob_sha": "b1662a713655e55d3688b94aeb4b29d611422228",
+      "lines": 284,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Unwrap invocation, readable rich parts, unsupported fallback",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/backend/worker/calls.rs",
+      "blob_sha": "6ba67e7a355723a0f98bfe369aed379c9f6c07f9",
+      "lines": 2166,
+      "test_attributes": 18,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_PLUS_COMPLETION",
+      "responsibilities": "Call ownership, busy rejection, phone-only group, expiry and identity",
+      "pub_item_count": 35
+    },
+    {
+      "path": "src/backend/worker/channel_pictures.rs",
+      "blob_sha": "f4d77e31f54a96f3d8aba9fc398b33131ab0ff7f",
+      "lines": 207,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Channel-specific metadata, deferred avatar, cache invalidation",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/backend/worker/chat_export.rs",
+      "blob_sha": "a6afc4d6bc6e87a946b0732262d87ba05b3d804d",
+      "lines": 381,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Request-owned export, cancellation, read-only snapshot, path policy",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/backend/worker/contact_names.rs",
+      "blob_sha": "a0a4112c6eabfb066a5f02b68908afd68bb76b10",
+      "lines": 65,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "One-time first-name replay and durable completion marker",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/backend/worker/device_store.rs",
+      "blob_sha": "aae001ddb88297a52ca33545d9a0b3ab54500f2f",
+      "lines": 71,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Transactional rollback compatibility for legacy schema column",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/backend/worker/disappearing.rs",
+      "blob_sha": "e4ea62c9ef65b9cab82c8f4aa040c7a469805c04",
+      "lines": 1519,
+      "test_attributes": 22,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Direct ACK vs group IQ, early/late ACK, notice, expiry, versioned state",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/backend/worker/download_folders.rs",
+      "blob_sha": "2d2a4266020c5838c206ad6f7b9e9b7661fe8b7d",
+      "lines": 338,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Account/chat folder layout, collision ownership, path sanitization, staging cleanup",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/backend/worker/early_events.rs",
+      "blob_sha": "5b8c3896bafad33e93badaa8ae9f8b25dec78118",
+      "lines": 294,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Bounded early read/reaction queue, rekey, ordering and pruning",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/backend/worker/favorite_chats.rs",
+      "blob_sha": "6959365206f556260e030a350c3c64ad8ed2618c",
+      "lines": 388,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Whole-list app-state serialization, authoritative snapshot, retries and intent merge",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/backend/worker/group_admin.rs",
+      "blob_sha": "6f0e2186121813e2180a5e8a9b490c48b55a3875",
+      "lines": 880,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Invite link, membership authorization, confirmed permission/roster mutations",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backend/worker/interactive.rs",
+      "blob_sha": "5fe20c7255b77a62bc2a6e1a2d70dd17a985fc67",
+      "lines": 1357,
+      "test_attributes": 14,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Typed projection, card hierarchy, action bounds and recovery migration",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/backend/worker/interactive/replies.rs",
+      "blob_sha": "8df8516d06ae61bf3196850d1e4e2cf9b5635cc0",
+      "lines": 718,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Typed allowlist, archived choice resolution, quote, pending identity",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/backend/worker/link_preview.rs",
+      "blob_sha": "2de299f1cb61222b1419e1e1407a2a33c91ab9e3",
+      "lines": 869,
+      "test_attributes": 21,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Public-host validation, DNS guard, redirects, proxy, bounded HTML/image fetch and thumbnail",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/backend/worker/link_preview_setting.rs",
+      "blob_sha": "212e1edbabcc2e93d77d470790dfa72537eed8b9",
+      "lines": 223,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Fail-closed initial preference, authoritative snapshot, generation and ordering",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/backend/worker/link_watch.rs",
+      "blob_sha": "7ca39c7a0545020721cc3259a2a4189038533105",
+      "lines": 330,
+      "test_attributes": 12,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Independent stale-socket, suspend and receive silence detection",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/backend/worker/new_group.rs",
+      "blob_sha": "17056c69f7c15d12fef2bb73151c3d1c87aa4fe5",
+      "lines": 489,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Canonical selection, create and metadata verification, partial outcomes, file group and optional image",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/backend/worker/poll_history.rs",
+      "blob_sha": "554baf1dc7466fe6a6a3428a99cd864d979fc9d5",
+      "lines": 156,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Serialized poll recovery, bounded pending queue, backoff and correlation",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/backend/worker/polls.rs",
+      "blob_sha": "4565421d89197be82cf52dd77d70028ed5ef74ee",
+      "lines": 1473,
+      "test_attributes": 13,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Extended definitions, key recovery, exact choices, hidden names, send and decrypt ownership",
+      "pub_item_count": 15
+    },
+    {
+      "path": "src/backend/worker/prefetch.rs",
+      "blob_sha": "5462505285e2bd06493a82cb3c82c6c562de87d4",
+      "lines": 980,
+      "test_attributes": 25,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Focus/pin/recent scheduling, page budget, per-chat timeout and account send backoff",
+      "pub_item_count": 21
+    },
+    {
+      "path": "src/backend/worker/star_recovery.rs",
+      "blob_sha": "1ab36f2e107493161ab8440e7be3b46f35124b31",
+      "lines": 140,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "RegularHigh replay, completion marker, starred refresh",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/backend/worker/sticker_pace.rs",
+      "blob_sha": "a1f3e51c33acdf727c362c6efc9bd885b16c8223",
+      "lines": 170,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Dedup queue, concurrency, throttle and gone-CDN policy",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/backend/worker/stickers.rs",
+      "blob_sha": "131345f8966902379b588e55e72eab02fa6bf79d",
+      "lines": 1946,
+      "test_attributes": 22,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Content identity, packs, shelves, favorite push/pull and recovery",
+      "pub_item_count": 23
+    },
+    {
+      "path": "src/backend/worker/write_batching.rs",
+      "blob_sha": "9dbf5f7a38cdadd9568966853cc4008aea927a08",
+      "lines": 412,
+      "test_attributes": 4,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Batch equivalence, failure isolation, event cap and I/O",
+      "pub_item_count": 0
+    },
+    {
+      "path": "src/bidi.rs",
+      "blob_sha": "93af6d52250e6e2557f04f35e9d5a38af245032d",
+      "lines": 1922,
+      "test_attributes": 22,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Logical buffer, visual order, grapheme cluster, range geometry",
+      "pub_item_count": 12
+    },
+    {
+      "path": "src/blocking.rs",
+      "blob_sha": "04bf0a8f7bb55c65a9c0f16ea272b4a7ce95e8e5",
+      "lines": 106,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Unknown vs known-empty, editable state, generation, eligibility",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/bounded_image.rs",
+      "blob_sha": "553a77d430a268f806e281378b60824a28d13aa5",
+      "lines": 409,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Bounded decode, signature routing, pending/cache lifecycle and accounting",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/call_audio.rs",
+      "blob_sha": "0a76cc7a67b273fec89f815914ba19f92348fc95",
+      "lines": 2230,
+      "test_attributes": 23,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Device adaptation, stable channels, frame packing, overflow and recovery",
+      "pub_item_count": 34
+    },
+    {
+      "path": "src/call_audio/chain.rs",
+      "blob_sha": "83ac497fcc384f91abfcec58fa209fbbe7adb22f",
+      "lines": 350,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "10ms high-pass/AEC3/noise suppression/gain chain; counters",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/call_audio/dump.rs",
+      "blob_sha": "9213061543b282da7e0c732e1425af036889d421",
+      "lines": 297,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Opt-in audio fixture capture, order, WAV patch and failure handling",
+      "pub_item_count": 13
+    },
+    {
+      "path": "src/call_audio/echo.rs",
+      "blob_sha": "b7533fa5f78a7dbbb57002feeeb790b409e2bb55",
+      "lines": 1031,
+      "test_attributes": 17,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Actual output reference tap, clock latency, stale backlog discard and metrics",
+      "pub_item_count": 12
+    },
+    {
+      "path": "src/call_diag.rs",
+      "blob_sha": "5006a864c7013bd66a31944b79462e52eac79105",
+      "lines": 322,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Aggregate frame counters, opt-in H264 dumps",
+      "pub_item_count": 17
+    },
+    {
+      "path": "src/call_tones.rs",
+      "blob_sha": "435b432099d6621c97e5eb4ca53c13305faa72a9",
+      "lines": 299,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Idempotent ring/ringback, lifetime, synthesis, failure/fade",
+      "pub_item_count": 7
+    },
+    {
+      "path": "src/calls.rs",
+      "blob_sha": "73190bd377e390b18edc82ee034b0bb4c2b16075",
+      "lines": 5775,
+      "test_attributes": 59,
+      "ignored_tests": 2,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_LARGE_PLUS_COMPLETION",
+      "responsibilities": "Typed call phase, device fallback, participant model, silence state",
+      "pub_item_count": 106
+    },
+    {
+      "path": "src/camera.rs",
+      "blob_sha": "f5cbdae41eea2bcf32f5889ae0647b27fb5410f5",
+      "lines": 1035,
+      "test_attributes": 15,
+      "ignored_tests": 1,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Mode selection, fit even, timestamps, skip/read/stop, planar stride",
+      "pub_item_count": 28
+    },
+    {
+      "path": "src/clipboard.rs",
+      "blob_sha": "d053aa7bad4a72395e96c9db4c872cfe91b48611",
+      "lines": 122,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Wayland clipboard handoff and process ownership",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/demo.rs",
+      "blob_sha": "096fc47a8b0f8a8c3566c229ddcd7a8137fb123e",
+      "lines": 27468,
+      "test_attributes": 439,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "PARTIAL_LARGE_PLUS_COMPLETION",
+      "responsibilities": "Fixtures, flags, assertions and accessibility",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/demo/focus_trace.rs",
+      "blob_sha": "2c6e6e31e034dcfd786722bf193440c538d48275",
+      "lines": 1321,
+      "test_attributes": 23,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Frame-level focus stability, delete, refocus and lock",
+      "pub_item_count": 0
+    },
+    {
+      "path": "src/demo/stock.rs",
+      "blob_sha": "740974895459a4ae2f34d189cfa11b022fd431a8",
+      "lines": 245,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Embedded stock media, reusable thumbnails and avatars",
+      "pub_item_count": 19
+    },
+    {
+      "path": "src/demo/tour.rs",
+      "blob_sha": "7b15f560d7ab0c1060714f822505ebad0dcc9630",
+      "lines": 2376,
+      "test_attributes": 21,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Real UI gestures, virtual time, trace, painted targets, variable viewport",
+      "pub_item_count": 13
+    },
+    {
+      "path": "src/demo/tour/calls.rs",
+      "blob_sha": "c49ceafa494e813ad1a444ba8876e7d0af473048",
+      "lines": 305,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Synthetic call lifecycle, real control gestures, group and history",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/demo/tour/capture.rs",
+      "blob_sha": "9bde762ee76383f567f322c297618cb90c022d6c",
+      "lines": 196,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Virtual frame clock, queued PNG writes, timeout and completion",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/demo/tour/feeds.rs",
+      "blob_sha": "39e1b80ac105db0fabf364d513a73c5ccac39212",
+      "lines": 311,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/A13",
+      "audit_status": "INITIAL_SEMANTIC_PLUS_COMPLETION",
+      "responsibilities": "Synthetic clip loop, still fallback, role-based group feed",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/demo/tour/media.rs",
+      "blob_sha": "c9f0ff8f6ca03abee8aca3c02a9f54c8b9cce2fd",
+      "lines": 132,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Animated GIF-search thumbnails and stickers from the stock demo media, and emoji pictures from the bundled emoji font.",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/demo/tour/session.rs",
+      "blob_sha": "65df2829b978f2fd61757497366ec9b76805c19f",
+      "lines": 422,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Local replies to commands emitted by the real UI during an offline tour.",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/demo/tour/whats_new.rs",
+      "blob_sha": "70cf306b04baed343bba166376e66eb6b490d6fb",
+      "lines": 302,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "\"What's new in 0.16\": the composer's plus menu, chat search, the photo preview, videos, sticker shelves, message info, chat list chips, voice recording and speeds, the avatar rail, multi-select, and Settings.",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/demo/tour/whats_new_21.rs",
+      "blob_sha": "ea9d77cec021b30ca1cec144413f05535ad8728c",
+      "lines": 263,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "\"What's new in 0.21\": link previews, reviewing attachments at full size, upload progress with cancel, compact reactions, the composer's format menu, more GIFs as you scroll, disappearing messages, blocking, chat export, and muting an accoun",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/diagnostics.rs",
+      "blob_sha": "7c0cfdf6848a28184c063733b0bddd954a8a8e69",
+      "lines": 657,
+      "test_attributes": 8,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Keep protocol diagnostics useful without persisting untrusted payloads.",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/emoji.rs",
+      "blob_sha": "7a27ec925485b21286fc4728852e9d37aaaeb203",
+      "lines": 218,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Colour emoji in the platform's own style, from fastframe-emoji: Apple Color Emoji on macOS, Segoe UI Emoji on Windows, the desktop's emoji font on Linux, and the bundled Noto Color Emoji for whatever they lack (the country flags Segoe UI Em",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/geo.rs",
+      "blob_sha": "891da1a8ac6a26f662bc704128cffff99e790b7c",
+      "lines": 472,
+      "test_attributes": 13,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Reading a location out of the text a reader pastes.  A computer has no position of its own to offer and ZapFast asks no service for one, so the location dialog takes the spot as text: a pair of coordinates, or a link to a spot on a map. Eve",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/group_admin.rs",
+      "blob_sha": "97ff701453b34778b4283362f8da0b9c643feee7",
+      "lines": 444,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Running a group from its info panel: the invite link, adding people, the group's permissions, and what its members may be made.  The panel draws from the chat's `GroupSettings` and pushes `Action`s; `App` sends the matching `Command`s, and ",
+      "pub_item_count": 27
+    },
+    {
+      "path": "src/i18n.rs",
+      "blob_sha": "b8721d459f83e8287039a687be9f7ce5bfc4bbf0",
+      "lines": 827,
+      "test_attributes": 33,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Bundled gettext localization.  Catalogs are compiled from `assets/i18n/*.po` into Rust modules at build time, so there is no libintl, no runtime PO parsing, and no network access. English is both the source language and the fallback for any",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/image_cache.rs",
+      "blob_sha": "210f20ec039c95bd90d59900c609478d235e78b3",
+      "lines": 281,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Releases egui's per-URI image caches for images that leave the screen.  egui caches the bytes, the decoded pixels, and the GPU texture of every URI it has loaded. It only ever evicts the textures of `.svg` files, so left alone a session tha",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/image_preview.rs",
+      "blob_sha": "606ba546392b10b5d7bc0b80ba5eb25298776bec",
+      "lines": 856,
+      "test_attributes": 19,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "State and routing for the in-app media viewer and sticker preview.",
+      "pub_item_count": 41
+    },
+    {
+      "path": "src/ime.rs",
+      "blob_sha": "7d79e1ceb870fa5a0f913b4de3f2527221cf5438",
+      "lines": 128,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Breaks the input method's echo while a text field has focus.  On Wayland winit reports every `done` of the text-input protocol as an empty preedit, even when nothing is being composed. egui-winit, for its part, sends the text field's cursor",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/lib.rs",
+      "blob_sha": "5387a4abfeada270d09c7fc14caf780606c4a6a5",
+      "lines": 68,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "ZapFast internals exposed for diagnostics and tests.",
+      "pub_item_count": 0
+    },
+    {
+      "path": "src/lottie.rs",
+      "blob_sha": "435906ab2ed0ec69320f844f32252e88e0300a85",
+      "lines": 150,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Bounded, off-thread rasterization of received WhatsApp Lottie stickers.  WhatsApp transports these as ZIP-based `.was` archives containing Lottie JSON, not as WebP. The existing animation worker schedules decoding only for visible stickers;",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/macos.rs",
+      "blob_sha": "be047109fcd845537515c1f646b00b6a884f748d",
+      "lines": 411,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Main-thread AppKit application menus. The menu outlives windows, just like the link and tray; reopening replaces only its repaint callback. The traffic lights are placed by fastframe-titlebar. The Messages theme's translucent sidebar is App",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/main.rs",
+      "blob_sha": "056c69af628ac55d6679b3bacdcd877df64c4472",
+      "lines": 1241,
+      "test_attributes": 17,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Desktop entry point.",
+      "pub_item_count": 0
+    },
+    {
+      "path": "src/markup.rs",
+      "blob_sha": "3cf17a336027778036b338170b0063b1b63eef1f",
+      "lines": 1912,
+      "test_attributes": 19,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "WhatsApp message markup for egui.  `*bold*`, `_italic_`, `~struck~`, `` `mono` ``, fenced blocks, `> ` quotes, `* ` lists, links, phone numbers, email addresses, and named `@mentions`. Emoji go through [`crate::emoji`].",
+      "pub_item_count": 11
+    },
+    {
+      "path": "src/media_pause.rs",
+      "blob_sha": "e51a64011d4c84bb12f4db9f1acfaeaec327d109",
+      "lines": 510,
+      "test_attributes": 4,
+      "ignored_tests": 1,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Pauses other apps' music while ZapFast records or plays audio, and resumes it afterwards.  Callers take a [`Hold`] for as long as they need quiet. The first hold pauses every player that is playing; dropping the last one resumes exactly tho",
+      "pub_item_count": 17
+    },
+    {
+      "path": "src/mentions.rs",
+      "blob_sha": "5b53cd61bee35a09789c67f3af90931b01bacefe",
+      "lines": 332,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Mentioning everyone in a group, and spelling out mentions in forwards.  The message body keeps the visible token `@all`. A localized word, such as `@todos`, is only a way to type it: the composer rewrites that word to `@all` when the sender",
+      "pub_item_count": 18
+    },
+    {
+      "path": "src/model.rs",
+      "blob_sha": "468aa28523fc29730066904ab7f07a06532c7c6e",
+      "lines": 4523,
+      "test_attributes": 40,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "UI models for chats, messages, and view actions.  The backend translates protocol types into these models, keeping protobufs out of views and giving the archive a stable shape.",
+      "pub_item_count": 187
+    },
+    {
+      "path": "src/motion.rs",
+      "blob_sha": "ef4b66fbb82a87faf7050704b08a527c17b3788d",
+      "lines": 399,
+      "test_attributes": 9,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Pacing for decorative animations while a screen reader is attached.  On Windows a window that redraws every frame keeps its thread busy drawing or blocked in the vsync swap, and that thread is the only one that can answer the `WM_GETOBJECT`",
+      "pub_item_count": 12
+    },
+    {
+      "path": "src/nav.rs",
+      "blob_sha": "b7bd3238451350891074dfaf7ffb9f945fa19ada",
+      "lines": 97,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Browser-like history for the mouse's back and forward buttons.",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/new_group.rs",
+      "blob_sha": "7e96a7e600c877f116ebcba0145db099bbd2868b",
+      "lines": 380,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Creating a WhatsApp group from the New chat dialog: the dialog's own state (who is picked, the name, the photo) and what can go wrong.  The dialog draws from [`Draft`] and pushes `Action`s; `App` applies them here, sends `Command::CreateGro",
+      "pub_item_count": 21
+    },
+    {
+      "path": "src/notify.rs",
+      "blob_sha": "8213fd3c24c56a528967bdf0593936ddd65898a0",
+      "lines": 961,
+      "test_attributes": 21,
+      "ignored_tests": 1,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Desktop notifications when the app is hidden, unfocused, or on another chat.  Delivery uses the platform notification service. Each notification runs on its own thread because delivery and click handling can block. A click hands back the ch",
+      "pub_item_count": 18
+    },
+    {
+      "path": "src/opener.rs",
+      "blob_sha": "143c9c0733824f02d7597f8235754bee472cec7f",
+      "lines": 465,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Opens a local file whose opening must be seen to work, such as the log.  `open::that_detached` reports success once a launcher starts, so on Linux a `.log` file with no usable handler opened nothing and said nothing: `xdg-open` outside GNOM",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/paths.rs",
+      "blob_sha": "10c1f01e51dc9d265bf536b745dc411bad7bfed8",
+      "lines": 757,
+      "test_attributes": 13,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Where ZapFast keeps its files.  Configuration, session state, and caches use separate standard platform directories. Clearing a cache does not remove device keys.",
+      "pub_item_count": 31
+    },
+    {
+      "path": "src/privacy.rs",
+      "blob_sha": "5132ed52574bf4c48a063046eb61316a5d11dcd4",
+      "lines": 449,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "WhatsApp account privacy: last seen, online, profile photo, About, groups, read receipts, and calls. The values live on the phone, not in `settings.json`; ZapFast reads them on connect and writes one category at a time.  \"My contacts except",
+      "pub_item_count": 23
+    },
+    {
+      "path": "src/proxy.rs",
+      "blob_sha": "852e959d7383636098f3c50cf8dbca4b38434aa0",
+      "lines": 581,
+      "test_attributes": 6,
+      "ignored_tests": 1,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Proxy support for the WhatsApp connection, media, and update checks.  The proxy comes from Settings, or from `ALL_PROXY` / `HTTPS_PROXY` when the setting is empty. `http://`, `socks5://`, and `socks5h://` proxies are supported, with an opti",
+      "pub_item_count": 15
+    },
+    {
+      "path": "src/qr.rs",
+      "blob_sha": "ff8b82e0aba805addb46f469a44938f78b3918a3",
+      "lines": 71,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Vector-painted pairing QR code for sharp output at any zoom.",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/safety.rs",
+      "blob_sha": "9100aef0a8509848b278b76a180c8981edc0cb21",
+      "lines": 454,
+      "test_attributes": 7,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Validation at the boundary between message content and desktop handlers.",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/settings.rs",
+      "blob_sha": "9565e7ab310967913bdf867d7f7229651dd2c595",
+      "lines": 1514,
+      "test_attributes": 29,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "User preferences stored in JSON.",
+      "pub_item_count": 48
+    },
+    {
+      "path": "src/single_instance.rs",
+      "blob_sha": "d58c5a360827c7d021b9a3dc5da5afd36844161b",
+      "lines": 699,
+      "test_attributes": 11,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "One running ZapFast per user, through fastframe-instance.  The crate holds the lock in the per-user runtime directory and serves the private channel a later launch hands its request over (a socket only the user can open, or a token-checked ",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/sticker_meta.rs",
+      "blob_sha": "c8410dc84044d213441c4c86b23f4b5c3712d92e",
+      "lines": 314,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Emoji and pack metadata inside WebP sticker files.  WhatsApp stickers carry a small EXIF chunk whose single TIFF entry (tag 0x5741) holds JSON such as `{\"sticker-pack-id\": \"\u2026\", \"emojis\": [\"\ud83d\ude02\"]}`. WhatsApp reads those emojis to suggest stick",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/sticker_search.rs",
+      "blob_sha": "c132fdbe2e99d460af4b33ed91c8ce61cd4d052e",
+      "lines": 201,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Sticker search: by emoji, by words that name an emoji, and by pack name.  Stickers carry the emojis they express in their metadata. Typing \ud83d\ude02 finds stickers tagged \ud83d\ude02, typing \"laugh\" finds them through the emoji's name, and typing part of a p",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/target.rs",
+      "blob_sha": "a8746c3872991010e41dc79a1cabcb5a8141a1f6",
+      "lines": 519,
+      "test_attributes": 19,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The chat a launch argument names, and the text it asks to start with.  ZapFast is asked to open a chat by a number on its own, a `wa.me` link, or the `whatsapp://send?phone=` URI the desktop entry registers. All three name the same chat, fi",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/theme.rs",
+      "blob_sha": "03feccdd92ba7e8cb129bcd568a1e7ae577c2f11",
+      "lines": 2045,
+      "test_attributes": 16,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Colors, typography, icons, and base widgets.  The UI uses Inter's font weights and Lucide icons. [`Palette`] holds all light and dark theme colors.",
+      "pub_item_count": 91
+    },
+    {
+      "path": "src/timestretch.rs",
+      "blob_sha": "9f98f851c465254075a9509278397f4f23fba682",
+      "lines": 561,
+      "test_attributes": 14,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Pitch-preserving speed-up for voice playback.  Playing samples faster by feeding them to the sink at a higher rate sharpens the voice, which the phone client does not do: it compresses the time and keeps the speaker's pitch. `speed_up` does",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/transcript.rs",
+      "blob_sha": "026301087a9e9c3b2fb452f776954b0f16085224",
+      "lines": 318,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "WhatsApp-style text for selections across messages: `[22:41, 8/18/2026] Ada: message`.  Each frame registers its message bodies and headers. The output hook adds those headers when a selection spans multiple messages.",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/transport.rs",
+      "blob_sha": "784867bdb0a1b6aa64b430d2aa18fdf1f8b47fb1",
+      "lines": 366,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The direct WhatsApp WebSocket, dialed with Happy Eyeballs.  The Tokio transport this replaces resolves the host and dials the first address DNS returns. On a dual-stack network whose IPv6 has a route but no path past the gateway, that addre",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/ui/accounts.rs",
+      "blob_sha": "27fb3ba88563d8e740725e67b33009acd8305d95",
+      "lines": 427,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The account switcher: our own avatar at the foot of the navigation rail opens a menu of the numbers linked here and a way to add another. The settings keep their own button above it.",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/ui/attachment_preview.rs",
+      "blob_sha": "18c20e0ddb5885fb4391a36905c0afa9865cb7be",
+      "lines": 412,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Review staged files before sending them, without leaving the chat's composer.",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/ui/blocking.rs",
+      "blob_sha": "ad903c93bccb744d31726ad93fa08edbaa18ab20",
+      "lines": 201,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Blocking controls shared by the contact panel, menus and privacy dialog.",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/ui/call.rs",
+      "blob_sha": "4deb0e15395cdae13dc1044c50f22851fd4631bc",
+      "lines": 1366,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The call surface: the screen of a live call, the prompt of one that rings, and the strip a call the reader stepped away from keeps at the bottom of the window.  Nothing here decides what a call is doing. The phase, the point the duration co",
+      "pub_item_count": 6
+    },
+    {
+      "path": "src/ui/calls.rs",
+      "blob_sha": "2d05ee3ef52096d59959406ba49b6a5bcbf0471e",
+      "lines": 1209,
+      "test_attributes": 14,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Calls as the history shows them: the entry a call leaves among a chat's messages, and the Calls tab, laid out as WhatsApp's: the call history in the list pane (or the new-call list over it), and beside it the open chat or, with none open, t",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/ui/chat_export.rs",
+      "blob_sha": "34c6610f0a2e83ad72585bd3b93bc03f648aff08",
+      "lines": 75,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Export confirmation and account-local progress, using the normal dialog controls.",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/chats.rs",
+      "blob_sha": "20dfae7599b888374ca2d23a65f68d79bed90675",
+      "lines": 3238,
+      "test_attributes": 19,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The left panel: the chat list.",
+      "pub_item_count": 18
+    },
+    {
+      "path": "src/ui/conversation.rs",
+      "blob_sha": "710e0e9f65e05f5932170d2684dc7420af985e48",
+      "lines": 14717,
+      "test_attributes": 76,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The open chat: its header, the messages, and the composer.",
+      "pub_item_count": 57
+    },
+    {
+      "path": "src/ui/dialogs.rs",
+      "blob_sha": "ef8578a44b1239679ab4d05346dfda964d96ffe9",
+      "lines": 2394,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Shortcuts, account, linking, contact, and chat dialogs.",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/ui/focus.rs",
+      "blob_sha": "bd81697caa5d702bb47f6a5784a892c841912548",
+      "lines": 348,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Deliberate Tab navigation for the main chat view. Message text and chat rows remain pointer/accessibility targets; phone links join the primary cycle, and the message list as a whole is one stop.",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/ui/glass.rs",
+      "blob_sha": "3c7407856a5fbcc8f78d59289e43eaa3a5a895b8",
+      "lines": 330,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Frosted glass under a vibrant header: what egui has already drawn beneath a rectangle is blurred in place, as macOS blurs content scrolling under a toolbar. egui has no blur of its own, so this is an OpenGL paint callback that runs just bef",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/image_editor.rs",
+      "blob_sha": "b2d0c0c2bad1786369f7879042704debabb4a35f",
+      "lines": 447,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Crops and turns a staged picture over the whole window, before it is sent.",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/ui/image_preview.rs",
+      "blob_sha": "e33e8d547f25c094ce4c6e7894442894a0645af1",
+      "lines": 1879,
+      "test_attributes": 10,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The media viewer: a full-window photo and video view with the chat's album along the bottom, in the shape WhatsApp's own viewer uses, and the card a sticker is shown on by itself.",
+      "pub_item_count": 5
+    },
+    {
+      "path": "src/ui/info.rs",
+      "blob_sha": "fb48323895258a0bf9b31c227397c84f5f6b4ceb",
+      "lines": 2508,
+      "test_attributes": 4,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The info panel beside the open chat: a contact's, group's or channel's picture, name and actions, its members, and the pictures, videos, documents and links shared in it. It takes a column at the right, and the conversation narrows beside i",
+      "pub_item_count": 19
+    },
+    {
+      "path": "src/ui/keys.rs",
+      "blob_sha": "09630a2da2b019467bc7a7bfb67408d8711e0017",
+      "lines": 2813,
+      "test_attributes": 45,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Keyboard shortcuts.",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/ui/labels.rs",
+      "blob_sha": "6ed203b001581353f4185e0bd2299f789ffa6fd7",
+      "lines": 654,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Label chips, the label menu, and the label manager.  Labels are local to this computer: a name, a colour, and the chats that wear them. They are not WhatsApp Business labels or WhatsApp lists, and nothing here reaches the phone or the proto",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/ui/list_nav.rs",
+      "blob_sha": "03ed9a3aee86691820e720353968e9b429a46ce8",
+      "lines": 334,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Keyboard and screen-reader navigation for long lists such as the messages.  A list is one focusable container: Tab reaches it once, and the arrows move a cursor among its items. The current item is exposed to AccessKit as the container's ac",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/ui/locations.rs",
+      "blob_sha": "80fe6e7ebeeb32a8d5b541833bfdd9bf9e2c6dfd",
+      "lines": 100,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Sending a location: the spot the reader pastes, checked before it goes out.",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/lock.rs",
+      "blob_sha": "9b74e4152815772938ab3b89e399015c3752ce45",
+      "lines": 205,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The lock screen: everything the app lock hides is left undrawn, and the window shows only this card.",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/ui/login.rs",
+      "blob_sha": "4a15ea8fb978a884ff828a2e130c4fd76824d2bd",
+      "lines": 343,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Phone linking with a QR code or pairing code.",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/ui/message_info.rs",
+      "blob_sha": "cfb1aaf6ac6dc8ebc684847f61f09f94615b9e5f",
+      "lines": 382,
+      "test_attributes": 1,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "\"Message info\": who has received, read, or played one of our messages.",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/mod.rs",
+      "blob_sha": "16695d64e3d0f1868757769b39e1bbf6bb0d7554",
+      "lines": 1810,
+      "test_attributes": 14,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Window layout: panels, overlays, keyboard shortcuts.",
+      "pub_item_count": 14
+    },
+    {
+      "path": "src/ui/new_group.rs",
+      "blob_sha": "3f0725d6b0663d12e42cc1c404c3ce6875c82bfb",
+      "lines": 530,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "New chat's New group steps: choosing the members, then naming the group. The group info panel's Add members dialog is the choosing step alone.  The draft lives in `Account::new_group`; this view edits only its name and the dialog's search, ",
+      "pub_item_count": 3
+    },
+    {
+      "path": "src/ui/overlay.rs",
+      "blob_sha": "63d5a13c0bc95a65f8aeba3bd5d9f7c723ad0e23",
+      "lines": 290,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Focus for the overlays a reader opens from the keys or with a screen reader attached: the dialogs, the media viewer, the sticker view, the picture cropper and the emoji and reaction pickers. Opened, an overlay takes focus in the first pass ",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/ui/pane.rs",
+      "blob_sha": "4c57d0f7ba523cb4e2577c82a71cdb109aa2271b",
+      "lines": 904,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The search pane beside the open chat: a query, an optional day, and the chat's matching messages, newest first. It docks at the right when the window has room for it and a readable conversation, and lies over the conversation otherwise.",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/ui/picker.rs",
+      "blob_sha": "e50abd29f6f6697cc42f3be7d989a6d79b753644",
+      "lines": 2204,
+      "test_attributes": 15,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The picker above the composer: emoji, GIFs, and stickers. Also the full emoji picker used to react to a message.",
+      "pub_item_count": 10
+    },
+    {
+      "path": "src/ui/polls.rs",
+      "blob_sha": "a63335deac6995a6969fb4912271b94c7a22bbc9",
+      "lines": 688,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Poll composition and voting controls.",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/ui/rail.rs",
+      "blob_sha": "8fac371bc6eb6b007acc91eadf64db54cb03ecb2",
+      "lines": 485,
+      "test_attributes": 3,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The navigation rail on the left of the chat list, as WhatsApp's desktop clients have it: Chats and Calls at the top; Starred, Archived and Locked chats (while there are any), Settings and our own avatar (the account switcher) at the bottom.",
+      "pub_item_count": 9
+    },
+    {
+      "path": "src/ui/settings.rs",
+      "blob_sha": "6acb51631dbf96ca1a8f1fcd8dc40877c58b6e18",
+      "lines": 2188,
+      "test_attributes": 5,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The settings page.",
+      "pub_item_count": 4
+    },
+    {
+      "path": "src/ui/update.rs",
+      "blob_sha": "16013a599a8fef796dd84b7534eb7c5c23b9608d",
+      "lines": 196,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/voice_bar.rs",
+      "blob_sha": "4f419608d79c8aadbafca55aff8de8a358c36bb0",
+      "lines": 148,
+      "test_attributes": 0,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The line under a chat's header while a voice message from another chat plays on, as its own bubble with the controls is not on screen: play or pause, how far it has got, and stop. Clicking the line opens the message.",
+      "pub_item_count": 1
+    },
+    {
+      "path": "src/ui/widgets.rs",
+      "blob_sha": "7cbf98c5243e8a4c69bd8267512b7924b6a89b3d",
+      "lines": 2996,
+      "test_attributes": 22,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Shared avatars, fields, menus, and badges.",
+      "pub_item_count": 80
+    },
+    {
+      "path": "src/updates.rs",
+      "blob_sha": "428e6e89c1fb5d1c013964df03cc1d165cd418a1",
+      "lines": 62,
+      "test_attributes": 2,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Self-update from GitHub releases, through fastframe-update.  The crate checks for a newer release, refuses package-managed copies, downloads and verifies the update against the publisher signature, and hands it to a helper that installs it ",
+      "pub_item_count": 2
+    },
+    {
+      "path": "src/util.rs",
+      "blob_sha": "b2024319f1c53d77441c2672657e47112109549d",
+      "lines": 1861,
+      "test_attributes": 36,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "Small formatting helpers shared by the views.",
+      "pub_item_count": 48
+    },
+    {
+      "path": "src/video.rs",
+      "blob_sha": "8bdbda0e68048b8b47d4d56e93e1cf2f1825be1b",
+      "lines": 2199,
+      "test_attributes": 31,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "In-app playback for video messages and round video notes.  One video plays at a time. A thread demuxes the MP4 with `mp4`, decodes its H.264 track with `openh264` (as `animation` does for GIFs), and hands over scaled RGBA frames tagged with",
+      "pub_item_count": 42
+    },
+    {
+      "path": "src/video_rate.rs",
+      "blob_sha": "5c7820a7d62fe857c54f3b92eb115181bd98d308",
+      "lines": 1468,
+      "test_attributes": 30,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "How much a call's camera sends, adapted to the path the call runs over.  The encoder used to run at one fixed 1.5 Mbit/s, whatever the path between the two sides could carry. A path that carries less turns the surplus into loss and into acc",
+      "pub_item_count": 47
+    },
+    {
+      "path": "src/voice.rs",
+      "blob_sha": "c0c78f5eaf5320102b2b9be40993f3feffa94bcc",
+      "lines": 477,
+      "test_attributes": 9,
+      "ignored_tests": 1,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "WhatsApp voice-message encoding and decoding: mono 48 kHz Opus in OGG.  libopus is built into the app.",
+      "pub_item_count": 8
+    },
+    {
+      "path": "src/wallpaper.rs",
+      "blob_sha": "190ba3c5ac7f77f7f1d701db2043ca0c64fe2d52",
+      "lines": 561,
+      "test_attributes": 6,
+      "ignored_tests": 0,
+      "audit_phase": "A13/CP29-COMPLETION",
+      "audit_status": "AUDITED_IN_COMPLETION",
+      "responsibilities": "The chat wallpaper: a colour, the default doodles over it, or an image of the reader's own in place of both.",
+      "pub_item_count": 16
+    }
+  ],
+  "zapfast_desktop_post_c50a0d5_commits": [
+    {
+      "sha": "bd13e95bf2586ae09f205e8a217648fa26f9e4c0",
+      "date": "2026-12-05",
+      "subject": "Build the site with the released theme 1.15",
+      "category": "website_marketing",
+      "files": [
+        "docs/Gemfile",
+        "docs/_config.yml"
+      ]
+    },
+    {
+      "sha": "6e5269ba5d2598474bf9b05e2a17885f47e301a5",
+      "date": "2026-12-05",
+      "subject": "Remake the social card around a real ZapFast capture",
+      "category": "website_marketing",
+      "files": [
+        "docs/assets/images/social-card.png",
+        "docs/index.md"
+      ]
+    },
+    {
+      "sha": "fb860fe0614bd8edfe785763de46f69d53abe2b1",
+      "date": "2026-12-05",
+      "subject": "Use the theme's download block instead of our copy",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/download.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/index.md"
+      ]
+    },
+    {
+      "sha": "4f4331367233dc95e8958c38d95c081d7dc6c220",
+      "date": "2026-12-05",
+      "subject": "Use the theme's install box, with the tabs inside it",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/download.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/js/zapfast-home.js"
+      ]
+    },
+    {
+      "sha": "3bb21faf44fe542da7cfa3d48bc97cdfea6ca1fa",
+      "date": "2026-12-05",
+      "subject": "Say in the hero that ZapFast is built with fastframe",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/home.html",
+        "docs/assets/css/zapfast-home.css"
+      ]
+    },
+    {
+      "sha": "db7a2d2dbb5b72d00487d940186c72fe4353a362",
+      "date": "2026-12-05",
+      "subject": "Install from one block with Linux, macOS and Windows tabs",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/download.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/js/zapfast-home.js"
+      ]
+    },
+    {
+      "sha": "648d2b9b01fcc8ee7d261f1e7b82545e75134ad3",
+      "date": "2026-12-05",
+      "subject": "Use the theme's header button, hero row and page titles",
+      "category": "website_marketing",
+      "files": [
+        "docs/_config.yml",
+        "docs/_includes/zapfast/download.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/_plugins/seo_titles.rb",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/js/zapfast-home.js",
+        "docs/index.md"
+      ]
+    },
+    {
+      "sha": "15ca4d224dad99e264be1593b19e0da9192e6b00",
+      "date": "2026-12-05",
+      "subject": "Draw the product's name in the hero in the logo's greens",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/home.html",
+        "docs/assets/css/zapfast-home.css"
+      ]
+    },
+    {
+      "sha": "aaad2977f34c545a2f38c612cc6eba5d43a0d9a6",
+      "date": "2026-12-05",
+      "subject": "Centre the home page hero and make install one button",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/download.html",
+        "docs/_includes/zapfast/download_button.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/_includes/zapfast/install_box.html",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/js/zapfast-home.js"
+      ]
+    },
+    {
+      "sha": "d257137281cde904c51dd0e5095943b9a042be7c",
+      "date": "2026-12-05",
+      "subject": "Add an install script served at zapfast.rocks/install",
+      "category": "website_marketing",
+      "files": [
+        "docs/install"
+      ]
+    },
+    {
+      "sha": "f1ae1ced499e2babc8328d8b90d5570d2e5eb157",
+      "date": "2026-12-05",
+      "subject": "Add demo captures for the home page scenes",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/zapfast/home.html",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/images/home/accounts-1400.webp",
+        "docs/assets/images/home/accounts-700.webp",
+        "docs/assets/images/home/call-1400.webp",
+        "docs/assets/images/home/call-700.webp",
+        "docs/assets/images/home/theme-latte-1200.webp",
+        "docs/assets/images/home/theme-latte-600.webp",
+        "docs/assets/images/home/theme-nord-1200.webp",
+        "docs/assets/images/home/theme-nord-600.webp"
+      ]
+    },
+    {
+      "sha": "b22673343895a7343ed9fa1fc81250d527f0ff6d",
+      "date": "2026-12-05",
+      "subject": "Rebuild the home page around the reader's problem",
+      "category": "website_marketing",
+      "files": [
+        "docs/_includes/jekyll_vitepress/head_end.html",
+        "docs/_includes/zapfast/download_button.html",
+        "docs/_includes/zapfast/home.html",
+        "docs/_includes/zapfast/install_box.html",
+        "docs/_plugins/seo_titles.rb",
+        "docs/assets/css/zapfast-home.css",
+        "docs/assets/js/zapfast-home.js",
+        "docs/index.md"
+      ]
+    },
+    {
+      "sha": "311df6eed7432fa0e14ce68e09c15a5c74624bee",
+      "date": "2026-12-05",
+      "subject": "Add a 1200x630 social card for the home page",
+      "category": "website_marketing",
+      "files": [
+        "docs/assets/images/social-card.png"
+      ]
+    },
+    {
+      "sha": "fef632a4b55506628ce37e3ad8dd4bbdfd93af1a",
+      "date": "2026-12-05",
+      "subject": "Add WebP pictures for the new home page",
+      "category": "website_marketing",
+      "files": [
+        "docs/assets/images/home/chat-dark.webp",
+        "docs/assets/images/home/chat-light.webp",
+        "docs/assets/images/home/export-chat.webp"
+      ]
+    },
+    {
+      "sha": "80afc0aa30567e541a2ff80ec7d2dda2e3f2da4b",
+      "date": "2026-12-05",
+      "subject": "Document the package repositories at pkgs.plenty.is",
+      "category": "website_marketing",
+      "files": [
+        "PACKAGING.md"
+      ]
+    },
+    {
+      "sha": "db0bbeb4113b234eb85331f625f8df5fadcd8b03",
+      "date": "2026-12-05",
+      "subject": "Pass the package repositories' secrets to the shared workflow",
+      "category": "website_marketing",
+      "files": [
+        ".github/workflows/packaging.yml"
+      ]
+    },
+    {
+      "sha": "e855d2c7af203cdb2a7151ca207d984dfb949eff",
+      "date": "2026-12-05",
+      "subject": "Describe the signed package repositories at pkgs.plenty.is",
+      "category": "website_marketing",
+      "files": [
+        "native-packages.yaml"
+      ]
+    },
+    {
+      "sha": "8f8b67dd923a609c166bb3bc72ac2f7f030c1f45",
+      "date": "2026-12-05",
+      "subject": "Build an Arch package for both Linux targets",
+      "category": "website_marketing",
+      "files": [
+        "PACKAGING.md",
+        "native-packages.yaml"
+      ]
+    },
+    {
+      "sha": "887aef94bc7a71efde4fd819f06840206b4dc39c",
+      "date": "2026-12-05",
+      "subject": "Move packaging to native-packages 0.14.1",
+      "category": "website_marketing",
+      "files": [
+        ".github/workflows/packaging.yml",
+        ".github/workflows/release.yml",
+        "PACKAGING.md",
+        "native-packages.yaml"
+      ]
+    },
+    {
+      "sha": "0779012654fd63ce4828b360d109216617d8c1ac",
+      "date": "2026-12-05",
+      "subject": "Search emoji by CLDR keyword as well as name (#1044)",
+      "category": "product_or_packaging",
+      "files": [
+        "THIRD-PARTY-NOTICES.md",
+        "assets/emoji/README.md",
+        "assets/emoji/keywords-en.tsv",
+        "docs/_guide/using-zapfast.md",
+        "scripts/update-emoji-keywords.py",
+        "src/sticker_search.rs",
+        "src/ui/picker.rs"
+      ]
+    },
+    {
+      "sha": "b039ce143da204ef608798b8b5d341f95d941caf",
+      "date": "2026-12-05",
+      "subject": "Open macOS cameras at the top of their frame-rate range (#933)",
+      "category": "product_or_packaging",
+      "files": [
+        "src/camera.rs"
+      ]
+    },
+    {
+      "sha": "2a97f17ee11b02fa5605e0e01c275cdbf4db413f",
+      "date": "2026-12-05",
+      "subject": "Register whatsapp: links in the Windows installer (#950)",
+      "category": "product_or_packaging",
+      "files": [
+        "PACKAGING.md",
+        "docs/_guide/using-zapfast.md",
+        "packaging/windows/test-installer.ps1",
+        "packaging/windows/zapfast.wxs"
+      ]
+    },
+    {
+      "sha": "dbe1c36848f893f2a6c581462e3f57fe8c6d4044",
+      "date": "2026-12-05",
+      "subject": "Select attachments when showing them in their folder (#990)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/app.rs",
+        "src/backend.rs",
+        "src/backend/worker.rs",
+        "src/model.rs",
+        "src/opener.rs",
+        "src/ui/conversation.rs"
+      ]
+    },
+    {
+      "sha": "22daf3244f35c5b2c3bb2f8a8c0efe167058d740",
+      "date": "2026-12-05",
+      "subject": "Show the sender's name in the media viewer header for group chats (#1038)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/app.rs",
+        "src/archive.rs",
+        "src/demo.rs",
+        "src/image_preview.rs",
+        "src/model.rs",
+        "src/ui/image_preview.rs"
+      ]
+    },
+    {
+      "sha": "42d8531ff09772f78fc4518ea7f61f7ee5953026",
+      "date": "2026-12-05",
+      "subject": "Restore message pins from synced history (#1284)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/backend/worker.rs"
+      ]
+    },
+    {
+      "sha": "6ffba02694c181623aaa9fd9ed4cf2e3f538693a",
+      "date": "2026-12-05",
+      "subject": "Add Cut, Copy, Select all and Paste to the composer menu (#1296)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/app.rs",
+        "src/demo.rs",
+        "src/model.rs",
+        "src/ui/conversation.rs"
+      ]
+    },
+    {
+      "sha": "37aee9538c95ca8e1f25e32a5e663a6ffbb2af00",
+      "date": "2026-12-05",
+      "subject": "React with the same emoji by clicking it in the reaction list (#1318)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/demo.rs",
+        "src/main.rs",
+        "src/ui/conversation.rs"
+      ]
+    },
+    {
+      "sha": "67f1e65c462cc1922db7d6b6bbf9afc468b559bb",
+      "date": "2026-12-05",
+      "subject": "Wrap a long document name onto a second line before cutting it (#1308)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/demo.rs",
+        "src/ui/conversation.rs"
+      ]
+    },
+    {
+      "sha": "f21c516ac12cfb295dac1937bc98910e07f3d9e8",
+      "date": "2026-12-05",
+      "subject": "Keep Settings > Account's buttons off the profile name and number (#1307)",
+      "category": "product_or_packaging",
+      "files": [
+        "src/demo.rs",
+        "src/ui/settings.rs"
+      ]
+    },
+    {
+      "sha": "82bf071880a47d693e72fa5394b6f8b51c99f0af",
+      "date": "2026-12-05",
+      "subject": "Split loose photo albums when the sender pauses (#1292)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/ui/conversation.rs"
+      ]
+    },
+    {
+      "sha": "8df1cd40aa18af77bbf64fe4c78b3fd4f206236d",
+      "date": "2026-12-05",
+      "subject": "docs: explain macOS Homebrew upgrades (#1198)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/download.md"
+      ]
+    },
+    {
+      "sha": "111e190c3d3884b6df73629c47a65372ecc14a11",
+      "date": "2026-12-05",
+      "subject": "Clarify what to expect from the Windows MSI (#1278)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/download.md"
+      ]
+    },
+    {
+      "sha": "7143036007494acc21740ad94a12347d1e599cb6",
+      "date": "2026-12-05",
+      "subject": "Keep the draft when discarding attachments (#1279)",
+      "category": "product_or_packaging",
+      "files": [
+        "docs/_guide/using-zapfast.md",
+        "src/app.rs",
+        "src/demo.rs",
+        "src/model.rs"
+      ]
+    },
+    {
+      "sha": "f94bf59eba11476765700d0a3d75f3ae3977ac8c",
+      "date": "2026-12-05",
+      "subject": "Translate the remaining English words of the interface (#1171)",
+      "category": "product_or_packaging",
+      "files": [
+        "assets/i18n/POTFILES",
+        "src/a11y.rs",
+        "src/account.rs",
+        "src/app.rs",
+        "src/app/calls.rs",
+        "src/backend.rs",
+        "src/backend/worker.rs",
+        "src/backend/worker/calls.rs",
+        "src/backend/worker/chat_export.rs",
+        "src/backend/worker/device_store.rs",
+        "src/backend/worker/interactive/replies.rs",
+        "src/backend/worker/new_group.rs",
+        "src/backend/worker/polls.rs",
+        "src/backend/worker/stickers.rs",
+        "src/demo.rs",
+        "src/macos.rs",
+        "src/main.rs",
+        "src/model.rs",
+        "src/notify.rs",
+        "src/opener.rs",
+        "src/settings.rs",
+        "src/theme.rs",
+        "src/ui/accounts.rs",
+        "src/ui/attachment_preview.rs",
+        "src/ui/chats.rs",
+        "src/ui/conversation.rs",
+        "src/ui/dialogs.rs",
+        "src/ui/info.rs",
+        "src/ui/keys.rs",
+        "src/ui/labels.rs",
+        "src/ui/new_group.rs",
+        "src/ui/pane.rs",
+        "src/ui/picker.rs",
+        "src/ui/polls.rs",
+        "src/ui/rail.rs",
+        "src/ui/settings.rs",
+        "src/ui/voice_bar.rs",
+        "src/ui/widgets.rs",
+        "tests/macos_menu_labels.rs",
+        "tests/translation_sources.rs"
+      ]
+    },
+    {
+      "sha": "b217ca7408e7fbb3add56a10b96ae56e576112d5",
+      "date": "2026-12-04",
+      "subject": "Star the repository from the homepage hero",
+      "category": "website_marketing",
+      "files": [
+        "docs/index.md"
+      ]
+    }
+  ],
+  "zapfast_legacy_ffi_exports": [
+    {
+      "symbol": "zfl_abi_version",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 103
+    },
+    {
+      "symbol": "zfl_open_offline",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 108
+    },
+    {
+      "symbol": "zfl_poll",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 131
+    },
+    {
+      "symbol": "zfl_probe",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 150
+    },
+    {
+      "symbol": "zfl_cancel",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 164
+    },
+    {
+      "symbol": "zfl_stop",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 172
+    },
+    {
+      "symbol": "zfl_destroy",
+      "file": "native/abi/zfl_abi.rs",
+      "line": 182
+    },
+    {
+      "symbol": "zfl_live_session_status",
+      "file": "native/abi/zfl_live.rs",
+      "line": 259
+    },
+    {
+      "symbol": "zfl_history_fixture",
+      "file": "native/abi/zfl_live.rs",
+      "line": 1345
+    },
+    {
+      "symbol": "zfl_archive_page_fixture",
+      "file": "native/abi/zfl_live.rs",
+      "line": 1563
+    },
+    {
+      "symbol": "zfl_archive_persistence_fixture",
+      "file": "native/abi/zfl_live.rs",
+      "line": 1638
+    },
+    {
+      "symbol": "zfl_archive_demo_page",
+      "file": "native/abi/zfl_live.rs",
+      "line": 1685
+    },
+    {
+      "symbol": "zfl_live_open",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5295
+    },
+    {
+      "symbol": "zfl_live_send",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5353
+    },
+    {
+      "symbol": "zfl_live_send_to",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5357
+    },
+    {
+      "symbol": "zfl_live_send_media",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5371
+    },
+    {
+      "symbol": "zfl_live_send_photo",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5387
+    },
+    {
+      "symbol": "zfl_live_send_file",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5405
+    },
+    {
+      "symbol": "zfl_live_request_media",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5485
+    },
+    {
+      "symbol": "zfl_live_request_older",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5499
+    },
+    {
+      "symbol": "zfl_live_poll",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5512
+    },
+    {
+      "symbol": "zfl_live_poll_history",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5527
+    },
+    {
+      "symbol": "zfl_live_stop",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5544
+    },
+    {
+      "symbol": "zfl_live_destroy",
+      "file": "native/abi/zfl_live.rs",
+      "line": 5550
+    },
+    {
+      "symbol": "zfl_personal_archive_open",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6620
+    },
+    {
+      "symbol": "zfl_personal_archive_append",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6634
+    },
+    {
+      "symbol": "zfl_personal_archive_mutate",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6644
+    },
+    {
+      "symbol": "zfl_personal_archive_page",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6654
+    },
+    {
+      "symbol": "zfl_personal_archive_dialogs",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6668
+    },
+    {
+      "symbol": "zfl_personal_archive_close",
+      "file": "native/abi/zfl_live.rs",
+      "line": 6679
+    },
+    {
+      "symbol": "zfl_live_mark_read",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8181
+    },
+    {
+      "symbol": "zfl_live_save_contact",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8218
+    },
+    {
+      "symbol": "zfl_live_group_action",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8449
+    },
+    {
+      "symbol": "zfl_live_create_group",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8507
+    },
+    {
+      "symbol": "zfl_live_message_action",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8752
+    },
+    {
+      "symbol": "zfl_live_message_action_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8781
+    },
+    {
+      "symbol": "zfl_live_send_with_context",
+      "file": "native/abi/zfl_live.rs",
+      "line": 8862
+    },
+    {
+      "symbol": "zfl_live_app_state_action",
+      "file": "native/abi/zfl_live.rs",
+      "line": 9213
+    },
+    {
+      "symbol": "zfl_live_app_state_action_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 9227
+    },
+    {
+      "symbol": "zfl_live_vote_poll",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11545
+    },
+    {
+      "symbol": "zfl_live_forward_text",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11579
+    },
+    {
+      "symbol": "zfl_live_forward_text_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11591
+    },
+    {
+      "symbol": "zfl_live_send_file_with_context",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11634
+    },
+    {
+      "symbol": "zfl_live_set_presence_prefs",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11707
+    },
+    {
+      "symbol": "zfl_live_send_chatstate",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11733
+    },
+    {
+      "symbol": "zfl_live_account_control",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11761
+    },
+    {
+      "symbol": "zfl_live_draft_set",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11798
+    },
+    {
+      "symbol": "zfl_live_draft_get",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11859
+    },
+    {
+      "symbol": "zfl_personal_archive_search",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11902
+    },
+    {
+      "symbol": "zfl_personal_archive_search_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11936
+    },
+    {
+      "symbol": "zfl_live_classify_image_route",
+      "file": "native/abi/zfl_live.rs",
+      "line": 11999
+    },
+    {
+      "symbol": "zfl_live_pcm16_waveform",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12070
+    },
+    {
+      "symbol": "zfl_live_sticker_collection_op",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12089
+    },
+    {
+      "symbol": "zfl_live_batch_send_preflight",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12195
+    },
+    {
+      "symbol": "zfl_live_media_cache_op",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12258
+    },
+    {
+      "symbol": "zfl_live_cleanup_temp",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12316
+    },
+    {
+      "symbol": "zfl_live_export_chat",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12367
+    },
+    {
+      "symbol": "zfl_live_reconnect_gate",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12460
+    },
+    {
+      "symbol": "zfl_live_call_start",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12510
+    },
+    {
+      "symbol": "zfl_live_call_action",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12540
+    },
+    {
+      "symbol": "zfl_live_call_action_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12551
+    },
+    {
+      "symbol": "zfl_live_call_link_op",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12594
+    },
+    {
+      "symbol": "zfl_live_call_state",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12633
+    },
+    {
+      "symbol": "zfl_live_call_history",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12653
+    },
+    {
+      "symbol": "zfl_live_voip_push_pcm",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12670
+    },
+    {
+      "symbol": "zfl_live_voip_pull_pcm",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12687
+    },
+    {
+      "symbol": "zfl_live_voip_push_opus",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12715
+    },
+    {
+      "symbol": "zfl_live_voip_pull_opus",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12764
+    },
+    {
+      "symbol": "zfl_live_voip_pull_opus_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12774
+    },
+    {
+      "symbol": "zfl_live_voip_push_video",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12840
+    },
+    {
+      "symbol": "zfl_live_voip_push_video_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12854
+    },
+    {
+      "symbol": "zfl_live_voip_pull_video",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12889
+    },
+    {
+      "symbol": "zfl_live_voip_pull_video_ex",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12911
+    },
+    {
+      "symbol": "zfl_live_voip_pull_video_v2",
+      "file": "native/abi/zfl_live.rs",
+      "line": 12937
+    },
+    {
+      "symbol": "memset_pattern16",
+      "file": "native/abi/zfl_live.rs",
+      "line": 13054
+    },
+    {
+      "symbol": "zfl_live_voice_recorder_op",
+      "file": "native/abi/zfl_live.rs",
+      "line": 13078
+    },
+    {
+      "symbol": "zfl_live_batch_state_op",
+      "file": "native/abi/zfl_live.rs",
+      "line": 13133
+    },
+    {
+      "symbol": "zfl_live_motion_photo_route",
+      "file": "native/abi/zfl_live.rs",
+      "line": 13180
+    },
+    {
+      "symbol": "zfl_archive_identity_lab",
+      "file": "native/archive/zfl_archive_identity.rs",
+      "line": 56
+    }
+  ],
+  "zapfast_legacy_files": [
+    {
+      "path": ".github/workflows/agy-compiler-preservation.yml",
+      "blob_sha": "b655083876436d6ef5a0175378854f42f7776391"
+    },
+    {
+      "path": ".github/workflows/agy-compiler-restore.yml",
+      "blob_sha": "da8ea46ca6cbdc652f0b1056119d45f3e9bb4c0e"
+    },
+    {
+      "path": ".github/workflows/agy-g51-rehearsal.yml",
+      "blob_sha": "492d7c63fcd8fb18c116d166ea8928417195b499"
+    },
+    {
+      "path": ".github/workflows/agy-global-evidence.yml",
+      "blob_sha": "d75fc2bb9fe40ad252832029b43fb842fd955b06"
+    },
+    {
+      "path": ".github/workflows/agy-host-rehearsal.yml",
+      "blob_sha": "c0e389427eed537a475021d37c33fa20cd7f4088"
+    },
+    {
+      "path": ".github/workflows/agy-r4-rehearsal.yml",
+      "blob_sha": "761229eed54392b9ab8e72e3b40858d7eede4b87"
+    },
+    {
+      "path": ".github/workflows/agy-readiness.yml",
+      "blob_sha": "947f08795e7e2b0ea22f0ac9bdfd2dc10f6e15bb"
+    },
+    {
+      "path": ".github/workflows/zapfast-display-sleep.yml",
+      "blob_sha": "03f9f1c0bc4d253f776e7226a0f5c1f3c111cfa3"
+    },
+    {
+      "path": ".github/workflows/zapfast-launch-error.yml",
+      "blob_sha": "2fcc49989549068286824d8edda6e948d378e1b6"
+    },
+    {
+      "path": ".github/workflows/zapfast-launch.yml",
+      "blob_sha": "1936e5aff6e9f099a2690d9444d158df6bb01e16"
+    },
+    {
+      "path": ".github/workflows/zapfast-media-reuse.yml",
+      "blob_sha": "0787405e2763d05aeefb5d521c3eaf77f204ee0e"
+    },
+    {
+      "path": ".github/workflows/zapfast-p0.yml",
+      "blob_sha": "2b73c52fa3c7fcc2b164f2e8e87307f7126d61f8"
+    },
+    {
+      "path": ".github/workflows/zapfast-p02.yml",
+      "blob_sha": "516f5b8a9301f55762e278a2b8c7ee916b7ef106"
+    },
+    {
+      "path": ".github/workflows/zapfast-p03.yml",
+      "blob_sha": "ded5ad3940168a72b7b8434fa1ef153ee4eac662"
+    },
+    {
+      "path": ".github/workflows/zapfast-p03b.yml",
+      "blob_sha": "e5b9129267c00e4f8f9dc0949fb949d75e3663d4"
+    },
+    {
+      "path": ".github/workflows/zapfast-p04.yml",
+      "blob_sha": "0b0ad9d4478dfe3a4969571ee184cdb801c17372"
+    },
+    {
+      "path": ".github/workflows/zapfast-p05.yml",
+      "blob_sha": "b8906be4c5c5fa4a9c738b69f683c702ca946cc1"
+    },
+    {
+      "path": ".github/workflows/zapfast-p06.yml",
+      "blob_sha": "c98e6fded52e10d039e3758aa778439378d3d662"
+    },
+    {
+      "path": ".github/workflows/zapfast-p07.yml",
+      "blob_sha": "9a120a8976550dd9054c2caaff6ddacaea85a9b0"
+    },
+    {
+      "path": ".github/workflows/zapfast-p41.yml",
+      "blob_sha": "4df6b3e5ef4fc19bba9c9d929f1f9a312b2aab37"
+    },
+    {
+      "path": ".github/workflows/zapfast-p43-ssh-qualification.yml",
+      "blob_sha": "4ee46ab63b759790244efffa0a46ecc62b96e0f4"
+    },
+    {
+      "path": ".github/workflows/zapfast-p43.yml",
+      "blob_sha": "96350c79e9397de03cbf2ec69d603e72498fa572"
+    },
+    {
+      "path": ".github/workflows/zapfast-p68-host.yml",
+      "blob_sha": "e5b0cf9901b30acecfc92441cedee8515e0a10c6"
+    },
+    {
+      "path": ".github/workflows/zapfast-p68-recovery.yml",
+      "blob_sha": "e9e460dbda1ff267c938e14bc96d1b8119812cfb"
+    },
+    {
+      "path": ".github/workflows/zapfast-p69-host.yml",
+      "blob_sha": "aa1a9f563d6147210c9c320dffc0a033f7b6e2de"
+    },
+    {
+      "path": ".github/workflows/zapfast-p69-identity.yml",
+      "blob_sha": "54b4f3f265a0ff66d20eb4b76a66b5efe1dcf424"
+    },
+    {
+      "path": "AGENTS.md",
+      "blob_sha": "d84a18a81385e08a32f2c888b9a0203ac1aefda5"
+    },
+    {
+      "path": "agy/backlog.json",
+      "blob_sha": "e01e70b7fe413b4d312d25a0c8bc98cb7fd3e6bc"
+    },
+    {
+      "path": "agy/checkpoint.py",
+      "blob_sha": "ee017dacd2c1c233ce8f03aa0913b36bf55cefea"
+    },
+    {
+      "path": "agy/ci_global.py",
+      "blob_sha": "37bd97c4d20e19b63cd4fc5bdb4cb9ee777f1f24"
+    },
+    {
+      "path": "agy/cloud-go.json",
+      "blob_sha": "e172170216ef89a6425e79f9a6161bdd4fe9a984"
+    },
+    {
+      "path": "agy/cloud-preflight-followup.md",
+      "blob_sha": "af231743207b9e202c00824d3add4cb6b3de904f"
+    },
+    {
+      "path": "agy/cloud-preflight-prompt.md",
+      "blob_sha": "f47dbda0e6c15b7cf36ca16086587fb34e70e3a7"
+    },
+    {
+      "path": "agy/cloud_budget.py",
+      "blob_sha": "bc2b776a73c42fb4472e3be79f8dc5540e328930"
+    },
+    {
+      "path": "agy/cloud_contract.py",
+      "blob_sha": "9bdd6e68fad175f37d019a9814e2634e0a274d6f"
+    },
+    {
+      "path": "agy/cloud_evidence.py",
+      "blob_sha": "0948fd7d26781d139653c1a6340757554a1dc8ea"
+    },
+    {
+      "path": "agy/fix-audit-01-evidence.json",
+      "blob_sha": "deea947662100293ff42f98d44b008a1f6940f89"
+    },
+    {
+      "path": "agy/implementation-evidence.json",
+      "blob_sha": "ea20e10985225d90b65f1e7fa4e9ac924fb34f90"
+    },
+    {
+      "path": "agy/launch-prompt.md",
+      "blob_sha": "4837589e8c5d9a76139214183de8f056078713ec"
+    },
+    {
+      "path": "agy/offline-engineering-evidence.json",
+      "blob_sha": "8fd9988a59b65b7e8ca69bdf3521730745aacb71"
+    },
+    {
+      "path": "agy/plan_qualification.py",
+      "blob_sha": "f8859db30e273a28c17beb530b2a50885ad5272d"
+    },
+    {
+      "path": "agy/preflight-g53-cloud.sh",
+      "blob_sha": "c85c1e1d2ddbb69a982bd382f290a4bae4155075"
+    },
+    {
+      "path": "agy/preflight-g53.sh",
+      "blob_sha": "8b56e5f93bf5f048bde26ffade95c0786575276e"
+    },
+    {
+      "path": "agy/qualify_residual.py",
+      "blob_sha": "20c352cf12f645aff71aa332d67c5e7abc536f70"
+    },
+    {
+      "path": "agy/readiness.json",
+      "blob_sha": "ad458ca8f2d51b902910d21b321130e5123dbe39"
+    },
+    {
+      "path": "agy/reconciliation-snapshot.json",
+      "blob_sha": "4937d67de9fe49c3c80e1e7f37570dcc85e90bc6"
+    },
+    {
+      "path": "agy/reconciliation.json",
+      "blob_sha": "55b4eb8df480159aa8709779827a90f9b4335c16"
+    },
+    {
+      "path": "agy/rehearse_checkpoint.py",
+      "blob_sha": "7dbd80bd2b99476f21f2919d8b2c4d9547f70ff8"
+    },
+    {
+      "path": "agy/residual.json",
+      "blob_sha": "fb2c5754967d3b8c54e7bf293e1dec9ca1a590a1"
+    },
+    {
+      "path": "agy/test_backlog.py",
+      "blob_sha": "a094d23b860a60c0e881a6924fb03b78dd3c8901"
+    },
+    {
+      "path": "agy/test_checkpoint.py",
+      "blob_sha": "b9b1a5238e998ccedf87f15e8ef1dce3bc083ed0"
+    },
+    {
+      "path": "agy/test_ci_global.py",
+      "blob_sha": "3b746c4a887d60d1caced329c6ed53d99817162d"
+    },
+    {
+      "path": "agy/test_cloud_admission.py",
+      "blob_sha": "35190a6d3dba00267ee33fde50fa374a5b143d07"
+    },
+    {
+      "path": "agy/test_cloud_budget.py",
+      "blob_sha": "e1917bb8720578ec769063ec895893746957e8cb"
+    },
+    {
+      "path": "agy/test_cloud_contract.py",
+      "blob_sha": "0cc5e2680571611fe6a70b3d60c8c8d71bdac276"
+    },
+    {
+      "path": "agy/test_cloud_evidence.py",
+      "blob_sha": "5bc865e56bd43049d2274f2850b3aa871aae8b87"
+    },
+    {
+      "path": "agy/test_compiler_restore.py",
+      "blob_sha": "c9d37d180712b1ac6d7e497265af9b9cd629024b"
+    },
+    {
+      "path": "agy/test_fix_audit_evidence.py",
+      "blob_sha": "aa1edebb1eb96b311eb19890ef71f40efedfa315"
+    },
+    {
+      "path": "agy/test_host_entrypoints.py",
+      "blob_sha": "2a17b8c48894c97164c97afe64378e97587170a5"
+    },
+    {
+      "path": "agy/test_provider_budget.py",
+      "blob_sha": "2fbebcfb059923e18e856935376a90693b6c6915"
+    },
+    {
+      "path": "agy/test_provider_managed.py",
+      "blob_sha": "c2118991fcc4f60d9a8bf17f163408694d768591"
+    },
+    {
+      "path": "agy/test_qualification_plan.py",
+      "blob_sha": "799cc6a5415f3b95c358228b3bdb0b782cdacb55"
+    },
+    {
+      "path": "agy/test_qualify_residual.py",
+      "blob_sha": "bcdf25949d9560a00c0a38cc91dbd33e838d050e"
+    },
+    {
+      "path": "agy/test_readiness.py",
+      "blob_sha": "13110ceb0595671b4cb9b98a9be5182bf984b25a"
+    },
+    {
+      "path": "agy/test_readiness_integration.py",
+      "blob_sha": "b51c24d0b4c5327403898e2e04e4b4d87fa8448e"
+    },
+    {
+      "path": "agy/test_residual.py",
+      "blob_sha": "da97432446aad09d43c1f67ea0138f5e502b5673"
+    },
+    {
+      "path": "agy/test_staged_scope.py",
+      "blob_sha": "0e9a02ea87bb8be7ba8e7fe93d11c1d4e4e43998"
+    },
+    {
+      "path": "agy/validate_backlog.py",
+      "blob_sha": "e975c13b58d1bcb18123207984da46be62dc7a6f"
+    },
+    {
+      "path": "agy/validate_readiness.py",
+      "blob_sha": "0d39f61b6b2a5a47d2f47f93c6c102a74cfb645e"
+    },
+    {
+      "path": "agy/validate_residual.py",
+      "blob_sha": "7c26f8139000cbc5f3643975c2dfc4bdd2687082"
+    },
+    {
+      "path": "agy/verify-rehearsal-package.py",
+      "blob_sha": "a6a9e668ce507d93f1d928cc0d1ec1185b421428"
+    },
+    {
+      "path": "docs/adr/0001-native-architecture-feasibility.md",
+      "blob_sha": "b8e90983de1108e3e3f7a6bc31d285d694fc7933"
+    },
+    {
+      "path": "docs/adr/0002-pragmatic-test-driven-development.md",
+      "blob_sha": "c620b15e295b44538e8fe038001463c30e7465b5"
+    },
+    {
+      "path": "docs/adr/0003-reuse-first-application-ui.md",
+      "blob_sha": "622b9d261d7e4db38257d55682f2a467f0d01065"
+    },
+    {
+      "path": "docs/adr/0004-authenticated-archive-lifecycle.md",
+      "blob_sha": "b27ee7d33d38651b4397a84144d09aa98c984f7f"
+    },
+    {
+      "path": "docs/adr/0005-archive-durability-and-recovery.md",
+      "blob_sha": "35e901361030498dd473bbe1e16c2ef1cce3bba7"
+    },
+    {
+      "path": "docs/adr/0006-ssh-only-live-qualification.md",
+      "blob_sha": "00541eaf365fd6148fda9e3485fbdafdd3262dfd"
+    },
+    {
+      "path": "docs/adr/0007-background-notifications-and-transport.md",
+      "blob_sha": "4340a5e5da24aa0f1877445eb80d18c1dfdc30e1"
+    },
+    {
+      "path": "docs/adr/0008-multi-device-coordination-h04.md",
+      "blob_sha": "f58b988c1f218aae60c5ffbbe11553237091fdae"
+    },
+    {
+      "path": "docs/agy-final-offline-authorization.md",
+      "blob_sha": "9d4ad8420bd19825ffe5788c78106cad2f716ec4"
+    },
+    {
+      "path": "docs/agy-fix-01-residual.md",
+      "blob_sha": "222e5c9d3df321aa6d77b90cd15c2c75985771e6"
+    },
+    {
+      "path": "docs/agy-g0-audit.md",
+      "blob_sha": "1157a4ec5ba11f6421dd28dbad84d03eae2681ee"
+    },
+    {
+      "path": "docs/agy-g04-guard.md",
+      "blob_sha": "26038db80647a4c869b2279b43838dfe398a4b24"
+    },
+    {
+      "path": "docs/agy-g11-acceptance.md",
+      "blob_sha": "883d8ab0d7464099e31e3b500f80db29f47e679e"
+    },
+    {
+      "path": "docs/agy-g12-upstream-parity.md",
+      "blob_sha": "ea81ac702cb442b4caf484716b4b92d614b94dbf"
+    },
+    {
+      "path": "docs/agy-g13-scope-contract.md",
+      "blob_sha": "95143512f72b44667912e197c5d0275d63ebdf00"
+    },
+    {
+      "path": "docs/agy-g13-scope-decision.md",
+      "blob_sha": "d37532deede2a5908e014518f1f64f28fd512878"
+    },
+    {
+      "path": "docs/agy-g21-architecture-audit.md",
+      "blob_sha": "151333a495018670f337e4d3b62e3d0bc801449c"
+    },
+    {
+      "path": "docs/agy-g22-architecture-decision.md",
+      "blob_sha": "a007f9c91aa4a9da9a8f30fade5a5fcdd4fcd0b9"
+    },
+    {
+      "path": "docs/agy-g31-ci-coverage.md",
+      "blob_sha": "99f9558570931bac46bd161077f697889a7528dc"
+    },
+    {
+      "path": "docs/agy-g32-execution.md",
+      "blob_sha": "260532f0c2384c4287f04d5ee57abb21115845d4"
+    },
+    {
+      "path": "docs/agy-g32-host-entrypoints.md",
+      "blob_sha": "4479cca4e2058232b6aca7481f51660f43cf0b23"
+    },
+    {
+      "path": "docs/agy-g33-scheduling.md",
+      "blob_sha": "237adabe843a82258e794c5288822f85e709da55"
+    },
+    {
+      "path": "docs/agy-g41-backlog.md",
+      "blob_sha": "283acded2e5dde662c75c8ff397009a6d28c0e9a"
+    },
+    {
+      "path": "docs/agy-g42-checkpoint.md",
+      "blob_sha": "79b1ac7dd49ed70710037919d681c35220e4b829"
+    },
+    {
+      "path": "docs/agy-g51-rehearsal.md",
+      "blob_sha": "066ca4a39ac8aac431c9092bb13a97dffc28bca2"
+    },
+    {
+      "path": "docs/agy-g52-target-rehearsal.md",
+      "blob_sha": "c3bb9caa4556f22aa232107b9561806d74a65589"
+    },
+    {
+      "path": "docs/agy-g53-environment.md",
+      "blob_sha": "8aedf17b85a4d87a1f4a6029acc912a1c80b3976"
+    },
+    {
+      "path": "docs/agy-g62-final-go.md",
+      "blob_sha": "be9416765fafe4302a19223e37a5321af14dd1cb"
+    },
+    {
+      "path": "docs/agy-main-roadmap-history.md",
+      "blob_sha": "4b8aa3f9c21d26b6939397b1e17613a692b7d419"
+    },
+    {
+      "path": "docs/agy-provider-managed-amendment.md",
+      "blob_sha": "915dbd6f6cbebf5e2dec7b28ba1cc324b9f9a293"
+    },
+    {
+      "path": "docs/agy-r1-source-reconciliation.md",
+      "blob_sha": "ed1275e56e7b4bd256d31e887c88cddfd1ba2318"
+    },
+    {
+      "path": "docs/agy-r2-residual-index.md",
+      "blob_sha": "f7549feaec563edf285649012d0d86fb866ee18e"
+    },
+    {
+      "path": "docs/agy-r3-cloud-contract.md",
+      "blob_sha": "133fbf7accc52f245bb0db469edb300ab920ee6e"
+    },
+    {
+      "path": "docs/agy-r4-requalification.md",
+      "blob_sha": "e7384983f1c5f82d63de60dd8ecb0d62f09fbbe1"
+    },
+    {
+      "path": "docs/agy-r5-cloud-observation.md",
+      "blob_sha": "521689e6a9c959c6fde928e30a21ef2b09f1abe6"
+    },
+    {
+      "path": "docs/agy-readiness-plan.md",
+      "blob_sha": "62e360a75059aad0c30c1a4fd1f47e5917204002"
+    },
+    {
+      "path": "docs/agy-reconciliation-plan.md",
+      "blob_sha": "21ea8f9bb5355cbd2eb60b34ddf76caefdc96595"
+    },
+    {
+      "path": "docs/architecture-qualification.md",
+      "blob_sha": "7a1ca25d6d0ccfbee906f12fcdb955df313b4691"
+    },
+    {
+      "path": "docs/branch-lifecycle-and-consolidation.md",
+      "blob_sha": "0bce9cdfac55655a6d4d8b846215e41905ed23df"
+    },
+    {
+      "path": "docs/development-roadmap.md",
+      "blob_sha": "eb15d4b8671289c80a8f0055a512f0c6d3056f68"
+    },
+    {
+      "path": "docs/feature-inventory.md",
+      "blob_sha": "13e650e112f38ea49a3833445c27e5ac604529f7"
+    },
+    {
+      "path": "docs/media-parity-and-regression.md",
+      "blob_sha": "c92e5cdf44343c91690cac54db806587109488e9"
+    },
+    {
+      "path": "docs/p68-qualification.md",
+      "blob_sha": "91060b5e32b46383bb8f96291d8ce329cbbedf79"
+    },
+    {
+      "path": "docs/p7-physical-qualification.md",
+      "blob_sha": "8f0fd87caa3ec6ca46479b4df0214559f64c73c3"
+    },
+    {
+      "path": "docs/sbom-and-licenses.md",
+      "blob_sha": "aa9644c0212cb0d3d1cfaaf7f2ed2e4d7b64e854"
+    },
+    {
+      "path": "docs/security.md",
+      "blob_sha": "279e3cdede3475e8bea51e2e25efc1f606f7cdd8"
+    },
+    {
+      "path": "docs/ssh-acceptance-runbook.md",
+      "blob_sha": "ca1bf7739f1d7ef3d316dedb4c6cf22ddf20e392"
+    },
+    {
+      "path": "docs/t02-call-feasibility-partial.md",
+      "blob_sha": "8974dfb2ccd169928bf3f0081247634692a18276"
+    },
+    {
+      "path": "native/abi/zfl_abi.h",
+      "blob_sha": "b51de7e2a58f02c96889cab9c049b3232a4fe2e2"
+    },
+    {
+      "path": "native/abi/zfl_abi.rs",
+      "blob_sha": "2ffb5fe5aac098571f7ab1293a57327af1d59eac"
+    },
+    {
+      "path": "native/abi/zfl_abi_probe.m",
+      "blob_sha": "262b1b469ad291f5016f9f712fcf587db8b571fd"
+    },
+    {
+      "path": "native/abi/zfl_live.rs",
+      "blob_sha": "20bd732e95a4687b49fc04a7af229331a8ba55ad"
+    },
+    {
+      "path": "native/archive/identity-v2.sql",
+      "blob_sha": "ed84d5af5faf8bbd30cc74493445f274409f0ba2"
+    },
+    {
+      "path": "native/archive/nonce-ledger-v1.sql",
+      "blob_sha": "dfafdf13657270dfd57fbd8cc67d895e0835c3c9"
+    },
+    {
+      "path": "native/archive/page-v1.sql",
+      "blob_sha": "dfafdd6aabd42d20c151296e6289890bda58490a"
+    },
+    {
+      "path": "native/archive/schema-v1.sql",
+      "blob_sha": "374269b240d39ec9ced67500eaa5b89023b2a05b"
+    },
+    {
+      "path": "native/archive/zfl_archive_db.rs",
+      "blob_sha": "72f48b6f1f4fc4cd6bf22d86ea6c54700fff1c5e"
+    },
+    {
+      "path": "native/archive/zfl_archive_identity.rs",
+      "blob_sha": "ef86f5f84e7a0a8d4815bec91130001fe6a69f60"
+    },
+    {
+      "path": "native/media/build-codecs.sh",
+      "blob_sha": "d5afe0c2cc476785f05307ad680aea7170495b1a"
+    },
+    {
+      "path": "native/media/sticker_adapter.rs",
+      "blob_sha": "c77e3904a6a94eb88f3760550798d505bbaa051f"
+    },
+    {
+      "path": "native/media/test-codecs.c",
+      "blob_sha": "7e737a9654e5b2ba0de74155dcd08f3ba2cf5c19"
+    },
+    {
+      "path": "native/media/zfl_codecs.c",
+      "blob_sha": "b8fb3cd2752ba3dc8b4423f2fa8a1cc178ac9421"
+    },
+    {
+      "path": "native/ui/ZFLLifecycle.h",
+      "blob_sha": "d53d5fb828a4a5de0601d84aa4f530f5cc2955e4"
+    },
+    {
+      "path": "native/ui/ZFLLiveBackend.m",
+      "blob_sha": "c763e26ab4a7816fa8bed189604880dd37f8e60b"
+    },
+    {
+      "path": "native/ui/ZFLQualification.m",
+      "blob_sha": "a0c2215f67e28f7d0fedf8c81022d4a4b2964262"
+    },
+    {
+      "path": "native/ui/ZFLSSHQualification.h",
+      "blob_sha": "714651362e33d964b429f3a723766484fefdda1f"
+    },
+    {
+      "path": "native/ui/assets/AppIcon60x60@2x.png",
+      "blob_sha": "c78103fd101912f7a8c5d315a7203ebdecdafea7"
+    },
+    {
+      "path": "native/ui/assets/AppIcon76x76@2x~ipad.png",
+      "blob_sha": "42224f7630bcbbf8154b1fde4b7b20ad2255fe1f"
+    },
+    {
+      "path": "native/ui/assets/AppIcon76x76~ipad.png",
+      "blob_sha": "efc24b7c1afa594ceef2f65dd200326913bb714b"
+    },
+    {
+      "path": "native/ui/assets/AppIcon83.5x83.5@2x~ipad.png",
+      "blob_sha": "c7e8df3e20a5939f31b33dab60c7e0221be70a56"
+    },
+    {
+      "path": "native/ui/assets/tab-account.png",
+      "blob_sha": "543dec5742dd036faa693aad2fee5c9b0fe1167a"
+    },
+    {
+      "path": "native/ui/assets/tab-account@2x.png",
+      "blob_sha": "e719a7d54916c262cc0a11f62195bdf5d8bc60f4"
+    },
+    {
+      "path": "native/ui/assets/tab-chats.png",
+      "blob_sha": "0d9f4856137a897bfb462583e9bb4df8cfdad932"
+    },
+    {
+      "path": "native/ui/assets/tab-chats@2x.png",
+      "blob_sha": "a42335bde43b588419a5d7c092afc96a0ac40ada"
+    },
+    {
+      "path": "native/ui/assets/tab-settings.png",
+      "blob_sha": "70598898583b536b8ecb3b4dbfc2dc62335b607b"
+    },
+    {
+      "path": "native/ui/assets/tab-settings@2x.png",
+      "blob_sha": "fc690e4b97508385f742c52248772b37c8c0019a"
+    },
+    {
+      "path": "native/ui/patch-live-donor.py",
+      "blob_sha": "78d44e27abad13159b9180c68f7c4971df3f8fac"
+    },
+    {
+      "path": "native/ui/zfl-launch-error.m",
+      "blob_sha": "43d4c3570f4608ad462b0bc4d16084e3330772a7"
+    },
+    {
+      "path": "native/ui/zfl-launch.m",
+      "blob_sha": "854d2ab6c92d062aee8339422cd46164c04dc1a7"
+    },
+    {
+      "path": "qualification/p010-persistence.rs",
+      "blob_sha": "697eeb3746a5434c3a766fee6de4be67aa38b7f2"
+    },
+    {
+      "path": "qualification/preview-notice-sources.json",
+      "blob_sha": "a36c27cf6fa92a07c7f59a6d2818dc72832c9510"
+    },
+    {
+      "path": "scripts/agy-r4-rehearse.py",
+      "blob_sha": "fc3abbc945af2850d2f09f6cf3d6a723743c8f01"
+    },
+    {
+      "path": "scripts/batch-canary.py",
+      "blob_sha": "0854a75e55e3d3b5cc7abd554b79270fbfe6316b"
+    },
+    {
+      "path": "scripts/checkpoint-batch.sh",
+      "blob_sha": "e153beb3adccf3138add71ba0e4ccd9ae6328a75"
+    },
+    {
+      "path": "scripts/device-canary.py",
+      "blob_sha": "54334cc82688853092ceec0b5f830ff40444af0b"
+    },
+    {
+      "path": "scripts/display-sleep.py",
+      "blob_sha": "65bb02232ea66fbcaa62439eed7df17781e341f6"
+    },
+    {
+      "path": "scripts/generate-sbom.py",
+      "blob_sha": "f2c96cfefa095f0a9ba5918fa83f1385354a24ca"
+    },
+    {
+      "path": "scripts/host-checks/codecs.sh",
+      "blob_sha": "96d9463fdf32491eacb06d261b50f8988bbc56d8"
+    },
+    {
+      "path": "scripts/host-checks/identity.sh",
+      "blob_sha": "b2b11cef6b77980a5b2292489aba6f76db305ae9"
+    },
+    {
+      "path": "scripts/host-checks/upstream-media.sh",
+      "blob_sha": "a7f42a29882f4f1f0a47dde1c9a8ada14151df66"
+    },
+    {
+      "path": "scripts/host-regression.py",
+      "blob_sha": "9e1b0c556dc46d7d15e594ce183de706fb6890c9"
+    },
+    {
+      "path": "scripts/install-p69-identity.py",
+      "blob_sha": "a821669522d8f2e5728f7f47c3855573229115d3"
+    },
+    {
+      "path": "scripts/install-p69-media.py",
+      "blob_sha": "2184b8bffa9c77c1591fddad83225fc78f6e0530"
+    },
+    {
+      "path": "scripts/install-p7-ssh.py",
+      "blob_sha": "b24733f4b354c636eb57040d28aa1e407824f599"
+    },
+    {
+      "path": "scripts/install-p7.py",
+      "blob_sha": "18b475705b74d585429717ec23cb7b2602f182df"
+    },
+    {
+      "path": "scripts/lab-canary.py",
+      "blob_sha": "cb397fb849af8ad4a6df2b7f3ccfad547abc04c1"
+    },
+    {
+      "path": "scripts/p7-ssh-status.py",
+      "blob_sha": "7f815df2388ccf583529899f3cfed157cfea5063"
+    },
+    {
+      "path": "scripts/patch-rust-legacy.py",
+      "blob_sha": "54e10aca4d81c3fe15fba66cfe45f8d91f1f33a1"
+    },
+    {
+      "path": "scripts/preview-diagnostic-p66.py",
+      "blob_sha": "7372fc12d8b35749177ce1fed9534cb785f3b256"
+    },
+    {
+      "path": "scripts/preview-diagnostic-p67.py",
+      "blob_sha": "3f4d038484b10ef2ec28c218f23497315164d2d7"
+    },
+    {
+      "path": "scripts/preview-diagnostic-p68.py",
+      "blob_sha": "2746706640bdca2248605f07855127f9c75fa2d6"
+    },
+    {
+      "path": "scripts/preview-install-p64.py",
+      "blob_sha": "f446f85b640928c658b9e5bdf90607b9f1002153"
+    },
+    {
+      "path": "scripts/preview-install-p66.py",
+      "blob_sha": "0eb5c2cc3ddf4d48acc681261a7b3b4fd08d848a"
+    },
+    {
+      "path": "scripts/preview-install-p67.py",
+      "blob_sha": "989fc1b2cd6560784c403535974355b59e1e778d"
+    },
+    {
+      "path": "scripts/preview-install-p68.py",
+      "blob_sha": "e364823878c60e256e6e23a291575e39528ca7e2"
+    },
+    {
+      "path": "scripts/preview-launch-p64.py",
+      "blob_sha": "5837681466deed45d3616d180e3239143d7ee3a0"
+    },
+    {
+      "path": "scripts/preview-launch-p69-media.py",
+      "blob_sha": "3db016e0947c99a5248191f6ccc9b82a77308edc"
+    },
+    {
+      "path": "scripts/preview-launch-p7-ssh.py",
+      "blob_sha": "7eff1fad93658dc26bc9036e42fbd7a1cffa86ad"
+    },
+    {
+      "path": "scripts/preview-launch-p7.py",
+      "blob_sha": "9d969864d5fb2cf891d816faf792a0cf36fd3cdd"
+    },
+    {
+      "path": "scripts/preview-reconcile-p68-reopen.py",
+      "blob_sha": "0f61eb01dd91d82019c0485e1e70dfd9212a5d9f"
+    },
+    {
+      "path": "scripts/preview-recovery-diagnostic.py",
+      "blob_sha": "35230a6edc6da3ecf1ffbf859167b7a33a6482ec"
+    },
+    {
+      "path": "scripts/preview-recovery-package.py",
+      "blob_sha": "c1f7b9376b54d0efd2c60f8eaf1c38f30f69e17f"
+    },
+    {
+      "path": "scripts/preview-recovery-update.py",
+      "blob_sha": "be156be1408091bf45b94a0d259efc1e0c5a9923"
+    },
+    {
+      "path": "scripts/preview-report-p64.py",
+      "blob_sha": "2c772affedeb8574e6defb6dbb95e73427288a76"
+    },
+    {
+      "path": "scripts/preview-stop-p66.py",
+      "blob_sha": "e2d31ae27f263ae7050c795b85af286d30b2c955"
+    },
+    {
+      "path": "scripts/preview-stop-p67-success.py",
+      "blob_sha": "b56f3904425cc9c9d606060005bddc126cc56ade"
+    },
+    {
+      "path": "scripts/preview-stop-p67.py",
+      "blob_sha": "69b5332ee05472e34692af011e72945177344912"
+    },
+    {
+      "path": "scripts/preview-stop-p68-reopen.py",
+      "blob_sha": "754d360130f04ec6f359908826027fdcfe673aa9"
+    },
+    {
+      "path": "scripts/preview-test-p7-ssh-files.py",
+      "blob_sha": "d0bed0c23985253e36b51cca39f1652d36150fcf"
+    },
+    {
+      "path": "scripts/preview-test-p7-ssh-identity.py",
+      "blob_sha": "f563aff6a6ec5e073eb0139d85135e9eff350ba2"
+    },
+    {
+      "path": "scripts/preview-test-p7-ssh-negative.py",
+      "blob_sha": "ff2e44c722cf093d873a40d1822f2850fdb8a006"
+    },
+    {
+      "path": "scripts/preview-update-preflight-p66.py",
+      "blob_sha": "4df88df41b9a4fd26bc1aca5d803949e7642757b"
+    },
+    {
+      "path": "scripts/preview-update-preflight-p67.py",
+      "blob_sha": "b7f009b90e89ba16480a67714d07a19eb2754790"
+    },
+    {
+      "path": "scripts/preview-update-preflight-p68.py",
+      "blob_sha": "c07b60988748923cd6c3c6450746786f9e470277"
+    },
+    {
+      "path": "scripts/preview-update-preflight.py",
+      "blob_sha": "ff706228701178877326b6d37595d222cfaa2508"
+    },
+    {
+      "path": "scripts/report-p7-live.py",
+      "blob_sha": "be7ff713bb60c2beffdbdac07f3a7ece40615ba6"
+    },
+    {
+      "path": "scripts/restore-qualified-compiler.py",
+      "blob_sha": "ceff97b3ada27f66f404baf9ae202425857e5c00"
+    },
+    {
+      "path": "scripts/restore-qualified-compiler.sh",
+      "blob_sha": "a6440329a5d09d96f242783f9bf5c46d8c35b143"
+    },
+    {
+      "path": "scripts/run-p68-recovery-remaining.py",
+      "blob_sha": "19ee378cf5c849f71deedddd438004e849a3000f"
+    },
+    {
+      "path": "scripts/run-p69-identity.py",
+      "blob_sha": "d14d2cbc534b630d1b7c87004e01d7b7c90375c1"
+    },
+    {
+      "path": "scripts/sbom_policy.py",
+      "blob_sha": "bb8711e7d38ab63c868acc578be17ee51041577e"
+    },
+    {
+      "path": "scripts/stage-p69-identity.py",
+      "blob_sha": "a99d691d1b143dbfc441e37e4167d25ebf5b59f3"
+    },
+    {
+      "path": "scripts/stage-p69-media.py",
+      "blob_sha": "d7af6b828b814702f20ca9518ffcc060d9201776"
+    },
+    {
+      "path": "scripts/stage-p7-ssh-hardened.py",
+      "blob_sha": "2201b500aeb901c0c1552c555fd013598e0720be"
+    },
+    {
+      "path": "scripts/stage-p7-ssh.py",
+      "blob_sha": "b6efbd434e4258b651dec96507ae714ab292109e"
+    },
+    {
+      "path": "scripts/stage-p7.py",
+      "blob_sha": "80dda2c9446d91faeb063e974fdf11a91037acf9"
+    },
+    {
+      "path": "scripts/t24-synthetic-benchmark.py",
+      "blob_sha": "5c06c0391890e65e05affd37b8b4c7b1ea807035"
+    },
+    {
+      "path": "scripts/test-appstate-drafts-search.py",
+      "blob_sha": "56e9216a99e11db106a67aeb6ecdace02e7ef210"
+    },
+    {
+      "path": "scripts/test-archive-hardening-h05.py",
+      "blob_sha": "9edad097609ba5a43575b59804f483da1cdeeb0d"
+    },
+    {
+      "path": "scripts/test-archive-recovery.py",
+      "blob_sha": "03a2c385ee824f1e2268ad10553d2cb70c6181c3"
+    },
+    {
+      "path": "scripts/test-archive-sql.py",
+      "blob_sha": "3f38de73f2e000d68350277f1797ce876b101c4b"
+    },
+    {
+      "path": "scripts/test-backend-shell.py",
+      "blob_sha": "f24115e3df05f2303e22f619b5e68ebfbee29fff"
+    },
+    {
+      "path": "scripts/test-batch-teardown.py",
+      "blob_sha": "4b8543136ae0fe50d7d755195441ea5e26e94aea"
+    },
+    {
+      "path": "scripts/test-composer-batch.py",
+      "blob_sha": "c7cb39fa3f619767eb1e48b45279427bbc5e25e8"
+    },
+    {
+      "path": "scripts/test-context-operations.py",
+      "blob_sha": "ce13af7c7b62045367c22ef9f1be35ea9a646a62"
+    },
+    {
+      "path": "scripts/test-documents-export.py",
+      "blob_sha": "0403822ff2131273d983a588c192167d43cc7266"
+    },
+    {
+      "path": "scripts/test-export-account-controls.py",
+      "blob_sha": "eecf4c3814ed3bd4d5648dc86eae9378a18c79f3"
+    },
+    {
+      "path": "scripts/test-foundation-abi.py",
+      "blob_sha": "b7af4a0fab6b181984801c15604739e1bc269517"
+    },
+    {
+      "path": "scripts/test-groups-admin.py",
+      "blob_sha": "f5bfb74c31cc5ece77c8422bb62211ee0c7d0326"
+    },
+    {
+      "path": "scripts/test-history-classification.py",
+      "blob_sha": "cac396e0243ff27134e90880c170723b74ce565c"
+    },
+    {
+      "path": "scripts/test-image-conversion.py",
+      "blob_sha": "fc7653828462754f6024a9783bf2b1ecd079c1da"
+    },
+    {
+      "path": "scripts/test-integration-end-to-end.py",
+      "blob_sha": "7fb0b73c2d803b293269341aa8bcf68ec9a87a0c"
+    },
+    {
+      "path": "scripts/test-media-transport.py",
+      "blob_sha": "4a729129d229587f6bcb43fbd58a3f5a25f51494"
+    },
+    {
+      "path": "scripts/test-messaging-contacts.py",
+      "blob_sha": "e9d18c7f1b0e51263a8bf3d559835ffd0a6b3139"
+    },
+    {
+      "path": "scripts/test-p68-host-contract.py",
+      "blob_sha": "549b4938ecef7c8c1dca70224af157871e00f5a9"
+    },
+    {
+      "path": "scripts/test-p68-recovery-host.py",
+      "blob_sha": "736132e71599952898f3f0fa4851f90369417356"
+    },
+    {
+      "path": "scripts/test-p68-recovery-policy.py",
+      "blob_sha": "0b43871a5b62892fa9696b5be4e0568d83d44745"
+    },
+    {
+      "path": "scripts/test-p69-media-canary.py",
+      "blob_sha": "90f0acbe60a481718ce19d433475b0adac260908"
+    },
+    {
+      "path": "scripts/test-p69-media-package.py",
+      "blob_sha": "b49193e0f5ebe8b736bfdec6ad55686b90b289c1"
+    },
+    {
+      "path": "scripts/test-p69-stage.py",
+      "blob_sha": "4c3fa95e669c3b5579426e65ecd84efff505ea87"
+    },
+    {
+      "path": "scripts/test-p7-lifecycle.py",
+      "blob_sha": "9a3695af73f0c0522656f03df4f3bdee6a096631"
+    },
+    {
+      "path": "scripts/test-p7-notifications.py",
+      "blob_sha": "b34af38a09032ea6290f4a98ff3d8c4877ced24e"
+    },
+    {
+      "path": "scripts/test-p7-security-packaging.py",
+      "blob_sha": "972dc1abf1588d761beeb774fd4f89e46c104ff9"
+    },
+    {
+      "path": "scripts/test-p7-ssh-launch-backups.py",
+      "blob_sha": "e2d916aff6ad2dd0f8d0861dd5d0c59a7abbb01d"
+    },
+    {
+      "path": "scripts/test-p7-ssh-qualification.py",
+      "blob_sha": "b99d98afda19a65037f7604861f419111951b491"
+    },
+    {
+      "path": "scripts/test-p7-ssh-status.py",
+      "blob_sha": "09255480fc9295fc8d70725efb2b87a50df8f2b6"
+    },
+    {
+      "path": "scripts/test-presence-notifications.py",
+      "blob_sha": "834f9bf1d5b43522f8b6f29cab3930e235c9e7cf"
+    },
+    {
+      "path": "scripts/test-presentation-cache.py",
+      "blob_sha": "6053d09bbef50b39ed61e8a441e8d5bdc46f52c3"
+    },
+    {
+      "path": "scripts/test-reconnect-lifecycle.py",
+      "blob_sha": "277130eff08b970ba9de4cfd3beb525e0b506a4b"
+    },
+    {
+      "path": "scripts/test-rich-content.py",
+      "blob_sha": "ae966fb3de4769cc1772ac6a8d87961576186c41"
+    },
+    {
+      "path": "scripts/test-session-signal.py",
+      "blob_sha": "258d4cbb7d01675bfd5811f7fde67f7a17d6cb7f"
+    },
+    {
+      "path": "scripts/test-stickers.py",
+      "blob_sha": "07ed50fe7af01cbd0675f063d6e9710f29a98cf4"
+    },
+    {
+      "path": "scripts/test-t24-synthetic-benchmark.py",
+      "blob_sha": "36a90143325cd6633de79874b45dcf5ca5f2fa60"
+    },
+    {
+      "path": "scripts/test-ui-residual-contracts.py",
+      "blob_sha": "9ddd093a66ed1224ed2aff620386af06040711a9"
+    },
+    {
+      "path": "scripts/test-video-gif-audio.py",
+      "blob_sha": "57a5ef80f08bd23b24498fe4fabbdb7877bfb849"
+    },
+    {
+      "path": "scripts/test-voice-ptt.py",
+      "blob_sha": "5f5ed6c8e7e74c2d5bf7ce39f89d124f1086be7c"
+    },
+    {
+      "path": "scripts/test-voip-p0-contracts.py",
+      "blob_sha": "291819bd891b8d3081df2f8cb5d739a9d85be3b3"
+    },
+    {
+      "path": "scripts/ui-canary.py",
+      "blob_sha": "466bb835d1b1a8a978744bd5831e800e0e83ce81"
+    },
+    {
+      "path": "scripts/ui-launch-diagnose.py",
+      "blob_sha": "708cb596f5aae0fb3cac40548f62c73f89227c8b"
+    },
+    {
+      "path": "scripts/ui-launch-error.py",
+      "blob_sha": "853cfbfa86c96abdd13c90432578967f6ee7238a"
+    },
+    {
+      "path": "scripts/ui-launch-retry.py",
+      "blob_sha": "e3dab346590ce75115c46a28808be2bd10a062fd"
+    },
+    {
+      "path": "scripts/verify-qualified-compiler.py",
+      "blob_sha": "7499eaeb0805534b4cb30fc3d8008480a2618b8d"
+    },
+    {
+      "path": "scripts/verify-toolchain-archive.py",
+      "blob_sha": "a9cd0105546f366cd348527cb5ef5c97f9363dce"
+    },
+    {
+      "path": "scripts/verify_macho_ipa.py",
+      "blob_sha": "9c13f0703cdb95da35f02296f5b97f06341e6815"
+    }
+  ],
+  "ninegram_files": [
+    ".gitattributes",
+    ".github/workflows/objective-c-xcode.yml",
+    ".gitignore",
+    "App/Config/Base.xcconfig",
+    "App/Config/Debug.xcconfig",
+    "App/Config/Release.xcconfig",
+    "App/Config/Tests.xcconfig",
+    "App/NGAppCoordinator.h",
+    "App/NGAppCoordinator.m",
+    "App/NGAppDelegate.h",
+    "App/NGAppDelegate.m",
+    "App/main.m",
+    "Backends/MockBackend/NGMockDataFactory.h",
+    "Backends/MockBackend/NGMockDataFactory.m",
+    "Backends/MockBackend/NGMockMessagingBackend.h",
+    "Backends/MockBackend/NGMockMessagingBackend.m",
+    "Core/Models/NGDialog.h",
+    "Core/Models/NGDialog.m",
+    "Core/Models/NGMessage.h",
+    "Core/Models/NGMessage.m",
+    "Core/Services/NGAvatarProvider.h",
+    "Core/Services/NGAvatarProvider.m",
+    "Core/Services/NGAvatarProviding.h",
+    "Core/Services/NGImageCaching.h",
+    "Core/Services/NGMemoryImageCache.h",
+    "Core/Services/NGMemoryImageCache.m",
+    "Core/Services/NGMessagingBackend.h",
+    "Core/Services/NGServiceContainer.h",
+    "Core/Services/NGServiceContainer.m",
+    "Core/Utilities/NGDateFormatting.h",
+    "Core/Utilities/NGDateFormatting.m",
+    "Core/Utilities/NGMessageLayoutCache.h",
+    "Core/Utilities/NGMessageLayoutCache.m",
+    "Docs/architecture.md",
+    "Docs/performance-budget.md",
+    "Docs/roadmap.md",
+    "Docs/ui-guidelines.md",
+    "LICENSE",
+    "Makefile",
+    "Ninegram.xcodeproj/project.pbxproj",
+    "Ninegram.xcodeproj/xcshareddata/xcschemes/Ninegram.xcscheme",
+    "README.md",
+    "Resources/Assets.xcassets/Contents.json",
+    "Resources/Info.plist",
+    "Scripts/build-debug.sh",
+    "Scripts/build-release.sh",
+    "Scripts/install-device.sh",
+    "Scripts/lint.sh",
+    "Scripts/run-tests.sh",
+    "Tests/Info.plist",
+    "Tests/NinegramTests.m",
+    "UI/Chat/NGChatInputBar.h",
+    "UI/Chat/NGChatInputBar.m",
+    "UI/Chat/NGChatViewController.h",
+    "UI/Chat/NGChatViewController.m",
+    "UI/Chat/NGMessageCell.h",
+    "UI/Chat/NGMessageCell.m",
+    "UI/Chats/NGChatsViewController.h",
+    "UI/Chats/NGChatsViewController.m",
+    "UI/Chats/NGDialogCell.h",
+    "UI/Chats/NGDialogCell.m",
+    "UI/Common/NGAvatarView.h",
+    "UI/Common/NGAvatarView.m",
+    "UI/Common/NGBadgeView.h",
+    "UI/Common/NGBadgeView.m",
+    "UI/Common/NGChatPlaceholderViewController.h",
+    "UI/Common/NGChatPlaceholderViewController.m",
+    "UI/Common/NGTheme.h",
+    "UI/Common/NGTheme.m",
+    "UI/Settings/NGSettingsViewController.h",
+    "UI/Settings/NGSettingsViewController.m"
+  ],
+  "evidence": [
+    {
+      "id": "EVD-0001",
+      "kind": "baseline_commit",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "fix/agy-audit-01",
+      "sha": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+      "summary": "AGY-FIX-01 corrective baseline audited in Issue #5."
+    },
+    {
+      "id": "EVD-0002",
+      "kind": "ci_run_bundle",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+      "summary": "4 exact-SHA CI runs (47561817670, 47561817704, 47561817713, 47561817718): 8/8 jobs PASS; normal IPA artifact 15951335470, SSH IPA artifact 15951311265."
+    },
+    {
+      "id": "EVD-0003",
+      "kind": "host_regression",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+      "summary": "Executed locally on Linux host (2026-12-06): python3 scripts/host-regression.py fast -> PASS (40 scripts + 19 AGY tests)."
+    },
+    {
+      "id": "EVD-0004",
+      "kind": "physical_smoke_audit",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "fix/agy-audit-01",
+      "summary": "Issue #5 A09/SMOKE-01..05 & A12/CP01..CP05.2 physical iPad2,4 observations: app boots, pairs after 515 reconnect fix, renders basic text, fails visual/UX parity (ZFLDisplayText concatenation, missing ticks, missing stickers, failed older history UI)."
+    },
+    {
+      "id": "EVD-0005",
+      "kind": "owner_requirement",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "issue#5",
+      "summary": "A12/CP05.2 & A13/CP13-CP14 owner mandate: OWNER_REQUIREMENT=FULL_PRODUCT_PARITY (functional, visual, interaction, protocol, performance, security parity with ZapFast Desktop & WhatsApp UX)."
+    },
+    {
+      "id": "EVD-0006",
+      "kind": "adr_decision",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "docs/adr/0008-multi-device-coordination-h04.md",
+      "summary": "H04 (P8-FINAL-04) owner-approved Option A (single local writer; no remote coordinator); ADR-0001..0008 baseline."
+    },
+    {
+      "id": "EVD-0007",
+      "kind": "upstream_desktop_baseline",
+      "repo": "crmne/zapfast",
+      "sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+      "summary": "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; 432 tracked blobs, 158 src/ modules, 234 apply_flags demo scenarios)."
+    },
+    {
+      "id": "EVD-0008",
+      "kind": "upstream_desktop_head_delta",
+      "repo": "crmne/zapfast",
+      "sha": "bd13e95bf2586ae09f205e8a217648fa26f9e4c0",
+      "summary": "Latest crmne/zapfast main HEAD (+35 commits after c50a0d5, including 13 product/packaging commits: CLDR emoji search, history pin restore, loose album split, draft keep on discard, react-toggle click, 2-line doc wrap, composer Edit menu, group sender name in media viewer)."
+    },
+    {
+      "id": "EVD-0009",
+      "kind": "upstream_engine_comparison",
+      "repo": "oxidezap/whatsapp-rust",
+      "sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
+      "summary": "Legacy pins whatsapp-rust c0d5bac (0.8.0, +237 commits newer than Desktop 0.21.3 pin 719f294; HEAD f4eb3421 is +21 commits further with PDO full-history sync & offline pull pacing)."
+    },
+    {
+      "id": "EVD-0010",
+      "kind": "upstream_donor_baseline",
+      "repo": "IlyaBOT/ninegram",
+      "sha": "336fe613098e4cba5f14de50a2d422b3ce1f8f5e",
+      "summary": "Ninegram MIT iOS 9/10 UIKit donor shell (59 files): 90-line NGMessageCell (single UILabel) and 79-line NGChatInputBar (UITextField), patched by 635-line patch-live-donor.py."
+    },
+    {
+      "id": "EVD-0011",
+      "kind": "branch_history_audit",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "all_branches",
+      "summary": "Reconciled 9 remote branches: main (55984f8), fix/agy-audit-01 (ad238cd), implementation/agy-final-offline (d2dc087), implementation/agy-oneshot (a42411c), prep/agy-oneshot (4e43e2c), diagnostic/agy-g53-cloud (cd24879), qualification/p69-archive-identity (86e7a1b, PR#3), qualification/p68-recovery (013d1fb, PR#2), qualification/p68-host-persistence (54802c5, PR#1); Issues #4 & #5 (68 comments)."
+    },
+    {
+      "id": "EVD-0012",
+      "kind": "audit_checkpoint_corpus",
+      "repo": "LMhdez/zapfast-legacy",
+      "ref": "issue#5#comments[0..67]",
+      "summary": "Ingested all Issue #5 checkpoints: A00..A11 (80 corrective findings + 92 checkpoint criteria), SMOKE-01..05, A12 (18 entries + A12-005.1), A13/CP01..CP28 (106 findings, A13-207 non-defect note, 338 REF, 234 CREF) + A13/CP29 completion."
+    }
+  ]
+}

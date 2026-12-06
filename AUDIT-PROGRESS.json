@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "checkpoint_id": "ZFL-AUDIT-RECON-CP01",
+  "updated_at_utc": "2026-12-06T12:20:00Z",
+  "branch": "docs/zfl-full-parity-spec",
+  "baseline_sha": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+  "owner_requirement": "FULL_PRODUCT_PARITY",
+  "phase": "SPECIFICATION_AND_RECONCILIATION",
+  "completed_units": [
+    "UNIT-01: Mandatory ingestion of Issue #4, Issue #5 (68 comments), PR #1-3, 9 branches, agy/*.json, docs/*, ADRs 0001-0008",
+    "UNIT-02A: Upstream revision audit (zapfast v0.21.3/c50a0d5/bd13e95, whatsapp-rust 719f294/c0d5bac/f4eb3421, ninegram 336fe61)",
+    "UNIT-02B: Completion of A13 module census (158/158 src/ modules, 234 demo flags, post-c50a0d5 delta, 79 Legacy FFI exports, Ninegram donor, reverse Legacy audit)",
+    "UNIT-02C: Host baseline execution verification (python3 scripts/host-regression.py fast -> 40 scripts + 19 AGY tests PASS)"
+  ],
+  "remaining_units": [
+    "UNIT-03: Finalize semantic deduplication, FEATURE-MATRIX.json, DEFECT-INVENTORY.json, BACKLOG.json, ACCEPTANCE.json, TRACEABILITY.json, DEDUPLICATION-REPORT.json",
+    "UNIT-04: Generate and review PRODUCT.md, ARCHITECTURE.md, UI-SPEC.md, IMPLEMENTATION-PLAN.md",
+    "UNIT-05: Implement JSON schemas, scripts/validate_spec.py, scripts/generate_spec_docs.py, scripts/test-spec-reconciliation.py, re-check Issue #5, and validate 100%"
+  ],
+  "exact_source_revisions": {
+    "zapfast_legacy": {
+      "repo": "LMhdez/zapfast-legacy",
+      "audited_baseline_branch": "fix/agy-audit-01",
+      "audited_baseline_sha": "ad238cd6b9a44024d654a7adc95b40d39eeca7ac",
+      "spec_branch": "docs/zfl-full-parity-spec",
+      "divergent_branches": {
+        "main": "55984f88cdd13e3c74d23958f16881311e80d94e",
+        "implementation/agy-final-offline": "d2dc087918cef0cab51aea4042774ad8ed7cca15",
+        "implementation/agy-oneshot": "a42411c72f895325813e924b4b87e8ff4f392e47",
+        "prep/agy-oneshot": "4e43e2c8bd084735f2a98434a434bedcc13f71be",
+        "diagnostic/agy-g53-cloud": "cd248797b0774bc42690ca76e9b92018457ba1e2",
+        "qualification/p69-archive-identity": "86e7a1be104fea11a251d71dcae1945852b11db6",
+        "qualification/p68-recovery": "013d1fbd2eb1a5016ddd9fbdb562bc9b75f74db6",
+        "qualification/p68-host-persistence": "54802c5d2faa3a78d4c73061cbe180fa3a44fcee"
+      }
+    },
+    "zapfast_desktop": {
+      "repo": "crmne/zapfast",
+      "released_tag_v0_21_3_sha": "a6f0f624a4a82dbdc5b0b08e721794fbe943348a",
+      "a13_pinned_baseline_sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
+      "latest_main_head_sha": "bd13e95bf2586ae09f205e8a217648fa26f9e4c0",
+      "owner_running_revision": "UNCONFIRMED",
+      "version_applicability_note": "Cargo.toml reports version 0.21.3 at tag v0.21.3 (a6f0f62), at A13 baseline (c50a0d5, +92 commits), and at latest main HEAD (bd13e95, +35 commits). Exact commit run by owner on desktop is unconfirmed; specification covers v0.21.3..bd13e95 explicitly and tags post-c50a0d5 enhancements separately."
+    },
+    "whatsapp_rust": {
+      "repo": "oxidezap/whatsapp-rust",
+      "legacy_pinned_sha": "c0d5bac823da23e23d0b749de947241fb5e67000",
+      "desktop_0_21_3_pinned_sha": "719f29498124acaede51c555c8f1c7a1c423fb3d",
+      "latest_main_head_sha": "f4eb3421a709ecdcd86012fb08173e6c4171143f",
+      "delta_legacy_vs_desktop_commits": 237,
+      "delta_head_vs_legacy_commits": 258
+    },
+    "ninegram": {
+      "repo": "IlyaBOT/ninegram",
+      "pinned_donor_sha": "336fe613098e4cba5f14de50a2d422b3ce1f8f5e",
+      "file_count": 71
+    }
+  },
+  "unresolved_questions": [
+    {
+      "id": "OQ-01",
+      "question": "Exact ZapFast Desktop commit/binary version operated by owner (tag v0.21.3 a6f0f62 vs A13 baseline c50a0d5 vs HEAD bd13e95).",
+      "impact": "Affects whether post-v0.21.3 and post-c50a0d5 enhancements (e.g., synced pin restore #1284, loose album pause split #1292, CLDR emoji search #1044) are baseline parity vs post-0.21.3 upstream improvements.",
+      "disposition": "Include v0.21.3..bd13e95 explicitly with version applicability tags; await owner confirmation."
+    },
+    {
+      "id": "OQ-02",
+      "question": "Interface language policy: AGENTS.md specifies 'English UI' while ZapFast Desktop includes 23+ PO translations (i18n.rs) and localized search.",
+      "impact": "Whether non-English UI translations remain deferred/excluded (X/D) or become R+.",
+      "disposition": "Preserve AGENTS.md English-first UI requirement for immediate parity while documenting i18n catalog & locale-aware date/time/RTL bidi explicitly as conditional/deferred localization."
+    },
+    {
+      "id": "OQ-03",
+      "question": "Physical iPad2,4 (A5, 512 MB RAM, iOS 9.3.5) runtime measurements (VoIP AV/CPU/FPS/RSS, scrolling latency, decode budgets, APNs/background limits).",
+      "impact": "Offline CI cannot measure real A5 hardware budgets or live WhatsApp server interoperability.",
+      "disposition": "Remains PHYSICAL_ACCEPTANCE_BLOCKED pending T26 authorized device testing."
+    },
+    {
+      "id": "OQ-04",
+      "question": "Conditional multi-device writer coordination (H04 / P8-FINAL-04) vs potential future optional sync.",
+      "impact": "ADR-0008 already approved Option A (single local writer).",
+      "disposition": "Preserved as approved Option A unless owner explicitly reopens."
+    },
+    {
+      "id": "OQ-05",
+      "question": "whatsapp-rust pin upgrade (c0d5bac -> f4eb3421 HEAD) for PDO full-history sync on demand (#2192) & offline pull pacing (#2194).",
+      "impact": "AGENTS.md forbids silent pin upgrades.",
+      "disposition": "Recorded as a PROPOSED architectural option (ADR-0010), not approved."
+    }
+  ]
+}
