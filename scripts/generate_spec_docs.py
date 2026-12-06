@@ -73,7 +73,7 @@ def main():
     p.append(f"- **Baseline Commit**: `{ap['baseline_sha']}`")
     p.append(f"- **Owner Requirement**: `{fm['owner_requirement']}`")
     p.append(f"- **Target Platform**: `{si['target_platform']['device']}`, `{si['target_platform']['os']}`, `{si['target_platform']['ram_mb']} MB RAM`, UI Language: `{si['target_platform']['ui_language']}`")
-    p.append(f"- **Canonical Inventory Snapshot**: `{len(reqs)}` Product Requirements (`REQ-0001..REQ-0102`), `{len(excs)}` Approved Exceptions (`EXC-0001..EXC-0012`), `{len(defs)}` Defects (`DEF-0001..DEF-0123`), `{len(tasks)}` Tasks, `{len(tests)}` Acceptance Tests, `{len(adrs)}` ADRs.\n")
+    p.append(f"- **Canonical Inventory Snapshot**: `{len(reqs)}` Product Requirements (`REQ-0001..{reqs[-1]['id']}`), `{len(excs)}` Approved Exceptions (`EXC-0001..{excs[-1]['id']}`), `{len(defs)}` Defects (`DEF-0001..{defs[-1]['id']}`), `{len(tasks)}` Tasks, `{len(tests)}` Acceptance Tests, `{len(adrs)}` ADRs.\n")
 
     p.append("## 1. Mission & Exact Reference Revisions\n")
     p.append("This specification defines complete functional, visual, security, and durability parity for **ZapFast Legacy** — a native personal-use WhatsApp client for iPad 4th Gen (`iPad2,4`, Apple A5 ARMv7, 512 MB RAM, iOS 9.3.5, English UI) preserving ZapFast Legacy's superior Keychain-bound personal encrypted archive and durability guarantees (`H01–H04`).\n")
@@ -86,23 +86,26 @@ def main():
     lg_r = revs["zapfast_legacy"]
     p.append(f"| `crmne/zapfast` | Authoritative UX / Feature Reference | `{zf_r['a13_pinned_baseline_sha']}` | Tag `v0.21.3` (`{zf_r['released_tag_v0_21_3_sha']}`); `main` HEAD (`{zf_r['latest_main_head_sha']}`, +35 commits reviewed) |")
     p.append(f"| `oxidezap/whatsapp-rust` | Protocol / Signal / Transport Engine | `{wr_r['legacy_pinned_sha']}` (Legacy pin) | Desktop `0.21.3` uses `{wr_r['desktop_0_21_3_pinned_sha']}` (237 commits older); upstream HEAD `{wr_r['latest_main_head_sha']}` (+21 commits) |")
-    p.append(f"| `IlyaBOT/ninegram` | Static Objective-C UIKit Donor | `{ng_r['pinned_donor_sha']}` | 59 core donor files / 22 UI classes |")
-    p.append(f"| `LMhdez/zapfast-legacy` | Target Application | `{lg_r['audited_baseline_sha']}` | `scripts/host-regression.py fast` baseline green; `79` FFI exports audited |")
+    p.append(f"| `IlyaBOT/ninegram` | Static Objective-C UIKit Donor | `{ng_r['pinned_donor_sha']}` | 59 core donor files / 71 total tracked donor files |")
+    p.append(f"| `LMhdez/zapfast-legacy` | Target Application | `{lg_r['audited_baseline_sha']}` | `scripts/host-regression.py fast` baseline green; `255` repo files & `79` FFI exports audited |")
     p.append("")
 
     p.append("## 2. Original Audit Consolidation & Semantic Deduplication Summary\n")
     orig = dr["original_counts"]
     dsum = dr["deduplication_summary"]
+    mcs = si.get("module_coverage_summary", {})
     p.append(f"- **Total Original Identifiers Mapped (100% zero-loss)**: `{orig['total_original_identifiers']}`")
-    p.append(f"  - `A00–A11` corrective entries + physical smoke findings: `{orig['a00_a11_corrective_entries']}`")
+    p.append(f"  - `A00–A11` corrective entries + physical smoke findings: `{orig['a00_a11_corrective_entries']}` (`{dsum.get('a00_a11_smoke_standalone', 48)}` standalone low-level fixes + `{dsum.get('a00_a11_smoke_reconciled_into_parity_defects', 32)}` semantically reconciled/reopened into `A12/A13` root causes)")
     p.append(f"  - `A12` proposed entries: `{orig['a12_proposed_entries']}`")
     p.append(f"  - `A13` findings (`A13-001..A13-128`): `{orig['a13_existing_findings'] + orig['a13_new_completion_findings']}` (plus `{orig['a13_non_defect_notes']}` clarified non-defect note `A13-207`)")
     p.append(f"  - `REF` documentary requirements (`REF-001..REF-338`): `{orig['ref_documentary_requirements']}`")
     p.append(f"  - `CREF` code-derived requirements (`CREF-001..CREF-345`): `{orig['cref_existing_cp20_28'] + orig['cref_new_cp29_completion']}`")
     p.append(f"  - Checkpoint criteria `A00-01..A09-06`: `{orig['a00_a09_checkpoint_criteria']}`")
     p.append(f"  - Upstream/G-series baselines (`G1.1`, `G1.2`, `G4.1`, `G2`, existing `ADRs`): `{orig['g11_acceptance_rows'] + orig['g12_parity_groups'] + orig['g41_backlog_tasks'] + orig['g2_dispositions'] + orig['adrs_existing']}`")
-    p.append(f"  - `demo.rs` visual/interactive scenarios & CLI switches: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` + `{vt['counts']['cli_harness_switches']}` CLI switches)")
-    p.append(f"- **Deduplication Outcomes**: `{dsum['defect_duplicate_and_root_cause_groups']}` defect duplicate/root-cause groups (`{dsum['raw_defect_findings_consolidated']}` raw findings -> `{dsum['canonical_defects_produced']}` canonical `DEF-*`, net reduction `{dsum['net_defect_reduction']}`), `{len(dr['requirement_merge_groups'])}` highlighted requirement merge groups (`{dsum['raw_requirement_entries_consolidated']}` raw requirement entries -> `{dsum['canonical_requirements_produced']}` canonical `REQ-*`), `{dsum['explicit_splits']}` explicit splits, `{dsum['superseded_entries']}` superseded proposals, `{dsum['unresolved_conflicts_and_contradictions']}` explicit conflict dispositions.\n")
+    p.append(f"  - `demo.rs` visual/interactive scenarios & CLI switches: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` across `213` match arms — reconciled from preliminary `234` count — + `{vt['counts']['cli_harness_switches']}` CLI switches)")
+    p.append(f"- **Deduplication Outcomes**: `{dsum['defect_duplicate_and_root_cause_groups']}` unique `DUP-*` root-cause groups (`{dsum['raw_defect_findings_consolidated']}` raw findings -> `{dsum['canonical_defects_produced']}` canonical `DEF-*`, net reduction `{dsum['net_defect_reduction']}`), `{len(dr['requirement_merge_groups'])}` requirement merge groups (`{dsum['raw_requirement_entries_consolidated']}` raw requirement entries -> `{dsum['canonical_requirements_produced']}` canonical `REQ-*`), `{dsum['explicit_splits']}` explicit splits, `{dsum['superseded_entries']}` superseded proposals, `{dsum['unresolved_conflicts_and_contradictions']}` explicit conflict dispositions.")
+    if mcs:
+        p.append(f"- **Exhaustive Code & Module Coverage (`100%`)**: `{mcs.get('zapfast_desktop_src_modules', 0)}` Desktop `src/` modules, `{mcs.get('zapfast_desktop_post_c50a0d5_commits', 0)}` post-`c50a0d5` Desktop commits, `{mcs.get('zapfast_legacy_ffi_exports', 0)}` Legacy FFI C ABI symbols, `{mcs.get('zapfast_legacy_files', 0)}` Legacy files, and `{mcs.get('ninegram_files', 0)}` Ninegram donor files.\n")
 
     p.append("## 3. Owner Requirement `FULL_PRODUCT_PARITY` & Approved Exceptions (`EXC-0001..EXC-0012`)\n")
     p.append("Under `FULL_PRODUCT_PARITY`, **no desktop capability may be dropped implicitly**. Only explicitly approved constraints/exclusions below are permitted; every other desktop workflow has full normative parity (`PARITY_REQUIRED` / `LEGACY_KEEP`).\n")
@@ -199,6 +202,18 @@ def main():
     for adr in adrs:
         a.append(f"| `{adr['id']}` | `{adr['status']}` | {adr['title']} | `{adr['source']}` |")
     a.append("")
+
+    mc = tr.get("module_coverage", {})
+    if mc:
+        a.append("## 7. Exhaustive Four-Repository Module & Symbol Coverage (`TRACEABILITY.json`)\n")
+        a.append("| Inventory Surface | Count | Mapping Target |")
+        a.append("|---|---|---|")
+        a.append(f"| `crmne/zapfast @ c50a0d5` `src/` modules | `{len(mc.get('zapfast_desktop_modules', []))}` | `REQ-*`, `EXC-*`, `DISP-*` (`100%` mapped) |")
+        a.append(f"| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `{len(mc.get('zapfast_post_c50a0d5_commits', []))}` | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |")
+        a.append(f"| `LMhdez/zapfast-legacy` C ABI / FFI exports | `{len(mc.get('zapfast_legacy_ffi_exports', []))}` | `REQ-*`, `TASK-*` (`100%` mapped) |")
+        a.append(f"| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `{len(mc.get('zapfast_legacy_files', []))}` | `REQ-*`, `TASK-*`, `DISP-*` (`100%` mapped) |")
+        a.append(f"| `IlyaBOT/ninegram` (`336fe61`) donor files | `{len(mc.get('ninegram_files', []))}` | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` mapped) |")
+        a.append("")
     (REPO / "ARCHITECTURE.md").write_text("\n".join(a), encoding="utf-8")
 
     # ==========================================================================
@@ -209,7 +224,8 @@ def main():
     u.append("- **Visual Reference Baseline**: `crmne/zapfast @ c50a0d511930b4b56630b4deaa77449f8dc46d4c` (`src/theme.rs`, `src/ui/*.rs`, `src/demo.rs`)")
     u.append(f"- **Total Cataloged Visual Surfaces/States**: `{vi['total_visual_items']}` (`VIS-0001..VIS-0076`)")
     u.append(f"- **Total Mapped Interaction Flows**: `{im['total_interactions']}` (`UX-0001..UX-0064`)")
-    u.append(f"- **Total Demo Flags & CLI Switches Reconciled**: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` + `{vt['counts']['cli_harness_switches']}` CLI switches)\n")
+    drec = vt.get("demo_count_reconciliation", {})
+    u.append(f"- **Total Demo Flags & CLI Switches Reconciled**: `{vt['counts']['total_demo_entries']}` (`{vt['counts']['apply_flags_scenarios']}` `apply_flags` across `{drec.get('exact_apply_flags_match_arms', 213)}` match arms — reconciled from preliminary `{drec.get('preliminary_estimate', 234)}` count — + `{vt['counts']['cli_harness_switches']}` CLI switches)\n")
 
     u.append("## 1. Root Cause of Current Legacy Visual Failures (`VISUAL-DIFF-REPORT.json`)\n")
     u.append("| Diff ID | Surface | Severity | Desktop Reference | Legacy Current Defect | Disposition |")

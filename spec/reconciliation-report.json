@@ -1,13 +1,13 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T12:40:33Z",
+  "generated_at_utc": "2026-12-06T13:26:06Z",
   "overall_status": "PASS",
   "summary_counts": {
     "deliverables": 25,
     "schemas": 21,
     "requirements": 102,
     "exceptions": 12,
-    "defects": 123,
+    "defects": 113,
     "tasks": 41,
     "tests": 58,
     "adrs": 14,
@@ -81,14 +81,39 @@
       "detail": "Rejected GPL sounds=['assets/sounds/alert.wav', 'assets/sounds/receive.wav']"
     },
     {
+      "check": "dup_group_id_uniqueness",
+      "passed": true,
+      "detail": "dup_groups=47, dup_grp_dups=[], req_merge_dups=[], templated_merges=[]"
+    },
+    {
+      "check": "no_identical_legacy_and_desktop_refs",
+      "passed": true,
+      "detail": "Invalid DEF location/evidence refs=[]"
+    },
+    {
       "check": "visual_and_demo_flag_coverage",
       "passed": true,
       "detail": "apply_flags=249, vis=76/76, ux=64/64, bad=[]"
     },
     {
+      "check": "demo_count_reconciled",
+      "passed": true,
+      "detail": "vt_rec=234->249, si_rec=249"
+    },
+    {
+      "check": "screenshot_manifest_integrity",
+      "passed": true,
+      "detail": "planned=18, captures=18, status=CAPTURED_COMPLETE, bad=[]"
+    },
+    {
       "check": "upstream_module_census_complete",
       "passed": true,
       "detail": "modules=158, new_crefs=111, new_a13=22"
+    },
+    {
+      "check": "module_coverage_complete",
+      "passed": true,
+      "detail": "zf=158/158, commits=35/35, ffi=79/79, legacy=255/255, ninegram=71/71, missing_zf=[]"
     },
     {
       "check": "doc_to_json_consistency",

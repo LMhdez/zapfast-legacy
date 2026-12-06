@@ -1,12 +1,303 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "generated_at_utc": "2026-12-06T13:26:05Z",
   "reference_desktop_commit": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
   "capture_environment": "Ubuntu 24.04 VM headless Xvfb (--demo-shot)",
-  "desktop_capture_status": "PENDING_BUILD",
+  "desktop_capture_status": "CAPTURED_COMPLETE",
   "legacy_simulator_or_device_capture_status": "BLOCKED_NO_PHYSICAL_IPAD2_OR_XCODE_HOST",
   "legacy_capture_blocker": "Target is physical iPad2,4 ARMv7 iOS 9.3.5 (no Xcode/iOS Simulator on Linux VM; physical device parity execution reserved for authorized T26 / TEST-0057 phase per AGENTS.md).",
-  "reference_captures": [],
+  "reference_captures": [
+    {
+      "id": "SHOT-01",
+      "flags": "chat",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0011",
+        "VIS-0020",
+        "VIS-0026",
+        "VIS-0036"
+      ],
+      "file": "spec/reference-screenshots/SHOT-01_chat.png",
+      "size_bytes": 474217,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 493,
+      "non_blank_verified": true,
+      "sha256": "defdcae42819c1f8697425901328fd36f92281f6ede2ce0c86a0acd63cc2b38c"
+    },
+    {
+      "id": "SHOT-02",
+      "flags": "chat,light",
+      "theme": "whatsapp_light",
+      "covers": [
+        "VIS-0070",
+        "VIS-0036"
+      ],
+      "file": "spec/reference-screenshots/SHOT-02_chat_light.png",
+      "size_bytes": 450561,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 468,
+      "non_blank_verified": true,
+      "sha256": "2e22d9774f24e7cf4700aed28b3c713eb31d21c479b4bd619c5901140c88c2e3"
+    },
+    {
+      "id": "SHOT-03",
+      "flags": "chat,messages",
+      "theme": "messages_dark",
+      "covers": [
+        "VIS-0036",
+        "VIS-0026"
+      ],
+      "file": "spec/reference-screenshots/SHOT-03_chat_messages.png",
+      "size_bytes": 400833,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 313,
+      "non_blank_verified": true,
+      "sha256": "9813833a3c33b3d478aedb17f9b06ea82c4fff04d3582dd1f169a4ca9cd9ae54"
+    },
+    {
+      "id": "SHOT-04",
+      "flags": "chat,messages-light",
+      "theme": "messages_light",
+      "covers": [
+        "VIS-0036",
+        "VIS-0070"
+      ],
+      "file": "spec/reference-screenshots/SHOT-04_chat_messages-light.png",
+      "size_bytes": 420155,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 320,
+      "non_blank_verified": true,
+      "sha256": "751fb01e9cefdb153f1d2bd8abe66368386faee463b339e8eaa02d47ab5ccfae"
+    },
+    {
+      "id": "SHOT-05",
+      "flags": "login",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0001"
+      ],
+      "file": "spec/reference-screenshots/SHOT-05_login.png",
+      "size_bytes": 806767,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 101,
+      "non_blank_verified": true,
+      "sha256": "2f23333b045c54300a04ce8136c5f928db6b68568ae64cda096d8fa8303c45f9"
+    },
+    {
+      "id": "SHOT-06",
+      "flags": "pair",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0002"
+      ],
+      "file": "spec/reference-screenshots/SHOT-06_pair.png",
+      "size_bytes": 874380,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 104,
+      "non_blank_verified": true,
+      "sha256": "55ed04924dda54f1ba3794983e5f968e1c7954f787eff9732705dc78cafb589d"
+    },
+    {
+      "id": "SHOT-07",
+      "flags": "composer-tools,reply",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0029",
+        "VIS-0030"
+      ],
+      "file": "spec/reference-screenshots/SHOT-07_composer-tools_reply.png",
+      "size_bytes": 449120,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 484,
+      "non_blank_verified": true,
+      "sha256": "c0caed80e9201936c20d8d97d141c965c9f1141e1e28e68141be0ad3c9546011"
+    },
+    {
+      "id": "SHOT-08",
+      "flags": "reactions,quotes,pinned",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0027",
+        "VIS-0039",
+        "VIS-0040"
+      ],
+      "file": "spec/reference-screenshots/SHOT-08_reactions_quotes_pinned.png",
+      "size_bytes": 452351,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 484,
+      "non_blank_verified": true,
+      "sha256": "e277018df4b319fbdf293c59a36ee3214940acf6c820e8095dcca3d867668c74"
+    },
+    {
+      "id": "SHOT-09",
+      "flags": "poll-voted,location,shared-contact",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0047",
+        "VIS-0048",
+        "VIS-0049"
+      ],
+      "file": "spec/reference-screenshots/SHOT-09_poll-voted_location_shared-contact.png",
+      "size_bytes": 351188,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 394,
+      "non_blank_verified": true,
+      "sha256": "b5d5da89564c2f008ad8775f063217ca1386bc76695585b0d38a6429c0fda986"
+    },
+    {
+      "id": "SHOT-10",
+      "flags": "carousel,interactive-actions",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0050"
+      ],
+      "file": "spec/reference-screenshots/SHOT-10_carousel_interactive-actions.png",
+      "size_bytes": 437622,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 460,
+      "non_blank_verified": true,
+      "sha256": "13568c1fc00180554101fb957cc67d5e64551af1ad25eff5b650946230d18a25"
+    },
+    {
+      "id": "SHOT-11",
+      "flags": "voice,video,documents",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0042",
+        "VIS-0044",
+        "VIS-0045"
+      ],
+      "file": "spec/reference-screenshots/SHOT-11_voice_video_documents.png",
+      "size_bytes": 533111,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 546,
+      "non_blank_verified": true,
+      "sha256": "ef3d82ed3859baf4347133c85c581a83a0ba73cd23e4b78ce94469199b7a49f0"
+    },
+    {
+      "id": "SHOT-12",
+      "flags": "stickers,gifs",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0054",
+        "VIS-0051"
+      ],
+      "file": "spec/reference-screenshots/SHOT-12_stickers_gifs.png",
+      "size_bytes": 496629,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 531,
+      "non_blank_verified": true,
+      "sha256": "07f462b0515e87eb27311edde12f4fc2d8a6b1c0db2d29211192fe2a9e6781c2"
+    },
+    {
+      "id": "SHOT-13",
+      "flags": "group-info,message-info",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0063",
+        "VIS-0059"
+      ],
+      "file": "spec/reference-screenshots/SHOT-13_group-info_message-info.png",
+      "size_bytes": 300760,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 314,
+      "non_blank_verified": true,
+      "sha256": "dba9daf60511b342ca2ecea69e4ea5bfd7cf226259a3012580c29b3ee79f67f5"
+    },
+    {
+      "id": "SHOT-14",
+      "flags": "calls,group-call",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0065",
+        "VIS-0066",
+        "VIS-0067"
+      ],
+      "file": "spec/reference-screenshots/SHOT-14_calls_group-call.png",
+      "size_bytes": 134817,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 136,
+      "non_blank_verified": true,
+      "sha256": "43b195a3ced8360f9746122f246f98a20d02dbb06b11e3ff18e5e5a88c104021"
+    },
+    {
+      "id": "SHOT-15",
+      "flags": "settings,shortcuts",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0069",
+        "VIS-0074"
+      ],
+      "file": "spec/reference-screenshots/SHOT-15_settings_shortcuts.png",
+      "size_bytes": 315067,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 307,
+      "non_blank_verified": true,
+      "sha256": "c8c22ae3af12ac70bf1288c3c1a105fa6657625575ac1d52df7f8845733d1e0a"
+    },
+    {
+      "id": "SHOT-16",
+      "flags": "app-lock,locked-open",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0007",
+        "VIS-0014"
+      ],
+      "file": "spec/reference-screenshots/SHOT-16_app-lock_locked-open.png",
+      "size_bytes": 930224,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 70,
+      "non_blank_verified": true,
+      "sha256": "fd407a7ea23be4ec0a6e34a945e1dcf8ac2a8b74fad2a2c22dfa1d815bfa45e2"
+    },
+    {
+      "id": "SHOT-17",
+      "flags": "preview,crop",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0055",
+        "VIS-0056"
+      ],
+      "file": "spec/reference-screenshots/SHOT-17_preview_crop.png",
+      "size_bytes": 741892,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 904,
+      "non_blank_verified": true,
+      "sha256": "18b12fcdc253e3f2b128e98df55073ea84acd863b2a6fced18c0f807b455d97d"
+    },
+    {
+      "id": "SHOT-18",
+      "flags": "rtl-self,meta-ai",
+      "theme": "whatsapp_dark",
+      "covers": [
+        "VIS-0037"
+      ],
+      "file": "spec/reference-screenshots/SHOT-18_rtl-self_meta-ai.png",
+      "size_bytes": 480387,
+      "width": 1280,
+      "height": 800,
+      "sampled_pixel_diversity": 504,
+      "non_blank_verified": true,
+      "sha256": "20f57f49b23b5c6e08c24286910ba5f6ba8ee1b515165152705733285b81ba47"
+    }
+  ],
   "planned_reference_scenarios": [
     {
       "id": "SHOT-01",

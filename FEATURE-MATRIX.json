@@ -48,9 +48,8 @@
         "TEST-0050"
       ],
       "defect_ids": [
-        "DEF-0007",
-        "DEF-0012",
-        "DEF-0109"
+        "DEF-0008",
+        "DEF-0073"
       ],
       "exception_ids": [
         "EXC-0012"
@@ -58,6 +57,8 @@
       "adr_ids": [],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -94,7 +95,7 @@
         "ADR-0007"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -122,16 +123,17 @@
         "TEST-0003"
       ],
       "defect_ids": [
-        "DEF-0009",
-        "DEF-0010",
-        "DEF-0013"
+        "DEF-0006",
+        "DEF-0007",
+        "DEF-0009"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -160,7 +162,7 @@
         "TEST-0004"
       ],
       "defect_ids": [
-        "DEF-0122"
+        "DEF-0113"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -169,8 +171,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0011",
         "EVD-0012"
       ]
     },
@@ -204,10 +208,11 @@
         "TEST-0052"
       ],
       "defect_ids": [
-        "DEF-0067",
-        "DEF-0069",
-        "DEF-0070",
-        "DEF-0106"
+        "DEF-0037",
+        "DEF-0038",
+        "DEF-0039",
+        "DEF-0092",
+        "DEF-0095"
       ],
       "exception_ids": [
         "EXC-0009"
@@ -217,7 +222,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -246,7 +254,7 @@
         "TEST-0006"
       ],
       "defect_ids": [
-        "DEF-0121"
+        "DEF-0111"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -254,6 +262,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -311,7 +321,7 @@
         "ADR-0007"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -342,15 +352,19 @@
       "test_ids": [
         "TEST-0007"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0051"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -378,18 +392,20 @@
         "TEST-0007"
       ],
       "defect_ids": [
-        "DEF-0003",
-        "DEF-0004",
-        "DEF-0025"
+        "DEF-0015",
+        "DEF-0057"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -420,7 +436,8 @@
         "TEST-0008"
       ],
       "defect_ids": [
-        "DEF-0087"
+        "DEF-0002",
+        "DEF-0058"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -428,8 +445,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -457,7 +478,7 @@
         "TEST-0009"
       ],
       "defect_ids": [
-        "DEF-0088"
+        "DEF-0059"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -465,8 +486,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -500,11 +524,7 @@
         "TEST-0010"
       ],
       "defect_ids": [
-        "DEF-0002",
-        "DEF-0019",
-        "DEF-0020",
-        "DEF-0086",
-        "DEF-0087"
+        "DEF-0057"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -512,8 +532,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -541,9 +565,8 @@
         "TEST-0011"
       ],
       "defect_ids": [
-        "DEF-0005",
-        "DEF-0023",
-        "DEF-0087"
+        "DEF-0002",
+        "DEF-0058"
       ],
       "exception_ids": [
         "EXC-0005"
@@ -553,8 +576,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -589,17 +616,18 @@
         "TEST-0012"
       ],
       "defect_ids": [
-        "DEF-0024",
-        "DEF-0090"
+        "DEF-0051"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0004"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -635,8 +663,8 @@
         "ADR-0004"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -663,14 +691,16 @@
       "test_ids": [
         "TEST-0013"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0093"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0004"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -700,7 +730,7 @@
         "TEST-0055"
       ],
       "defect_ids": [
-        "DEF-0014"
+        "DEF-0010"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -708,9 +738,12 @@
         "ADR-0005"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -741,16 +774,19 @@
         "TEST-0055"
       ],
       "defect_ids": [
-        "DEF-0015",
-        "DEF-0017"
+        "DEF-0011",
+        "DEF-0013",
+        "DEF-0093"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0005"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -787,8 +823,8 @@
         "ADR-0008"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -818,17 +854,19 @@
         "TEST-0056"
       ],
       "defect_ids": [
-        "DEF-0016",
-        "DEF-0018",
-        "DEF-0076"
+        "DEF-0012",
+        "DEF-0014",
+        "DEF-0044"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0005"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -862,8 +900,8 @@
         "TEST-0016"
       ],
       "defect_ids": [
-        "DEF-0102",
-        "DEF-0104"
+        "DEF-0090",
+        "DEF-0092"
       ],
       "exception_ids": [
         "EXC-0002"
@@ -873,7 +911,9 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -909,7 +949,7 @@
         "TEST-0017"
       ],
       "defect_ids": [
-        "DEF-0090"
+        "DEF-0049"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -918,8 +958,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -954,9 +997,8 @@
         "TEST-0018"
       ],
       "defect_ids": [
-        "DEF-0068",
-        "DEF-0090",
-        "DEF-0107"
+        "DEF-0050",
+        "DEF-0063"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -964,8 +1006,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1005,16 +1049,17 @@
         "TEST-0019"
       ],
       "defect_ids": [
-        "DEF-0090"
+        "DEF-0050",
+        "DEF-0080"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1041,8 +1086,8 @@
         "TEST-0020"
       ],
       "defect_ids": [
-        "DEF-0090",
-        "DEF-0112"
+        "DEF-0049",
+        "DEF-0062"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1050,8 +1095,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1082,14 +1131,13 @@
         "TEST-0021"
       ],
       "defect_ids": [
-        "DEF-0113"
+        "DEF-0064"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1126,6 +1174,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1135,7 +1184,7 @@
       "id": "REQ-0028",
       "domain": "MESSAGING_CORE",
       "title": "Structured Message Bubble Layout & Visual Hierarchy",
-      "description": "Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar + color name), reply quote block, rich content body, timestamp, status ticks outside body, and reaction pills—zero protocol/telemetry text concatenation.",
+      "description": "Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar + color name), reply quote block, rich content body, timestamp, status ticks outside body, and reaction pills\u2014zero protocol/telemetry text concatenation.",
       "priority": "P0",
       "normative_disposition": "R",
       "version_applicability": "all",
@@ -1160,7 +1209,7 @@
         "TEST-0023"
       ],
       "defect_ids": [
-        "DEF-0081"
+        "DEF-0052"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1168,8 +1217,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1203,16 +1256,16 @@
         "TEST-0024"
       ],
       "defect_ids": [
-        "DEF-0104"
+        "DEF-0091"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1247,9 +1300,9 @@
         "TEST-0025"
       ],
       "defect_ids": [
-        "DEF-0081",
-        "DEF-0082",
-        "DEF-0107"
+        "DEF-0052",
+        "DEF-0053",
+        "DEF-0063"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1257,8 +1310,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1287,16 +1344,17 @@
         "TEST-0025"
       ],
       "defect_ids": [
-        "DEF-0082"
+        "DEF-0053"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1330,16 +1388,16 @@
         "TEST-0026"
       ],
       "defect_ids": [
-        "DEF-0111"
+        "DEF-0102"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1370,7 +1428,7 @@
         "TEST-0026"
       ],
       "defect_ids": [
-        "DEF-0111"
+        "DEF-0103"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1378,8 +1436,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1408,8 +1469,8 @@
         "TEST-0027"
       ],
       "defect_ids": [
-        "DEF-0084",
-        "DEF-0111"
+        "DEF-0055",
+        "DEF-0103"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1417,8 +1478,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1447,9 +1512,9 @@
         "TEST-0028"
       ],
       "defect_ids": [
-        "DEF-0081",
-        "DEF-0084",
-        "DEF-0111"
+        "DEF-0052",
+        "DEF-0055",
+        "DEF-0101"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1457,8 +1522,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1487,7 +1556,7 @@
         "TEST-0029"
       ],
       "defect_ids": [
-        "DEF-0028"
+        "DEF-0016"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1495,8 +1564,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1527,7 +1598,8 @@
         "TEST-0029"
       ],
       "defect_ids": [
-        "DEF-0105"
+        "DEF-0016",
+        "DEF-0094"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1535,8 +1607,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1567,9 +1641,9 @@
         "TEST-0030"
       ],
       "defect_ids": [
-        "DEF-0032",
-        "DEF-0101",
-        "DEF-0119"
+        "DEF-0017",
+        "DEF-0089",
+        "DEF-0109"
       ],
       "exception_ids": [
         "EXC-0002",
@@ -1580,8 +1654,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -1614,9 +1690,8 @@
         "TEST-0031"
       ],
       "defect_ids": [
-        "DEF-0029",
-        "DEF-0081",
-        "DEF-0083"
+        "DEF-0052",
+        "DEF-0054"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1624,8 +1699,13 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
+        "EVD-0009",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -1659,8 +1739,7 @@
         "TEST-0032"
       ],
       "defect_ids": [
-        "DEF-0037",
-        "DEF-0085"
+        "DEF-0060"
       ],
       "exception_ids": [
         "EXC-0011"
@@ -1670,6 +1749,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1707,7 +1788,8 @@
         "TEST-0032"
       ],
       "defect_ids": [
-        "DEF-0085"
+        "DEF-0037",
+        "DEF-0060"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1715,6 +1797,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1746,8 +1830,8 @@
         "TEST-0033"
       ],
       "defect_ids": [
-        "DEF-0036",
-        "DEF-0116"
+        "DEF-0061",
+        "DEF-0080"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1755,8 +1839,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -1797,14 +1883,13 @@
         "TEST-0034"
       ],
       "defect_ids": [
-        "DEF-0101"
+        "DEF-0089"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1833,7 +1918,7 @@
         "TEST-0035"
       ],
       "defect_ids": [
-        "DEF-0035"
+        "DEF-0071"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -1841,6 +1926,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1872,7 +1958,9 @@
       "test_ids": [
         "TEST-0036"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0071"
+      ],
       "exception_ids": [
         "EXC-0011"
       ],
@@ -1881,6 +1969,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -1916,16 +2005,16 @@
         "TEST-0036"
       ],
       "defect_ids": [
-        "DEF-0112"
+        "DEF-0062"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -1952,16 +2041,16 @@
         "TEST-0023"
       ],
       "defect_ids": [
-        "DEF-0112"
+        "DEF-0062"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -1999,9 +2088,7 @@
         "TEST-0037"
       ],
       "defect_ids": [
-        "DEF-0026",
-        "DEF-0033",
-        "DEF-0084"
+        "DEF-0055"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2009,8 +2096,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2038,7 +2128,7 @@
         "TEST-0037"
       ],
       "defect_ids": [
-        "DEF-0089"
+        "DEF-0056"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2046,8 +2136,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2081,16 +2174,16 @@
         "TEST-0038"
       ],
       "defect_ids": [
-        "DEF-0098"
+        "DEF-0081"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2138,9 +2231,8 @@
         "TEST-0038"
       ],
       "defect_ids": [
-        "DEF-0027",
-        "DEF-0098",
-        "DEF-0119"
+        "DEF-0081",
+        "DEF-0083"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2148,8 +2240,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2182,9 +2276,7 @@
         "TEST-0039"
       ],
       "defect_ids": [
-        "DEF-0031",
-        "DEF-0034",
-        "DEF-0098"
+        "DEF-0082"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2192,8 +2284,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2222,7 +2316,7 @@
         "TEST-0039"
       ],
       "defect_ids": [
-        "DEF-0115"
+        "DEF-0105"
       ],
       "exception_ids": [
         "EXC-0011"
@@ -2232,8 +2326,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -2241,7 +2337,7 @@
       "id": "REQ-0054",
       "domain": "MEDIA_IMAGES_VIDEO_DOCS",
       "title": "Bounded File-Backed Media Transport (>32 MiB) & Cancel/Progress",
-      "description": "Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verification, and expired-media phone re-upload request—no arbitrary 32 MiB product cap.",
+      "description": "Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verification, and expired-media phone re-upload request\u2014no arbitrary 32 MiB product cap.",
       "priority": "P0",
       "normative_disposition": "R",
       "version_applicability": "all",
@@ -2274,18 +2370,19 @@
         "TEST-0040"
       ],
       "defect_ids": [
-        "DEF-0039",
-        "DEF-0040",
-        "DEF-0042",
-        "DEF-0106"
+        "DEF-0018",
+        "DEF-0019",
+        "DEF-0091",
+        "DEF-0095"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -2326,9 +2423,9 @@
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -2357,16 +2454,16 @@
         "TEST-0042"
       ],
       "defect_ids": [
-        "DEF-0110"
+        "DEF-0100"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -2401,9 +2498,9 @@
         "TEST-0042"
       ],
       "defect_ids": [
-        "DEF-0047",
-        "DEF-0116",
-        "DEF-0117"
+        "DEF-0061",
+        "DEF-0085",
+        "DEF-0106"
       ],
       "exception_ids": [
         "EXC-0011"
@@ -2413,8 +2510,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -2446,16 +2545,16 @@
         "TEST-0043"
       ],
       "defect_ids": [
-        "DEF-0099"
+        "DEF-0085"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -2491,7 +2590,7 @@
         "TEST-0043"
       ],
       "defect_ids": [
-        "DEF-0099"
+        "DEF-0084"
       ],
       "exception_ids": [
         "EXC-0004"
@@ -2501,6 +2600,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2534,8 +2634,7 @@
         "TEST-0044"
       ],
       "defect_ids": [
-        "DEF-0049",
-        "DEF-0099"
+        "DEF-0086"
       ],
       "exception_ids": [
         "EXC-0004"
@@ -2545,8 +2644,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
         "EVD-0012"
       ]
     },
@@ -2578,7 +2679,7 @@
         "TEST-0040"
       ],
       "defect_ids": [
-        "DEF-0041"
+        "DEF-0087"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2586,6 +2687,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2616,7 +2718,7 @@
         "TEST-0045"
       ],
       "defect_ids": [
-        "DEF-0118"
+        "DEF-0107"
       ],
       "exception_ids": [
         "EXC-0004"
@@ -2626,6 +2728,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2663,10 +2766,8 @@
         "TEST-0045"
       ],
       "defect_ids": [
-        "DEF-0045",
-        "DEF-0046",
-        "DEF-0106",
-        "DEF-0118"
+        "DEF-0095",
+        "DEF-0107"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2674,7 +2775,9 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -2704,14 +2807,13 @@
         "TEST-0045"
       ],
       "defect_ids": [
-        "DEF-0099"
+        "DEF-0084"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2745,14 +2847,14 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0093"
+        "DEF-0067"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2790,8 +2892,7 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0048",
-        "DEF-0091"
+        "DEF-0065"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2799,6 +2900,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2834,8 +2937,8 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0092",
-        "DEF-0093"
+        "DEF-0066",
+        "DEF-0067"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2843,6 +2946,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2874,8 +2979,8 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0043",
-        "DEF-0044"
+        "DEF-0020",
+        "DEF-0021"
       ],
       "exception_ids": [
         "EXC-0001"
@@ -2885,6 +2990,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2920,7 +3026,7 @@
         "TEST-0047"
       ],
       "defect_ids": [
-        "DEF-0050"
+        "DEF-0108"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -2928,6 +3034,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2956,13 +3063,16 @@
       "test_ids": [
         "TEST-0047"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0084"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -2996,7 +3106,7 @@
         "TEST-0047"
       ],
       "defect_ids": [
-        "DEF-0119"
+        "DEF-0109"
       ],
       "exception_ids": [
         "EXC-0003"
@@ -3006,6 +3116,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3032,13 +3143,16 @@
       "test_ids": [
         "TEST-0047"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0109"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3080,8 +3194,8 @@
         "TEST-0047"
       ],
       "defect_ids": [
-        "DEF-0096",
-        "DEF-0119"
+        "DEF-0076",
+        "DEF-0077"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -3089,6 +3203,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3143,8 +3258,8 @@
         "TEST-0047"
       ],
       "defect_ids": [
-        "DEF-0102",
-        "DEF-0119"
+        "DEF-0090",
+        "DEF-0109"
       ],
       "exception_ids": [
         "EXC-0002"
@@ -3154,6 +3269,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3206,22 +3322,24 @@
         "TEST-0048"
       ],
       "defect_ids": [
-        "DEF-0051",
-        "DEF-0052",
-        "DEF-0053",
-        "DEF-0054",
-        "DEF-0056",
-        "DEF-0057",
-        "DEF-0058",
-        "DEF-0059",
-        "DEF-0060",
-        "DEF-0061",
-        "DEF-0062",
-        "DEF-0063",
-        "DEF-0064",
-        "DEF-0065",
-        "DEF-0080",
-        "DEF-0108"
+        "DEF-0022",
+        "DEF-0023",
+        "DEF-0024",
+        "DEF-0025",
+        "DEF-0027",
+        "DEF-0028",
+        "DEF-0029",
+        "DEF-0030",
+        "DEF-0031",
+        "DEF-0032",
+        "DEF-0033",
+        "DEF-0034",
+        "DEF-0035",
+        "DEF-0036",
+        "DEF-0048",
+        "DEF-0096",
+        "DEF-0097",
+        "DEF-0098"
       ],
       "exception_ids": [
         "EXC-0007",
@@ -3232,9 +3350,10 @@
         "ADR-0001"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -3267,7 +3386,7 @@
         "TEST-0048"
       ],
       "defect_ids": [
-        "DEF-0108"
+        "DEF-0097"
       ],
       "exception_ids": [
         "EXC-0010"
@@ -3277,8 +3396,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -3313,7 +3434,8 @@
         "TEST-0048"
       ],
       "defect_ids": [
-        "DEF-0055"
+        "DEF-0026",
+        "DEF-0099"
       ],
       "exception_ids": [
         "EXC-0010"
@@ -3323,8 +3445,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -3358,8 +3482,7 @@
         "TEST-0048"
       ],
       "defect_ids": [
-        "DEF-0066",
-        "DEF-0108"
+        "DEF-0099"
       ],
       "exception_ids": [
         "EXC-0010",
@@ -3370,8 +3493,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -3402,15 +3527,14 @@
         "TEST-0049"
       ],
       "defect_ids": [
-        "DEF-0022",
-        "DEF-0097"
+        "DEF-0078"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3445,7 +3569,7 @@
         "TEST-0049"
       ],
       "defect_ids": [
-        "DEF-0097"
+        "DEF-0079"
       ],
       "exception_ids": [
         "EXC-0011"
@@ -3455,6 +3579,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3492,14 +3617,13 @@
         "TEST-0049"
       ],
       "defect_ids": [
-        "DEF-0114"
+        "DEF-0104"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0011"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3538,10 +3662,8 @@
         "TEST-0049"
       ],
       "defect_ids": [
-        "DEF-0021",
-        "DEF-0071",
-        "DEF-0086",
-        "DEF-0123"
+        "DEF-0057",
+        "DEF-0112"
       ],
       "exception_ids": [
         "EXC-0007"
@@ -3551,6 +3673,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3560,7 +3684,7 @@
       "id": "REQ-0083",
       "domain": "SETTINGS_THEMES_I18N",
       "title": "Searchable 8-Section Settings & Durable Settings Migration",
-      "description": "Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration—separating user settings from technical diagnostics.",
+      "description": "Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON with obsolete-field migration\u2014separating user settings from technical diagnostics.",
       "priority": "P1",
       "normative_disposition": "R+",
       "version_applicability": "v0.21.3..bd13e95",
@@ -3581,7 +3705,7 @@
         "TEST-0050"
       ],
       "defect_ids": [
-        "DEF-0094"
+        "DEF-0069"
       ],
       "exception_ids": [
         "EXC-0005"
@@ -3590,7 +3714,6 @@
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3622,14 +3745,15 @@
         "CREF-290"
       ],
       "task_ids": [
-        "TASK-0011",
         "TASK-0012",
         "TASK-0035"
       ],
       "test_ids": [
         "TEST-0050"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0049"
+      ],
       "exception_ids": [
         "EXC-0008"
       ],
@@ -3638,8 +3762,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -3666,7 +3793,7 @@
         "TEST-0050"
       ],
       "defect_ids": [
-        "DEF-0094"
+        "DEF-0068"
       ],
       "exception_ids": [
         "EXC-0005"
@@ -3676,6 +3803,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3712,8 +3841,7 @@
         "TEST-0051"
       ],
       "defect_ids": [
-        "DEF-0038",
-        "DEF-0103"
+        "DEF-0070"
       ],
       "exception_ids": [
         "EXC-0005"
@@ -3723,6 +3851,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3747,7 +3876,6 @@
         "CREF-324"
       ],
       "task_ids": [
-        "TASK-0011",
         "TASK-0012",
         "TASK-0035"
       ],
@@ -3755,7 +3883,7 @@
         "TEST-0050"
       ],
       "defect_ids": [
-        "DEF-0120"
+        "DEF-0110"
       ],
       "exception_ids": [
         "EXC-0008"
@@ -3765,6 +3893,7 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3808,14 +3937,13 @@
         "TEST-0053"
       ],
       "defect_ids": [
-        "DEF-0100"
+        "DEF-0088"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0003"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3844,15 +3972,14 @@
         "TEST-0053"
       ],
       "defect_ids": [
-        "DEF-0100",
-        "DEF-0119"
+        "DEF-0088",
+        "DEF-0109"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3885,12 +4012,14 @@
       ],
       "defect_ids": [
         "DEF-0001",
-        "DEF-0006",
-        "DEF-0011",
+        "DEF-0003",
+        "DEF-0004",
+        "DEF-0008",
+        "DEF-0040",
+        "DEF-0045",
+        "DEF-0047",
         "DEF-0072",
-        "DEF-0077",
-        "DEF-0079",
-        "DEF-0109"
+        "DEF-0073"
       ],
       "exception_ids": [
         "EXC-0012"
@@ -3900,6 +4029,9 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3909,7 +4041,7 @@
       "id": "REQ-0091",
       "domain": "PACKAGING_QUALIFICATION",
       "title": "Redacted User Log Export & Synthetic Offline Tour Harness",
-      "description": "Provide PII-free redacted diagnostic log export and deterministic synthetic offline UI tour/fixture harness covering all 234 Desktop states for visual & interaction regression.",
+      "description": "Provide PII-free redacted diagnostic log export and deterministic synthetic offline UI tour/fixture harness covering all 249 apply_flags (261 total w/ 12 CLI switches; reconciled from preliminary 234 estimate) Desktop states for visual & interaction regression.",
       "priority": "P1",
       "normative_disposition": "R+",
       "version_applicability": "all",
@@ -3947,12 +4079,12 @@
         "TEST-0054"
       ],
       "defect_ids": [
-        "DEF-0008",
-        "DEF-0075",
-        "DEF-0078",
-        "DEF-0095",
-        "DEF-0109",
-        "DEF-0121"
+        "DEF-0005",
+        "DEF-0043",
+        "DEF-0046",
+        "DEF-0047",
+        "DEF-0074",
+        "DEF-0111"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -3960,6 +4092,9 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -3991,8 +4126,12 @@
         "TEST-0058"
       ],
       "defect_ids": [
-        "DEF-0074",
-        "DEF-0095"
+        "DEF-0004",
+        "DEF-0005",
+        "DEF-0039",
+        "DEF-0040",
+        "DEF-0042",
+        "DEF-0075"
       ],
       "exception_ids": [
         "EXC-0009"
@@ -4002,7 +4141,9 @@
         "ADR-0006"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -4032,7 +4173,10 @@
       "test_ids": [
         "TEST-0039"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0056",
+        "DEF-0081"
+      ],
       "exception_ids": [
         "EXC-0011"
       ],
@@ -4040,9 +4184,10 @@
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -4074,8 +4219,8 @@
         "TEST-0019"
       ],
       "defect_ids": [
-        "DEF-0030",
-        "DEF-0107"
+        "DEF-0050",
+        "DEF-0063"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -4083,8 +4228,10 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -4111,14 +4258,14 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0093"
+        "DEF-0067"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -4154,7 +4301,9 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
+        "EVD-0006",
         "EVD-0007",
         "EVD-0012"
       ]
@@ -4184,14 +4333,15 @@
         "TEST-0050"
       ],
       "defect_ids": [
-        "DEF-0073"
+        "DEF-0041"
       ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0006"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0002",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -4220,13 +4370,17 @@
       "test_ids": [
         "TEST-0050"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0069",
+        "DEF-0087"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0009"
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -4271,8 +4425,8 @@
         "TEST-0046"
       ],
       "defect_ids": [
-        "DEF-0091",
-        "DEF-0092"
+        "DEF-0065",
+        "DEF-0066"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -4280,8 +4434,11 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0010",
         "EVD-0012"
       ]
     },
@@ -4307,13 +4464,15 @@
       "test_ids": [
         "TEST-0047"
       ],
-      "defect_ids": [],
+      "defect_ids": [
+        "DEF-0108"
+      ],
       "exception_ids": [],
       "adr_ids": [
         "ADR-0010"
       ],
       "evidence_ids": [
-        "EVD-0001",
+        "EVD-0003",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"
@@ -4348,7 +4507,7 @@
         "TEST-0031"
       ],
       "defect_ids": [
-        "DEF-0083"
+        "DEF-0054"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -4356,8 +4515,12 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
+        "EVD-0008",
+        "EVD-0009",
         "EVD-0012"
       ]
     },
@@ -4388,7 +4551,7 @@
         "TEST-0032"
       ],
       "defect_ids": [
-        "DEF-0085"
+        "DEF-0060"
       ],
       "exception_ids": [],
       "adr_ids": [
@@ -4396,6 +4559,8 @@
       ],
       "evidence_ids": [
         "EVD-0001",
+        "EVD-0003",
+        "EVD-0004",
         "EVD-0005",
         "EVD-0007",
         "EVD-0012"

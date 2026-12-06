@@ -115,6 +115,43 @@ class TestSpecReconciliation(unittest.TestCase):
             self.assertEqual(rep["overall_status"], "FAIL")
             self.assertTrue(any("gpl_asset_rejection_enforced" in e for e in rep["errors"]))
 
+    def test_09_rejects_duplicate_dup_group_id(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._clone_minimal_spec(root)
+            dr_path = root / "DEDUPLICATION-REPORT.json"
+            dr = json.loads(dr_path.read_text(encoding="utf-8"))
+            if len(dr["defect_duplicate_groups"]) >= 2:
+                dr["defect_duplicate_groups"][1]["group_id"] = dr["defect_duplicate_groups"][0]["group_id"]
+            dr_path.write_text(json.dumps(dr), encoding="utf-8")
+            rep = validate_spec.validate_repo(root, write_report=False)
+            self.assertEqual(rep["overall_status"], "FAIL")
+            self.assertTrue(any("dup_group_id_uniqueness" in e for e in rep["errors"]))
+
+    def test_10_rejects_identical_legacy_and_desktop_refs(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._clone_minimal_spec(root)
+            di_path = root / "DEFECT-INVENTORY.json"
+            di = json.loads(di_path.read_text(encoding="utf-8"))
+            di["defects"][0]["desktop_reference"] = list(di["defects"][0]["legacy_locations"])
+            di_path.write_text(json.dumps(di), encoding="utf-8")
+            rep = validate_spec.validate_repo(root, write_report=False)
+            self.assertEqual(rep["overall_status"], "FAIL")
+            self.assertTrue(any("no_identical_legacy_and_desktop_refs" in e for e in rep["errors"]))
+
+    def test_11_rejects_missing_module_in_coverage(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            self._clone_minimal_spec(root)
+            tr_path = root / "TRACEABILITY.json"
+            tr = json.loads(tr_path.read_text(encoding="utf-8"))
+            tr["module_coverage"]["zapfast_desktop_modules"].pop()
+            tr_path.write_text(json.dumps(tr), encoding="utf-8")
+            rep = validate_spec.validate_repo(root, write_report=False)
+            self.assertEqual(rep["overall_status"], "FAIL")
+            self.assertTrue(any("module_coverage_complete" in e for e in rep["errors"]))
+
 
 if __name__ == "__main__":
     unittest.main()

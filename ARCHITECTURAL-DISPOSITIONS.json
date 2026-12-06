@@ -291,7 +291,7 @@
         "EVD-0007",
         "EVD-0012"
       ],
-      "rationale": "Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 234 demo states for visual regression.",
+      "rationale": "Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 249 apply_flags (261 total w/ CLI switches; reconciled from preliminary 234) demo states for visual regression.",
       "alternatives": "Remove demo canary (rejected by D11).",
       "tradeoffs": "Excluded from Normal release IPA via D05.",
       "risks": "Demo data leaking into Normal IPA (guarded by TEST-0050).",

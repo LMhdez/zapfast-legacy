@@ -1,0 +1,134 @@
+{
+  "A12-001": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-001 | P1 FAIL_OBSERVED | Hist\u00f3rico 0/partial. Instrumentar motivos agregados e progresso; testar chunks reais sanitizados, backlog, reconex\u00e3o, duplicados, PN/LID, limites e persist\u00eancia. Reproduzir com conta de teste e conversas eleg\u00edveis conhecidas; hist\u00f3rico vis\u00edvel, contagens reconciliadas, exclus\u00f5es expl\u00edcitas. N\u00e3o relaxar exclus\u00e3o de conversas protegidas ou resolver aliases n\u00e3o autenticados. |"
+    },
+    {
+      "file": "37_ZFL_AUDIT_01_A12_CP05_1_On_demand_history_failure_2026_12_05.md",
+      "text": "Extend existing ZFL-A12-001 (P1; no duplicate normative ID) with subcases (a) initial bulk sync, (b) correlated on-demand import, (c) truthful progress/result semantics. Require aggregate counters: chunks received/accepted/dropped and reason, conversations and rows decoded/eligible/rejected by reason, route/anchor filtering, queued, persisted, duplicates, failed, rendered; no PII, content, JID, keys or request IDs in exported telemetry. Separate response received, empty response, policy exclusions, import failure, saved count and UI visibility. Test correlated empty response, filtered-to-zero, wrong session, partial chunks, real nonempty eligible response and physical readback across restart; do not mark empty response success as recovered history. Use known eligible older messages in controlled direct chat for physical reproduction; group on-demand support is not demonstrated and OlderRequest::valid currently only permits self/canonical_account. Preserve existing session; do not reset/re-pair for routine debugging."
+    },
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "Mant\u00eam-se ZFL-A12-001..011 do CP05 e subcasos de CP05.1, sem duplica\u00e7\u00e3o. Expandir A12-008 para design system, split view, chat list, cabe\u00e7alho, composer, tipografia, dark/light, contraste, espa\u00e7amentos, estados vazios/progresso, orienta\u00e7\u00e3o, acessibilidade, teclado e a\u00e7\u00f5es por \u00edcones; A12-007 inclui avatar individual/grupo/self e cache autorizada; A12-009..011 cobrem cole\u00e7\u00e3o/favoritos/recents/packs, importa\u00e7\u00e3o e picker visual de stickers; A12-003..005 mant\u00eam identidade/cita\u00e7\u00f5es/men\u00e7\u00f5es. Novos IDs:"
+    }
+  ],
+  "A12-002": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-002 | P1 LIMITATION/INVESTIGATING | Disconnected ap\u00f3s importa\u00e7\u00e3o, clean stops e evento background. Lifecycle encerra motor em background; reconnect \u00e9 opt-in por execu\u00e7\u00e3o. Causalidade da desconex\u00e3o n\u00e3o provada. Testar foreground cont\u00ednuo, suspens\u00e3o, retorno e rede; retomar sess\u00e3o sem re-pair, duplica\u00e7\u00e3o/envio incerto ou loops, documentar limites iOS9/APNs. |"
+    }
+  ],
+  "A12-003": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-003 | P1 FAIL_OBSERVED | LID/Participant exposto. Resolver nomes por mapeamentos autenticados e cache; fallback humano neutro, sem IDs internos; manter identidade composta internamente para routing/dedup. |"
+    },
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "Mant\u00eam-se ZFL-A12-001..011 do CP05 e subcasos de CP05.1, sem duplica\u00e7\u00e3o. Expandir A12-008 para design system, split view, chat list, cabe\u00e7alho, composer, tipografia, dark/light, contraste, espa\u00e7amentos, estados vazios/progresso, orienta\u00e7\u00e3o, acessibilidade, teclado e a\u00e7\u00f5es por \u00edcones; A12-007 inclui avatar individual/grupo/self e cache autorizada; A12-009..011 cobrem cole\u00e7\u00e3o/favoritos/recents/packs, importa\u00e7\u00e3o e picker visual de stickers; A12-003..005 mant\u00eam identidade/cita\u00e7\u00f5es/men\u00e7\u00f5es. Novos IDs:"
+    }
+  ],
+  "A12-004": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-004 | P1 FAIL_OBSERVED | Reply to apresenta ID hexadecimal. Componente de cita\u00e7\u00e3o com remetente e preview leg\u00edtimos; fallback neutro quando original ausente/protegido; nunca mostrar ID. |"
+    }
+  ],
+  "A12-005": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-005 | P1 FAIL_OBSERVED | Mentions e corpo exibem LIDs/d\u00edgitos. Renderiza\u00e7\u00e3o de men\u00e7\u00f5es em nomes verific\u00e1veis, fallback seguro; preservar identidade wire e texto original. |"
+    }
+  ],
+  "A12-006": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-006 | P2 CONFIRMED_UX | Presence substitui estado geral. Estados independentes de liga\u00e7\u00e3o, presen\u00e7a, progresso e resultado de hist\u00f3rico, sem falso connected/disconnected nem falso sync complete. |"
+    }
+  ],
+  "A12-007": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-007 | P2 FAIL_OBSERVED | PFP ausentes e WA fixo no adaptador. Confirmar API na revis\u00e3o upstream exata; obter fotos autorizadas, cache limitada, atualiza\u00e7\u00e3o/invalida\u00e7\u00e3o, fallback individual quando privado/ausente. Provar UI real, sem inventar foto nem contornar privacidade. |"
+    },
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "Mant\u00eam-se ZFL-A12-001..011 do CP05 e subcasos de CP05.1, sem duplica\u00e7\u00e3o. Expandir A12-008 para design system, split view, chat list, cabe\u00e7alho, composer, tipografia, dark/light, contraste, espa\u00e7amentos, estados vazios/progresso, orienta\u00e7\u00e3o, acessibilidade, teclado e a\u00e7\u00f5es por \u00edcones; A12-007 inclui avatar individual/grupo/self e cache autorizada; A12-009..011 cobrem cole\u00e7\u00e3o/favoritos/recents/packs, importa\u00e7\u00e3o e picker visual de stickers; A12-003..005 mant\u00eam identidade/cita\u00e7\u00f5es/men\u00e7\u00f5es. Novos IDs:"
+    }
+  ],
+  "A12-008": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-008 | P2 FAIL_OBSERVED | Layout iPad inadequado e controlos t\u00e9cnicos expostos. Rever paridade visual, split view, t\u00edtulos, toolbar, bolhas, navega\u00e7\u00e3o e previews com fixtures e screenshots sanitizados no dispositivo. |"
+    },
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "Mant\u00eam-se ZFL-A12-001..011 do CP05 e subcasos de CP05.1, sem duplica\u00e7\u00e3o. Expandir A12-008 para design system, split view, chat list, cabe\u00e7alho, composer, tipografia, dark/light, contraste, espa\u00e7amentos, estados vazios/progresso, orienta\u00e7\u00e3o, acessibilidade, teclado e a\u00e7\u00f5es por \u00edcones; A12-007 inclui avatar individual/grupo/self e cache autorizada; A12-009..011 cobrem cole\u00e7\u00e3o/favoritos/recents/packs, importa\u00e7\u00e3o e picker visual de stickers; A12-003..005 mant\u00eam identidade/cita\u00e7\u00f5es/men\u00e7\u00f5es. Novos IDs:"
+    }
+  ],
+  "A12-009": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-009 | P1 FAIL_OBSERVED/PARITY_GAP | Cole\u00e7\u00e3o anterior de stickers n\u00e3o importada. Separar hist\u00f3rico, stickers recebidos, favoritos/recents e packs; investigar suporte upstream \u00e0 sincroniza\u00e7\u00e3o, hidrata\u00e7\u00e3o de media e recupera\u00e7\u00e3o permitida. N\u00e3o prometer cole\u00e7\u00e3o remota se protocolo n\u00e3o expuser. |"
+    },
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "Mant\u00eam-se ZFL-A12-001..011 do CP05 e subcasos de CP05.1, sem duplica\u00e7\u00e3o. Expandir A12-008 para design system, split view, chat list, cabe\u00e7alho, composer, tipografia, dark/light, contraste, espa\u00e7amentos, estados vazios/progresso, orienta\u00e7\u00e3o, acessibilidade, teclado e a\u00e7\u00f5es por \u00edcones; A12-007 inclui avatar individual/grupo/self e cache autorizada; A12-009..011 cobrem cole\u00e7\u00e3o/favoritos/recents/packs, importa\u00e7\u00e3o e picker visual de stickers; A12-003..005 mant\u00eam identidade/cita\u00e7\u00f5es/men\u00e7\u00f5es. Novos IDs:"
+    }
+  ],
+  "A12-010": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-010 | P1 FAIL_OBSERVED | Add WebP chama UIDocumentPickerViewController; helper app falha no dispositivo, causa espec\u00edfica n\u00e3o isolada. Importador aut\u00f3nomo iOS9 (app-owned inbox/ficheiros locais e alternativa ao provider), valida\u00e7\u00e3o de bytes/dimens\u00f5es/tamanho, sem depend\u00eancia obrigat\u00f3ria de helper; guardar sem envio impl\u00edcito, envio expl\u00edcito separado. |"
+    }
+  ],
+  "A12-011": [
+    {
+      "file": "36_ZFL_AUDIT_01_A12_CP01_CP05_Physical_qualification_and_functi.md",
+      "text": "| ZFL-A12-011 | P2 PARITY_GAP | Picker local Favorites/Recent Stickers em UITableView; melhorar grelha visual com miniaturas WebP est\u00e1ticas/animadas e cache limitada; reutilizar/guardar recebidos, favoritos e feedback de erro. Testar no A5. |"
+    }
+  ],
+  "A12-012": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-012 | P1 | FAIL_OBSERVED \u2014 Renderer de bolhas estruturado: corpo separado de autor, cita\u00e7\u00e3o, conte\u00fado multim\u00e9dia, flags, timestamp, delivery e rea\u00e7\u00f5es; tamanho din\u00e2mico, alinhamento incoming/outgoing, texto selecion\u00e1vel/leg\u00edvel, layout iPad em portrait/landscape, sem concatena\u00e7\u00e3o de telemetria. Preservar modelo wire e storage. |"
+    }
+  ],
+  "A12-013": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-013 | P1 | FAIL_OBSERVED \u2014 \u00cdcones de estado de envio: rel\u00f3gio/pending, visto para aceita\u00e7\u00e3o conforme sem\u00e2ntica validada, duplo visto entrega, duplo visto de leitura com cor/indicador acess\u00edvel, erro/retry expl\u00edcito quando permitido, estado desconhecido/uncertain sem falsas garantias; hor\u00e1rios, grupos e self-chat com sem\u00e2ntica correta, receipts fora do corpo. N\u00e3o reenviar automaticamente mensagem de resultado incerto. |"
+    }
+  ],
+  "A12-014": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-014 | P2 | FAIL_OBSERVED \u2014 Rea\u00e7\u00f5es com badges ancorados \u00e0 bolha, emoji/contagem e lista de reatores quando suportada e autorizada; atualiza\u00e7\u00e3o/remo\u00e7\u00e3o/dedup corretas, sem concatenar flags; confirmar envio/rece\u00e7\u00e3o e persist\u00eancia. |"
+    }
+  ],
+  "A12-015": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-015 | P1 | FAIL_OBSERVED \u2014 Perfil pessoal equivalente ao Desktop: foto pr\u00f3pria, nome, about/status e identidade apresentada de forma humana, a\u00e7\u00f5es de edi\u00e7\u00e3o/sincroniza\u00e7\u00e3o e linked devices conforme capacidade verificada; estado loading/erro/privacidade. Separar configura\u00e7\u00f5es normais de ferramentas destrutivas/t\u00e9cnicas. N\u00e3o inventar capacidades remotas ausentes. |"
+    }
+  ],
+  "A12-016": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-016 | P2 | FAIL_OBSERVED \u2014 Sem\u00e2ntica de mensagens revogadas, editadas, encaminhadas, fixadas, favoritas e \u00e1udio reproduzido: componentes/badges discretos, conte\u00fado protegido n\u00e3o revelado, sem r\u00f3tulos t\u00e9cnicos no corpo; preservar informa\u00e7\u00e3o necess\u00e1ria internamente. |"
+    }
+  ],
+  "A12-017": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-017 | P1 | PARITY_AUDIT_REQUIRED \u2014 Invent\u00e1rio integral Desktop/WhatsApp/upstreams vs ARMv7, com feature IDs, refs, cadeia de integra\u00e7\u00e3o, diverg\u00eancias e crit\u00e9rios de aceita\u00e7\u00e3o por dimens\u00e3o; nenhum item omitido por estar fora do backlog de sintomas. N\u00e3o aprovar produto por build/CI. |"
+    }
+  ],
+  "A12-018": [
+    {
+      "file": "38_ZFL_AUDIT_01_A12_CP05_2_Owner_requirement_full_product_parit.md",
+      "text": "| ZFL-A12-018 | P1 | PARITY_GATE_REQUIRED \u2014 Qualifica\u00e7\u00e3o f\u00edsica end-to-end e visual com refer\u00eancia comparativa, flows e dados sint\u00e9ticos/controlados, screenshots sanitizados, m\u00e9tricas e regress\u00f5es; bloquear aceita\u00e7\u00e3o enquanto existirem diverg\u00eancias n\u00e3o aprovadas; T26, SMOKE normativos, hist\u00f3rico de 80 IDs A11 preservado. |"
+    }
+  ]
+}

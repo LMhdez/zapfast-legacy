@@ -63,7 +63,7 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 | `DISP-09` | **Desktop UI Framework (egui / eframe / fastframe / Wayland / tray / updater)** | `REJECT_UPSTREAM` | `ADAPT_UPSTREAM` | egui/eframe/OpenGL desktop stack & desktop tray/autostart/updater are unsuitable for iOS 9.3.5 512MB; adapt visual design tokens & UX semantics to native UIKit. | TEST-0017, TEST-0057 |
 | `DISP-10` | **ARMv7 Media & VoIP Hardware Pipeline (VideoToolbox, AudioQueue, libwebp 1.6.0, opus 1.6.1)** | `HYBRID` | `PRESERVE_LEGACY, ADAPT_UPSTREAM` | Keep Legacy hardware VideoToolbox/AudioQueue + static libwebp/opus; integrate Desktop video_rate.rs adaptive tiers, camera rollback/fps fix, and WSOLA timestretch.rs. | TEST-0048, TEST-0052 |
 | `DISP-11` | **Desktop GPL-2.0 Pidgin Sound Files (receive.wav, alert.wav)** | `REJECT_UPSTREAM` | `None` | Pidgin sounds in crmne/zapfast are GPL-2.0, incompatible with MIT/non-GPL iOS app distribution. | TEST-0050 |
-| `DISP-12` | **Desktop Demo Feature & Legacy ZFLArchiveDemoBackend** | `HYBRID` | `EXTEND` | Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 234 demo states for visual regression. | TEST-0054, TEST-0057 |
+| `DISP-12` | **Desktop Demo Feature & Legacy ZFLArchiveDemoBackend** | `HYBRID` | `EXTEND` | Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 249 apply_flags (261 total w/ CLI switches; reconciled from preliminary 234) demo states for visual regression. | TEST-0054, TEST-0057 |
 
 ### `DISP-01` — H01-H04 Encrypted Archive & POSIX flock Lease (`LEGACY_SUPERIOR`)
 - **Rationale**: ProductionAnchor ZFLANC4 O(1) commit chain, flock WriterLease, H03 ZFLREC4 streaming recovery, and H04 Option A provide stronger single-device crash/tamper integrity than Desktop SQLCipher alone.
@@ -132,7 +132,7 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 - **Alternatives**: Include GPL wavs (rejected: license contamination).
 
 ### `DISP-12` — Desktop Demo Feature & Legacy ZFLArchiveDemoBackend (`HYBRID`)
-- **Rationale**: Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 234 demo states for visual regression.
+- **Rationale**: Keep 72-row ZFLArchiveDemoBackend anchor canary in SSH build (D05/D11) and extend with synthetic UIKit fixture harness covering Desktop's 249 apply_flags (261 total w/ CLI switches; reconciled from preliminary 234) demo states for visual regression.
 - **Tradeoffs**: Excluded from Normal release IPA via D05.
 - **Risks**: Demo data leaking into Normal IPA (guarded by TEST-0050).
 - **Alternatives**: Remove demo canary (rejected by D11).
@@ -171,3 +171,13 @@ ZapFast Legacy preserves a 3-layer native separation tailored for **512 MB A5 AR
 | `ADR-0012` | `PROPOSED` | Consolidate Legacy auxiliary flat-file stores (.json/.plist) into authenticated SQLite/AEAD archive tables or verified H01-protected tables | `A13-076: sticker collections, drafts, app-state sets, call history, and settings currently bypass H01-H03 archive durability.` |
 | `ADR-0013` | `PROPOSED` | Evaluate controlled whatsapp-rust pin bump (c0d5bac -> f4eb3421+) ONLY via separate authorized ADR after parity core stabilizes | `whatsapp-rust HEAD adds PDO full-history sync on demand (#2192), offline pull pacing (#2194), and SQLite perf (#2186/#2187); must NOT be silently upgraded.` |
 | `ADR-0014` | `PROPOSED` | Replace UIDocumentPickerViewController-only sticker import with autonomous app-owned inbox + iOS 9 Photo Library + local maker cropper | `ZFL-A12-010: helper file-provider extensions reliably fail on iOS 9.3.5; autonomous import + cropper eliminates helper dependency.` |
+
+## 7. Exhaustive Four-Repository Module & Symbol Coverage (`TRACEABILITY.json`)
+
+| Inventory Surface | Count | Mapping Target |
+|---|---|---|
+| `crmne/zapfast @ c50a0d5` `src/` modules | `158` | `REQ-*`, `EXC-*`, `DISP-*` (`100%` mapped) |
+| `crmne/zapfast` post-`c50a0d5` commits (`..bd13e95`) | `35` | Classified (`FEATURE_INCLUDED`, `PARITY_GAP_ENHANCEMENT`, `PLATFORM_INFRA_EXCLUDED`) |
+| `LMhdez/zapfast-legacy` C ABI / FFI exports | `79` | `REQ-*`, `TASK-*` (`100%` mapped) |
+| `LMhdez/zapfast-legacy` baseline files (`ad238cd`) | `255` | `REQ-*`, `TASK-*`, `DISP-*` (`100%` mapped) |
+| `IlyaBOT/ninegram` (`336fe61`) donor files | `71` | `DISP-08`, `REQ-*`, replacement/preservation plan (`100%` mapped) |

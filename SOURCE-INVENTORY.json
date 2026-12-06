@@ -1328,7 +1328,7 @@
       "ignored_tests": 0,
       "audit_phase": "A13/CP29-COMPLETION",
       "audit_status": "AUDITED_IN_COMPLETION",
-      "responsibilities": "Emoji and pack metadata inside WebP sticker files.  WhatsApp stickers carry a small EXIF chunk whose single TIFF entry (tag 0x5741) holds JSON such as `{\"sticker-pack-id\": \"\u2026\", \"emojis\": [\"\ud83d\ude02\"]}`. WhatsApp reads those emojis to suggest stick",
+      "responsibilities": "Emoji and pack metadata inside WebP sticker files.  WhatsApp stickers carry a small EXIF chunk whose single TIFF entry (tag 0x5741) holds JSON such as `{\"sticker-pack-id\": \"…\", \"emojis\": [\"😂\"]}`. WhatsApp reads those emojis to suggest stick",
       "pub_item_count": 5
     },
     {
@@ -1339,7 +1339,7 @@
       "ignored_tests": 0,
       "audit_phase": "A13/CP29-COMPLETION",
       "audit_status": "AUDITED_IN_COMPLETION",
-      "responsibilities": "Sticker search: by emoji, by words that name an emoji, and by pack name.  Stickers carry the emojis they express in their metadata. Typing \ud83d\ude02 finds stickers tagged \ud83d\ude02, typing \"laugh\" finds them through the emoji's name, and typing part of a p",
+      "responsibilities": "Sticker search: by emoji, by words that name an emoji, and by pack name.  Stickers carry the emojis they express in their metadata. Typing 😂 finds stickers tagged 😂, typing \"laugh\" finds them through the emoji's name, and typing part of a p",
       "pub_item_count": 2
     },
     {
@@ -3794,7 +3794,7 @@
       "kind": "upstream_desktop_baseline",
       "repo": "crmne/zapfast",
       "sha": "c50a0d511930b4b56630b4deaa77449f8dc46d4c",
-      "summary": "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; 432 tracked blobs, 158 src/ modules, 234 apply_flags demo scenarios)."
+      "summary": "Historical ZapFast Desktop reference (Cargo.toml 0.21.3, +92 commits past tag v0.21.3 a6f0f62; 432 tracked blobs, 158 src/ modules, 249 unique apply_flags demo flags across 213 match arms + 12 CLI switches = 261 scenarios)."
     },
     {
       "id": "EVD-0008",
@@ -4729,7 +4729,7 @@
       "reference_file_and_range": "native/ui/ZFLLiveBackend.m#L5032-L5135",
       "ref_crosslink": "P5-01,P5-04",
       "code_behavior": "[LEGACY-DIAGNOSTIC] 72-row synthetic ZFLArchiveDemoBackend scroll-anchor & RSS diagnostic canary.",
-      "target_evidence": "Desktop uses src/demo.rs 234-flag tour.",
+      "target_evidence": "Desktop uses src/demo.rs 249 apply_flags (reconciled from 234) + 12 CLI switches.",
       "state": "P",
       "proposed_acceptance": "Retain 72-row anchor canary in SSH profile while expanding synthetic UI tour coverage."
     },
@@ -5117,5 +5117,21 @@
       ],
       "evidence_refs": "native/abi/zfl_live.rs & native/ui/ZFLLiveBackend.m"
     }
-  ]
+  ],
+  "demo_count_reconciliation": {
+    "preliminary_count_reported": 234,
+    "verified_apply_flags_unique_count": 249,
+    "verified_apply_flags_match_arms": 213,
+    "verified_cli_demo_switches": 12,
+    "total_demo_scenarios_cataloged": 261,
+    "delta_explanation": "Early census regex matched 225 single-line flag arms + 9 preliminary switches = 234. Exact AST/string extraction of crmne/zapfast src/demo.rs::apply_flags yields 213 match arms covering 249 unique non-empty flags (+12 top-level --demo* CLI switches in src/main.rs / DEMO.md = 261 scenarios).",
+    "evidence_file": "scripts/spec/data/demo_flags_249.json"
+  },
+  "module_coverage_summary": {
+    "zapfast_desktop_src_modules": 158,
+    "zapfast_desktop_post_c50a0d5_commits": 35,
+    "zapfast_legacy_ffi_exports": 79,
+    "zapfast_legacy_files": 255,
+    "ninegram_files": 71
+  }
 }

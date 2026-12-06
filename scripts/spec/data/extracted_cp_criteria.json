@@ -1,0 +1,370 @@
+{
+  "A00-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-01 \u2014 Confirmar HEAD remoto e \u00e1rvore de c\u00f3digo; reconciliar diff desde a baseline."
+  },
+  "A00-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-02 \u2014 Inventariar todos os ficheiros nativos, scripts, workflows e patches."
+  },
+  "A00-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-03 \u2014 Inventariar todos os exports Rust FFI e respetivos consumidores Objective-C."
+  },
+  "A00-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-04 \u2014 Identificar depend\u00eancias diretas, transitivas, vers\u00f5es e features Cargo."
+  },
+  "A00-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-05 \u2014 Reconciliar as 31 tarefas com os 88 crit\u00e9rios."
+  },
+  "A00-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-06 \u2014 Inventariar testes execut\u00e1veis, est\u00e1ticos, simulados e f\u00edsicos."
+  },
+  "A00-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-07 \u2014 Registar defeitos j\u00e1 conhecidos e corre\u00e7\u00f5es em curso."
+  },
+  "A00-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A00-08 \u2014 Fixar a baseline dos artefactos, workflows e documenta\u00e7\u00e3o."
+  },
+  "A01-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-01 \u2014 Comparar todos os exports FFI com zfl_abi.h e os consumidores nativos."
+  },
+  "A01-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-02 \u2014 Verificar sizeof, alinhamento, signedness e convers\u00f5es de 32 bits."
+  },
+  "A01-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-03 \u2014 Auditar handles opacos, gera\u00e7\u00e3o, reutiliza\u00e7\u00e3o e wraparound."
+  },
+  "A01-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-04 \u2014 Auditar panic, unwinding, null pointers, buffers e limites de comprimento."
+  },
+  "A01-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-05 \u2014 Verificar arquitetura Mach-O, imports e deployment target."
+  },
+  "A01-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-06 \u2014 Detetar refer\u00eancias a s\u00edmbolos indispon\u00edveis em iOS 9.3.5."
+  },
+  "A01-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-07 \u2014 Rever flags de compila\u00e7\u00e3o, linking e stripping."
+  },
+  "A01-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-08 \u2014 Verificar isolamento efetivo entre IPA normal e SSH."
+  },
+  "A01-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A01-09 \u2014 Auditar proveni\u00eancia, entitlements, assinaturas, depend\u00eancias e licen\u00e7as."
+  },
+  "A02-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-01 \u2014 Rastrear Keychain \u2192 autentica\u00e7\u00e3o \u2192 deriva\u00e7\u00e3o de chaves \u2192 SQLite."
+  },
+  "A02-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-02 \u2014 Verificar utiliza\u00e7\u00e3o de ProductionAnchor em todos os percursos relevantes."
+  },
+  "A02-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-03 \u2014 Reproduzir e reavaliar incompatibilidades ZFLANC3/ZFLANC4."
+  },
+  "A02-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-04 \u2014 Verificar autentica\u00e7\u00e3o da cadeia de commits e registos interm\u00e9dios."
+  },
+  "A02-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-05 \u2014 Testar elimina\u00e7\u00e3o de anchor e diret\u00f3rio de anchors."
+  },
+  "A02-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-06 \u2014 Auditar migra\u00e7\u00e3o de arquivos anteriores."
+  },
+  "A02-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-07 \u2014 Auditar unicidade de nonces entre epochs e vers\u00f5es."
+  },
+  "A02-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-08 \u2014 Testar escrita concorrente e morte abrupta de processos."
+  },
+  "A02-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-09 \u2014 Injetar falhas de disco, truncamento e interrup\u00e7\u00e3o entre commits."
+  },
+  "A02-10": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-10 \u2014 Auditar recupera\u00e7\u00e3o, promo\u00e7\u00e3o, rollback e preserva\u00e7\u00e3o de backups."
+  },
+  "A02-11": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-11 \u2014 Verificar leitura autenticada e falha segura sem destrui\u00e7\u00e3o de dados."
+  },
+  "A02-12": {
+    "file": "00_body.md",
+    "sample": "- [ ] A02-12 \u2014 Rever sincroniza\u00e7\u00e3o e durabilidade perante documenta\u00e7\u00e3o SQLite."
+  },
+  "A03-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-01 \u2014 Auditar pairing, restauro de sess\u00e3o e identifica\u00e7\u00e3o de conta."
+  },
+  "A03-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-02 \u2014 Verificar ownership e destrui\u00e7\u00e3o do motor de protocolo."
+  },
+  "A03-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-03 \u2014 Construir matriz de estados de conex\u00e3o e autentica\u00e7\u00e3o."
+  },
+  "A03-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-04 \u2014 Testar eventos fora de ordem e pertencentes a sess\u00f5es antigas."
+  },
+  "A03-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-05 \u2014 Testar perda de Wi-Fi, DNS, timeout e reconex\u00e3o."
+  },
+  "A03-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-06 \u2014 Verificar backoff, cancelamento e aus\u00eancia de retry storms."
+  },
+  "A03-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-07 \u2014 Auditar foreground, background e suspens\u00e3o."
+  },
+  "A03-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-08 \u2014 Verificar notifica\u00e7\u00f5es, privacidade e exclus\u00e3o de replays."
+  },
+  "A03-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A03-09 \u2014 Testar logout, altera\u00e7\u00e3o de conta e recupera\u00e7\u00e3o sem perda do arquivo."
+  },
+  "A04-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-01 \u2014 Auditar contactos PN/LID e identidade de participantes."
+  },
+  "A04-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-02 \u2014 Verificar envio, rece\u00e7\u00e3o, confirma\u00e7\u00e3o e deduplica\u00e7\u00e3o."
+  },
+  "A04-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-03 \u2014 Auditar importa\u00e7\u00e3o, classifica\u00e7\u00e3o e pagina\u00e7\u00e3o do hist\u00f3rico."
+  },
+  "A04-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-04 \u2014 Comparar grupos, administra\u00e7\u00e3o e sincroniza\u00e7\u00e3o de membros."
+  },
+  "A04-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-05 \u2014 Auditar replies, quotes, mentions, edi\u00e7\u00e3o e revoga\u00e7\u00e3o."
+  },
+  "A04-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-06 \u2014 Verificar rea\u00e7\u00f5es, sondagens e respetivas atualiza\u00e7\u00f5es."
+  },
+  "A04-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-07 \u2014 Verificar pesquisa, drafts e consist\u00eancia do app-state."
+  },
+  "A04-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-08 \u2014 Auditar encaminhamento e tratamento de conte\u00fado protegido."
+  },
+  "A04-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-09 \u2014 Verificar exporta\u00e7\u00e3o, privacidade e controlos de conta."
+  },
+  "A04-10": {
+    "file": "00_body.md",
+    "sample": "- [ ] A04-10 \u2014 Identificar opera\u00e7\u00f5es que retornam sucesso sem confirma\u00e7\u00e3o suficiente."
+  },
+  "A05-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-01 \u2014 Rastrear cada tipo multim\u00e9dia desde o protocolo at\u00e9 \u00e0 c\u00e9lula UIKit."
+  },
+  "A05-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-02 \u2014 Verificar metadados, desencripta\u00e7\u00e3o, integridade e MIME."
+  },
+  "A05-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-03 \u2014 Auditar download e upload por ficheiro sem c\u00f3pias integrais desnecess\u00e1rias."
+  },
+  "A05-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-04 \u2014 Testar previews JPEG, PNG, WebP e formatos suportados."
+  },
+  "A05-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-05 \u2014 Verificar imagens HD/SD, orienta\u00e7\u00e3o e redimensionamento."
+  },
+  "A05-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-06 \u2014 Auditar v\u00eddeo, GIF, PTV e \u00e1udio convencional."
+  },
+  "A05-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-07 \u2014 Verificar grava\u00e7\u00e3o PTT, Opus, dura\u00e7\u00e3o e waveform real."
+  },
+  "A05-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-08 \u2014 Auditar stickers est\u00e1ticos, animados e cria\u00e7\u00e3o de stickers."
+  },
+  "A05-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-09 \u2014 Verificar documentos, exporta\u00e7\u00e3o e m\u00faltiplos anexos."
+  },
+  "A05-10": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-10 \u2014 Auditar link previews e fallbacks de conte\u00fado n\u00e3o suportado."
+  },
+  "A05-11": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-11 \u2014 Verificar cache, cancelamento, limpeza e reutiliza\u00e7\u00e3o de c\u00e9lulas."
+  },
+  "A05-12": {
+    "file": "00_body.md",
+    "sample": "- [ ] A05-12 \u2014 Testar multim\u00e9dia inv\u00e1lida, truncada, excessiva ou maliciosa."
+  },
+  "A06-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-01 \u2014 Comparar signaling e estados com whatsapp-rust fixado."
+  },
+  "A06-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-02 \u2014 Auditar chamadas diretas, de grupo e call links."
+  },
+  "A06-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-03 \u2014 Verificar negocia\u00e7\u00e3o e fallback de codecs."
+  },
+  "A06-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-04 \u2014 Auditar AudioQueue, callbacks, buffers e prioridades."
+  },
+  "A06-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-05 \u2014 Verificar captura, reprodu\u00e7\u00e3o, PLC e sincroniza\u00e7\u00e3o."
+  },
+  "A06-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-06 \u2014 Auditar captura de v\u00eddeo, H.264, SPS/PPS e IDR."
+  },
+  "A06-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-07 \u2014 Verificar lifetime de CMSampleBuffer e CVImageBuffer."
+  },
+  "A06-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-08 \u2014 Auditar encoder e decoder queues e teardown."
+  },
+  "A06-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-09 \u2014 Verificar isolamento de participantes e eviction do decoder pool."
+  },
+  "A06-10": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-10 \u2014 Auditar PLI, timestamps, orienta\u00e7\u00e3o e perda de frames."
+  },
+  "A06-11": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-11 \u2014 Verificar mute, speaker, interrup\u00e7\u00f5es e chamadas consecutivas."
+  },
+  "A06-12": {
+    "file": "00_body.md",
+    "sample": "- [ ] A06-12 \u2014 Identificar implementa\u00e7\u00e3o real ou aus\u00eancia de AEC."
+  },
+  "A07-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-01 \u2014 Inventariar todos os limites de mem\u00f3ria e filas."
+  },
+  "A07-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-02 \u2014 Calcular aloca\u00e7\u00f5es simult\u00e2neas e picos potenciais."
+  },
+  "A07-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-03 \u2014 Auditar c\u00f3pias de buffers entre Rust, C e Objective-C."
+  },
+  "A07-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-04 \u2014 Inspecionar complexidade e \u00edndices das queries SQLite."
+  },
+  "A07-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-05 \u2014 Auditar timers, polling, wakeups e trabalho redundante."
+  },
+  "A07-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-06 \u2014 Medir workloads reproduz\u00edveis no host."
+  },
+  "A07-07": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-07 \u2014 Identificar otimiza\u00e7\u00f5es compat\u00edveis com ARMv7 e A5."
+  },
+  "A07-08": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-08 \u2014 Preparar workloads f\u00edsicos de RSS, CPU, FPS, lat\u00eancia e bateria."
+  },
+  "A07-09": {
+    "file": "00_body.md",
+    "sample": "- [ ] A07-09 \u2014 Comparar baseline e vers\u00e3o otimizada sem misturar plataformas."
+  },
+  "A08-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A08-01 \u2014 Reconciliar H04 com P8-FINAL-04 e ADR 0008."
+  },
+  "A08-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A08-02 \u2014 Verificar exclus\u00e3o de escritores locais."
+  },
+  "A08-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A08-03 \u2014 Avaliar risco de rollback simult\u00e2neo de arquivo e anchor."
+  },
+  "A08-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A08-04 \u2014 Confirmar aus\u00eancia de servi\u00e7os externos obrigat\u00f3rios."
+  },
+  "A08-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A08-05 \u2014 Documentar decis\u00e3o expl\u00edcita do propriet\u00e1rio."
+  },
+  "A09-01": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-01 \u2014 Validar backups e procedimento de instala\u00e7\u00e3o."
+  },
+  "A09-02": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-02 \u2014 Qualificar o IPA SSH no dispositivo isoladamente."
+  },
+  "A09-03": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-03 \u2014 Executar testes f\u00edsicos e de interoperabilidade."
+  },
+  "A09-04": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-04 \u2014 Qualificar o IPA normal e confirmar preserva\u00e7\u00e3o dos dados."
+  },
+  "A09-05": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-05 \u2014 Reconciliar os 88 crit\u00e9rios com evid\u00eancias f\u00edsicas aplic\u00e1veis."
+  },
+  "A09-06": {
+    "file": "00_body.md",
+    "sample": "- [ ] A09-06 \u2014 Verificar condi\u00e7\u00f5es de integra\u00e7\u00e3o e encerramento."
+  }
+}

@@ -20,15 +20,20 @@
         "REQ-0001"
       ],
       "def_ids": [
-        "DEF-0007",
-        "DEF-0011",
-        "DEF-0012",
-        "DEF-0077",
-        "DEF-0079",
-        "DEF-0109"
+        "DEF-0001",
+        "DEF-0003",
+        "DEF-0004",
+        "DEF-0008",
+        "DEF-0045",
+        "DEF-0047",
+        "DEF-0072",
+        "DEF-0073"
       ],
       "task_ids": [
-        "TASK-0001"
+        "TASK-0001",
+        "TASK-0040",
+        "TASK-0041",
+        "TASK-0042"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -46,10 +51,11 @@
         "REQ-0002"
       ],
       "def_ids": [
-        "DEF-0006"
+        "DEF-0003"
       ],
       "task_ids": [
-        "TASK-0001"
+        "TASK-0001",
+        "TASK-0040"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -65,9 +71,9 @@
         "REQ-0003"
       ],
       "def_ids": [
-        "DEF-0009",
-        "DEF-0010",
-        "DEF-0013"
+        "DEF-0006",
+        "DEF-0007",
+        "DEF-0009"
       ],
       "task_ids": [
         "TASK-0001"
@@ -86,7 +92,7 @@
         "REQ-0004"
       ],
       "def_ids": [
-        "DEF-0122"
+        "DEF-0113"
       ],
       "task_ids": [
         "TASK-0002"
@@ -109,14 +115,20 @@
         "REQ-0005"
       ],
       "def_ids": [
-        "DEF-0067",
-        "DEF-0069",
-        "DEF-0070",
-        "DEF-0106"
+        "DEF-0037",
+        "DEF-0038",
+        "DEF-0039",
+        "DEF-0092",
+        "DEF-0095"
       ],
       "task_ids": [
         "TASK-0003",
-        "TASK-0041"
+        "TASK-0010",
+        "TASK-0021",
+        "TASK-0026",
+        "TASK-0028",
+        "TASK-0041",
+        "TASK-0042"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -131,10 +143,11 @@
         "REQ-0006"
       ],
       "def_ids": [
-        "DEF-0121"
+        "DEF-0111"
       ],
       "task_ids": [
-        "TASK-0004"
+        "TASK-0004",
+        "TASK-0041"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -151,13 +164,16 @@
         "REQ-0009"
       ],
       "def_ids": [
-        "DEF-0003",
-        "DEF-0004",
-        "DEF-0025"
+        "DEF-0015",
+        "DEF-0051",
+        "DEF-0057"
       ],
       "task_ids": [
         "TASK-0005",
-        "TASK-0014"
+        "TASK-0007",
+        "TASK-0008",
+        "TASK-0014",
+        "TASK-0034"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -173,10 +189,12 @@
         "REQ-0010"
       ],
       "def_ids": [
-        "DEF-0087"
+        "DEF-0002",
+        "DEF-0058"
       ],
       "task_ids": [
-        "TASK-0005"
+        "TASK-0005",
+        "TASK-0007"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -191,7 +209,7 @@
         "REQ-0011"
       ],
       "def_ids": [
-        "DEF-0088"
+        "DEF-0059"
       ],
       "task_ids": [
         "TASK-0006"
@@ -212,14 +230,12 @@
         "REQ-0012"
       ],
       "def_ids": [
-        "DEF-0002",
-        "DEF-0019",
-        "DEF-0020",
-        "DEF-0086",
-        "DEF-0087"
+        "DEF-0057"
       ],
       "task_ids": [
-        "TASK-0007"
+        "TASK-0005",
+        "TASK-0007",
+        "TASK-0034"
       ],
       "status": "BLOCKED_PHYSICAL_AUTH"
     },
@@ -234,11 +250,11 @@
         "REQ-0013"
       ],
       "def_ids": [
-        "DEF-0005",
-        "DEF-0023",
-        "DEF-0087"
+        "DEF-0002",
+        "DEF-0058"
       ],
       "task_ids": [
+        "TASK-0005",
         "TASK-0007"
       ],
       "status": "PARTIAL_BASELINE"
@@ -254,11 +270,11 @@
         "REQ-0014"
       ],
       "def_ids": [
-        "DEF-0024",
-        "DEF-0090"
+        "DEF-0051"
       ],
       "task_ids": [
         "TASK-0008",
+        "TASK-0014",
         "TASK-0017"
       ],
       "status": "PARTIAL_BASELINE"
@@ -278,7 +294,8 @@
         "REQ-0017"
       ],
       "def_ids": [
-        "DEF-0014"
+        "DEF-0010",
+        "DEF-0093"
       ],
       "task_ids": [
         "TASK-0009",
@@ -306,8 +323,9 @@
         "REQ-0019"
       ],
       "def_ids": [
-        "DEF-0015",
-        "DEF-0017"
+        "DEF-0011",
+        "DEF-0013",
+        "DEF-0093"
       ],
       "task_ids": [
         "TASK-0009",
@@ -330,9 +348,9 @@
         "REQ-0020"
       ],
       "def_ids": [
-        "DEF-0016",
-        "DEF-0018",
-        "DEF-0076"
+        "DEF-0012",
+        "DEF-0014",
+        "DEF-0044"
       ],
       "task_ids": [
         "TASK-0009",
@@ -353,13 +371,15 @@
         "REQ-0096"
       ],
       "def_ids": [
-        "DEF-0102",
-        "DEF-0104"
+        "DEF-0090",
+        "DEF-0092"
       ],
       "task_ids": [
+        "TASK-0003",
         "TASK-0004",
         "TASK-0009",
-        "TASK-0010"
+        "TASK-0010",
+        "TASK-0030"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -377,9 +397,10 @@
         "REQ-0022"
       ],
       "def_ids": [
-        "DEF-0090"
+        "DEF-0049"
       ],
       "task_ids": [
+        "TASK-0011",
         "TASK-0012",
         "TASK-0017"
       ],
@@ -397,11 +418,11 @@
         "REQ-0023"
       ],
       "def_ids": [
-        "DEF-0068",
-        "DEF-0090"
+        "DEF-0050"
       ],
       "task_ids": [
-        "TASK-0017"
+        "TASK-0017",
+        "TASK-0023"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -418,13 +439,15 @@
         "REQ-0094"
       ],
       "def_ids": [
-        "DEF-0030",
-        "DEF-0090",
-        "DEF-0107"
+        "DEF-0050",
+        "DEF-0063",
+        "DEF-0080"
       ],
       "task_ids": [
         "TASK-0017",
-        "TASK-0023"
+        "TASK-0018",
+        "TASK-0023",
+        "TASK-0025"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -439,10 +462,16 @@
         "REQ-0025"
       ],
       "def_ids": [
-        "DEF-0112"
+        "DEF-0049",
+        "DEF-0062"
       ],
       "task_ids": [
-        "TASK-0017"
+        "TASK-0011",
+        "TASK-0012",
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0022",
+        "TASK-0023"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -457,7 +486,7 @@
         "REQ-0026"
       ],
       "def_ids": [
-        "DEF-0113"
+        "DEF-0064"
       ],
       "task_ids": [
         "TASK-0024"
@@ -493,13 +522,15 @@
         "REQ-0047"
       ],
       "def_ids": [
-        "DEF-0081",
-        "DEF-0112"
+        "DEF-0052",
+        "DEF-0062"
       ],
       "task_ids": [
         "TASK-0013",
+        "TASK-0017",
         "TASK-0018",
-        "TASK-0022"
+        "TASK-0022",
+        "TASK-0023"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -515,11 +546,12 @@
         "REQ-0029"
       ],
       "def_ids": [
-        "DEF-0104"
+        "DEF-0091"
       ],
       "task_ids": [
         "TASK-0018",
-        "TASK-0019"
+        "TASK-0019",
+        "TASK-0026"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -536,12 +568,14 @@
         "REQ-0031"
       ],
       "def_ids": [
-        "DEF-0082",
-        "DEF-0107"
+        "DEF-0053",
+        "DEF-0063"
       ],
       "task_ids": [
         "TASK-0013",
-        "TASK-0018"
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0023"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -557,7 +591,8 @@
         "REQ-0033"
       ],
       "def_ids": [
-        "DEF-0111"
+        "DEF-0102",
+        "DEF-0103"
       ],
       "task_ids": [
         "TASK-0018",
@@ -577,11 +612,12 @@
         "REQ-0034"
       ],
       "def_ids": [
-        "DEF-0084",
-        "DEF-0111"
+        "DEF-0055",
+        "DEF-0103"
       ],
       "task_ids": [
-        "TASK-0019"
+        "TASK-0019",
+        "TASK-0024"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -596,9 +632,10 @@
         "REQ-0035"
       ],
       "def_ids": [
-        "DEF-0111"
+        "DEF-0101"
       ],
       "task_ids": [
+        "TASK-0018",
         "TASK-0019"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
@@ -616,8 +653,8 @@
         "REQ-0037"
       ],
       "def_ids": [
-        "DEF-0028",
-        "DEF-0105"
+        "DEF-0016",
+        "DEF-0094"
       ],
       "task_ids": [
         "TASK-0019"
@@ -635,12 +672,14 @@
         "REQ-0038"
       ],
       "def_ids": [
-        "DEF-0032",
-        "DEF-0101",
-        "DEF-0119"
+        "DEF-0017",
+        "DEF-0089",
+        "DEF-0109"
       ],
       "task_ids": [
-        "TASK-0020"
+        "TASK-0020",
+        "TASK-0030",
+        "TASK-0037"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -656,8 +695,7 @@
         "REQ-0101"
       ],
       "def_ids": [
-        "DEF-0029",
-        "DEF-0083"
+        "DEF-0054"
       ],
       "task_ids": [
         "TASK-0018",
@@ -678,8 +716,7 @@
         "REQ-0102"
       ],
       "def_ids": [
-        "DEF-0037",
-        "DEF-0085"
+        "DEF-0060"
       ],
       "task_ids": [
         "TASK-0021"
@@ -697,11 +734,14 @@
         "REQ-0042"
       ],
       "def_ids": [
-        "DEF-0036",
-        "DEF-0116"
+        "DEF-0061",
+        "DEF-0080"
       ],
       "task_ids": [
-        "TASK-0022"
+        "TASK-0017",
+        "TASK-0022",
+        "TASK-0025",
+        "TASK-0027"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -716,7 +756,7 @@
         "REQ-0043"
       ],
       "def_ids": [
-        "DEF-0101"
+        "DEF-0089"
       ],
       "task_ids": [
         "TASK-0020"
@@ -734,10 +774,11 @@
         "REQ-0044"
       ],
       "def_ids": [
-        "DEF-0035"
+        "DEF-0071"
       ],
       "task_ids": [
-        "TASK-0022"
+        "TASK-0022",
+        "TASK-0023"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -753,9 +794,13 @@
         "REQ-0046"
       ],
       "def_ids": [
-        "DEF-0112"
+        "DEF-0062",
+        "DEF-0071"
       ],
       "task_ids": [
+        "TASK-0017",
+        "TASK-0018",
+        "TASK-0022",
         "TASK-0023"
       ],
       "status": "PARTIAL_BASELINE"
@@ -772,12 +817,11 @@
         "REQ-0049"
       ],
       "def_ids": [
-        "DEF-0026",
-        "DEF-0033",
-        "DEF-0084",
-        "DEF-0089"
+        "DEF-0055",
+        "DEF-0056"
       ],
       "task_ids": [
+        "TASK-0019",
         "TASK-0024"
       ],
       "status": "PARTIAL_BASELINE"
@@ -794,9 +838,8 @@
         "REQ-0051"
       ],
       "def_ids": [
-        "DEF-0027",
-        "DEF-0098",
-        "DEF-0119"
+        "DEF-0081",
+        "DEF-0083"
       ],
       "task_ids": [
         "TASK-0025"
@@ -817,10 +860,8 @@
         "REQ-0093"
       ],
       "def_ids": [
-        "DEF-0031",
-        "DEF-0034",
-        "DEF-0098",
-        "DEF-0115"
+        "DEF-0082",
+        "DEF-0105"
       ],
       "task_ids": [
         "TASK-0025"
@@ -843,14 +884,17 @@
         "REQ-0061"
       ],
       "def_ids": [
-        "DEF-0039",
-        "DEF-0040",
-        "DEF-0041",
-        "DEF-0042",
-        "DEF-0106"
+        "DEF-0018",
+        "DEF-0019",
+        "DEF-0087",
+        "DEF-0091",
+        "DEF-0095"
       ],
       "task_ids": [
+        "TASK-0003",
+        "TASK-0018",
         "TASK-0026",
+        "TASK-0028",
         "TASK-0035"
       ],
       "status": "PARTIAL_BASELINE"
@@ -886,12 +930,13 @@
         "REQ-0057"
       ],
       "def_ids": [
-        "DEF-0047",
-        "DEF-0110",
-        "DEF-0116",
-        "DEF-0117"
+        "DEF-0061",
+        "DEF-0085",
+        "DEF-0100",
+        "DEF-0106"
       ],
       "task_ids": [
+        "TASK-0022",
         "TASK-0027"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
@@ -909,11 +954,13 @@
         "REQ-0059"
       ],
       "def_ids": [
-        "DEF-0099"
+        "DEF-0084",
+        "DEF-0085"
       ],
       "task_ids": [
         "TASK-0027",
-        "TASK-0028"
+        "TASK-0028",
+        "TASK-0030"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
     },
@@ -929,8 +976,7 @@
         "REQ-0060"
       ],
       "def_ids": [
-        "DEF-0049",
-        "DEF-0099"
+        "DEF-0086"
       ],
       "task_ids": [
         "TASK-0028"
@@ -951,14 +997,15 @@
         "REQ-0064"
       ],
       "def_ids": [
-        "DEF-0045",
-        "DEF-0046",
-        "DEF-0099",
-        "DEF-0106",
-        "DEF-0118"
+        "DEF-0084",
+        "DEF-0095",
+        "DEF-0107"
       ],
       "task_ids": [
-        "TASK-0028"
+        "TASK-0003",
+        "TASK-0026",
+        "TASK-0028",
+        "TASK-0030"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -979,12 +1026,11 @@
         "REQ-0099"
       ],
       "def_ids": [
-        "DEF-0043",
-        "DEF-0044",
-        "DEF-0048",
-        "DEF-0091",
-        "DEF-0092",
-        "DEF-0093"
+        "DEF-0020",
+        "DEF-0021",
+        "DEF-0065",
+        "DEF-0066",
+        "DEF-0067"
       ],
       "task_ids": [
         "TASK-0029"
@@ -1009,13 +1055,19 @@
         "REQ-0100"
       ],
       "def_ids": [
-        "DEF-0050",
-        "DEF-0096",
-        "DEF-0102",
-        "DEF-0119"
+        "DEF-0076",
+        "DEF-0077",
+        "DEF-0084",
+        "DEF-0090",
+        "DEF-0108",
+        "DEF-0109"
       ],
       "task_ids": [
-        "TASK-0030"
+        "TASK-0010",
+        "TASK-0020",
+        "TASK-0028",
+        "TASK-0030",
+        "TASK-0037"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -1044,24 +1096,26 @@
         "REQ-0078"
       ],
       "def_ids": [
-        "DEF-0051",
-        "DEF-0052",
-        "DEF-0053",
-        "DEF-0054",
-        "DEF-0055",
-        "DEF-0056",
-        "DEF-0057",
-        "DEF-0058",
-        "DEF-0059",
-        "DEF-0060",
-        "DEF-0061",
-        "DEF-0062",
-        "DEF-0063",
-        "DEF-0064",
-        "DEF-0065",
-        "DEF-0066",
-        "DEF-0080",
-        "DEF-0108"
+        "DEF-0022",
+        "DEF-0023",
+        "DEF-0024",
+        "DEF-0025",
+        "DEF-0026",
+        "DEF-0027",
+        "DEF-0028",
+        "DEF-0029",
+        "DEF-0030",
+        "DEF-0031",
+        "DEF-0032",
+        "DEF-0033",
+        "DEF-0034",
+        "DEF-0035",
+        "DEF-0036",
+        "DEF-0048",
+        "DEF-0096",
+        "DEF-0097",
+        "DEF-0098",
+        "DEF-0099"
       ],
       "task_ids": [
         "TASK-0031",
@@ -1084,12 +1138,10 @@
         "REQ-0082"
       ],
       "def_ids": [
-        "DEF-0021",
-        "DEF-0022",
-        "DEF-0071",
-        "DEF-0097",
-        "DEF-0114",
-        "DEF-0123"
+        "DEF-0078",
+        "DEF-0079",
+        "DEF-0104",
+        "DEF-0112"
       ],
       "task_ids": [
         "TASK-0033",
@@ -1119,13 +1171,19 @@
       ],
       "def_ids": [
         "DEF-0001",
-        "DEF-0094",
-        "DEF-0120"
+        "DEF-0049",
+        "DEF-0068",
+        "DEF-0069",
+        "DEF-0072",
+        "DEF-0087",
+        "DEF-0110"
       ],
       "task_ids": [
         "TASK-0001",
         "TASK-0011",
         "TASK-0012",
+        "TASK-0017",
+        "TASK-0026",
         "TASK-0035",
         "TASK-0040",
         "TASK-0042"
@@ -1143,8 +1201,7 @@
         "REQ-0086"
       ],
       "def_ids": [
-        "DEF-0038",
-        "DEF-0103"
+        "DEF-0070"
       ],
       "task_ids": [
         "TASK-0036"
@@ -1162,10 +1219,14 @@
       "req_ids": [
         "REQ-0005"
       ],
-      "def_ids": [],
+      "def_ids": [
+        "DEF-0038",
+        "DEF-0039"
+      ],
       "task_ids": [
         "TASK-0003",
-        "TASK-0041"
+        "TASK-0041",
+        "TASK-0042"
       ],
       "status": "BLOCKED_PHYSICAL_AUTH"
     },
@@ -1181,10 +1242,12 @@
         "REQ-0089"
       ],
       "def_ids": [
-        "DEF-0100",
-        "DEF-0119"
+        "DEF-0088",
+        "DEF-0109"
       ],
       "task_ids": [
+        "TASK-0020",
+        "TASK-0030",
         "TASK-0037"
       ],
       "status": "PENDING_PARITY_IMPLEMENTATION"
@@ -1192,7 +1255,7 @@
     {
       "id": "TEST-0054",
       "layer": "HOST_AND_UI",
-      "title": "Synthetic 234-Flag Offline Tour & Redacted Diagnostic Log Export (Zero PII)",
+      "title": "Synthetic 249-Flag Offline Tour (261 Scenarios w/ CLI Switches) & Redacted Diagnostic Log Export (Zero PII)",
       "checkpoint_criteria_ids": [
         "A07-06"
       ],
@@ -1200,15 +1263,16 @@
         "REQ-0091"
       ],
       "def_ids": [
-        "DEF-0008",
-        "DEF-0075",
-        "DEF-0078",
-        "DEF-0095",
-        "DEF-0109",
-        "DEF-0121"
+        "DEF-0005",
+        "DEF-0043",
+        "DEF-0046",
+        "DEF-0074",
+        "DEF-0111"
       ],
       "task_ids": [
-        "TASK-0041"
+        "TASK-0004",
+        "TASK-0041",
+        "TASK-0042"
       ],
       "status": "PARTIAL_BASELINE"
     },
@@ -1265,10 +1329,9 @@
         "REQ-0092"
       ],
       "def_ids": [
-        "DEF-0095"
+        "DEF-0075"
       ],
       "task_ids": [
-        "TASK-0011",
         "TASK-0042",
         "TASK-0043",
         "TASK-0044"
@@ -1291,10 +1354,10 @@
         "REQ-0092"
       ],
       "def_ids": [
-        "DEF-0072",
-        "DEF-0073",
-        "DEF-0074",
-        "DEF-0095"
+        "DEF-0040",
+        "DEF-0041",
+        "DEF-0042",
+        "DEF-0075"
       ],
       "task_ids": [
         "TASK-0042",

@@ -177,6 +177,7 @@ def validate_repo(root: pathlib.Path, write_report: bool = True) -> dict:
     ad = data["ARCHITECTURAL-DISPOSITIONS.json"]
     se = data["SUPERIORITY-EVIDENCE.json"]
     ai = data["ASSET-INVENTORY.json"]
+    sm = data["SCREENSHOT-MANIFEST.json"]
 
     # 3. ID uniqueness across every namespace
     dup_ids = []
@@ -347,7 +348,34 @@ def validate_repo(root: pathlib.Path, write_report: bool = True) -> dict:
           "assets/sounds/receive.wav" in rejected_sounds and "assets/sounds/alert.wav" in rejected_sounds,
           f"Rejected GPL sounds={rejected_sounds}")
 
-    # 8. Visual & Demo Flag Coverage
+    # 7b. DUP group ID & REQ-MERGE uniqueness + non-templated justifications
+    dup_grp_ids = [g["group_id"] for g in dr["defect_duplicate_groups"]]
+    req_merge_ids = [g["group_id"] for g in dr["requirement_merge_groups"]]
+    dup_grp_dups = sorted({gid for gid in dup_grp_ids if dup_grp_ids.count(gid) > 1})
+    req_merge_dups = sorted({gid for gid in req_merge_ids if req_merge_ids.count(gid) > 1})
+    templated_merges = [
+        g["group_id"] for g in dr["requirement_merge_groups"]
+        if str(g.get("justification", "")).startswith("Normalized ")
+    ]
+    check("dup_group_id_uniqueness",
+          len(dup_grp_ids) > 0 and len(dup_grp_dups) == 0 and len(req_merge_dups) == 0 and len(templated_merges) == 0,
+          f"dup_groups={len(dup_grp_ids)}, dup_grp_dups={dup_grp_dups}, req_merge_dups={req_merge_dups}, templated_merges={templated_merges[:5]}")
+
+    # 7c. Distinct non-empty legacy_locations vs desktop_reference & non-empty evidence per DEF
+    bad_def_refs = []
+    for d in di["defects"]:
+        leg = [str(x).strip() for x in d.get("legacy_locations", []) if str(x).strip()]
+        desk = [str(x).strip() for x in d.get("desktop_reference", []) if str(x).strip()]
+        evds = d.get("evidence_ids", [])
+        if not leg or not desk or not evds:
+            bad_def_refs.append(f"{d['id']}:empty_fields")
+        elif leg == desk:
+            bad_def_refs.append(f"{d['id']}:identical_legacy_desktop")
+    check("no_identical_legacy_and_desktop_refs",
+          len(bad_def_refs) == 0,
+          f"Invalid DEF location/evidence refs={bad_def_refs[:8]}")
+
+    # 8. Visual & Demo Flag Coverage (exact 249 apply_flags + 234->249 reconciliation)
     demo_flags = vt["demo_flag_traceability"]
     apply_flags = [d for d in demo_flags if d["kind"] == "apply_flags"]
     bad_vis_links = []
@@ -363,14 +391,55 @@ def validate_repo(root: pathlib.Path, write_report: bool = True) -> dict:
                 bad_vis_links.append(f"{row['flag']}->{rid}")
     mapped_vis_ids = {v["vis_id"] for v in vt["visual_item_traceability"]}
     mapped_ux_ids = {u["ux_id"] for u in vt["interaction_traceability"]}
+    vt_rec = vt.get("demo_count_reconciliation", {})
+    si_rec = si.get("demo_count_reconciliation", {})
     check("visual_and_demo_flag_coverage",
-          len(apply_flags) >= 234 and mapped_vis_ids == vis_ids and mapped_ux_ids == ux_ids and len(bad_vis_links) == 0,
+          len(apply_flags) == 249 and mapped_vis_ids == vis_ids and mapped_ux_ids == ux_ids and len(bad_vis_links) == 0,
           f"apply_flags={len(apply_flags)}, vis={len(mapped_vis_ids)}/{len(vis_ids)}, ux={len(mapped_ux_ids)}/{len(ux_ids)}, bad={bad_vis_links[:5]}")
+    check("demo_count_reconciled",
+          vt_rec.get("preliminary_estimate") == 234 and vt_rec.get("exact_apply_flags_unique_flags") == 249 and si_rec.get("verified_apply_flags_unique_count") == 249,
+          f"vt_rec={vt_rec.get('preliminary_estimate')}->{vt_rec.get('exact_apply_flags_unique_flags')}, si_rec={si_rec.get('verified_apply_flags_unique_count')}")
 
-    # 9. Source inventory historical preservation
+    # 8b. Screenshot manifest integrity
+    planned_shots = sm.get("planned_reference_scenarios", [])
+    bad_shots = []
+    captures = sm.get("reference_captures", [])
+    if len(captures) > 0:
+        for cap in captures:
+            if (
+                cap.get("width", 0) <= 0
+                or cap.get("height", 0) <= 0
+                or len(cap.get("sha256", "")) != 64
+                or cap.get("non_blank_verified") is not True
+            ):
+                bad_shots.append(f"{cap.get('id')}:bad_meta_or_blank")
+            elif (root / "spec/reference-screenshots").exists() and not (root / cap["file"]).is_file():
+                bad_shots.append(f"{cap.get('id')}:missing_file")
+    cap_complete_ok = (
+        sm.get("desktop_capture_status") != "CAPTURED_COMPLETE"
+        or len(captures) == len(planned_shots)
+    )
+    check("screenshot_manifest_integrity",
+          len(planned_shots) == 18 and len(bad_shots) == 0 and cap_complete_ok,
+          f"planned={len(planned_shots)}, captures={len(captures)}, status={sm.get('desktop_capture_status')}, bad={bad_shots[:5]}")
+
+    # 9. Source inventory historical preservation & exhaustive 4-repo module coverage
     check("upstream_module_census_complete",
           len(si["zapfast_desktop_src_modules"]) == 158 and len(si["a13_cp29_new_crefs"]) == 111 and len(si["a13_cp29_new_findings"]) == 22,
           f"modules={len(si['zapfast_desktop_src_modules'])}, new_crefs={len(si['a13_cp29_new_crefs'])}, new_a13={len(si['a13_cp29_new_findings'])}")
+
+    mc = tr.get("module_coverage", {})
+    mc_zf = mc.get("zapfast_desktop_modules", [])
+    mc_commits = mc.get("zapfast_post_c50a0d5_commits", [])
+    mc_ffi = mc.get("zapfast_legacy_ffi_exports", [])
+    mc_leg = mc.get("zapfast_legacy_files", [])
+    mc_ng = mc.get("ninegram_files", [])
+    si_zf_paths = {m["path"] for m in si["zapfast_desktop_src_modules"]}
+    mc_zf_paths = {m.get("module", m.get("path")) for m in mc_zf}
+    mc_missing_zf = sorted(si_zf_paths - mc_zf_paths)
+    check("module_coverage_complete",
+          len(mc_missing_zf) == 0 and len(mc_zf) == 158 and len(mc_commits) == 35 and len(mc_ffi) == 79 and len(mc_leg) == 255 and len(mc_ng) == 71,
+          f"zf={len(mc_zf)}/158, commits={len(mc_commits)}/35, ffi={len(mc_ffi)}/79, legacy={len(mc_leg)}/255, ninegram={len(mc_ng)}/71, missing_zf={mc_missing_zf[:5]}")
 
     # 10. Doc-to-JSON consistency checks
     doc_mismatches = []
@@ -381,10 +450,10 @@ def validate_repo(root: pathlib.Path, write_report: bool = True) -> dict:
 
     if f"`{len(req_ids)}` Product Requirements" not in prod_md or f"`{len(o2c)}`" not in prod_md:
         doc_mismatches.append("PRODUCT.md canonical counts mismatch")
-    if "DISP-01" not in arch_md or "SUP-01" not in arch_md or "HYP-01" not in arch_md:
-        doc_mismatches.append("ARCHITECTURE.md missing ENG/DISP/SUP/HYP markers")
-    if f"`{len(vis_ids)}` (`VIS-0001..VIS-0076`)" not in ui_md or f"`{len(ux_ids)}` (`UX-0001..UX-0064`)" not in ui_md:
-        doc_mismatches.append("UI-SPEC.md VIS/UX counts mismatch")
+    if "DISP-01" not in arch_md or "SUP-01" not in arch_md or "HYP-01" not in arch_md or "158" not in arch_md:
+        doc_mismatches.append("ARCHITECTURE.md missing ENG/DISP/SUP/HYP/module coverage markers")
+    if f"`{len(vis_ids)}` (`VIS-0001..VIS-0076`)" not in ui_md or f"`{len(ux_ids)}` (`UX-0001..UX-0064`)" not in ui_md or "249" not in ui_md:
+        doc_mismatches.append("UI-SPEC.md VIS/UX/249 counts mismatch")
     if f"`{len(task_ids)}`" not in plan_md or f"`{len(test_ids)}`" not in plan_md:
         doc_mismatches.append("IMPLEMENTATION-PLAN.md TASK/TEST counts mismatch")
 

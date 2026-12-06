@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
-  "generated_at_utc": "2026-12-06T12:32:54Z",
+  "generated_at_utc": "2026-12-06T13:26:05Z",
   "physical_device_baseline": "iPad2,4 iOS 9.3.5 (EVD-0004 physical smoke audit observed broken bubble concatenation, Ninegram chrome, missing themes/cards).",
-  "automated_screenshot_comparison_status": "PENDING_CAPTURE_CHECK",
+  "automated_screenshot_comparison_status": "PARTIAL_DESKTOP_REFERENCE_CAPTURED_LEGACY_DEVICE_PENDING",
   "total_structural_visual_diffs": 8,
   "diffs": [
     {
@@ -19,14 +19,19 @@
         "REQ-0035",
         "REQ-0039"
       ],
-      "defs": [
-        "DEF-0081"
-      ],
       "tasks": [
         "TASK-0013"
       ],
       "tests": [
         "TEST-0023"
+      ],
+      "defs": [
+        "DEF-0052",
+        "DEF-0053",
+        "DEF-0054",
+        "DEF-0055",
+        "DEF-0063",
+        "DEF-0101"
       ]
     },
     {
@@ -34,21 +39,20 @@
       "surface": "Window Shell & iPad Split Layout (mod.rs + rail.rs vs UITabBarController)",
       "severity": "CRITICAL",
       "desktop_reference": "52pt left navigation rail + 300-520pt chat list (w/ compact 52pt fold) + fluid conversation canvas + right info/search drawer.",
-      "legacy_observed": "Standard Ninegram 4-tab UITabBarController with Telegram chrome, split-view UITableView footer/background gaps (DEF-0002), and missing Calls/Archive/Account rail ergonomics.",
+      "legacy_observed": "Standard Ninegram 4-tab UITabBarController with Telegram chrome, split-view UITableView footer/background gaps (SMOKE-02, reopened at shell parity), and missing Calls/Archive/Account rail ergonomics.",
       "root_cause": "Telegram donor UITabBar chrome never rebuilt for iPad WhatsApp/Messages split shell",
       "disposition": "REBUILD_IPAD_SHELL",
       "reqs": [
         "REQ-0022"
-      ],
-      "defs": [
-        "DEF-0002",
-        "DEF-0090"
       ],
       "tasks": [
         "TASK-0012"
       ],
       "tests": [
         "TEST-0017"
+      ],
+      "defs": [
+        "DEF-0049"
       ]
     },
     {
@@ -62,16 +66,15 @@
       "reqs": [
         "REQ-0084"
       ],
-      "defs": [
-        "DEF-0002",
-        "DEF-0095"
-      ],
       "tasks": [
         "TASK-0011",
         "TASK-0035"
       ],
       "tests": [
         "TEST-0050"
+      ],
+      "defs": [
+        "DEF-0049"
       ]
     },
     {
@@ -87,9 +90,6 @@
         "REQ-0057",
         "REQ-0063"
       ],
-      "defs": [
-        "DEF-0111"
-      ],
       "tasks": [
         "TASK-0019",
         "TASK-0027",
@@ -97,6 +97,14 @@
       ],
       "tests": [
         "TEST-0026"
+      ],
+      "defs": [
+        "DEF-0061",
+        "DEF-0085",
+        "DEF-0095",
+        "DEF-0103",
+        "DEF-0106",
+        "DEF-0107"
       ]
     },
     {
@@ -112,10 +120,6 @@
         "REQ-0024",
         "REQ-0080"
       ],
-      "defs": [
-        "DEF-0090",
-        "DEF-0097"
-      ],
       "tasks": [
         "TASK-0017",
         "TASK-0023",
@@ -124,6 +128,12 @@
       "tests": [
         "TEST-0018",
         "TEST-0019"
+      ],
+      "defs": [
+        "DEF-0050",
+        "DEF-0063",
+        "DEF-0079",
+        "DEF-0080"
       ]
     },
     {
@@ -142,12 +152,6 @@
         "REQ-0073",
         "REQ-0074"
       ],
-      "defs": [
-        "DEF-0093",
-        "DEF-0098",
-        "DEF-0099",
-        "DEF-0110"
-      ],
       "tasks": [
         "TASK-0027",
         "TASK-0028",
@@ -160,6 +164,17 @@
         "TEST-0045",
         "TEST-0046",
         "TEST-0047"
+      ],
+      "defs": [
+        "DEF-0067",
+        "DEF-0076",
+        "DEF-0077",
+        "DEF-0084",
+        "DEF-0090",
+        "DEF-0095",
+        "DEF-0100",
+        "DEF-0107",
+        "DEF-0109"
       ]
     },
     {
@@ -175,14 +190,33 @@
         "REQ-0077",
         "REQ-0078"
       ],
-      "defs": [
-        "DEF-0108"
-      ],
       "tasks": [
         "TASK-0032"
       ],
       "tests": [
         "TEST-0048"
+      ],
+      "defs": [
+        "DEF-0022",
+        "DEF-0023",
+        "DEF-0024",
+        "DEF-0025",
+        "DEF-0026",
+        "DEF-0027",
+        "DEF-0028",
+        "DEF-0029",
+        "DEF-0030",
+        "DEF-0031",
+        "DEF-0032",
+        "DEF-0033",
+        "DEF-0034",
+        "DEF-0035",
+        "DEF-0036",
+        "DEF-0048",
+        "DEF-0096",
+        "DEF-0097",
+        "DEF-0098",
+        "DEF-0099"
       ]
     },
     {
@@ -197,9 +231,6 @@
         "REQ-0005",
         "REQ-0084"
       ],
-      "defs": [
-        "DEF-0095"
-      ],
       "tasks": [
         "TASK-0003",
         "TASK-0011"
@@ -207,6 +238,14 @@
       "tests": [
         "TEST-0005",
         "TEST-0052"
+      ],
+      "defs": [
+        "DEF-0037",
+        "DEF-0038",
+        "DEF-0039",
+        "DEF-0049",
+        "DEF-0092",
+        "DEF-0095"
       ]
     }
   ]

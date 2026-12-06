@@ -1,0 +1,2810 @@
+{
+  "CREF-001": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-001",
+      "a11y.rs#L43-L101",
+      "REF-225,227,228",
+      "Localize semantic template once; never reinterpret braces in user-provided text; normalize whitespace and omit decorative quote/list glyph and push-name tilde only in speech.",
+      "U974\u20131056 P394\u2013425 plain string renderer; explicit spoken formatter not traced.",
+      "U",
+      "Synthetic literal braces, RTL, quoted multiline, localized label; visual tilde retained."
+    ]
+  },
+  "CREF-002": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-002",
+      "a11y.rs#L105-L158",
+      "REF-227,232",
+      "Spoken order day/notices/unread/sender/body/time/delivery/quote/forward/edit/star/pin/reaction/attachment; omit empty pieces.",
+      "P394\u2013425 no equivalent explicit structured accessibility label in inspected cell.",
+      "G",
+      "VoiceOver exact sequence without protected content."
+    ]
+  },
+  "CREF-003": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-003",
+      "a11y.rs#L325-L364",
+      "REF-227,132",
+      "Announce download state only if file absent; idle with auto-download enabled stays quiet; incoming delivery None not announced; Played distinct.",
+      "U1017+ P394\u2013425; semantic attachment state and native announcement not traced.",
+      "U",
+      "All media/delivery states with downloaded file and auto option."
+    ]
+  },
+  "CREF-004": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-004",
+      "a11y.rs#L367-L379",
+      "REF-019,227",
+      "Group reactions by emoji in first-appearance order for speech.",
+      "U3501\u20133520 existing actor model; grouping/order accessibility not traced.",
+      "U",
+      "Multiple actors/emojis and removals preserve stable counts."
+    ]
+  },
+  "CREF-005": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-005",
+      "account.rs#L308-L327",
+      "REF-215",
+      "Taskbar badge counts eligible unread chats once, excludes archived, locked and currently muted.",
+      "U1470\u20131474 sums message counts and does not apply those filters.",
+      "G",
+      "Three messages in A, two in B, muted C: reference counts two eligible chats; native product badge disposition explicit."
+    ]
+  },
+  "CREF-006": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-006",
+      "account.rs#L331-L362",
+      "REF-165,319,269",
+      "Profile name then formatted number then localized account label; cached avatar requests coalesced per identity and owner.",
+      "U2928\u20132939 and R7907\u20137969 partial contact names; full avatar request lifecycle not traced.",
+      "P",
+      "One request per missing image until result/invalidation; correct owner and fallback."
+    ]
+  },
+  "CREF-007": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-007",
+      "account.rs#L378-L400",
+      "REF-254,271",
+      "Repair stale wallpaper path by finding account-local jpg/png/webp/gif, clear invalid path only if unavailable.",
+      "P528\u2013590 fixed palette and density; wallpaper path repair not traced.",
+      "U",
+      "Move synthetic account folder and recover wallpaper; missing asset clears setting."
+    ]
+  },
+  "CREF-008": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-008",
+      "animation.rs#L149-L180",
+      "REF-014,76,104",
+      "Offscreen row does not start decoder or schedule animation repaint; late poster cannot replace complete frame sequence.",
+      "P394\u2013425 generic media cell; visibility lifecycle and stale completion guard untraced.",
+      "U",
+      "Scroll off/on screen, inject out-of-order poster, observe no offscreen decode."
+    ]
+  },
+  "CREF-009": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-009",
+      "animation.rs#L218-L256",
+      "REF-014,270",
+      "Two-sweep idle eviction avoids flashing visible paused posters; update frame budget on upload as well as sweep.",
+      "U1323\u20131329 cache memory warning; reference eviction timing not traced.",
+      "U",
+      "Idle/visible paused fixture; no repeated decode and bounded memory."
+    ]
+  },
+  "CREF-010": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-010",
+      "animation.rs#L269-L325",
+      "REF-014,47,104",
+      "Poster during asynchronous full-frame upgrade; failed upgrade stays still; elapsed-clock frame skipping preserves speed; busy retry distinct from failed.",
+      "U4300\u20134303 Lottie metadata fallback; animated WebP support elsewhere; full state machine untraced.",
+      "U",
+      "Decoder pressure, failed upgrade, delayed frame and explicit retry."
+    ]
+  },
+  "CREF-011": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-011",
+      "animation.rs#L18-L33",
+      "REF-014,120,317",
+      "Reference decoder budgets: 320px upload width, 150 frames/animation, two decoders, 450 resident frames; input image limits separate.",
+      "CP09 Legacy memory/decoder bounds exist but not equivalent. Desktop constants are evidence, not A5 target budgets.",
+      "P",
+      "Measure actual target CPU/RSS and choose reviewed ARM-specific bounds."
+    ]
+  },
+  "CREF-012": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-012",
+      "announcer.rs#L32-L82",
+      "REF-225,226",
+      "Expire stale non-error announcements; preserve error until display; forget both queued and already exposed private text on lock/account change.",
+      "U4529\u20134540/P394\u2013425 no matching announcer lifecycle identified; CP18 lock policy incomplete.",
+      "U",
+      "Hidden window then unlock: no stale private speech or accessible text."
+    ]
+  },
+  "CREF-013": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-013",
+      "announcer.rs#L86-L140",
+      "REF-225",
+      "Errors first; announce frame batch; alternate live-region slots and distinguish identical repeated text; assertive error vs polite information.",
+      "Native VoiceOver integration not established; no need to copy AccessKit technique.",
+      "U",
+      "Repeated same result read again, errors prioritized, no focus steal."
+    ]
+  },
+  "CREF-014": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-014",
+      "app.rs#L23-L48",
+      "REF-257,020,25,142",
+      "Distinct expiry error text, explicit page and phone cooldown, edit/revoke windows, brief call farewell.",
+      "U2702\u20132712 phone notice; target bounds need per-operation protocol verification; no hardcoded Desktop timings imposed.",
+      "P",
+      "Expired vs generic media failure, valid edit/revoke deadline, call outcome display."
+    ]
+  },
+  "CREF-015": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-015",
+      "app.rs#L60-L145",
+      "REF-173,174",
+      "One scroll gesture (including glide) owns the pane it started in; floating overlays excluded, input clock not wall time.",
+      "P286\u2013330 anchor preservation; native touch/hardware trackpad behavior not traced.",
+      "U",
+      "iPad split view: gesture does not jump to other pane; overlay focus and rotation."
+    ]
+  },
+  "CREF-016": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-016",
+      "app/calls.rs#L63-L130",
+      "REF-136,138,153,222",
+      "Call actions and name lookup scoped to owning account; private call redacts name and caller while locked folder closed.",
+      "U3617\u20133620 call notices separate privacy gate; current single-account scope retained.",
+      "G",
+      "Locked/unknown identity call redaction, controlled call owner mismatch refused."
+    ]
+  },
+  "CREF-017": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-017",
+      "app/calls.rs#L645-L681",
+      "REF-134,135,139,142",
+      "Placement watchdog cancels stuck placing after 60s; farewell expires; fullscreen restored when surface hidden; scheduled duration refresh.",
+      "U6610\u20136614 and R5117\u20135143 cancel paths present; watchdog and surface semantics untraced.",
+      "P",
+      "Lost worker answer, early end, minimize/restore, no stale media."
+    ]
+  },
+  "CREF-018": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-018",
+      "app_lock.rs#L225-L255",
+      "REF-202,276",
+      "Deferred typed targets distinguish message/account, chat/prefill and invite; stored in arrival order.",
+      "W2135 diagnostic-only URL scheme; no complete product app-lock target path.",
+      "U",
+      "Lock, queue synthetic targets, unlock resolves only valid current account."
+    ]
+  },
+  "CREF-019": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-019",
+      "app_lock.rs#L299-L320",
+      "REF-199,202",
+      "New deferred target replaces earlier of same kind; text update only applies to matching deferred chat.",
+      "Target deferred app-lock route not traced.",
+      "U",
+      "Two chat links and notification; stale text never assigned to wrong chat."
+    ]
+  },
+  "CREF-020": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-020",
+      "app_lock.rs#L333-L354",
+      "REF-274,278,280",
+      "Lock clears transient input/form; release clears failures/retry and resets input clock.",
+      "No corresponding complete target lock lifecycle located.",
+      "U",
+      "Manual/idle lock, failed attempt, explicit authorized release."
+    ]
+  },
+  "CREF-021": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-021",
+      "app_lock.rs#L411-L466",
+      "REF-278,280",
+      "Password work outside UI thread; disconnected worker clears pending form; backoff on failed verification using clock.",
+      "Target KDF and worker policy untraced; must benchmark A5, not blindly port 600k-round parameters.",
+      "U",
+      "Correct/incorrect synthetic password, unavailable worker, bounded backoff and UI responsiveness."
+    ]
+  },
+  "CREF-022": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-022",
+      "appearance.rs#L30-L117",
+      "REF-298,338",
+      "Platform appearance read off UI thread, subscribe before read, only wake on actual change, unknown distinct from known.",
+      "P532\u2013539 three fixed themes; Linux D-Bus irrelevant to iOS9. Native capability/approved exception pending.",
+      "G",
+      "Available native appearance/fallback, invalid preference, no polling or blocked UI."
+    ]
+  },
+  "CREF-023": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-023",
+      "archive.rs#L66-L97",
+      "REF-315,311",
+      "Nested savepoints roll back failed inner operation without undoing successful surrounding writes.",
+      "Legacy encrypted append/nonce architecture differs; prior CP08 evidence, full equivalent atomicity trace pending.",
+      "U",
+      "Synthetic transaction failure at inner/outer commit; no partial corruption."
+    ]
+  },
+  "CREF-024": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-024",
+      "archive.rs#L105-L160",
+      "REF-115,309,311",
+      "Motion association bound to same sender; delete parent removes associated clips; raw data kept for authorized recovery.",
+      "R6027+ allowlist and CP09 motion gaps; exact parent/sender identity persistence untraced.",
+      "U",
+      "Same-parent different sender refused, deletion removes authorized dependent metadata."
+    ]
+  },
+  "CREF-025": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-025",
+      "archive/broadcast_lists.rs#L114-L303",
+      "REF-062,309",
+      "Adopt received broadcast to authenticated sender chat transactionally; retain original list routing and tombstone restrictions; merge stars/votes/motion and message metadata; remove list only when appropriate.",
+      "R1713 history broadcast exclusion is explicit, not equivalent adoption. Scope review before expansion.",
+      "G",
+      "Synthetic merge duplicates, removed rows, unknown sender and failure rollback; no broadcast send."
+    ]
+  },
+  "CREF-026": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-026",
+      "archive/calls.rs#L17-L92",
+      "REF-154,155,156",
+      "Reconcile phone/local call twins by chat/direction/time/own-ID prefix; ordered persisted history query with caller limit.",
+      "U4183\u20134222 dedup by exact call ID and 128-entry in-memory cap; full typed timeline reconciliation not established.",
+      "G",
+      "Same call imported under two IDs and nearby distinct calls; deterministic history."
+    ]
+  },
+  "CREF-027": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-027",
+      "archive/chat_export.rs#L34-L105",
+      "REF-290,294",
+      "Read snapshot and ceiling; keyset order timestamp/history_order/rowid; no newly arriving rows included; lock check at page boundaries.",
+      "R12416\u201312453 bounded pages, CP19 output/ordering issues; different snapshot and cancel model.",
+      "P",
+      "Long history, same-second tie and arrivals mid-export."
+    ]
+  },
+  "CREF-028": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-028",
+      "archive/chat_export.rs#L106-L182",
+      "REF-291,292,294",
+      "Stream only already-saved regular attachments; report missing, copy cancellation, sync then persist.",
+      "R11259\u201311304 JSON-only and fixed cancel parameter; preserve staging and explicit limits.",
+      "G",
+      "Missing file, duplicate name, cancelled transfer, existing destination preserved."
+    ]
+  },
+  "CREF-029": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-029",
+      "archive/drafts.rs#L1-L46",
+      "REF-001,234,245",
+      "Draft plaintext lives inside SQLCipher archive, one row/chat with timestamp, blank clears row; no separate plaintext draft index.",
+      "R11798\u201311855 JSON writes to auxiliary file outside archive AEAD, U3872\u20133878 ignores result.",
+      "G",
+      "Metadata-only synthetic fixture checks storage protection, revision and failure propagation."
+    ]
+  },
+  "CREF-030": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-030",
+      "archive/drafts.rs#L54-L95",
+      "REF-001,063,185",
+      "Reference fixture tests restart/clear and clear_chat dropping draft.",
+      "Target separate draft file: complete chat-removal cleanup untraced; A13-065 race preserved.",
+      "U",
+      "Delete/clear chat per approved scope, reopen; unrelated drafts intact."
+    ]
+  },
+  "CREF-031": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-031",
+      "archive/encryption.rs#L39-L128",
+      "REF-246,243",
+      "Key migration between folders verifies copied key before moving history; forget key only after archive gone; path digest identity not raw user path.",
+      "U345\u2013397 device-only keychain and R1364\u20131402 archive-id-derived keys, different design; migrate/recover scope separate.",
+      "P",
+      "Controlled synthetic backup/relocation, wrong key and key-copy failure; do not export owner's keys."
+    ]
+  },
+  "CREF-032": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-032",
+      "archive/encryption.rs#L154-L227",
+      "REF-247,248,249",
+      "Missing versus unavailable/invalid key distinguished; key creation includes readback, no replacement of existing encrypted archive.",
+      "U381\u2013397 strict createNew and no replacement already present; CP18 generic error and explicit recovery gaps.",
+      "P",
+      "Wrong/missing/locked store, explicit new archive only, readback and no plaintext fallback."
+    ]
+  },
+  "CREF-033": {
+    "checkpoint_file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-033",
+      "archive/encryption.rs#L245-L349",
+      "REF-243,245,249",
+      "Validate actual keyed page before migration; plaintext migration preserves original until encrypted copy verified, schema versions and WAL; sync file and directory.",
+      "R1364\u20131402 row AEAD and H04/nonce controls different; do not mandate SQLCipher or migration unsupported on ARM.",
+      "U",
+      "Synthetic equivalent failure and restart guarantees, explicit approved migration, no actual owner archive changes."
+    ]
+  },
+  "CREF-034": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-034",
+      "archive/favorites.rs#L45-L106",
+      "REF-184,186,273",
+      "Migrate old local-only favorites once into ordered list and intent queue; exclude newsletter migration; set/remove transaction queues only actual changes.",
+      "U3822\u20133833,4400\u20134404 local archive/pin/mute; favorite-chat list/queue not established.",
+      "U",
+      "Old marks imported once; repeated set does not duplicate intent."
+    ]
+  },
+  "CREF-035": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-035",
+      "archive/favorites.rs#L124-L175",
+      "REF-184,309",
+      "Authoritative phone list replaces current ordered list; ignore older timestamp; dedup and replay queued intents in sequence; report touched chats.",
+      "U2949\u20132980 has no corresponding favorite ordering; full remote app-state hydration incomplete CP10.",
+      "U",
+      "Phone [A,B], pending remove A/add C -> [B,C], stale list ignored."
+    ]
+  },
+  "CREF-036": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-036",
+      "archive/favorites.rs#L179-L209",
+      "REF-184,309",
+      "Confirmed send deletes only intent sequence covered; later changes stay queued; alias move also updates pending intent.",
+      "No target favorite sync contract traced.",
+      "U",
+      "Ack seq 2 while seq 3 pending; alias merge does not duplicate chat."
+    ]
+  },
+  "CREF-037": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-037",
+      "backend/worker/favorite_chats.rs#L134-L163",
+      "REF-184,186",
+      "Whole-list write blocked until authoritative snapshot known; no blind overwrite of phone state.",
+      "No corresponding target favorite send trace; worker inspected as cross-reference, not counted as new module.",
+      "U",
+      "Unknown/incomplete snapshot produces zero writes; complete empty snapshot can enable authorized changes."
+    ]
+  },
+  "CREF-038": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-038",
+      "backend/worker/favorite_chats.rs#L199-L245",
+      "REF-184,309",
+      "Reject stale privacy generation; completed snapshot may establish empty list; overtaken success retains local intents for merged resend.",
+      "A13-036/042 general optimistic/app-state lifecycle gaps; no target equivalent established.",
+      "U",
+      "Snapshot incomplete, late generation, in-flight phone change and ack; no blind replay of uncertain message sends."
+    ]
+  },
+  "CREF-039": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-039",
+      "archive/labels.rs#L37-L105",
+      "REF-207,208",
+      "Local-only labels max20, name cap32, duplicate name check with SQL lower, stable creation order and safe default color.",
+      "R4438\u20134444 remote association is distinct; no equivalent local label model established.",
+      "G",
+      "Blank/duplicate/cap, same-second creation, invalid colors; zero network mutation."
+    ]
+  },
+  "CREF-040": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-040",
+      "archive/labels.rs#L110-L149",
+      "REF-209,210",
+      "Delete label and memberships transactionally; replace chat labels; skip IDs deleted after menu opened; ordered membership.",
+      "No local label storage path traced; never substitute WhatsApp Business labels.",
+      "U",
+      "Stale menu cannot recreate deleted label; other labels/messages intact."
+    ]
+  },
+  "CREF-041": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-041",
+      "archive/pins.rs#L67-L126",
+      "REF-042,44,45",
+      "Timestamped pin/unpin preserves expiry and actor; old events cannot replace newer; unpin retains timestamp; reject removed/revoked target.",
+      "U3521\u20133527 retains only boolean and target participant; actor/expiry lost, timestamp persistence gaps CP07.",
+      "G",
+      "New unpin then stale pin; author and expiry stable; removed target refused."
+    ]
+  },
+  "CREF-042": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-042",
+      "archive/pins.rs#L140-L178",
+      "REF-042,43",
+      "Active pins limited to three, expiry and removed-target eligibility; newest pin order; full list projection with current message.",
+      "U3521\u20133527 boolean and generic renderer; cap/expiry/list not traced.",
+      "U",
+      "Expire one pin, reject fourth where full; no slot occupied by deleted target."
+    ]
+  },
+  "CREF-043": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-043",
+      "archive/polls.rs#L46-L91",
+      "REF-098,100",
+      "Durable history-recovered marker; next-message anchor includes parent poll; immutable creation key by chat/id.",
+      "R836\u2013856 bounded volatile cache; no durable recovery marker in inspected route.",
+      "G",
+      "Restart and poll with equal-timestamp successor, historical recovery once, preserve eligible secret."
+    ]
+  },
+  "CREF-044": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-044",
+      "archive/polls.rs#L97-L120",
+      "REF-099,100,117",
+      "Latest vote per voter ordered by (at,update_id); same-event decryption fills unknown only; empty choices are durable withdrawal.",
+      "R5692\u20135713 removes empty choices and increments unknown count; U3529\u20133558 only handles poll_voted. CP07/16 extended.",
+      "G",
+      "Withdraw then older vote; duplicate unknown event then decode; no resurrection or double count."
+    ]
+  },
+  "CREF-045": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-045",
+      "archive/polls.rs#L124-L166",
+      "REF-099,100",
+      "Bounded pending encrypted vote queue joined to existing poll/message; attempt marker; late decode CAS by exact voter/event; retry unknown votes explicitly.",
+      "R3301\u20133330 decrypts using current cache, emits unknown on failure without durable ciphertext queue in emitted event.",
+      "G",
+      "Vote before parent, parent arrives later, retry; deletion or newer vote invalidates late result."
+    ]
+  },
+  "CREF-046": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-046",
+      "archive/receipts.rs#L14-L50",
+      "REF-018,125,126",
+      "Capture expected group audience at send, independent of later membership; receipt applies to exact named message.",
+      "R3736\u20133750 excludes group receipts entirely in inspected event route.",
+      "G",
+      "Group membership changes after send; no false all-read from later message."
+    ]
+  },
+  "CREF-047": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-047",
+      "archive/receipts.rs#L58-L105",
+      "REF-018,125",
+      "Retain per-recipient monotonic status and earliest stage times, including receipts before message; batch history receipts.",
+      "R3745\u20133748 direct receipt includes status only; U2652\u20132660 label conversion; persistent times untraced.",
+      "G",
+      "Early receipt then message, duplicate/reversed status and original stage time."
+    ]
+  },
+  "CREF-048": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-048",
+      "archive/receipts.rs#L108-L145",
+      "REF-018,125",
+      "Aggregate least advanced expected recipient; use last relevant recipient time; unknown audience cannot prove all-read.",
+      "R3739 group exclusion; no equivalent aggregate proof.",
+      "G",
+      "Three recipients delivered/read/played; aggregate delivered; unknown audience remains unknown."
+    ]
+  },
+  "CREF-049": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-049",
+      "archive/receipts.rs#L151-L187",
+      "REF-018,126",
+      "Direct receipt queue reconciles after parent arrives and folds times into message row before deleting waiting records.",
+      "U2652\u20132660 recordStatus path; early and durable receipt reconciliation incomplete.",
+      "U",
+      "Receipt arrives before message; reopen and apply once."
+    ]
+  },
+  "CREF-050": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-050",
+      "archive/receipts.rs#L204-L276",
+      "REF-018,20,309",
+      "Expose recipient list; map edit operation IDs back to original message and move waiting receipts transactionally.",
+      "No typed edit-ID receipt reconciliation traced in target; current status keyed by received ID.",
+      "U",
+      "Receipt names edit before edit mapping arrives; original message gets correct receipt."
+    ]
+  },
+  "CREF-051": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-051",
+      "archive/receipts.rs#L281-L346",
+      "REF-165,309",
+      "Prune unmatched old receipts after one day; alias merge coalesces recipient identity and stage times, moves edit IDs.",
+      "R401\u2013419 canonical identity routing exists; durable receipt merge and cleanup untraced.",
+      "P",
+      "Verified alias merge and prune orphan while retaining real recipient history."
+    ]
+  },
+  "CREF-052": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-052",
+      "archive/reconcile.rs#L12-L49",
+      "REF-038,045,309",
+      "Move star/pin metadata in same transaction as alias adoption; newer mark wins, tie keeps canonical; removed target cannot regain marks.",
+      "R401\u2013419 and archive mutation paths separate; transactional metadata migration not established.",
+      "U",
+      "Canonical unstar/pin conflict, missing parent, deletion barrier and failed merge."
+    ]
+  },
+  "CREF-053": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-053",
+      "archive/reconcile.rs#L50-L79",
+      "REF-115,309",
+      "Motion clip follows parent only under matching sender and surviving image; add motion indicator only with matching association.",
+      "CP20 parent ownership and CP09 motion gaps; exact alias migration untraced.",
+      "U",
+      "Same parent ID different sender; removed photo not restored."
+    ]
+  },
+  "CREF-054": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-054",
+      "archive/reconcile_tests.rs#L198-L251",
+      "REF-309,315",
+      "Inject failure before source message deletion; assert no alias, destination or metadata partial writes; retry and encrypted restart preserves fields.",
+      "Legacy H04/AEAD architecture distinct; equivalent fault test not identified here.",
+      "U",
+      "Equivalent interrupted commit fixture, fail closed and restart."
+    ]
+  },
+  "CREF-055": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-055",
+      "archive/stars.rs#L53-L83",
+      "REF-037,038",
+      "Store confirmed timestamped star/unstar; equal timestamp live can win over replay; old replay cannot undo newer unstar.",
+      "U3822\u20133833,3565\u20133606 optimistic app-state and rollback; R5683+ mutation timing gaps; no equivalent durable star order established.",
+      "U",
+      "Live unstar then equal/older replay, confirmed latest state only."
+    ]
+  },
+  "CREF-056": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-056",
+      "archive/stars.rs#L98-L132",
+      "REF-039,040,041",
+      "List by newest star, join unlocked chat, read current message rather than copy, exclude revoked/deleted.",
+      "U4370\u20134372 toggle exists; ordered dedicated starred list untraced.",
+      "U",
+      "Edit/delete/lock a starred item and verify list/current actions."
+    ]
+  },
+  "CREF-057": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-057",
+      "archive/stickers.rs#L45-L66",
+      "REF-049,051",
+      "Removal tombstone per content hash with timestamp; older use stays hidden, newer use can restore recent.",
+      "R9965\u20139995 bounded hash set/deque only; remove_recent deletes membership without timestamp.",
+      "G",
+      "Remove at 200, replay use at 100 stays hidden; explicit later use restores."
+    ]
+  },
+  "CREF-058": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-058",
+      "archive/stickers.rs#L69-L139",
+      "REF-052,053",
+      "Persist favorite flag/time, retained CDN action on removal, unpushed vs phone-confirmed state.",
+      "R9959\u20139989/12117\u201312189 only local membership in inspected state; no corresponding pending sync metadata.",
+      "G",
+      "Offline favorite change, phone confirmation/refusal and restart; no metadata loss."
+    ]
+  },
+  "CREF-059": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-059",
+      "archive/stickers.rs#L141-L166",
+      "REF-050,052",
+      "Bounded raw-sticker lookup for CDN references; confirmation matches exact updated_at so newer change not overwritten.",
+      "Target local picker and media refs exist; favorite recovery and confirmation correlation untraced.",
+      "U",
+      "Old ack after newer favorite change leaves newest pending; missing reference explicit."
+    ]
+  },
+  "CREF-060": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-060",
+      "audio.rs#L305-L349",
+      "REF-121,123,124",
+      "Pause stores position and releases active player; restart uses remembered fraction; explicit stop not treated as natural completion.",
+      "U295\u2013299 pause/seek exists, retains AVAudioPlayer; no cross-chat player or natural-vs-stop result model demonstrated.",
+      "P",
+      "Pause/resume exact offset; stop does not trigger autoplay."
+    ]
+  },
+  "CREF-061": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-061",
+      "audio.rs#L443-L496",
+      "REF-119,122,124",
+      "Decode completion produces waveform, async stretch upgrades current speed, completion releases device and yields finished message once.",
+      "U248\u2013261,295\u2013311 modal player; no speed/stretch or completion identity; ignores success flag.",
+      "G",
+      "Failed decode vs natural end, delayed speed result and cross-chat next voice."
+    ]
+  },
+  "CREF-062": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-062",
+      "audio.rs#L500-L535",
+      "REF-121,132",
+      "Reopen failed output once from previous position; repeated failure within retry window pauses for explicit user action.",
+      "U248\u2013311 no corresponding explicit recovery policy traced; native AVAudioPlayer may have internal handling.",
+      "U",
+      "Simulate route/output failure twice; correct pause and error, no retry loop."
+    ]
+  },
+  "CREF-063": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-063",
+      "audio.rs#L614-L648",
+      "REF-120",
+      "Bound decoded interleaved sample count AND duration before resampling; low sample-rate file cannot bypass time budget.",
+      "CP09 Legacy Opus/WAV budgets exist; validate actual decoded expansion and native fallback. Desktop limits not A5 recommendations.",
+      "P",
+      "Synthetic low-rate long, high-channel and oversized sample fixtures; bounded RSS."
+    ]
+  },
+  "CREF-064": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-064",
+      "audio.rs#L883-L934",
+      "REF-128,129",
+      "Open microphone asynchronously; stop before device opens safely; reject empty recording; normalize to target mono sample rate.",
+      "U4041\u20134077 permission and native capture; pending permission lifecycle and successful timed completion gaps.",
+      "P",
+      "Cancel while permission/open pending; no recording after scope change; empty refused."
+    ]
+  },
+  "CREF-065": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-065",
+      "audio.rs#L973-L1023",
+      "REF-128,129,132",
+      "Timer starts when samples first arrive; waveform loudness per chunk; stall after first sample ends capture retaining recorded prefix; bounded maximum recording.",
+      "U4076 uses API-start uptime; U3976\u20133980 handles failed finish only, successful timed end lacks state transition.",
+      "G",
+      "Delayed first sample, capture stall, duration cap; retained recording remains explicitly send/discard."
+    ]
+  },
+  "CREF-066": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-066",
+      "audio/microphone.rs#L22-L41",
+      "REF-149,150",
+      "Real-time capture callback writes bounded ring without allocation/wait; drop overflow rather than block callback.",
+      "Legacy AudioQueue/AVAudioRecorder distinct; actual callback work and overflow policy need further inspection.",
+      "U",
+      "Slow consumer and overflow, measured real-time deadline and no unbounded memory."
+    ]
+  },
+  "CREF-067": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-067",
+      "audio/microphone.rs#L62-L137",
+      "REF-148,149",
+      "Negotiate actual device rate/channels and route; monitor maintained state and device identity; format change requires safe lifecycle.",
+      "U4065\u20134070 fixed recording format and call native setup; route/fallback equivalence incomplete.",
+      "P",
+      "Route removed/reopened with different format; correct error or safe adaptation."
+    ]
+  },
+  "CREF-068": {
+    "checkpoint_file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-068",
+      "audio/output.rs#L308-L374",
+      "REF-121,148,259",
+      "Shared output thread waits when released; maintains active/paused device; generation changes on loss and wakes weak subscribers.",
+      "U248\u2013311 modal audio player, U6370\u20136479 call session cleanup; unified output generation and native lifecycle untraced.",
+      "U",
+      "No idle polling after release, device loss wakes active owner, stale owner cannot resume."
+    ]
+  },
+  "CREF-069": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-069",
+      "autostart.rs#L29-L103",
+      "REF-213,266",
+      "Read/write OS login-item state asynchronously; unsupported switch absent, needs approval distinct; no duplicate private preference.",
+      "ADR0007 native foreground-only; desktop login-item not portable; explicit scope disposition.",
+      "U",
+      "No background daemon; native lifecycle reports actual availability."
+    ]
+  },
+  "CREF-070": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-070",
+      "backdrop.rs#L17-L58",
+      "REF-253,335,338",
+      "Transparent window only when supported and requested; record actual material; opaque fallback avoids stale pixels.",
+      "P567\u2013590 fixed colors; native blur/opacity fallback not qualified.",
+      "U",
+      "Rotate/theme switch, unsupported blur retains legible opaque colors."
+    ]
+  },
+  "CREF-071": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-071",
+      "backend.rs#L1813-L1848",
+      "REF-283,297,308",
+      "Startup permit precedes runtime storage activity; dropping permit cancels startup; runtime thread ownership.",
+      "U1950\u20131988 and R2957\u20132994 generation and session guards; native updater startup contract distinct.",
+      "P",
+      "Cancel startup before storage changes, never mutate on failed launch."
+    ]
+  },
+  "CREF-072": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-072",
+      "backend.rs#L1913-L1948",
+      "REF-330",
+      "Offline demo executes local preview command through same boundary; other commands recorded only in test/demo without WhatsApp runtime.",
+      "Legacy offline diagnostic profile and host fixture checks exist; all product commands offline isolation untraced.",
+      "P",
+      "Synthetic full demo cannot connect or send; local preview responds."
+    ]
+  },
+  "CREF-073": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-073",
+      "backend.rs#L1986-L2027",
+      "REF-214,313",
+      "Account removal joins worker before deleting files; application quit waits only until deadline; distinguish the two.",
+      "R5544\u20135582 joined-stop guards and U stop handling; CP19 wipe mismatch.",
+      "P",
+      "Delayed shutdown cannot delete active store; quit outcome truthful."
+    ]
+  },
+  "CREF-074": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-074",
+      "backend/picture_edit.rs#L24-L49",
+      "REF-063,72,111",
+      "Validate RGBA shape before preview allocation, premultiply alpha before downscale, preview max1024 side.",
+      "U623\u2013636,718\u2013729 bounded native thumbnail; pasted RGBA and alpha correctness not traced.",
+      "P",
+      "Malformed size, transparent colored edges and large image under measured A5 budget."
+    ]
+  },
+  "CREF-075": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-075",
+      "backend/picture_edit.rs#L60-L120",
+      "REF-072",
+      "Crop measured after quarter-turn; preserve original and store edited bytes by content hash, pasted and file sources.",
+      "U3127 disables picker editing; U907\u2013928 conversion only, no corresponding crop controls established.",
+      "G",
+      "Rotate then crop known quadrants; reset and reopen original, same output dedup."
+    ]
+  },
+  "CREF-076": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-076",
+      "backend/picture_edit.rs#L123-L153",
+      "REF-067,072",
+      "PNG if transparency remains, JPEG quality92 if opaque; distinguish edited from original attachment.",
+      "U907\u2013928 compatible JPEG conversion; transparency-preserving editor not shown.",
+      "U",
+      "Alpha and opaque fixtures; correct MIME and no unintended conversion of original."
+    ]
+  },
+  "CREF-077": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-077",
+      "backend/read_sync.rs#L13-L40",
+      "REF-184,263",
+      "Read/unread share app-state collection, one in-flight request keyed by chat/position/direction; durable queue owned by archive.",
+      "U3722\u20133733 enqueues read with CSV; R4091\u20134112 true-only mutation; no shared read/unread durable queue traced.",
+      "G",
+      "Concurrent read/unread and different chats; typed intent, local vs remote state."
+    ]
+  },
+  "CREF-078": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-078",
+      "backend/read_sync.rs#L42-L75",
+      "REF-167,184",
+      "Ignore unrelated completion; shared exponential retry gate 30s to 15min after collection failure.",
+      "U2512\u20132514 clears unread for dialog on unversioned completion; no collection-specific gate shown.",
+      "G",
+      "Late old completion preserves newer unread, failure holds later requests; no blind replay of uncertain sends."
+    ]
+  },
+  "CREF-079": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-079",
+      "backend/sticker_import.rs#L22-L28,307-L354",
+      "REF-055",
+      "Bound inflated per-entry and whole-archive bytes including discarded entries, sort files, skip tray; convert supported images.",
+      "U5298\u20135342 single WebP import; pack archive route not established.",
+      "U",
+      "Bounded archive fixture, invalid entries, truthful partial result; no path traversal."
+    ]
+  },
+  "CREF-080": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-080",
+      "backend/sticker_import.rs#L31-L94",
+      "REF-055,312",
+      "Validate Signal pack identity/key, authenticate ciphertext before decrypting.",
+      "No corresponding Signal pack import traced; no network call attempted.",
+      "U",
+      "Synthetic valid/invalid manifest and authentication failure; no key logs."
+    ]
+  },
+  "CREF-081": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-081",
+      "backend/sticker_import.rs#L252-L303",
+      "REF-055,054",
+      "Fetch explicit pack manifest and files, keep order and emoji metadata, partial failed files omitted.",
+      "Legacy single WebP import; pack progress/partial status not traced.",
+      "U",
+      "Approved user-initiated import; bounded concurrency for A5, report missing items."
+    ]
+  },
+  "CREF-082": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-082",
+      "backend/sticker_import.rs#L360-L425",
+      "REF-057,058",
+      "Received WhatsApp pack archive ordered by listed filenames, exclude tray, preserve emoji metadata; generated filenames.",
+      "R12145\u201312170 transient one-item maker manifest not received-pack import.",
+      "U",
+      "Synthetic pack order, unmatched files, tray and limits."
+    ]
+  },
+  "CREF-083": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-083",
+      "backend/sticker_import.rs#L475-L577",
+      "REF-047,055,060",
+      "Preserve existing WebP, convert static to <=512 side; animated APNG/GIF converted with frame delays and bounded frame count.",
+      "U5298\u20135342 requires already-WebP; native animated decode exists but conversion not shown.",
+      "G",
+      "Animated source timing/alpha and checked aggregate pixel budget; no blanket adoption of Desktop 200-frame collection."
+    ]
+  },
+  "CREF-084": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-084",
+      "backend/sticker_import.rs#L579-L608",
+      "REF-056,059,240",
+      "Sanitize pack folder title, unique collision suffix; named pack directory.",
+      "U5250\u20135254 account folder and hash file names; pack name ownership not traced.",
+      "U",
+      "Duplicate title, invalid characters, existing folder never overwritten."
+    ]
+  },
+  "CREF-085": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-085",
+      "backend/sticker_maker.rs#L13-L54",
+      "REF-060",
+      "Inspect image alpha, clamp square crop, rescale 512, optional white composite, attach emoji metadata.",
+      "R9999\u201310007 reads WebP metadata only; U5298\u20135342 copies WebP and sends; no image maker.",
+      "G",
+      "Crop and transparency fixture, explicit save/favorite/send separate."
+    ]
+  },
+  "CREF-086": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-086",
+      "backend/sticker_maker.rs#L57-L95",
+      "REF-060",
+      "Encode quality ladder toward 100KiB static; actual function returns smallest even if none fit and metadata added afterward; final size not guaranteed here.",
+      "R9999\u201310007 permits <=1MiB; U5298 uses <=512KiB. Exact supported wire limit must be validated, not inferred from comment.",
+      "P",
+      "Check final encoded file incl metadata against verified limit; fail or retry without auto-send."
+    ]
+  },
+  "CREF-087": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-087",
+      "backend/sticker_store.rs#L35-L128",
+      "REF-054,056,059",
+      "Content hash, manifest order, stable creation order for local packs, empty local visible and imported empty hidden.",
+      "R9959\u20139995 favorites/recents only; no equivalent persistent pack manifest.",
+      "U",
+      "Same-second packs, empty local, ordered contents and invalid manifest handling."
+    ]
+  },
+  "CREF-088": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-088",
+      "backend/sticker_store.rs#L129-L169",
+      "REF-056,059",
+      "Local pack independent copies by hash; imported pack immutable; change membership by content not path.",
+      "U5250\u20135254 flat account sticker files; local/imported pack membership untraced.",
+      "U",
+      "Delete local membership leaves original/other packs; no duplicate copy."
+    ]
+  },
+  "CREF-089": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-089",
+      "backend/sticker_store.rs#L173-L197",
+      "REF-052,053,059",
+      "Saved files newest first and dedup by SHA256 bytes.",
+      "U5298+ maker hash and exclusive stage; same content uses same path; R BTreeSet order differs.",
+      "P",
+      "Save same bytes twice, order by intended action, preserve existing valid copy."
+    ]
+  },
+  "CREF-090": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-090",
+      "backend/worker.rs#L94-L108",
+      "REF-167,303",
+      "History progress banner only bootstrap/full/recent; nonblocking/status/name events not considered chat-history loading.",
+      "R3635 accepts 0/2/3/6; other sync kinds filtered in path; full metadata handling incomplete.",
+      "P",
+      "Reconnect metadata-only chunks do not falsely signal history import."
+    ]
+  },
+  "CREF-091": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-091",
+      "backend/worker.rs#L134-L165",
+      "REF-238,77",
+      "Verified bytes alone not completion: archive path must be accepted; report orphaned file truthfully; deadline scales with size.",
+      "R1939\u20131958 verified temp file only; U1612\u20131628 temporary preview; durable media path gap CP18.",
+      "G",
+      "Archive refusal after file transfer, truthful output, safe retain/cleanup."
+    ]
+  },
+  "CREF-092": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-092",
+      "backend/worker.rs#L169-L230",
+      "REF-071",
+      "Emit progress at most per percent, real-total change resets ETA start, unknown total no fabricated percent.",
+      "U batch status and R deadline present; no byte-progress/ETA path traced in inspected components.",
+      "U",
+      "Unknown/changing total, bounded event rate, honest ETA."
+    ]
+  },
+  "CREF-093": {
+    "checkpoint_file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-093",
+      "backend/worker.rs#L233-L285",
+      "REF-077,242",
+      "Streaming writer enforces actual position and byte limit, not just declared metadata.",
+      "R1940\u20131958 exclusive file and DownloadLimits plus verify length; preserve existing bounds.",
+      "P",
+      "Declared vs actual excess, seek/truncate limits, no publish on failed verify."
+    ]
+  },
+  "CREF-094": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-094",
+      "archive_chats.rs#L5-L25",
+      "REF-184,185,309",
+      "Canonical per-chat single-flight request; deleting chat retires pending alias-equivalent requests.",
+      "U3820\u20133855 optimistic local state and generic pending op ID; same-chat serialization not established.",
+      "P",
+      "Alias change or deletion during archive request cannot commit stale state."
+    ]
+  },
+  "CREF-095": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-095",
+      "archive_chats.rs#L26-L64",
+      "REF-184,186",
+      "Offline refuses without modifying confirmed state; read newest phone-visible message and send archive range; capture request time.",
+      "R4404\u20134406 sends archive/unarchive with None range; UI optimistic and rollback; exact library default range behavior open.",
+      "G",
+      "Controlled phone archive range and offline refusal, verify no local false confirmation."
+    ]
+  },
+  "CREF-096": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-096",
+      "archive_chats.rs#L67-L97",
+      "REF-184,186",
+      "Only matching request accepted, canonicalize again, distinguish sync failure from durable write failure, emit confirmed chat.",
+      "U3565\u20133606 ACK/NACK, no durable timestamp/state write in handler; CP10.",
+      "G",
+      "Out-of-order completion, newer phone update, local write failure; accurate state."
+    ]
+  },
+  "CREF-097": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-097",
+      "blocking.rs#L13-L66",
+      "REF-179,264",
+      "Fetch authoritative blocklist with unknown vs known empty, loading/failed and generation; canonicalize eligible IDs; failed fetch preserves last known.",
+      "R4445\u20134447 block/unblock only and U local set; complete list fetch absent from inspected adapter.",
+      "G",
+      "Unknown, empty, nonempty, stale completion and network failure; no inferred empty."
+    ]
+  },
+  "CREF-098": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-098",
+      "blocking.rs#L68-L122",
+      "REF-178,179",
+      "Single pending change, confirmed success updates set then refreshes list; failure preserves state.",
+      "U3831 optimistic and rollback U3592; no authoritative readback established.",
+      "G",
+      "Concurrent block/unblock, network refusal, timeout and phone change."
+    ]
+  },
+  "CREF-099": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-099",
+      "blocking.rs#L124-L225",
+      "REF-002,178,330",
+      "Worker refuses queued operations after block and returns typed unsent content incl quote, media, voice; edit restores original message; poll result explicit.",
+      "U3075\u20133083 missing block check, R send routes not proven to enforce equivalent typed restoration; A13-072.",
+      "U",
+      "Block after enqueue, each typed operation denied without loss of draft or unauthorized send."
+    ]
+  },
+  "CREF-100": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-100",
+      "bot_names.rs#L14-L43",
+      "REF-165,319",
+      "Only eligible @bot chats with absent/bare/push label queried, once per connection.",
+      "R407\u2013415 accepts PN or mapped LID; bot-specific route excluded by current canonical contract.",
+      "G",
+      "Scope review bot read/identity; unsupported bot state truthful, no guessed PN mapping."
+    ]
+  },
+  "CREF-101": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-101",
+      "bot_names.rs#L44-L123",
+      "REF-165,319",
+      "USync BotProfileV1 name response, privacy generation check, trim/validate bot and existing chat, durable rename; failure allows later query.",
+      "R3430\u20133443 handles direct contact name, not bot profile query; no bot route shown.",
+      "U",
+      "Synthetic bot name result, stale generation and absent chat; no actual bot query."
+    ]
+  },
+  "CREF-102": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-102",
+      "bot_replies.rs#L18-L37",
+      "REF-314,318",
+      "Unwrap bot invocation; readable rich reply becomes text, empty-readable reply becomes explicit unsupported content.",
+      "R3318\u20133368 direct/group event route; bot chat excluded; no bot wrapper projection found in adapter keyword screen.",
+      "U",
+      "Synthetic group/direct embedded bot invocation and rich reply; preserve quote, approved scope only."
+    ]
+  },
+  "CREF-103": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-103",
+      "bot_replies.rs#L39-L94",
+      "REF-006,318",
+      "Text, code fenced, table rows, formula and image alt text preserve order; unreadable parts omitted; no rendering invented for map/image.",
+      "No matching typed projection in inspected R; plain text renderer cannot guarantee semantic formatting.",
+      "U",
+      "Fixture all parts, absent text and unknown type; truthful fallback, no bot automation."
+    ]
+  },
+  "CREF-104": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-104",
+      "calls.rs#L144-L196",
+      "REF-142,152,153",
+      "Emit complete replayable snapshot; terminal cleanup only matching generation; canonicalize group roster and exclude own identity.",
+      "R generation guards and U3644\u20133657 partially; no complete snapshot or group tiles.",
+      "P",
+      "Old terminal event must not tear down another active call; roster own alias removed."
+    ]
+  },
+  "CREF-105": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-105",
+      "calls.rs#L198-L225",
+      "REF-137,153",
+      "Expire lapsed ring before busy check, file missed and free slot.",
+      "R3461\u20133507 checks state code only; no matching local ring-lapse guard in inspected branch.",
+      "U",
+      "Lost terminal event, ring deadline and subsequent valid call; exactly one missed entry."
+    ]
+  },
+  "CREF-106": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-106",
+      "calls.rs#L227-L321",
+      "REF-135,149,178",
+      "Block/route/group-capability/busy gates before placement; correlate generation and cancellation even if offer completes late.",
+      "R call setup generation and cancel exist CP17; local block gate missing U4123\u20134141; worker equivalent incomplete.",
+      "P",
+      "Stale permission and setup completion, blocked route and early cancel."
+    ]
+  },
+  "CREF-107": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-107",
+      "calls.rs#L747-L831",
+      "REF-136,137,153",
+      "Route known call by exact ID; phone-only group offer when unsupported; second valid offer explicitly rejected without touching active call.",
+      "R3461\u20133507 records busy and emits event only; no reject in busy branch.",
+      "G",
+      "Busy A, new B; B declined by authorized policy and A unchanged; unsupported group phone-only behavior explicit."
+    ]
+  },
+  "CREF-108": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-108",
+      "calls.rs#L845-L912",
+      "REF-151,155,157",
+      "Separate bounded phone-only call records (cap4 defined L1011), resolve exact call ID and file final outcome.",
+      "R3510\u20133578 and U3653\u20133657 handle unmatched termination and missed entry; phone-only ownership not established.",
+      "P",
+      "Group unsupported locally answered elsewhere, no unwanted remote decline, correct log."
+    ]
+  },
+  "CREF-109": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-109",
+      "channel_pictures.rs#L18-L49",
+      "REF-180,188,319",
+      "Channel preview/full paths distinct, fallback to available size, metadata not ordinary profile picture lookup.",
+      "R407\u2013415 excludes newsletter routes, no channel picture route identified.",
+      "G",
+      "Review read-only followed-channel applicability; metadata-derived picture only, no publishing expansion."
+    ]
+  },
+  "CREF-110": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-110",
+      "channel_pictures.rs#L55-L82",
+      "REF-188,319",
+      "List followed channels before individual fetch; changed/removed picture invalidates cache; defer requests until list/connection.",
+      "U generic avatar placeholder CP05, no channel metadata path.",
+      "U",
+      "List late, changed/removed photo; no stale avatar or request storm."
+    ]
+  },
+  "CREF-111": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-111",
+      "channel_pictures.rs#L84-L123",
+      "REF-188,312",
+      "Fallback individual newsletter metadata for absent list entry, explicit no picture vs fetch failure.",
+      "No target route; approved service endpoint and validation needed if included.",
+      "U",
+      "No picture vs offline/error; safe host validation and bounded image decode."
+    ]
+  },
+  "CREF-112": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-112",
+      "chat_export.rs#L8-L65",
+      "REF-294",
+      "One account-owned job; Drop/cancel flag, bounded one-second shutdown wait, pending cancellation truthful if storage blocked.",
+      "U4255\u20134258 passes fixed cancel flag; exportTempDir set only on completion CP19.",
+      "G",
+      "Cancel before picker and during blocked I/O; no false completed state, keep cleanup ownership."
+    ]
+  },
+  "CREF-113": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-113",
+      "chat_export.rs#L68-L151",
+      "REF-293,294",
+      "Check privacy and actual unlocked archive chat before picker; accept only matching request, recheck after picker.",
+      "U4244/4272 lock gates present; no explicit export job identity while pending.",
+      "P",
+      "Superseded picker, lock/account change, no stale result opens target."
+    ]
+  },
+  "CREF-114": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-114",
+      "chat_export.rs#L153-L233",
+      "REF-290,291,294",
+      "Reject destination inside application data, read-only reader, progress and terminal result only matching request.",
+      "U unique temporary directory and Open-In; R JSON exporter, no equivalent read-only job/cancellation protocol.",
+      "P",
+      "Cancel stale progress, target outside protected application data; existing destination safe."
+    ]
+  },
+  "CREF-115": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-115",
+      "contact_names.rs#L14-L47",
+      "REF-165,319",
+      "One-time CriticalUnblockLow snapshot recovery for older contacts; only connected and not already recovering.",
+      "R3433 full_name.or(first_name) collapses names; one-time replay not traced.",
+      "G",
+      "Compound first name restored without guessing first word; no repeated unnecessary snapshot."
+    ]
+  },
+  "CREF-116": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-116",
+      "contact_names.rs#L52-L65",
+      "REF-165,303",
+      "Mark completion only if report contains collection; incomplete retries next connection; store recovery marker.",
+      "No corresponding durable marker established.",
+      "U",
+      "Partial snapshot stays pending, confirmed recovery persists on restart."
+    ]
+  },
+  "CREF-117": {
+    "checkpoint_file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-117",
+      "device_store.rs#L13-L42",
+      "REF-283,297,313",
+      "Library migration plus transaction restores created_at column for older Desktop compatibility even if open migration fails; schema-only.",
+      "R3030 opens SqliteStore; H04 separate archive policy; target rollback compatibility not verified, not a requirement for specific older Desktop binary.",
+      "U",
+      "Synthetic previous supported Legacy store upgrades and approved rollback; no stored secrets inspected."
+    ]
+  },
+  "CREF-118": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-118",
+      "disappearing.rs#L53-L124",
+      "REF-177",
+      "Group rights gate and separate IQ vs direct timer message; local send success not authoritative timer change.",
+      "U4408\u20134415 local variable only; R883\u2013947 observes timer independently.",
+      "G",
+      "Authorized direct/group change, refuse unknown permissions, wait for correct protocol confirmation."
+    ]
+  },
+  "CREF-119": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-119",
+      "disappearing.rs#L147-L182",
+      "REF-177,28",
+      "Register timer ACK by server message ID and account session; consume held early ACK.",
+      "R3720\u20133734 local_ack generic; timer operation and ACK map not traced.",
+      "U",
+      "ACK before send completion, old session result and ordinary message ACK."
+    ]
+  },
+  "CREF-120": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-120",
+      "disappearing.rs#L194-L235",
+      "REF-177,309",
+      "Resolve canonical alias after ACK, update timestamped setting only if accepted, older confirmation cannot clear newer saving control.",
+      "R883\u2013947 versioned observation good; U2697\u20132699 only diagnostic count, no UI projection.",
+      "P",
+      "Newer timer survives older ACK and alias merge."
+    ]
+  },
+  "CREF-121": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-121",
+      "disappearing.rs#L253-L310",
+      "REF-177",
+      "Timeout reports after 30s; keeps late ACK for 5min; early ACKs age 60s and cap256.",
+      "R timer observations bounded but no corresponding operation lifecycle traced. Desktop timings not imposed.",
+      "U",
+      "Timeout, late valid ACK, stale ACK expiry and bounded memory."
+    ]
+  },
+  "CREF-122": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-122",
+      "disappearing.rs#L317-L366",
+      "REF-177,185",
+      "Stable system notice ID, actor and setting time; removal cutoff prevents resurrected notice.",
+      "R3273\u20133277 emits event kind only; U2697\u20132699 counts it.",
+      "G",
+      "Phone timer change produces one eligible notice; duplicate and cleared history remain absent; protected policy retained."
+    ]
+  },
+  "CREF-123": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-123",
+      "download_folders.rs#L25-L62",
+      "REF-241,242",
+      "Validate two-level layout; reject symbolic account/chat directories; sweep only owned staging files.",
+      "R1939\u20131958 exclusive temporary file, U unique temp paths; external destination layout untraced.",
+      "P",
+      "Synthetic symlink/foreign owner, interrupted staging and completed file preservation."
+    ]
+  },
+  "CREF-124": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-124",
+      "download_folders.rs#L68-L118",
+      "REF-240,234",
+      "Account phone-based folder and stable case-insensitive chat ownership, collision suffix; changed source name reselects folder.",
+      "U1610\u20131628 temporary preview and Open-In; no durable native destination mapping traced.",
+      "U",
+      "Two chats same readable name, rename, restart and ownership metadata failure."
+    ]
+  },
+  "CREF-125": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-125",
+      "download_folders.rs#L128-L159",
+      "REF-240",
+      "Sanitize controls, disguises and reserved names; UTF8 cap48 bytes without splitting characters.",
+      "R10084\u201310100 filename sanitizer exists; folder-specific model absent in inspected route.",
+      "P",
+      "Unicode, reserved name and invalid separator fixtures; native iOS-specific rules."
+    ]
+  },
+  "CREF-126": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-126",
+      "early_events.rs#L67-L125",
+      "REF-125,126,19",
+      "Early read merges played flag, reaction dedup per actor and sent time; bounded per kind.",
+      "R3736\u20133750 excludes group receipts; U3453\u20133520 reaction mutation without explicit early queue.",
+      "P",
+      "Receipt/reaction before parent, latest actor intent; no duplicate unread/played."
+    ]
+  },
+  "CREF-127": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-127",
+      "early_events.rs#L126-L188",
+      "REF-309,19",
+      "Replay early reactions in sent order; rekey chat/sender; prune by monotonic age; clear on lifecycle.",
+      "R401\u2013419 canonical identity and R5655\u20135693 mutation state; removal loses reaction timestamp.",
+      "G",
+      "Early add/remove/replay, alias collision, TTL and owner transition."
+    ]
+  },
+  "CREF-128": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-128",
+      "favorite_chats.rs#L23-L75",
+      "REF-184,186",
+      "Whole ordered favorites protobuf with timestamp; single-flight and exponential backoff; channels excluded.",
+      "CP21 CREF-034\u2013038 already identifies target absence of established whole-list sync.",
+      "U",
+      "Serialize reviewed list and exclude channels; no blind overwrite."
+    ]
+  },
+  "CREF-129": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-129",
+      "favorite_chats.rs#L202-L241",
+      "REF-184,309",
+      "Successful snapshot may prove empty; overtaken write preserves queue and sends merged list; failure backoff.",
+      "CP21 same behavior refined; target authoritative list gate untraced.",
+      "U",
+      "Unknown/incomplete vs known empty, concurrent phone update; approved app-state semantics only."
+    ]
+  },
+  "CREF-130": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-130",
+      "group_admin.rs#L22-L80",
+      "REF-189,190",
+      "Existing non-left group and permission gate; fetch/reset invite link with validated type; secret not logged.",
+      "R8335\u20138358 group enum lacks invite link operation; call links distinct.",
+      "G",
+      "Admin reset vs permitted member share; redacted logs, explicit confirmation."
+    ]
+  },
+  "CREF-131": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-131",
+      "group_admin.rs#L82-L127",
+      "REF-170,191",
+      "Canonical dedup, exclude self/already members, batch response and partial outcome.",
+      "R4147\u20134167 single target operation; U2532\u20132540 missing counters CP10.",
+      "P",
+      "Duplicate/self/current member and partial additions; do not resend uncertain targets."
+    ]
+  },
+  "CREF-132": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-132",
+      "group_admin.rs#L188-L253",
+      "REF-192",
+      "Check target is current member, not self or creator, before promote/demote/remove.",
+      "R8423\u20138438 checks actor role, R4148\u20134154 parses target and calls service; no equivalent target eligibility check in this path.",
+      "G",
+      "Synthetic self/creator/nonmember target refused locally; server still authoritative."
+    ]
+  },
+  "CREF-133": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-133",
+      "group_admin.rs#L254-L336",
+      "REF-191,192",
+      "Typed operation result; refusal prompts metadata refresh; successful member change updates local confirmed model.",
+      "R4166\u20134189 distinct partial outcomes for members but generic permission refusal; U status only.",
+      "P",
+      "Confirmed/refused/uncertain group changes, refreshed rights and exact target."
+    ]
+  },
+  "CREF-134": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-134",
+      "group_admin.rs#L339-L430",
+      "REF-188,191,192",
+      "Apply accepted members and permissions; bump metadata generation to prevent stale snapshot overwriting accepted change.",
+      "R4161,4186 emits group_updated without updated metadata; U2523\u20132550 no roster update in this branch.",
+      "G",
+      "Old metadata arrives after accepted mutation; preserve confirmed roster/rights or show unknown."
+    ]
+  },
+  "CREF-135": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-135",
+      "interactive.rs#L28-L113",
+      "REF-085,87,91",
+      "Typed actions; cap native JSON64KiB, omit internal fields and limit recursion depth8.",
+      "R10340\u201310353 only buttons_message with max4, ID+label; native flow and recursion untraced.",
+      "G",
+      "Mixed recognized/unknown flow actions; bounds and no arbitrary echo."
+    ]
+  },
+  "CREF-136": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-136",
+      "interactive.rs#L152-L230",
+      "REF-085,101,103",
+      "Separate parent/child card body, media, thumbnail and actions; disable unsupported carousel reply/select.",
+      "U1027\u20131032 flattened string, R single buttons projection; CP06.",
+      "G",
+      "Carousel with distinct child media/actions, disabled remote replies; no wrong-card action."
+    ]
+  },
+  "CREF-137": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-137",
+      "interactive.rs#L507-L548",
+      "REF-095",
+      "Versioned backfill from original raw, keep local file paths, update derived metadata and persist version after processing.",
+      "Legacy archive projection contract differs; raw eligible message availability not established for backfill.",
+      "U",
+      "Recover authorized old placeholder from original payload; preserve edits/media, no reconstruction from guesses."
+    ]
+  },
+  "CREF-138": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-138",
+      "interactive/replies.rs#L74-L138",
+      "REF-088,89,90,91",
+      "Recognized quick reply, local copy-code, list choices with exact paired response; invalid choice unavailable.",
+      "R10340\u201310353 lacks typed action and choice reply path.",
+      "G",
+      "Filter invalid list entries, preserve original choice IDs, copy never sends."
+    ]
+  },
+  "CREF-139": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-139",
+      "interactive/replies.rs#L183-L222",
+      "REF-088,92,93",
+      "Reparse original archived proto, reject own/edited source, build library quote context for chosen response.",
+      "R text/quote context path exists, no equivalent typed interactive responder established.",
+      "U",
+      "Stale edited/own card rejected; selected exact response and authenticated quote."
+    ]
+  },
+  "CREF-140": {
+    "checkpoint_file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-140",
+      "interactive/replies.rs#L227-L303",
+      "REF-088,92",
+      "One pending reply per chat/source, exact outgoing ID, use normal ephemeral/send path and pending state.",
+      "U general send pending operations; card-specific lifecycle untraced.",
+      "U",
+      "Duplicate click, unrelated completion and refusal; no unintended send or automatic retry."
+    ]
+  },
+  "CREF-141": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-141",
+      "link_preview.rs#L268-L351",
+      "REF-015,017",
+      "HTTP(S) URL resolution; distinguish local address families including embedded IPv4 and local DNS names.",
+      "R10181\u201310224 validates received HTTPS text; not a network destination guard. Outgoing fetch not established.",
+      "P",
+      "Synthetic URL/name/address classification; distinguish display from fetch policy."
+    ]
+  },
+  "CREF-142": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-142",
+      "link_preview.rs#L354-L394",
+      "REF-015,111",
+      "Decoder dimension/allocation limits; minimum image size; no upscale, white alpha composite, 300px JPEG.",
+      "Legacy native thumbnail bounds exist, outgoing link-image generation untraced; A5 budget must be measured.",
+      "U",
+      "Malformed large dimensions, alpha fixture and bounded memory."
+    ]
+  },
+  "CREF-143": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-143",
+      "link_preview.rs#L396-L424",
+      "REF-017",
+      "Direct DNS resolver rejects any nonpublic answer and connects using checked results; bounded read body.",
+      "R10181+ literal parsing only; do not turn inbound URL validator into fetch guard.",
+      "U",
+      "Controlled local test resolver with mixed results; no network to denied destination."
+    ]
+  },
+  "CREF-144": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-144",
+      "link_preview.rs#L426-L463",
+      "REF-017,267",
+      "Use configured/env proxy without implicit default proxy; SOCKS remote DNS, revalidate redirect literals.",
+      "A13-001/267 proxy plan not applied; proxy-side DNS enforcement not guaranteed by reference.",
+      "U",
+      "Approved proxy-only routing, safe proxy destination policy and no silent direct fallback."
+    ]
+  },
+  "CREF-145": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-145",
+      "link_preview.rs#L466-L547",
+      "REF-015,017",
+      "Five-second total fetch, HTML content type, capped HTML/image body, original requested URL displayed, blocking CPU parsing.",
+      "R10226\u201310235 projects received title/description/thumb only; no outgoing fetch route established.",
+      "U",
+      "Explicit preview, original URL/redirect, cancellation and bounded CPU/memory, no URL logs."
+    ]
+  },
+  "CREF-146": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-146",
+      "link_preview_setting.rs#L17-L28",
+      "REF-016,263",
+      "Missing setting defaults to previews disabled pending recovery; storage error stays disabled.",
+      "U local privacy flags; no authoritative link-preview preference traced; do not enable fetch by default.",
+      "U",
+      "Missing/disabled/enabled/unreadable states; unknown generates no external traffic."
+    ]
+  },
+  "CREF-147": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-147",
+      "link_preview_setting.rs#L31-L96",
+      "REF-016,309",
+      "Recover Regular snapshot once; completion shares queue with mutations; old generation ignored; known default only after complete snapshot.",
+      "R incoming app-state hydration gap CP10; no corresponding preference sync established.",
+      "U",
+      "Incomplete snapshot, change before completion and unlink; actual phone setting wins."
+    ]
+  },
+  "CREF-148": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-148",
+      "link_watch.rs#L82-L125",
+      "REF-167,300,308",
+      "Independent receive-frame progress, socket flag and wall-vs-monotonic sleep gap; disconnected library handles own recovery.",
+      "Pinned engine keepalive now has generation/health logic; target external watcher not traced; no claim old bug persists.",
+      "P",
+      "Synthetic stalled socket, active buffered traffic and resume; preserve approved one-recovery policy."
+    ]
+  },
+  "CREF-149": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-149",
+      "new_group.rs#L42-L80",
+      "REF-170,191",
+      "Canonical dedup, exclude self, validate all selected IDs and subject, request-correlated failure.",
+      "R4197\u20134209 parse and confirmed; upstream normalizes participant list; complete user-facing validation incomplete.",
+      "P",
+      "Duplicate, self, invalid/unknown alias and empty subject; no unintended partial selection."
+    ]
+  },
+  "CREF-150": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-150",
+      "new_group.rs#L84-L129",
+      "REF-170,191",
+      "Refetch metadata after create; derive actual unadded when confirmed; distinguish initial membership response from verification.",
+      "R4209\u20134218 emits creation response roster without second metadata query.",
+      "G",
+      "Creation accepted, member refused, refresh unavailable; display verified vs unknown roster."
+    ]
+  },
+  "CREF-151": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-151",
+      "new_group.rs#L142-L195",
+      "REF-182,188,191",
+      "File chat, rights, settings, participants and creation timestamp; optional group picture after creation; emit request result.",
+      "U2523\u20132531 stores subject/summary only; roster not consumed here.",
+      "G",
+      "New empty group immediately visible, true metadata/admin state, optional photo and partial failure."
+    ]
+  },
+  "CREF-152": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-152",
+      "poll_history.rs#L19-L59",
+      "REF-100,257",
+      "Bound pending poll queue to64, dedup and one active request, distinguish pending/tried/waiting.",
+      "Legacy R3889\u20133917 one generic older request; no poll-specific queue established.",
+      "P",
+      "Multiple polls and explicit history request; one phone job, bounded state."
+    ]
+  },
+  "CREF-153": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-153",
+      "poll_history.rs#L59-L108",
+      "REF-100,257",
+      "Failure correlates chat/poll/start instant; exponential backoff; finish removes matching queue; reconnect reschedules.",
+      "U2702\u20132709 matches only dialog and wall deadline; poll recovery not traced.",
+      "U",
+      "Old failure after new attempt and late response, no tight retry or stale completion."
+    ]
+  },
+  "CREF-154": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-154",
+      "polls.rs#L14-L82",
+      "REF-098,100",
+      "Recognize v1/v2/v3/v5/v6; versioned backfill from original authorized raw; edited rows skipped.",
+      "R10314\u201310338 projection reads v1 only; exact variant classification end-to-end pending.",
+      "G",
+      "Fixtures all supported slots, preserve edits; no invented recovery without original."
+    ]
+  },
+  "CREF-155": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-155",
+      "polls.rs#L85-L110",
+      "REF-098,117",
+      "Extract 32-byte secret from context or definition; exact hash matching, dedup sorted indices, reject unknown hash.",
+      "R3223 base context only, R10320 safe_push_name trims; R4478 uses option strings.",
+      "G",
+      "Exact UTF8 choice bytes including whitespace, enc_key fallback, unknown hash refused."
+    ]
+  },
+  "CREF-156": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-156",
+      "polls.rs#L154-L224",
+      "REF-100,257",
+      "Poll history request uses suitable anchor and serializes with general older requests; request is not completion.",
+      "R1887\u20131902 checks anchor/time/session and R3944 marks answered after parse/filter; no poll-specific completion.",
+      "P",
+      "Phone reply with no usable vote must not mark poll history complete."
+    ]
+  },
+  "CREF-157": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-157",
+      "polls.rs#L311-L355",
+      "REF-098,099,117",
+      "Selectable count semantics including zero, can_vote from key, hidden-name mode and history state.",
+      "R10331 default1 and zero remains zero; hides no participant-name flag; UI uses incompatible schema CP06.",
+      "G",
+      "Zero/absent/one/multiple selection and hidden-name poll; correct truthful model."
+    ]
+  },
+  "CREF-158": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-158",
+      "polls.rs#L356-L405",
+      "REF-099,100",
+      "Rebuild counts from latest canonical voter, no identities in displayed detail when hide flag set; stable time order.",
+      "U3543\u20133558 actor tally, R mutation archive; incoming handler mismatch CP21 and hidden-name projection absent.",
+      "G",
+      "Alias votes count once; hidden-name details never disclose voter names."
+    ]
+  },
+  "CREF-159": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-159",
+      "polls.rs#L560-L618",
+      "REF-117",
+      "Single pending vote per poll; validate selectable count and indices; exact original names; empty withdrawal allowed.",
+      "R11545\u201311575 rejects empty and splits CSV; R4478 no local index/count contract CP16.",
+      "G",
+      "Punctuation/whitespace, invalid index, duplicate click, withdrawal, known limit."
+    ]
+  },
+  "CREF-160": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-160",
+      "polls.rs#L674-L795",
+      "REF-099,100",
+      "Persist encrypted eligible update with update ID and sender ms timestamp; eight decode jobs; compare-and-finish exact vote.",
+      "R808\u2013825 projects target only, R3311\u20133330 immediate decrypt/cache miss; no durable pending ciphertext shown CP21.",
+      "G",
+      "Vote-before-parent, replay, later decode, exact latest update and protected-data exclusions."
+    ]
+  },
+  "CREF-161": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-161",
+      "prefetch.rs#L103-L179",
+      "REF-257,303",
+      "Rebuild eligible queue, prioritize focused, skip delayed neighbor; account-level and active phone-job gate.",
+      "R3889\u20133917 one explicit older request; background prefetch not established or approved.",
+      "U",
+      "Opt-in bounded prefetch only if approved; explicit user request priority."
+    ]
+  },
+  "CREF-162": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-162",
+      "prefetch.rs#L198-L269",
+      "REF-257,304",
+      "Successful answer spends page budget; silence backs off one chat; send failure backs off account; late answer clears only own timeout.",
+      "R pending_older deadline and explicit uncertain outcome; U phone status distinguishes reply/partial but no per-chat scheduler.",
+      "P",
+      "Empty reply vs failure, late response, no false exhausted state."
+    ]
+  },
+  "CREF-163": {
+    "checkpoint_file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-163",
+      "prefetch.rs#L316-L348",
+      "REF-257",
+      "Focused then pinned then ten recent unarchived; broadcast excluded; stable unique targets.",
+      "Legacy explicit direct history only; background selection requires scope/phone-wake/resource decision.",
+      "U",
+      "Disabled means no background request; eligible candidates and privacy policy."
+    ]
+  },
+  "CREF-164": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-164",
+      "backend/worker/star_recovery.rs#L20-L50",
+      "REF-037,039,303",
+      "Once-per-account RegularHigh snapshot; incomplete report not success.",
+      "R4437+ star mutation; incoming recovery not established CP10.",
+      "U",
+      "Old star/unstar, partial snapshot; no stale mark."
+    ]
+  },
+  "CREF-165": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-165",
+      "backend/worker/star_recovery.rs#L53-L68",
+      "REF-039,309",
+      "Completion marker and refreshed list only after synced collection.",
+      "U4370\u20134372 toggle; no matching recovery marker traced.",
+      "U",
+      "Restart incomplete/complete, failed marker write."
+    ]
+  },
+  "CREF-166": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-166",
+      "backend/worker/sticker_pace.rs#L10-L55",
+      "REF-049,052,076",
+      "Queue dedup; two starts per tick/two in flight.",
+      "R3879\u20133887 single media job; no sticker-specific sync queue.",
+      "P",
+      "Repeated hash, bounded shared work."
+    ]
+  },
+  "CREF-167": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-167",
+      "backend/worker/sticker_pace.rs#L59-L94",
+      "REF-077,078",
+      "Escalating throttle 30s\u201315min; gone-file classification and seven-day rest.",
+      "R1939\u20131958 bool, U1622\u20131628 generic failure.",
+      "G",
+      "Typed throttle/expired/ordinary error, honor server wait."
+    ]
+  },
+  "CREF-168": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-168",
+      "backend/worker/stickers.rs#L13-L55",
+      "REF-052,053,059",
+      "Exact raw SHA256/base64/hex conversion; redact CDN tokens.",
+      "U5307 prefixed maker digest; R9959\u20139995 generic strings; no canonical map.",
+      "G",
+      "Same phone/local bytes one identity; explicit migration."
+    ]
+  },
+  "CREF-169": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-169",
+      "backend/worker/stickers.rs#L57-L141",
+      "REF-054,057,058",
+      "Pack type, max60 files, emoji, cover, paired upload.",
+      "R12145\u201312170 transient single-item maker manifest only.",
+      "U",
+      "Approved explicit pack send, bounded total bytes, correct thumbnail."
+    ]
+  },
+  "CREF-170": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-170",
+      "backend/worker/stickers.rs#L325-L361",
+      "REF-049,051,053",
+      "Merge recent phone/archive by hash/time, apply removal marker.",
+      "R9965\u20139995 local hash deque only.",
+      "G",
+      "Duplicate and older use after removal."
+    ]
+  },
+  "CREF-171": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-171",
+      "backend/worker/stickers.rs#L362-L400",
+      "REF-050,204",
+      "Received shelf empty until privacy replay complete; dedup and bound.",
+      "U5344\u20135373 two shelves; received shelf gate untraced.",
+      "U",
+      "Locked/unknown history excluded; exact item ownership."
+    ]
+  },
+  "CREF-172": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-172",
+      "backend/worker/stickers.rs#L463-L505",
+      "REF-052,059",
+      "Owned local copy and explicit favorite intent/time.",
+      "U5298\u20135342 imports/indexes then attempts send; CP22.",
+      "P",
+      "Save/favorite/send separate; failure preserves state."
+    ]
+  },
+  "CREF-173": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-173",
+      "backend/worker/stickers.rs#L507-L581",
+      "REF-052,053",
+      "Migrate pre-sync files, serialize unpushed changes with timestamp and CDN metadata.",
+      "R12117\u201312192 lacks confirmed/pending phone sync fields.",
+      "G",
+      "Offline edit, concurrent phone change, late ack."
+    ]
+  },
+  "CREF-174": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-174",
+      "backend/worker/stickers.rs#L605-L690",
+      "REF-052,053,309",
+      "Exact version confirmation, preserve newer unpushed intent and known references.",
+      "Authoritative incoming event not established CP10.",
+      "U",
+      "Stale replay and pending local choice."
+    ]
+  },
+  "CREF-175": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-175",
+      "backend/worker/stickers.rs#L693-L745",
+      "REF-052,078",
+      "Prefer local copy, saved/archived CDN refs, active fetch per hash.",
+      "R1939\u20131958 verified manual route; recovery scheduler untraced.",
+      "P",
+      "Local copy avoids network; bounded approved fallback."
+    ]
+  },
+  "CREF-176": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-176",
+      "backend/worker/stickers.rs#L802-L900",
+      "REF-052,076,078",
+      "Missing-file queue, content digest check, throttle and persistent gone cooldown.",
+      "R verified transfer, U generic failure; no favorite scheduler.",
+      "P",
+      "Digest mismatch, cooldown and late unfavorite."
+    ]
+  },
+  "CREF-177": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-177",
+      "backend/worker/stickers.rs#L903-L950",
+      "REF-052,186,303",
+      "RegularLow snapshot recovers favorite stickers and keep-archived preference.",
+      "Incoming app-state gaps CP10.",
+      "U",
+      "Complete vs partial snapshot, per-account marker."
+    ]
+  },
+  "CREF-178": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-178",
+      "backend/worker/write_batching.rs#L338-L365",
+      "REF-303,315",
+      "Full archive dump equivalence after batched/unbatched replay incl group receipts.",
+      "CP12 host tests and CP08 distinct archive design.",
+      "U",
+      "Compare eligible rows and mutations, not only count."
+    ]
+  },
+  "CREF-179": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-179",
+      "backend/worker/write_batching.rs#L367-L413",
+      "REF-303,315",
+      "Fault isolates one message; event batch cap leaves rest queued.",
+      "U1873\u20131924 pressure drop; R3955\u20133961 requeues full history output.",
+      "P",
+      "Bad row, saturation, explicit partial reason; preserve H04."
+    ]
+  },
+  "CREF-180": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-180",
+      "backend/worker/write_batching.rs#L241-L328",
+      "REF-303,315",
+      "Ignored benchmark: 2000 chats,40000 messages,5000 removals; import/replay/removal I/O separately.",
+      "No new Legacy measured benchmark.",
+      "U",
+      "Approved bounded synthetic A5 test with RSS/time/I/O/correctness."
+    ]
+  },
+  "CREF-181": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-181",
+      "bidi.rs#L23-L73",
+      "REF-003,006,057",
+      "Logical buffer unchanged, emoji offsets, trailing spaces and single-line caret.",
+      "UIKit native; no physical equivalent test.",
+      "P",
+      "Mixed script, emoji, exact copy/send."
+    ]
+  },
+  "CREF-182": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-182",
+      "bidi.rs#L76-L166",
+      "REF-006,057,227",
+      "Visual range per row, direction, already-visual guard.",
+      "P394\u2013425 plain UILabel; native subset may work.",
+      "U",
+      "RTL caret, selection, links, mentions."
+    ]
+  },
+  "CREF-183": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-183",
+      "bidi.rs#L169-L222",
+      "REF-006,057",
+      "Reorder visual atoms from bidi levels, preserve cluster identity.",
+      "UIKit render; exact glyphs/offsets unqualified.",
+      "U",
+      "Mirrored brackets, numbers, truncated line, VoiceOver."
+    ]
+  },
+  "CREF-184": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-184",
+      "bidi.rs#L433-L481",
+      "REF-006,057",
+      "Keep shaped ligatures and contiguous LTR runs; separate spaces when needed.",
+      "Native text system differs.",
+      "U",
+      "Combining marks, ligatures, wrapping."
+    ]
+  },
+  "CREF-185": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-185",
+      "blocking.rs#L40-L87",
+      "REF-178,179,264",
+      "Unknown vs confirmed empty, generation invalidation, one change, self excluded.",
+      "U1282 empty set, U3831 optimistic, R4445\u20134447 remote mutation.",
+      "G",
+      "Unknown/empty/error, self alias, stale list."
+    ]
+  },
+  "CREF-186": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-186",
+      "bounded_image.rs#L44-L85",
+      "REF-076,111,120",
+      "Separate inline/full decoder limits.",
+      "U621\u2013638 12KiB,2048 side,4194304 pixels,192 thumbnail; preserve tighter native limits.",
+      "P",
+      "Oversized metadata and valid thumb, measure actual allocation."
+    ]
+  },
+  "CREF-187": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-187",
+      "bounded_image.rs#L102-L168",
+      "REF-076,111,132",
+      "Async decode, reservation, orientation, cache success/error; forget key.",
+      "U662\u2013679 synchronous decode; only successes cached.",
+      "G",
+      "Repeated invalid thumb, bounded work and owner/version."
+    ]
+  },
+  "CREF-188": {
+    "checkpoint_file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-188",
+      "bounded_image.rs#L170-L245",
+      "REF-076,111,270",
+      "Signature routing, pending/ready/error and cache accounting.",
+      "R276\u2013282/U617\u2013638 signature and NSCache; full viewer separate.",
+      "P",
+      "Wrong MIME, failure cache and memory warning."
+    ]
+  },
+  "CREF-189": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-189",
+      "call_audio.rs#L34-L94",
+      "REF-145,148,149,150",
+      "16kHz mono, 960 samples/60ms; five-frame speaker queue; separate startup/stall/relink deadlines.",
+      "R2657\u20132661 16-frame queues; U6393\u20136410 native queues; deadlines not demonstrated.",
+      "P",
+      "Measure end-to-end delay, no stale backlog on route switch; choose target-specific caps."
+    ]
+  },
+  "CREF-190": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-190",
+      "call_audio.rs#L115-L202",
+      "REF-148,149",
+      "Convert device rate/channels and carry incomplete samples to next whole frame.",
+      "U5783\u20135806 only consumes exactly 960 samples; other callback lengths dropped.",
+      "G",
+      "Synthetic irregular capture chunks; preserve sample order and frame clock."
+    ]
+  },
+  "CREF-191": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-191",
+      "call_audio.rs#L620-L692",
+      "REF-148,149",
+      "Stable engine channel, reopen device, fallback to default, stop once engine closes.",
+      "U6310\u20136361 native route/interruption controls; no comparable recovery state established.",
+      "P",
+      "Route disappears, permission changes, cancellation; no stale input."
+    ]
+  },
+  "CREF-192": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-192",
+      "call_audio.rs#L757-L867",
+      "REF-149,150",
+      "Capture thread never waits for engine queue; evict oldest when full and count replacement.",
+      "R12670\u201312735 try_send rejects newest; U5798\u20135803 ignores return.",
+      "G",
+      "Fill queue, apply pressure, preserve low latency and record drops."
+    ]
+  },
+  "CREF-193": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-193",
+      "call_audio.rs#L975-L1104",
+      "REF-148,149",
+      "Detect stalled vs never-started speaker, bounded fallback to default and discard stale audio on restart.",
+      "U6334\u20136346 resumes queues without checking start status; no stall watchdog in inspected native path.",
+      "U",
+      "Controlled stalled/slow device, route relink and termination."
+    ]
+  },
+  "CREF-194": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-194",
+      "call_audio/chain.rs#L239-L282",
+      "REF-149,150",
+      "High-pass, AEC3, moderate noise suppression, adaptive digital gain without changing system input volume.",
+      "U6374\u20136378 selects VoiceChat mode; no explicit AEC3 chain, actual native DSP unverified.",
+      "P",
+      "Measure echo, noise, levels and CPU; no blind dependency addition."
+    ]
+  },
+  "CREF-195": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-195",
+      "call_audio/chain.rs#L284-L350",
+      "REF-149,150",
+      "10ms render/capture chain, delay hint capped500ms, saturation handling and metrics.",
+      "U5783\u20135870 encode/decode native callback; no explicit render reference and metrics in these functions.",
+      "U",
+      "Consented synthetic acoustic loopback; delay, double talk and saturation."
+    ]
+  },
+  "CREF-196": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-196",
+      "call_audio/dump.rs#L45-L80",
+      "REF-287,288,289",
+      "Opt-in environment enables three WAV streams and order CSV; default off.",
+      "U4529\u20134540 aggregate diagnostics only in inspected path; no approved capture mode.",
+      "U",
+      "Keep disabled; synthetic fixture only unless all parties consent and scope approved."
+    ]
+  },
+  "CREF-197": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-197",
+      "call_audio/dump.rs#L82-L115",
+      "REF-288,289",
+      "Record exact reference order/delay, periodic header patch and flush on drop.",
+      "No corresponding dump/replay path established.",
+      "U",
+      "Offline synthetic sequence, crash/close retention and exact replay."
+    ]
+  },
+  "CREF-198": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-198",
+      "call_audio/dump.rs#L124-L169",
+      "REF-288,289",
+      "WAV writer stops on write/patch failure, maintains sample count.",
+      "No native dump required absent approved diagnostic scope.",
+      "U",
+      "Bounded synthetic fixture, no real call content; error and safe cleanup."
+    ]
+  },
+  "CREF-199": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-199",
+      "call_audio/echo.rs#L62-L130",
+      "REF-149,150",
+      "Reference from actual rendered speaker samples; mono mix bounded nonblocking ring; new stream generation.",
+      "U5809\u20135870 native output callback and decoder pool; no reference tap shown.",
+      "U",
+      "Compare actual native voice processing; route changes, no stale reference."
+    ]
+  },
+  "CREF-200": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-200",
+      "call_audio/echo.rs#L276-L359",
+      "REF-149,150",
+      "Input/output latency hint, discard stale reference backlog or old speaker generation, resample to 16kHz.",
+      "Native VoiceChat mode may process echo; explicit equivalent not demonstrated.",
+      "U",
+      "Synthetic reference delay and device replacement; preserve native DSP if adequate."
+    ]
+  },
+  "CREF-201": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-201",
+      "call_audio/echo.rs#L360-L379",
+      "REF-287",
+      "Report echo reduction/return loss/delay and signal levels without samples.",
+      "R4853\u20134857 reports transport/decoder silence, not acoustic metrics.",
+      "U",
+      "Aggregate-only diagnostics with no voice content."
+    ]
+  },
+  "CREF-202": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-202",
+      "call_diag.rs#L94-L145",
+      "REF-287,316",
+      "Atomic counters for frames, keyframes, largest keyframe, decoded/refused, interval reset.",
+      "R video drop/keyframe flags exist; complete native diagnostic surface untraced.",
+      "U",
+      "Controlled video fixture, correlate sent/decoded/dropped with no payload."
+    ]
+  },
+  "CREF-203": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-203",
+      "call_diag.rs#L163-L232",
+      "REF-288,289",
+      "Optional H264 dump disabled by default; failed writes disable dump, not call.",
+      "No approved native video dump; exact equivalence not required without scope decision.",
+      "U",
+      "Synthetic fixture only; exclusive/private bounded destination and explicit consent."
+    ]
+  },
+  "CREF-204": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-204",
+      "call_tones.rs#L79-L108",
+      "REF-136,137,142",
+      "Idempotent tone state and silent test mode; change stops old handle.",
+      "U6500\u20136577 visual call phase; no ring/ringback playback found by targeted search.",
+      "U",
+      "Incoming/ringing/accepted/ended states, mute and privacy; no overlapping tones."
+    ]
+  },
+  "CREF-205": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-205",
+      "call_tones.rs#L115-L188",
+      "REF-137,148",
+      "Tone output owns thread, detects failure, bounded reopen delay and fade-out.",
+      "Native audio route control present; tone-specific lifetime untraced.",
+      "U",
+      "Stop/route loss, no stuck tone; no new background service."
+    ]
+  },
+  "CREF-206": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-206",
+      "call_tones.rs#L190-L246",
+      "REF-137,142",
+      "Synthesized ringback 425Hz 1s on/4s off; distinct ringtone and smooth edges.",
+      "No native equivalent identified in inspected source.",
+      "U",
+      "Controlled audible fixture, user settings and stop on terminal state."
+    ]
+  },
+  "CREF-207": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-207",
+      "calls.rs#L74-L132",
+      "REF-134,135,138,142",
+      "Placing distinct from sent offer, ringing, incoming accepted vs peer accepted, active starts duration.",
+      "R state transition guard and U6564\u20136577 generic states; placing distinct not shown.",
+      "P",
+      "No false ringing/connected claim; duration from media active."
+    ]
+  },
+  "CREF-208": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-208",
+      "calls.rs#L135-L199",
+      "REF-142,148,287",
+      "Typed silence reason vs transport stall; complete generation snapshot incl selected/lost devices.",
+      "R4853\u20134857 reason+ms only; U6536\u20136539 generic note; no complete snapshot.",
+      "G",
+      "Codec/transport/device cause separately; exact owner and recovery."
+    ]
+  },
+  "CREF-209": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-209",
+      "calls.rs#L201-L258",
+      "REF-151,153",
+      "Group roster caller, joined/invited, per-person video and link distinction.",
+      "R4860 count only, U6540\u20136542 summary; no typed roster in that event.",
+      "G",
+      "Joined vs invited, self alias exclusion and leave, no invented roster."
+    ]
+  },
+  "CREF-210": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-210",
+      "calls.rs#L344-L398",
+      "REF-148,149",
+      "Unknown empty device enumeration retains choice; confirmed missing fallback reports actual route.",
+      "U6310\u20136361 native override; route change error ignored in automatic path.",
+      "P",
+      "Known missing vs unavailable enumeration, speaker/Bluetooth actual route."
+    ]
+  },
+  "CREF-211": {
+    "checkpoint_file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-211",
+      "calls.rs#L2933-L2995",
+      "REF-142,287",
+      "Dedup repeated silence/stall updates, log RTP/produced counts and clear alarm on codec switch.",
+      "R4853\u20134857 drops counters; U3685\u20133688 reason globally but modal generic; no recovery event traced.",
+      "P",
+      "Typed reason and verified resumption, no misleading status."
+    ]
+  },
+  "CREF-212": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-212",
+      "camera.rs#L72-L114",
+      "REF-148,149,150",
+      "Select available camera, report actual mode/rate and bounded fitted size.",
+      "U6101\u20136105 defaults camera; U6244,6264 fixed 352x288; actual granted rate not projected.",
+      "P",
+      "Front/back/missing route and truthful actual format."
+    ]
+  },
+  "CREF-213": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-213",
+      "camera.rs#L116-L162",
+      "REF-150,316",
+      "Capture timestamp, distinguish idle/ended, skip unwanted frame without convert, stop stream.",
+      "U6267 late frames discarded; U6432\u20136442 capture callback ignores encode status.",
+      "P",
+      "Controlled late frames, device removal, distinguish preview from sent video."
+    ]
+  },
+  "CREF-214": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-214",
+      "camera.rs#L165-L214",
+      "REF-150",
+      "Choose largest usable fitting mode, smallest fallback, prefer raw YUV, preserve aspect and even sides.",
+      "U6244,6264 fixed dimensions/preset; capability/format adaptation untraced.",
+      "G",
+      "Enumerate supported native presets, portrait/landscape fit, actual A5 budget."
+    ]
+  },
+  "CREF-215": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-215",
+      "camera.rs#L271-L338",
+      "REF-150,316",
+      "Format-specific I420 conversion and checked planar stride, reject invalid/short frames.",
+      "Native AVFoundation/VideoToolbox uses different format path; no manual converter required by parity.",
+      "U",
+      "Synthetic stride/format fixture and hardware encoding, no unsafe layout assumption."
+    ]
+  },
+  "CREF-216": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-216",
+      "clipboard.rs#L20-L89",
+      "REF-158,159",
+      "Wayland handoff retains copied text after window close only if selection belongs to same process.",
+      "U3670 uses UIPasteboard for call link; Linux ownership mechanism not applicable to iOS.",
+      "U",
+      "Verify explicit native copy persists as OS allows, no overwrite of unrelated clipboard; no Wayland port."
+    ]
+  },
+  "CREF-217": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-217",
+      "demo.rs#L2015-L2059",
+      "REF-178,184,186",
+      "Flags construct blocked/confirm/archiving failure state, inject event after action through detached backend.",
+      "U5032\u20135135 offline archive backend limited to synthetic paging, no comparable failure demo in that class.",
+      "U",
+      "Synthetic blocked/unknown and archive failure via production consumer, no service connection."
+    ]
+  },
+  "CREF-218": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-218",
+      "demo.rs#L2060-L2120",
+      "REF-085,98,104,115",
+      "Interactive list/carousel/poll/motion/photo/draft states selectable by flag.",
+      "U5032\u20135135 three pages of synthetic history; content coverage of other fixtures not yet complete.",
+      "U",
+      "Scenario IDs map to same semantic content; no personal images."
+    ]
+  },
+  "CREF-219": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-219",
+      "demo.rs#L6141-L6205",
+      "REF-225,227,234",
+      "Tests assert demo media stays in dedicated dirs and actual tree exposes button/text labels.",
+      "U6690\u20136695 checks fixture IDs/dialog only; accessibility contract not in that assertion.",
+      "U",
+      "Dedicated sandbox fixture and actual native accessibility tree."
+    ]
+  },
+  "CREF-220": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-220",
+      "demo.rs#L10324-L10353",
+      "REF-158,159",
+      "Selected offscreen messages copy in chat order once, preserve selection and graphemes, omit unselected.",
+      "U4323\u20134377 single message action menu has no Copy action; multi-select untraced elsewhere.",
+      "G",
+      "400 synthetic rows, reverse selection, Unicode, one clipboard write."
+    ]
+  },
+  "CREF-221": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-221",
+      "demo.rs#L10445-L10476",
+      "REF-159,227",
+      "Focused text editor owns copy; dialogs/other chat cannot export stale selection.",
+      "U4323\u20134377 no comparable multi-selection route shown.",
+      "U",
+      "Text field copy vs chat selection, modal and chat switch; protected policy."
+    ]
+  },
+  "CREF-222": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-222",
+      "demo/focus_trace.rs#L288-L350",
+      "REF-225,229,232",
+      "Assert every frame: no transient root focus, no duplicate node identity, max one focus move per action.",
+      "U/P native UIKit uses different accessibility system; no equivalent trace executed.",
+      "U",
+      "VoiceOver focus and hardware keyboard trace; not pixel-only acceptance."
+    ]
+  },
+  "CREF-223": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-223",
+      "demo/focus_trace.rs#L537-L564",
+      "REF-185,232",
+      "Delete focused message, cursor moves to next surviving row.",
+      "Native cell reload/anchor support exists; accessibility focus on deletion untraced.",
+      "U",
+      "Delete middle/last synthetic row; meaningful next focus."
+    ]
+  },
+  "CREF-224": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-224",
+      "demo/focus_trace.rs#L570-L620",
+      "REF-229,274,276",
+      "Restore focus after window returns; composer fallback when none; unlock focuses composer.",
+      "Native lifecycle and no app-wide lock parity yet CP14; keyboard equivalence untested.",
+      "U",
+      "App background/foreground, approved lock and actual VoiceOver focus."
+    ]
+  },
+  "CREF-225": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-225",
+      "demo/stock.rs#L128-L172",
+      "REF-007,076,111",
+      "Stable stock avatar lookup and 72px JPEG previews cached once per picture.",
+      "Legacy synthetic archive and native thumbnail decoder exist; common cross-platform corpus not established.",
+      "P",
+      "Same authorized media digest, avatars/thumbnails and exact aspect; verify rights."
+    ]
+  },
+  "CREF-226": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-226",
+      "demo/tour.rs#L513-L553",
+      "REF-017,303",
+      "Tour replay resets data/clock/cues/trace, uses isolated demo state.",
+      "Legacy offline history can reopen; no general multi-scenario tour found in inspected tree.",
+      "U",
+      "Repeat fixture with deterministic initial state, no production mutation."
+    ]
+  },
+  "CREF-227": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-227",
+      "demo/tour.rs#L617-L733",
+      "REF-225,330",
+      "Actual pointer/key/wheel/file-drop events; missing target fails, remote fixture events injected separately.",
+      "U6690\u20136707 checks paging rows; no broad real-input tour trace established.",
+      "U",
+      "Actual native taps/keyboard/scroll; unexpected missing control fails."
+    ]
+  },
+  "CREF-228": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-228",
+      "demo/tour.rs#L769-L835",
+      "REF-225,232",
+      "Save viewport/event trace, completion and painted label lookup; no hardcoded click coordinates needed.",
+      "Legacy diagnostics report pages/anchor/RSS but not whole-product interaction trace.",
+      "U",
+      "Semantic control locator, assert outcome not only presence, repeated label ambiguity handled."
+    ]
+  },
+  "CREF-229": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-229",
+      "demo/tour.rs#L1128-L1157",
+      "REF-173,174",
+      "Render at explicit viewport size via production frame handlers; inspect output URL command.",
+      "Physical iPad rotation and size matrix pending; no host egui technique port needed.",
+      "U",
+      "Portrait/landscape/modal/narrow native viewport, safe link actions."
+    ]
+  },
+  "CREF-230": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-230",
+      "demo/tour/calls.rs#L71-L161",
+      "REF-134,136,137,153",
+      "Synthetic call updates via demo event queue, notifications and sound disabled, fake device list.",
+      "Legacy offline paging backend not a call state fixture; no real calls permitted for demo.",
+      "U",
+      "Incoming/outgoing/group states using synthetic events, zero network/device permission."
+    ]
+  },
+  "CREF-231": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-231",
+      "demo/tour/calls.rs#L249-L306",
+      "REF-138,142,148,155",
+      "Pointer-driven mute/unmute/device picker/hangup, incoming acceptance, group join and history.",
+      "U actual call modal exists, but comparable synthetic gesture tour untraced.",
+      "U",
+      "Control assertions and generation, no real signaling."
+    ]
+  },
+  "CREF-232": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-232",
+      "demo/tour/capture.rs#L55-L174",
+      "REF-287,289",
+      "Virtual time and paced real time, bounded queue, screenshot callback and joined PNG writers.",
+      "Legacy RSS/scroll diagnostic real UI but no frame capture harness established.",
+      "U",
+      "Capture selected native states, digest manifest and missing/error assertion, no personal data."
+    ]
+  },
+  "CREF-233": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-233",
+      "demo/tour/feeds.rs#L90-L145",
+      "REF-150,151",
+      "Loop authorized local clip by time, no-length/empty fails, retain last picture.",
+      "U live video path; no offline clip-driven state fixture established.",
+      "U",
+      "Synthetic frames and end/rewind, bounded decode and no live camera."
+    ]
+  },
+  "CREF-234": {
+    "checkpoint_file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+    "cols": [
+      "CREF-234",
+      "demo/tour/feeds.rs#L156-L233",
+      "REF-151,153",
+      "Role-specific local/peer/group feeds, fallback still, rewind on end, joined/video gate.",
+      "R4860 count only and native remote preview single surface; group model incomplete CP27.",
+      "U",
+      "Distinct synthetic member tiles, leave/stop and no stale frame."
+    ]
+  }
+}

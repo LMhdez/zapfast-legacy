@@ -1,0 +1,1316 @@
+[
+  {
+    "line": 2021,
+    "flags": [
+      "history-date"
+    ]
+  },
+  {
+    "line": 2022,
+    "flags": [
+      "chat"
+    ]
+  },
+  {
+    "line": 2023,
+    "flags": [
+      "blocked",
+      "blocked-contacts",
+      "block-confirm"
+    ]
+  },
+  {
+    "line": 2040,
+    "flags": [
+      "phone-menu"
+    ]
+  },
+  {
+    "line": 2041,
+    "flags": [
+      "short-chat"
+    ]
+  },
+  {
+    "line": 2042,
+    "flags": [
+      "chat-menu"
+    ]
+  },
+  {
+    "line": 2043,
+    "flags": [
+      "archive-failed"
+    ]
+  },
+  {
+    "line": 2060,
+    "flags": [
+      "chat-header-menu"
+    ]
+  },
+  {
+    "line": 2061,
+    "flags": [
+      "interactive-actions"
+    ]
+  },
+  {
+    "line": 2062,
+    "flags": [
+      "interactive-list"
+    ]
+  },
+  {
+    "line": 2063,
+    "flags": [
+      "interactive-list-dialog"
+    ]
+  },
+  {
+    "line": 2071,
+    "flags": [
+      "carousel"
+    ]
+  },
+  {
+    "line": 2072,
+    "flags": [
+      "carousel-pair"
+    ]
+  },
+  {
+    "line": 2074,
+    "flags": [
+      "carousel-viewer"
+    ]
+  },
+  {
+    "line": 2085,
+    "flags": [
+      "poll-empty"
+    ]
+  },
+  {
+    "line": 2086,
+    "flags": [
+      "poll-voted"
+    ]
+  },
+  {
+    "line": 2087,
+    "flags": [
+      "poll-results"
+    ]
+  },
+  {
+    "line": 2088,
+    "flags": [
+      "photos"
+    ]
+  },
+  {
+    "line": 2089,
+    "flags": [
+      "bubbles"
+    ]
+  },
+  {
+    "line": 2090,
+    "flags": [
+      "drafts"
+    ]
+  },
+  {
+    "line": 2101,
+    "flags": [
+      "motion"
+    ]
+  },
+  {
+    "line": 2102,
+    "flags": [
+      "motion-playing"
+    ]
+  },
+  {
+    "line": 2103,
+    "flags": [
+      "motion-preview"
+    ]
+  },
+  {
+    "line": 2113,
+    "flags": [
+      "motion-viewer"
+    ]
+  },
+  {
+    "line": 2120,
+    "flags": [
+      "video"
+    ]
+  },
+  {
+    "line": 2121,
+    "flags": [
+      "video-playing"
+    ]
+  },
+  {
+    "line": 2122,
+    "flags": [
+      "video-expanded"
+    ]
+  },
+  {
+    "line": 2129,
+    "flags": [
+      "media-album"
+    ]
+  },
+  {
+    "line": 2130,
+    "flags": [
+      "media-album-replies"
+    ]
+  },
+  {
+    "line": 2146,
+    "flags": [
+      "media-album-failed"
+    ]
+  },
+  {
+    "line": 2155,
+    "flags": [
+      "media-album-partial"
+    ]
+  },
+  {
+    "line": 2170,
+    "flags": [
+      "media-album-oversized"
+    ]
+  },
+  {
+    "line": 2189,
+    "flags": [
+      "media-album-midnight"
+    ]
+  },
+  {
+    "line": 2206,
+    "flags": [
+      "media-album-before"
+    ]
+  },
+  {
+    "line": 2207,
+    "flags": [
+      "shared-contact"
+    ]
+  },
+  {
+    "line": 2226,
+    "flags": [
+      "note-playing"
+    ]
+  },
+  {
+    "line": 2227,
+    "flags": [
+      "interactive",
+      "interactive-media"
+    ]
+  },
+  {
+    "line": 2230,
+    "flags": [
+      "empty"
+    ]
+  },
+  {
+    "line": 2231,
+    "flags": [
+      "channel"
+    ]
+  },
+  {
+    "line": 2245,
+    "flags": [
+      "meta-ai"
+    ]
+  },
+  {
+    "line": 2246,
+    "flags": [
+      "locked"
+    ]
+  },
+  {
+    "line": 2250,
+    "flags": [
+      "locked-prompt"
+    ]
+  },
+  {
+    "line": 2256,
+    "flags": [
+      "locked-setup"
+    ]
+  },
+  {
+    "line": 2258,
+    "flags": [
+      "app-lock"
+    ]
+  },
+  {
+    "line": 2259,
+    "flags": [
+      "app-lock-wrong"
+    ]
+  },
+  {
+    "line": 2266,
+    "flags": [
+      "app-lock-forgot"
+    ]
+  },
+  {
+    "line": 2271,
+    "flags": [
+      "app-lock-settings"
+    ]
+  },
+  {
+    "line": 2279,
+    "flags": [
+      "app-lock-setup"
+    ]
+  },
+  {
+    "line": 2287,
+    "flags": [
+      "new-chat"
+    ]
+  },
+  {
+    "line": 2290,
+    "flags": [
+      "new-group",
+      "new-group-name",
+      "new-group-creating"
+    ]
+  },
+  {
+    "line": 2307,
+    "flags": [
+      "unnamed-group"
+    ]
+  },
+  {
+    "line": 2339,
+    "flags": [
+      "locked-open"
+    ]
+  },
+  {
+    "line": 2348,
+    "flags": [
+      "keyring"
+    ]
+  },
+  {
+    "line": 2352,
+    "flags": [
+      "receipts-off"
+    ]
+  },
+  {
+    "line": 2355,
+    "flags": [
+      "receipts-played"
+    ]
+  },
+  {
+    "line": 2366,
+    "flags": [
+      "message-info"
+    ]
+  },
+  {
+    "line": 2367,
+    "flags": [
+      "message-info-unknown"
+    ]
+  },
+  {
+    "line": 2368,
+    "flags": [
+      "message-info-partial"
+    ]
+  },
+  {
+    "line": 2376,
+    "flags": [
+      "message-info-direct"
+    ]
+  },
+  {
+    "line": 2393,
+    "flags": [
+      "disappearing"
+    ]
+  },
+  {
+    "line": 2404,
+    "flags": [
+      "disappearing-direct"
+    ]
+  },
+  {
+    "line": 2417,
+    "flags": [
+      "disappearing-off"
+    ]
+  },
+  {
+    "line": 2430,
+    "flags": [
+      "disappearing-notice"
+    ]
+  },
+  {
+    "line": 2448,
+    "flags": [
+      "disappearing-notice-group"
+    ]
+  },
+  {
+    "line": 2483,
+    "flags": [
+      "arabic-reply"
+    ]
+  },
+  {
+    "line": 2514,
+    "flags": [
+      "rtl"
+    ]
+  },
+  {
+    "line": 2578,
+    "flags": [
+      "rtl-self"
+    ]
+  },
+  {
+    "line": 2621,
+    "flags": [
+      "settings"
+    ]
+  },
+  {
+    "line": 2626,
+    "flags": [
+      "wallpaper"
+    ]
+  },
+  {
+    "line": 2629,
+    "flags": [
+      "call"
+    ]
+  },
+  {
+    "line": 2631,
+    "flags": [
+      "call-link-confirm",
+      "call-link-confirm-video"
+    ]
+  },
+  {
+    "line": 2637,
+    "flags": [
+      "call-active"
+    ]
+  },
+  {
+    "line": 2641,
+    "flags": [
+      "call-outgoing"
+    ]
+  },
+  {
+    "line": 2650,
+    "flags": [
+      "call-connecting"
+    ]
+  },
+  {
+    "line": 2658,
+    "flags": [
+      "call-failed"
+    ]
+  },
+  {
+    "line": 2666,
+    "flags": [
+      "call-devices"
+    ]
+  },
+  {
+    "line": 2692,
+    "flags": [
+      "call-ended"
+    ]
+  },
+  {
+    "line": 2701,
+    "flags": [
+      "call-group"
+    ]
+  },
+  {
+    "line": 2702,
+    "flags": [
+      "call-group-active"
+    ]
+  },
+  {
+    "line": 2705,
+    "flags": [
+      "call-group-video"
+    ]
+  },
+  {
+    "line": 2708,
+    "flags": [
+      "call-group-calling"
+    ]
+  },
+  {
+    "line": 2725,
+    "flags": [
+      "call-group-on-phone"
+    ]
+  },
+  {
+    "line": 2733,
+    "flags": [
+      "call-group-muted"
+    ]
+  },
+  {
+    "line": 2740,
+    "flags": [
+      "call-link"
+    ]
+  },
+  {
+    "line": 2752,
+    "flags": [
+      "call-strip"
+    ]
+  },
+  {
+    "line": 2756,
+    "flags": [
+      "call-entries"
+    ]
+  },
+  {
+    "line": 2774,
+    "flags": [
+      "call-bubbles"
+    ]
+  },
+  {
+    "line": 2779,
+    "flags": [
+      "calls",
+      "calls-chat",
+      "calls-info",
+      "new-call",
+      "calls-missed"
+    ]
+  },
+  {
+    "line": 2780,
+    "flags": [
+      "calls-missed-none",
+      "calls-link"
+    ]
+  },
+  {
+    "line": 2831,
+    "flags": [
+      "call-video"
+    ]
+  },
+  {
+    "line": 2832,
+    "flags": [
+      "call-video-incoming"
+    ]
+  },
+  {
+    "line": 2833,
+    "flags": [
+      "call-video-off"
+    ]
+  },
+  {
+    "line": 2842,
+    "flags": [
+      "wallpaper-image"
+    ]
+  },
+  {
+    "line": 2843,
+    "flags": [
+      "omarchy",
+      "omarchy-light"
+    ]
+  },
+  {
+    "line": 2873,
+    "flags": [
+      "themes"
+    ]
+  },
+  {
+    "line": 2889,
+    "flags": [
+      "update",
+      "update-downloading",
+      "update-ready",
+      "update-failed"
+    ]
+  },
+  {
+    "line": 2890,
+    "flags": [
+      "update-managed"
+    ]
+  },
+  {
+    "line": 2923,
+    "flags": [
+      "poll"
+    ]
+  },
+  {
+    "line": 2928,
+    "flags": [
+      "poll-create"
+    ]
+  },
+  {
+    "line": 2937,
+    "flags": [
+      "location"
+    ]
+  },
+  {
+    "line": 2941,
+    "flags": [
+      "shortcuts"
+    ]
+  },
+  {
+    "line": 2942,
+    "flags": [
+      "about"
+    ]
+  },
+  {
+    "line": 2943,
+    "flags": [
+      "failed"
+    ]
+  },
+  {
+    "line": 2960,
+    "flags": [
+      "info",
+      "info-media",
+      "info-docs",
+      "info-links"
+    ]
+  },
+  {
+    "line": 2971,
+    "flags": [
+      "group-admin"
+    ]
+  },
+  {
+    "line": 2972,
+    "flags": [
+      "group-admin-menu"
+    ]
+  },
+  {
+    "line": 2973,
+    "flags": [
+      "group-permissions"
+    ]
+  },
+  {
+    "line": 2974,
+    "flags": [
+      "group-add-members"
+    ]
+  },
+  {
+    "line": 2975,
+    "flags": [
+      "group-reset-link"
+    ]
+  },
+  {
+    "line": 2976,
+    "flags": [
+      "group-remove-member"
+    ]
+  },
+  {
+    "line": 3018,
+    "flags": [
+      "group-info"
+    ]
+  },
+  {
+    "line": 3019,
+    "flags": [
+      "group-info-rename"
+    ]
+  },
+  {
+    "line": 3020,
+    "flags": [
+      "group-info-locked"
+    ]
+  },
+  {
+    "line": 3021,
+    "flags": [
+      "group-info-saving"
+    ]
+  },
+  {
+    "line": 3022,
+    "flags": [
+      "disappearing-readonly-group"
+    ]
+  },
+  {
+    "line": 3044,
+    "flags": [
+      "disappearing-timer-menu",
+      "disappearing-timer-menu-direct"
+    ]
+  },
+  {
+    "line": 3066,
+    "flags": [
+      "disappearing-saving",
+      "disappearing-saving-group"
+    ]
+  },
+  {
+    "line": 3083,
+    "flags": [
+      "forward",
+      "forward-selected",
+      "forward-review",
+      "forward-full",
+      "forward-once"
+    ]
+  },
+  {
+    "line": 3117,
+    "flags": [
+      "unlink"
+    ]
+  },
+  {
+    "line": 3118,
+    "flags": [
+      "clear-media"
+    ]
+  },
+  {
+    "line": 3121,
+    "flags": [
+      "leave-group"
+    ]
+  },
+  {
+    "line": 3126,
+    "flags": [
+      "left-group"
+    ]
+  },
+  {
+    "line": 3137,
+    "flags": [
+      "leave-channel"
+    ]
+  },
+  {
+    "line": 3147,
+    "flags": [
+      "toasts"
+    ]
+  },
+  {
+    "line": 3153,
+    "flags": [
+      "delete-chat"
+    ]
+  },
+  {
+    "line": 3156,
+    "flags": [
+      "export-chat",
+      "export-chat-progress"
+    ]
+  },
+  {
+    "line": 3172,
+    "flags": [
+      "clear-chat"
+    ]
+  },
+  {
+    "line": 3175,
+    "flags": [
+      "select"
+    ]
+  },
+  {
+    "line": 3195,
+    "flags": [
+      "quotes"
+    ]
+  },
+  {
+    "line": 3201,
+    "flags": [
+      "quote-jump"
+    ]
+  },
+  {
+    "line": 3212,
+    "flags": [
+      "unread-divider"
+    ]
+  },
+  {
+    "line": 3222,
+    "flags": [
+      "invite"
+    ]
+  },
+  {
+    "line": 3237,
+    "flags": [
+      "delete-message"
+    ]
+  },
+  {
+    "line": 3247,
+    "flags": [
+      "remove-pack"
+    ]
+  },
+  {
+    "line": 3254,
+    "flags": [
+      "delete-message-mine"
+    ]
+  },
+  {
+    "line": 3264,
+    "flags": [
+      "select-delete"
+    ]
+  },
+  {
+    "line": 3271,
+    "flags": [
+      "delete-selection"
+    ]
+  },
+  {
+    "line": 3282,
+    "flags": [
+      "new-contact"
+    ]
+  },
+  {
+    "line": 3284,
+    "flags": [
+      "new-contact-number"
+    ]
+  },
+  {
+    "line": 3289,
+    "flags": [
+      "account-menu"
+    ]
+  },
+  {
+    "line": 3293,
+    "flags": [
+      "accounts",
+      "accounts-closed",
+      "accounts-muted"
+    ]
+  },
+  {
+    "line": 3325,
+    "flags": [
+      "pinned"
+    ]
+  },
+  {
+    "line": 3326,
+    "flags": [
+      "light"
+    ]
+  },
+  {
+    "line": 3329,
+    "flags": [
+      "messages"
+    ]
+  },
+  {
+    "line": 3333,
+    "flags": [
+      "messages-light"
+    ]
+  },
+  {
+    "line": 3340,
+    "flags": [
+      "login"
+    ]
+  },
+  {
+    "line": 3348,
+    "flags": [
+      "pair"
+    ]
+  },
+  {
+    "line": 3356,
+    "flags": [
+      "phone"
+    ]
+  },
+  {
+    "line": 3365,
+    "flags": [
+      "offline"
+    ]
+  },
+  {
+    "line": 3370,
+    "flags": [
+      "syncing"
+    ]
+  },
+  {
+    "line": 3372,
+    "flags": [
+      "live"
+    ]
+  },
+  {
+    "line": 3417,
+    "flags": [
+      "live-phone"
+    ]
+  },
+  {
+    "line": 3465,
+    "flags": [
+      "typing"
+    ]
+  },
+  {
+    "line": 3474,
+    "flags": [
+      "link-preview",
+      "link-preview-loading"
+    ]
+  },
+  {
+    "line": 3500,
+    "flags": [
+      "composer-tools"
+    ]
+  },
+  {
+    "line": 3505,
+    "flags": [
+      "mention"
+    ]
+  },
+  {
+    "line": 3513,
+    "flags": [
+      "mention-everyone"
+    ]
+  },
+  {
+    "line": 3521,
+    "flags": [
+      "emoji-complete"
+    ]
+  },
+  {
+    "line": 3529,
+    "flags": [
+      "reply"
+    ]
+  },
+  {
+    "line": 3534,
+    "flags": [
+      "private-reply",
+      "private-reply-menu",
+      "private-reply-locked-source"
+    ]
+  },
+  {
+    "line": 3571,
+    "flags": [
+      "edit"
+    ]
+  },
+  {
+    "line": 3593,
+    "flags": [
+      "scrolled"
+    ]
+  },
+  {
+    "line": 3605,
+    "flags": [
+      "reactions"
+    ]
+  },
+  {
+    "line": 3611,
+    "flags": [
+      "unsent-voice"
+    ]
+  },
+  {
+    "line": 3618,
+    "flags": [
+      "transfers"
+    ]
+  },
+  {
+    "line": 3638,
+    "flags": [
+      "typers"
+    ]
+  },
+  {
+    "line": 3661,
+    "flags": [
+      "voice-presence"
+    ]
+  },
+  {
+    "line": 3674,
+    "flags": [
+      "nosidebar",
+      "rail"
+    ]
+  },
+  {
+    "line": 3677,
+    "flags": [
+      "wide"
+    ]
+  },
+  {
+    "line": 3678,
+    "flags": [
+      "search"
+    ]
+  },
+  {
+    "line": 3697,
+    "flags": [
+      "audio-types"
+    ]
+  },
+  {
+    "line": 3733,
+    "flags": [
+      "voice"
+    ]
+  },
+  {
+    "line": 3766,
+    "flags": [
+      "recording"
+    ]
+  },
+  {
+    "line": 3768,
+    "flags": [
+      "preview"
+    ]
+  },
+  {
+    "line": 3824,
+    "flags": [
+      "compose-emoji"
+    ]
+  },
+  {
+    "line": 3827,
+    "flags": [
+      "attachment-draft-away",
+      "attachment-draft-return"
+    ]
+  },
+  {
+    "line": 3836,
+    "flags": [
+      "forward-portuguese"
+    ]
+  },
+  {
+    "line": 3840,
+    "flags": [
+      "view-once",
+      "view-once-off"
+    ]
+  },
+  {
+    "line": 3846,
+    "flags": [
+      "staged-large"
+    ]
+  },
+  {
+    "line": 3855,
+    "flags": [
+      "staged"
+    ]
+  },
+  {
+    "line": 3879,
+    "flags": [
+      "crop"
+    ]
+  },
+  {
+    "line": 3892,
+    "flags": [
+      "archived"
+    ]
+  },
+  {
+    "line": 3893,
+    "flags": [
+      "labels",
+      "label-chips"
+    ]
+  },
+  {
+    "line": 3894,
+    "flags": [
+      "label-filter"
+    ]
+  },
+  {
+    "line": 3898,
+    "flags": [
+      "labels-dialog"
+    ]
+  },
+  {
+    "line": 3902,
+    "flags": [
+      "chat-search"
+    ]
+  },
+  {
+    "line": 3904,
+    "flags": [
+      "chat-search-rtl"
+    ]
+  },
+  {
+    "line": 3906,
+    "flags": [
+      "chat-search-day"
+    ]
+  },
+  {
+    "line": 3919,
+    "flags": [
+      "unread"
+    ]
+  },
+  {
+    "line": 3920,
+    "flags": [
+      "private"
+    ]
+  },
+  {
+    "line": 3921,
+    "flags": [
+      "favorites"
+    ]
+  },
+  {
+    "line": 3922,
+    "flags": [
+      "groups"
+    ]
+  },
+  {
+    "line": 3923,
+    "flags": [
+      "picker"
+    ]
+  },
+  {
+    "line": 3924,
+    "flags": [
+      "stickers"
+    ]
+  },
+  {
+    "line": 3925,
+    "flags": [
+      "sticker-favorites"
+    ]
+  },
+  {
+    "line": 3926,
+    "flags": [
+      "sticker-received"
+    ]
+  },
+  {
+    "line": 3927,
+    "flags": [
+      "sticker-pack"
+    ]
+  },
+  {
+    "line": 3932,
+    "flags": [
+      "sticker-search"
+    ]
+  },
+  {
+    "line": 3933,
+    "flags": [
+      "sticker-animated"
+    ]
+  },
+  {
+    "line": 3934,
+    "flags": [
+      "sticker-add"
+    ]
+  },
+  {
+    "line": 3937,
+    "flags": [
+      "sticker-view"
+    ]
+  },
+  {
+    "line": 3953,
+    "flags": [
+      "sticker-maker"
+    ]
+  },
+  {
+    "line": 3967,
+    "flags": [
+      "sticker-pack-message",
+      "sticker-pack-view"
+    ]
+  },
+  {
+    "line": 3970,
+    "flags": [
+      "gifs",
+      "gifs-more"
+    ]
+  },
+  {
+    "line": 3988,
+    "flags": [
+      "gifs-badkey"
+    ]
+  },
+  {
+    "line": 3998,
+    "flags": [
+      "voice-menu"
+    ]
+  },
+  {
+    "line": 3999,
+    "flags": [
+      "react-menu"
+    ]
+  },
+  {
+    "line": 4010,
+    "flags": [
+      "starred"
+    ]
+  },
+  {
+    "line": 4011,
+    "flags": [
+      "star-menu"
+    ]
+  },
+  {
+    "line": 4012,
+    "flags": [
+      "react-picker"
+    ]
+  },
+  {
+    "line": 4034,
+    "flags": [
+      "react-picker-empty"
+    ]
+  },
+  {
+    "line": 4043,
+    "flags": [
+      "react-custom"
+    ]
+  },
+  {
+    "line": 4057,
+    "flags": [
+      "react-other"
+    ]
+  }
+]

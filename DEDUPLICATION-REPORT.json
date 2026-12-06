@@ -20,7 +20,7 @@
   },
   "canonical_counts": {
     "REQ": 102,
-    "DEF": 123,
+    "DEF": 113,
     "TASK": 41,
     "TEST": 58,
     "ADR": 14,
@@ -28,10 +28,12 @@
     "EVD": 12
   },
   "deduplication_summary": {
-    "defect_duplicate_and_root_cause_groups": 35,
+    "defect_duplicate_and_root_cause_groups": 47,
     "raw_defect_findings_consolidated": 226,
-    "canonical_defects_produced": 123,
-    "net_defect_reduction": 103,
+    "canonical_defects_produced": 113,
+    "net_defect_reduction": 113,
+    "a00_a11_smoke_standalone": 48,
+    "a00_a11_smoke_reconciled_into_parity_defects": 32,
     "raw_requirement_entries_consolidated": 771,
     "canonical_requirements_produced": 102,
     "explicit_splits": 5,
@@ -42,421 +44,538 @@
     {
       "group_id": "DUP-001",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0081",
+      "canonical_id": "DEF-0049",
+      "original_ids": [
+        "SMOKE-02",
+        "ZFL-A07-002",
+        "ZFL-A12-008",
+        "A13-010",
+        "A13-114"
+      ],
+      "justification": "Reconciled SMOKE-02 (basic Ninegram split/theme gaps patched in patch-live-donor.py) + ZFL-A07-002 (global table reload) + ZFL-A12-008 + A13-010 + A13-114 into the single architectural shell/rail/theme parity defect."
+    },
+    {
+      "group_id": "DUP-002",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0051",
+      "original_ids": [
+        "ZFL-A03-006",
+        "A13-081"
+      ],
+      "justification": "Semantically reconciled ZFL-A03-006 (UI state reset) with A13-081 (full multi-account backend isolation, mute bell & switcher UI)."
+    },
+    {
+      "group_id": "DUP-003",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0052",
       "original_ids": [
         "ZFL-A12-012",
         "ZFL-A12-016",
         "A13-008",
         "A13-107"
       ],
-      "justification": "Root-cause consolidation: ZFL-A12-012 (bubble renderer), ZFL-A12-016 (badges/flags concatenated), A13-008 (rich content flattened), and A13-107 (Ninegram NGMessageCell limit) share one UI presentation root cause."
+      "justification": "Root-cause consolidation: A12-012 (bubble hierarchy), A12-016 (badges concatenated), A13-008 (flattened rich content), A13-107 (90L NGMessageCell limit)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-004",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0082",
+      "canonical_id": "DEF-0053",
       "original_ids": [
         "ZFL-A12-013",
         "A13-005",
         "A13-020",
         "A13-116"
       ],
-      "justification": "Merged semantic overlap across delivery tick icons (A12-013), receipt info detail (A13-005), per-recipient receipts (A13-020), and missing Message Info UI (A13-116)."
+      "justification": "Unified delivery/read visualization and per-recipient receipt sheet findings (A12-013, A13-005, A13-020, A13-116)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-005",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0083",
+      "canonical_id": "DEF-0054",
       "original_ids": [
+        "ZFL-A04-004",
         "ZFL-A12-014",
         "A13-003",
-        "A13-093",
-        "A13-123"
+        "A13-093"
       ],
-      "justification": "Merged A12-014 + A13-003 (2-emoji menu) + A13-093 (actor ordering barrier) + A13-123 (click-toggle & pins part split cleanly with DEF-0104)."
+      "justification": "Reconciled historical ZFL-A04-004 reaction portion with A12-014, A13-003 (2-emoji truncation), and A13-093 (actor barrier). Note: A13-123 reaction click-toggle tracked via REQ-0039 & pin part via DEF-PIN."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-006",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0084",
+      "canonical_id": "DEF-0055",
       "original_ids": [
+        "SMOKE-03",
+        "ZFL-A04-001",
+        "ZFL-A04-008",
         "ZFL-A12-003",
         "ZFL-A12-004",
         "ZFL-A12-005",
         "A13-091"
       ],
-      "justification": "Consolidated shared identity-to-display-name presentation and PN/LID resolution root cause across A12-003/004/005 and A13-091."
+      "justification": "Semantically reconciled SMOKE-03 (epoch-0/'Self' leak), ZFL-A04-001 (lost participant identity), ZFL-A04-008 (PN/LID association), A12-003/004/005, and A13-091 under one identity-resolution root cause."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-007",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0085",
+      "canonical_id": "DEF-0057",
       "original_ids": [
-        "ZFL-A12-001",
-        "A13-026"
-      ],
-      "justification": "Merged A12-001 (including CP05.1 subcase) and A13-026 on-demand history scheduling/admission/continuity root cause."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0086",
-      "original_ids": [
+        "SMOKE-05",
+        "ZFL-A03-001",
+        "ZFL-A03-002",
         "ZFL-A12-002",
         "ZFL-A12-006",
-        "A13-041"
+        "A13-041",
+        "A13-042",
+        "A13-043"
       ],
-      "justification": "Grouped lifecycle disconnect/reconnect (A12-002) with connection-vs-presence status separation (A12-006, A13-041)."
+      "justification": "Semantically reconciled SMOKE-05 + ZFL-A03-001/002 offline reconnect fixes with A12-002/006 and A13-041/042/043 real iOS lifecycle, ActionQueue drop, and presence/status confusion."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-008",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0087",
+      "canonical_id": "DEF-0058",
       "original_ids": [
-        "A13-042",
-        "A13-043",
+        "ZFL-A03-005",
         "A13-044",
         "A13-045",
         "A13-046"
       ],
-      "justification": "Grouped session lifecycle/barrier/quarantine/pairing-expiry engineering findings from A13/CP11."
+      "justification": "Reconciled ZFL-A03-005 with A13-044/045/046 session quarantine atomicity & credential probe."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-009",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0088",
+      "canonical_id": "DEF-0059",
       "original_ids": [
         "A13-001",
         "A13-047",
         "A13-124"
       ],
-      "justification": "Exact/expanded root cause consolidation: A13-001 + A13-047 + A13-124."
+      "justification": "Consolidated all proxy bypass & Happy Eyeballs transport findings (A13-001, A13-047, A13-124)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-010",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0090",
+      "canonical_id": "DEF-0060",
       "original_ids": [
-        "ZFL-A12-008",
-        "A13-010",
-        "A13-072",
-        "A13-081",
-        "A13-114"
+        "ZFL-A04-012",
+        "ZFL-A12-001",
+        "A13-026"
       ],
-      "justification": "Consolidated UI navigation, chat list presentation/sorting, rail, badge unit (A13-081), and multi-account UI gap."
+      "justification": "Semantically reconciled ZFL-A04-012 (live/import projection divergence) + A12-001 + A13-026."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-011",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0091",
+      "canonical_id": "DEF-0061",
       "original_ids": [
+        "ZFL-A04-011",
+        "A13-063",
+        "A13-065",
+        "A13-082",
+        "A13-112"
+      ],
+      "justification": "Reconciled historical ZFL-A04-011 draft fix with A13-063/065/082/112 draft protection, concurrency, undo, and staging-discard parity."
+    },
+    {
+      "group_id": "DUP-012",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0062",
+      "original_ids": [
+        "A13-059",
+        "A13-110",
+        "A13-123"
+      ],
+      "justification": "Consolidated transcript navigation anchors & pinned messages parity (note A13-123 reaction click-toggle tracked in reaction DEF)."
+    },
+    {
+      "group_id": "DUP-013",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0063",
+      "original_ids": [
+        "ZFL-A04-005",
+        "A13-035",
+        "A13-036",
+        "A13-037",
+        "A13-088"
+      ],
+      "justification": "Reconciled ZFL-A04-005 + A13-035/036/037/088; preserves CP14 correction that Desktop labels remain strictly local."
+    },
+    {
+      "group_id": "DUP-014",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0064",
+      "original_ids": [
+        "A13-060",
+        "A13-126"
+      ],
+      "justification": "Exact consolidation of A13-060 (target link routing) and A13-126 (external openURL boundary)."
+    },
+    {
+      "group_id": "DUP-015",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0065",
+      "original_ids": [
+        "ZFL-A05-010",
         "ZFL-A12-009",
         "A13-075",
         "A13-086",
         "A13-087"
       ],
-      "justification": "Consolidated sticker collection sync, read-error masking (A13-075), response capacity truncation (A13-086), and send-failure favorite toggle (A13-087)."
+      "justification": "Reconciled ZFL-A05-010 storage collision + A12-009 + A13-075/086/087 sticker sync & read-error gaps."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-016",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0092",
+      "canonical_id": "DEF-0066",
       "original_ids": [
         "ZFL-A12-010",
         "A13-031",
         "A13-032",
         "A13-099"
       ],
-      "justification": "Consolidated sticker helper-app failure + import/send coupling + premature reservation release + whole-file validation."
+      "justification": "Split SBOM/import cleanly: helper-app import + metadata-only WebP validation (A13-099) + premature upload reservation bugs consolidated here (ADR-0014)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-017",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0093",
+      "canonical_id": "DEF-0067",
       "original_ids": [
         "ZFL-A12-011",
         "A13-113"
       ],
-      "justification": "Exact semantic consolidation of ZFL-A12-011 and A13-113."
+      "justification": "Exact consolidation of ZFL-A12-011 and A13-113."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-018",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0094",
+      "canonical_id": "DEF-0068",
       "original_ids": [
         "ZFL-A12-015",
         "A13-002",
+        "A13-078"
+      ],
+      "justification": "Split out from DEF-0094 (Profile UI + pre-ACK mutation); cross-linked to SMOKE-03's initial ZFLAccount scrolling fix."
+    },
+    {
+      "group_id": "DUP-019",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0069",
+      "original_ids": [
         "A13-009",
-        "A13-078",
         "A13-117"
       ],
-      "justification": "Consolidated own profile/settings/account truthfulness findings."
+      "justification": "Split out from DEF-0094 to isolate Settings architecture & Controls tab separation."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-020",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0095",
+      "canonical_id": "DEF-0070",
       "original_ids": [
-        "ZFL-A12-017",
-        "ZFL-A12-018",
-        "A13-053"
-      ],
-      "justification": "A12-017 (parity audit) is satisfied by this specification; A12-018 + A13-053 remain open until visual/physical acceptance gate runs."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0096",
-      "original_ids": [
-        "A13-004",
-        "A13-068",
-        "A13-083",
-        "A13-097",
-        "A13-098"
-      ],
-      "justification": "Consolidated all 5 poll-protocol/UI defects into single cohesive poll schema & vote lifecycle defect."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0097",
-      "original_ids": [
-        "A13-006",
-        "A13-070",
-        "A13-074"
-      ],
-      "justification": "Consolidated server privacy gap (A13-006) + lock boundary inconsistency (A13-070, A13-074)."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0098",
-      "original_ids": [
-        "A13-007",
-        "A13-038",
-        "A13-039",
-        "A13-069",
-        "A13-092",
-        "A13-094",
-        "A13-095",
-        "A13-096",
-        "A13-115"
-      ],
-      "justification": "Grouped group admin/timer truthfulness and missing Contact/Group Info pane."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0099",
-      "original_ids": [
-        "A13-011",
-        "A13-013",
-        "A13-033",
-        "A13-120",
-        "A13-125"
-      ],
-      "justification": "Consolidated media player, viewer, cache, and storage/notifications UX gaps."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0100",
-      "original_ids": [
-        "A13-012",
-        "A13-064"
-      ],
-      "justification": "Consolidated accessibility & keyboard ergonomics parity gaps."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0101",
-      "original_ids": [
-        "A13-014",
-        "A13-058"
-      ],
-      "justification": "Consolidated forwarding/multi-select/transcript parity gap."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0102",
-      "original_ids": [
-        "A13-015",
-        "A13-022"
-      ],
-      "justification": "Root-cause schema-drift & field-stripping defect across ABI/archive."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0103",
-      "original_ids": [
+        "ZFL-A04-013",
         "A13-016",
         "A13-028",
         "A13-079",
         "A13-080"
       ],
-      "justification": "Consolidated export lifecycle, cancellation, 16-page cap, format fidelity, and deletion cursor defect."
+      "justification": "Reconciled ZFL-A04-013 temp ownership fix with A13-016/028/079/080 export job cancellation, 16-page cap, ZIP format & deletion cursor."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-021",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0104",
+      "canonical_id": "DEF-0072",
       "original_ids": [
-        "A13-017",
-        "A13-018",
-        "A13-019",
-        "A13-023",
-        "A13-024",
-        "A13-025",
-        "A13-027",
-        "A13-076",
-        "A13-077"
-      ],
-      "justification": "Consolidated archive-open race, mutation-log durability/amplification, and aux-store consolidation findings (ADR-0012)."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0106",
-      "original_ids": [
-        "A13-029",
-        "A13-030",
-        "A13-100"
-      ],
-      "justification": "Consolidated media buffer/decode budget & synchronous decode defects."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0107",
-      "original_ids": [
-        "A13-035",
-        "A13-036",
-        "A13-037",
-        "A13-088"
-      ],
-      "justification": "Consolidated app-state sync, CSV mark-read mismatch, and unversioned unread race (retaining CP14 correction that local labels do not sync to phone)."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0108",
-      "original_ids": [
-        "A13-034",
-        "A13-071",
-        "A13-073",
-        "A13-089",
-        "A13-090",
-        "A13-101",
-        "A13-102",
-        "A13-103",
-        "A13-104",
-        "A13-105",
-        "A13-106",
-        "A13-121"
-      ],
-      "justification": "Consolidated VoIP signaling/media/camera/encoder/AudioQueue/call-log defects into structured VoIP remediation track."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0109",
-      "original_ids": [
+        "ZFL-A01-003",
         "A13-048",
-        "A13-049",
+        "A13-049"
+      ],
+      "justification": "Split out SBOM completeness/NOASSERTION from DEF-0109 and reconciled semantically with ZFL-A01-003."
+    },
+    {
+      "group_id": "DUP-022",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0073",
+      "original_ids": [
         "A13-050",
         "A13-051",
         "A13-052",
         "A13-054"
       ],
-      "justification": "Consolidated supply-chain, SBOM, advisory, and toolchain qualification findings from A13/CP12."
+      "justification": "Split supply-chain/advisory/ARM-assembly checkout verification cleanly from SBOM NOASSERTION."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-023",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0110",
+      "canonical_id": "DEF-0074",
+      "original_ids": [
+        "ZFL-A12-017",
+        "A13-053"
+      ],
+      "justification": "Split DEF-0095: A12-017/A13-053 audit/spec completed here while automated UI tour harness remains TASK-0041."
+    },
+    {
+      "group_id": "DUP-024",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0076",
+      "original_ids": [
+        "A13-068",
+        "A13-083",
+        "A13-097"
+      ],
+      "justification": "Split out poll wire/hash/withdrawal protocol defects from poll UI/results defects."
+    },
+    {
+      "group_id": "DUP-025",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0077",
+      "original_ids": [
+        "A13-004",
+        "A13-098"
+      ],
+      "justification": "Split out Poll UI & voter-results presentation from Poll wire-hash protocol bug."
+    },
+    {
+      "group_id": "DUP-026",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0078",
+      "original_ids": [
+        "ZFL-A03-004",
+        "A13-006"
+      ],
+      "justification": "Reconciled historical ZFL-A03-004 privacy truthfulness finding with A13-006 full 7-category server privacy & blocklist gap."
+    },
+    {
+      "group_id": "DUP-027",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0079",
+      "original_ids": [
+        "A13-070",
+        "A13-074"
+      ],
+      "justification": "Separated Chat Lock boundary enforcement (A13-070, A13-074) from 7 Server Privacy categories."
+    },
+    {
+      "group_id": "DUP-028",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0082",
+      "original_ids": [
+        "ZFL-A04-006",
+        "ZFL-A04-009",
+        "A13-038",
+        "A13-069",
+        "A13-092"
+      ],
+      "justification": "Split from DEF-0098 & semantically reconciled with ZFL-A04-006 + ZFL-A04-009."
+    },
+    {
+      "group_id": "DUP-029",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0083",
+      "original_ids": [
+        "ZFL-A04-002",
+        "A13-039",
+        "A13-094",
+        "A13-095",
+        "A13-096"
+      ],
+      "justification": "Split from DEF-0098 & semantically reconciled with ZFL-A04-002."
+    },
+    {
+      "group_id": "DUP-030",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0086",
+      "original_ids": [
+        "ZFL-A05-011",
+        "A13-013",
+        "A13-033"
+      ],
+      "justification": "Reconciled ZFL-A05-011 with A13-013/033 Document card & Open-In cleanup."
+    },
+    {
+      "group_id": "DUP-031",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0088",
+      "original_ids": [
+        "A13-012",
+        "A13-064"
+      ],
+      "justification": "Consolidated VoiceOver & keyboard shortcut ergonomics (A13-012, A13-064)."
+    },
+    {
+      "group_id": "DUP-032",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0089",
+      "original_ids": [
+        "A13-014",
+        "A13-058"
+      ],
+      "justification": "Consolidated forwarding & multi-select transcript copy (A13-014, A13-058)."
+    },
+    {
+      "group_id": "DUP-033",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0090",
+      "original_ids": [
+        "A13-015",
+        "A13-022"
+      ],
+      "justification": "Root-cause ABI schema drift & lossless raw payload stripping (A13-015, A13-022)."
+    },
+    {
+      "group_id": "DUP-034",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0091",
+      "original_ids": [
+        "A13-017",
+        "A13-018",
+        "A13-019"
+      ],
+      "justification": "Split out from oversized DEF-0104: local sent media archival ordering."
+    },
+    {
+      "group_id": "DUP-035",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0092",
+      "original_ids": [
+        "A13-023",
+        "A13-024",
+        "A13-076"
+      ],
+      "justification": "Split out from oversized DEF-0104 -> directly addressed by proposed ADR-0012 (TASK-0010)."
+    },
+    {
+      "group_id": "DUP-036",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0093",
+      "original_ids": [
+        "A13-025",
+        "A13-027",
+        "A13-077"
+      ],
+      "justification": "Split out from oversized DEF-0104: async mode=2 open & nonce-wipe UX."
+    },
+    {
+      "group_id": "DUP-037",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0095",
+      "original_ids": [
+        "ZFL-A05-002",
+        "ZFL-A05-003",
+        "A13-029",
+        "A13-030",
+        "A13-100"
+      ],
+      "justification": "Reconciled historical ZFL-A05-002/003 size/disk-budget fixes with A13-029/030/100 buffer/decode defects."
+    },
+    {
+      "group_id": "DUP-038",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0096",
+      "original_ids": [
+        "A13-071",
+        "A13-089",
+        "A13-090",
+        "A13-101"
+      ],
+      "justification": "Split out VoIP signaling/busy FSM races from oversized DEF-0108."
+    },
+    {
+      "group_id": "DUP-039",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0097",
+      "original_ids": [
+        "A13-102",
+        "A13-105",
+        "A13-106"
+      ],
+      "justification": "Split out video bitrate/camera rollback/VT setup from DEF-0108."
+    },
+    {
+      "group_id": "DUP-040",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0098",
+      "original_ids": [
+        "A13-103",
+        "A13-104"
+      ],
+      "justification": "Split out AudioQueue/Opus/health alignment from DEF-0108."
+    },
+    {
+      "group_id": "DUP-041",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0099",
+      "original_ids": [
+        "ZFL-A06-016",
+        "A13-034",
+        "A13-073",
+        "A13-121"
+      ],
+      "justification": "Split out Calls UI & call-history store from DEF-0108 and reconciled ZFL-A06-016 with A13-121."
+    },
+    {
+      "group_id": "DUP-042",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0100",
       "original_ids": [
         "A13-055",
         "A13-108"
       ],
-      "justification": "Exact consolidation of A13-055 and A13-108."
+      "justification": "Exact consolidation of A13-055 (album ingestion skip) and A13-108 (UIKit album grid missing)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-043",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0111",
+      "canonical_id": "DEF-0102",
       "original_ids": [
-        "A13-056",
         "A13-057",
-        "A13-109",
-        "A13-111"
+        "A13-109"
       ],
-      "justification": "Consolidated group private reply, markup/bidi, and rich composer gaps."
+      "justification": "Split out from DEF-0111: pure-Rust markup.rs & bidi.rs reuse solves both A13-057 and A13-109."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-044",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0112",
-      "original_ids": [
-        "A13-059",
-        "A13-110",
-        "A13-123"
-      ],
-      "justification": "Consolidated transcript navigation continuity and pinned-message parity gaps."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0113",
-      "original_ids": [
-        "A13-060",
-        "A13-126"
-      ],
-      "justification": "Exact consolidation of A13-060 and A13-126."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0114",
+      "canonical_id": "DEF-0104",
       "original_ids": [
         "A13-061",
         "A13-118"
       ],
-      "justification": "Exact consolidation of A13-061 and A13-118."
+      "justification": "Exact consolidation of A13-061 (backend verifier) and A13-118 (UI lock screen & idle timer)."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-045",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0116",
+      "canonical_id": "DEF-0106",
       "original_ids": [
-        "A13-063",
-        "A13-065",
-        "A13-082",
-        "A13-112"
-      ],
-      "justification": "Consolidated recoverable draft/send concurrency, draft deletion lifecycle, and inline staging strip."
-    },
-    {
-      "group_id": "DUP-001",
-      "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0117",
-      "original_ids": [
+        "ZFL-A05-009",
         "A13-066",
         "A13-067"
       ],
-      "justification": "Consolidated batch composer state-machine defects."
+      "justification": "Reconciled historical ZFL-A05-009 batch enqueue bug with A13-066/067 state-machine defects."
     },
     {
-      "group_id": "DUP-001",
+      "group_id": "DUP-046",
       "kind": "ROOT_CAUSE_CONSOLIDATION",
-      "canonical_id": "DEF-0118",
+      "canonical_id": "DEF-0107",
       "original_ids": [
+        "ZFL-A05-007",
+        "ZFL-A05-008",
         "A13-084",
         "A13-085"
       ],
-      "justification": "Consolidated voice recorder ownership & audio player completion defects."
+      "justification": "Reconciled ZFL-A05-007/008 with A13-084/085 voice recorder & player ownership gaps."
+    },
+    {
+      "group_id": "DUP-047",
+      "kind": "ROOT_CAUSE_CONSOLIDATION",
+      "canonical_id": "DEF-0112",
+      "original_ids": [
+        "ZFL-A03-003",
+        "ZFL-A07-005",
+        "A13-040"
+      ],
+      "justification": "Semantically reconciled ZFL-A03-003 & ZFL-A07-005 with A13-040 notification throttle coherence."
     }
   ],
   "requirement_merge_groups": [
@@ -473,7 +592,7 @@
         "REF-295",
         "REF-297"
       ],
-      "justification": "Normalized 7 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'ARMv7 iOS 9.3.5 Native Binary & Toolchain Provenance'."
+      "justification": "[FOUNDATION_ABI] Consolidated 2 REF documentary items (REF-295, REF-297) + 3 CREF Desktop code contracts (CREF-058, CREF-332, CREF-333) + 2 G1.1 baseline rows (P0-01, P8-01) describing the single atomic capability 'ARMv7 iOS 9.3.5 Native Binary & Toolchain Provenance' (R, legacy_baseline, CI_VALIDATED): Compile and link native Rust static library + UIKit ObjC binary for armv7-apple-ios9.0 (iOS 9.3.5) with verified LLVM/SDK digests, zero simulator/private-fra...."
     },
     {
       "group_id": "REQ-MERGE-002",
@@ -487,7 +606,7 @@
         "REF-312",
         "REF-314"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Strict TLS Verification & Zero Unapproved Relay/Daemon'."
+      "justification": "[FOUNDATION_ABI] Consolidated 2 REF documentary items (REF-312, REF-314) + 1 CREF Desktop code contracts (CREF-056) + 3 G1.1 baseline rows (P0-02, P0-03, P8-02) describing the single atomic capability 'Strict TLS Verification & Zero Unapproved Relay/Daemon' (R, all, CI_VALIDATED): Enforce strict TLS certificate verification (compile-time error on danger-skip-tls-verify) and zero permanent external relay servers or unapproved background...."
     },
     {
       "group_id": "REQ-MERGE-003",
@@ -498,7 +617,7 @@
         "CREF-329",
         "CREF-243"
       ],
-      "justification": "Normalized 3 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Thread-Safe Opaque FFI Token Registries'."
+      "justification": "[FOUNDATION_ABI] Consolidated 2 CREF Desktop code contracts (CREF-329, CREF-243) + 1 G1.1 baseline rows (P4-01) describing the single atomic capability 'Thread-Safe Opaque FFI Token Registries' (R, legacy_baseline, CI_VALIDATED): Expose Rust Live and PersonalArchive instances exclusively through sequence-tagged opaque token registries (LIVE_REGISTRY 64 slots, ARCHIVE_REGISTRY 32 slots...."
     },
     {
       "group_id": "REQ-MERGE-004",
@@ -510,7 +629,7 @@
         "CREF-325",
         "CREF-335"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Modular Typed Cross-Layer ABI & Pure-Rust Core Reuse'."
+      "justification": "[FOUNDATION_ABI] Consolidated 4 CREF Desktop code contracts (CREF-243, CREF-250, CREF-325...) describing the single atomic capability 'Modular Typed Cross-Layer ABI & Pure-Rust Core Reuse' (R+, v0.21.3..bd13e95, NOT_PORTED): Replace ad-hoc JSON strings and monolithic 14.8kL/7.1kL files with modular typed DTO contracts and directly reuse pure-Rust portable modules (markup, bidi, m...."
     },
     {
       "group_id": "REQ-MERGE-005",
@@ -527,7 +646,7 @@
         "CREF-345",
         "P1-06"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement '512 MB A5 Memory, Bounded Caches & Viewport Resource Discipline'."
+      "justification": "[FOUNDATION_ABI] Consolidated 5 CREF Desktop code contracts (CREF-060, CREF-061, CREF-062...) + 1 G1.2 parity rows (MED-18) + 3 G1.1 baseline rows (P2-02, P6-07, P1-06) describing the single atomic capability '512 MB A5 Memory, Bounded Caches & Viewport Resource Discipline' (R, all, PARTIAL): Operate within iPad2,4 A5 512 MB RAM budget using bounded image/animation decode limits, offscreen GIF/sticker/video pause, zero full-file media buffers, and...."
     },
     {
       "group_id": "REQ-MERGE-006",
@@ -540,7 +659,7 @@
         "REF-240",
         "REF-241"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'URL Scheme, SSRF & Filename Sanitization Boundary'."
+      "justification": "[FOUNDATION_ABI] Consolidated 3 REF documentary items (REF-017, REF-240, REF-241) + 2 CREF Desktop code contracts (CREF-260, CREF-183) describing the single atomic capability 'URL Scheme, SSRF & Filename Sanitization Boundary' (R, all, PARTIAL): Validate external URL schemes (http/https/mailto/tel/geo/whatsapp), reject private/loopback/link-local SSRF targets, and sanitize collision-safe filenames wi...."
     },
     {
       "group_id": "REQ-MERGE-007",
@@ -572,7 +691,7 @@
         "CREF-309",
         "CREF-314"
       ],
-      "justification": "Normalized 24 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Platform-Excluded Desktop Process/Shell Capabilities'."
+      "justification": "[FOUNDATION_ABI] Consolidated 7 REF documentary items (REF-213, REF-214, REF-255...) + 16 CREF Desktop code contracts (CREF-054, CREF-055, CREF-088...) + 1 G1.2 parity rows (EXTRA-12) describing the single atomic capability 'Platform-Excluded Desktop Process/Shell Capabilities' (X, all, NOT_APPLICABLE_X): Desktop tray/autostart/single-instance lock/Wayland clipboard/MPRIS/custom window titlebar/GitHub auto-updater are platform-excluded (X) and mapped to native...."
     },
     {
       "group_id": "REQ-MERGE-008",
@@ -586,7 +705,7 @@
         "CREF-259",
         "CREF-299"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'QR Code Companion Linking & Crisp Vector Rendering'."
+      "justification": "[AUTH_SESSION] Consolidated 2 REF documentary items (REF-299, REF-307) + 2 CREF Desktop code contracts (CREF-259, CREF-299) + 2 G1.1 baseline rows (P1-01, P3-01) describing the single atomic capability 'QR Code Companion Linking & Crisp Vector Rendering' (R, all, WIRED): Link companion device via crisp vector-rendered QR code with server-aligned TTL renewal and error feedback."
     },
     {
       "group_id": "REQ-MERGE-009",
@@ -599,7 +718,7 @@
         "CREF-067",
         "CREF-299"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Phone-Number Pairing Code Linking & Pre-Ready 515 Reconnect'."
+      "justification": "[AUTH_SESSION] Consolidated 1 REF documentary items (REF-299) + 3 CREF Desktop code contracts (CREF-065, CREF-067, CREF-299) + 1 G1.1 baseline rows (P1-01) describing the single atomic capability 'Phone-Number Pairing Code Linking & Pre-Ready 515 Reconnect' (R, all, CI_VALIDATED): Support 8-character phone-number pairing code linking, handle post-auth 515 restart reconnect seamlessly, and invalidate expired/withdrawn codes by epoch."
     },
     {
       "group_id": "REQ-MERGE-010",
@@ -615,7 +734,7 @@
         "CREF-064",
         "CREF-256"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Isolated Signal & Session SQLite Storage'."
+      "justification": "[AUTH_SESSION] Consolidated 3 REF documentary items (REF-234, REF-306, REF-308) + 3 CREF Desktop code contracts (CREF-063, CREF-064, CREF-256) + 2 G1.1 baseline rows (P0-03, P1-01) describing the single atomic capability 'Isolated Signal & Session SQLite Storage' (R, all, CI_VALIDATED): Persist Noise/Signal session keys in dedicated per-account SQLite file isolated from personal message archive and diagnostic labs; verify single connection p...."
     },
     {
       "group_id": "REQ-MERGE-011",
@@ -628,7 +747,7 @@
         "CREF-258",
         "CREF-269"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Happy Eyeballs Transport, Proxy Routing & Network Attribution'."
+      "justification": "[AUTH_SESSION] Consolidated 1 REF documentary items (REF-267) + 3 CREF Desktop code contracts (CREF-066, CREF-258, CREF-269) + 1 G1.1 baseline rows (P3-02) describing the single atomic capability 'Happy Eyeballs Transport, Proxy Routing & Network Attribution' (R+, v0.21.3..bd13e95, PARTIAL): Connect via RFC 8305 Happy Eyeballs WebSocket dialer and enforce user-configured SOCKS5h/HTTP proxy (or env fallback) uniformly across signaling, media CDN,...."
     },
     {
       "group_id": "REQ-MERGE-012",
@@ -647,7 +766,7 @@
         "CREF-074",
         "CREF-148"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Foreground Lifecycle, Generation-Guarded Reconnect & Clean Teardown'."
+      "justification": "[AUTH_SESSION] Consolidated 1 REF documentary items (REF-300) + 8 CREF Desktop code contracts (CREF-068, CREF-069, CREF-070...) + 2 G1.1 baseline rows (P1-04, P7-01) describing the single atomic capability 'Foreground Lifecycle, Generation-Guarded Reconnect & Clean Teardown' (R, all, PARTIAL): Manage connect/disconnect/suspend/resume with monotonic ReconnectGenerationGuard, bounded backoff, clean worker join on background/stop, zero stale-generatio...."
     },
     {
       "group_id": "REQ-MERGE-013",
@@ -660,7 +779,7 @@
         "REF-313",
         "CREF-075"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Explicit Unlink, Non-Destructive Session Quarantine & Start-Over'."
+      "justification": "[AUTH_SESSION] Consolidated 2 REF documentary items (REF-249, REF-313) + 1 CREF Desktop code contracts (CREF-075) + 1 G1.2 parity rows (EXTRA-12) + 1 G1.1 baseline rows (P8-02) describing the single atomic capability 'Explicit Unlink, Non-Destructive Session Quarantine & Start-Over' (R, all, CI_VALIDATED): Support confirmed remote device unlink and non-destructive local session quarantine/start-over preserving existing archive unless explicitly wiped."
     },
     {
       "group_id": "REQ-MERGE-014",
@@ -679,7 +798,7 @@
         "CREF-007",
         "CREF-280"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Multi-Account Local Isolation & Switcher'."
+      "justification": "[AUTH_SESSION] Consolidated 6 REF documentary items (REF-211, REF-221, REF-234...) + 5 CREF Desktop code contracts (CREF-004, CREF-005, CREF-006...) describing the single atomic capability 'Multi-Account Local Isolation & Switcher' (R+, v0.21.3..bd13e95, NOT_PORTED): Support linking multiple local WhatsApp accounts with completely isolated session DBs, archives, keys, media caches, settings, drafts, per-account mute bell,...."
     },
     {
       "group_id": "REQ-MERGE-015",
@@ -695,7 +814,7 @@
         "CREF-032",
         "CREF-033"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Keychain-Bound AEAD Encrypted Personal Archive (format=2)'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 3 REF documentary items (REF-245, REF-246, REF-315) + 3 CREF Desktop code contracts (CREF-031, CREF-032, CREF-033) + 2 G1.1 baseline rows (P1-02, P5-02) describing the single atomic capability 'Keychain-Bound AEAD Encrypted Personal Archive (format=2)' (R, all, CI_VALIDATED): Encrypt local message archive per account using AES-256-GCM with HKDF-derived keys bound to iOS Keychain master secret and immutable SQLite identity header."
     },
     {
       "group_id": "REQ-MERGE-016",
@@ -707,7 +826,7 @@
         "REF-248",
         "CREF-032"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Keychain Locked vs Missing Key Error Distinction'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 2 REF documentary items (REF-247, REF-248) + 1 CREF Desktop code contracts (CREF-032) + 1 G1.1 baseline rows (P5-02) describing the single atomic capability 'Keychain Locked vs Missing Key Error Distinction' (R, all, CI_VALIDATED): Distinguish transient Keychain locked/unavailable (retry without fallback) from missing key (fail closed, never degrade to plaintext or delete archive)."
     },
     {
       "group_id": "REQ-MERGE-017",
@@ -719,7 +838,7 @@
         "CREF-031",
         "CREF-327"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Pre-Commit Single-Use Nonce Ledger & Epoch Safety'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 2 CREF Desktop code contracts (CREF-031, CREF-327) + 2 G1.1 baseline rows (P5-02, P8-FINAL-02) describing the single atomic capability 'Pre-Commit Single-Use Nonce Ledger & Epoch Safety' (R, all, CI_VALIDATED): Reserve unique 96-bit [epoch || counter] nonces in SQLite before encryption using 2-phase PENDING_COMMIT->CLEAN protocol so crash/failure permanently burns n...."
     },
     {
       "group_id": "REQ-MERGE-018",
@@ -733,7 +852,7 @@
         "CREF-327",
         "P1-05"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'ProductionAnchor ZFLANC4 Commit-Chain & Read-Only Restore (mode=2)'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 2 CREF Desktop code contracts (CREF-326, CREF-327) + 4 G1.1 baseline rows (P5-03, P8-FINAL-01, P8-FINAL-02, P1-05) describing the single atomic capability 'ProductionAnchor ZFLANC4 Commit-Chain & Read-Only Restore (mode=2)' (R, legacy_baseline, CI_VALIDATED): Maintain sibling ProductionAnchor (ZFLANC4) with O(1) incremental append and streaming 64-row chain verification; open uncertain/un-anchored archives strictl...."
     },
     {
       "group_id": "REQ-MERGE-019",
@@ -744,7 +863,7 @@
         "P8-FINAL-04",
         "CREF-327"
       ],
-      "justification": "Normalized 3 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'POSIX flock WriterLease & H04 Single-Device Writer'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 1 CREF Desktop code contracts (CREF-327) + 2 G1.1 baseline rows (P5-02, P8-FINAL-04) describing the single atomic capability 'POSIX flock WriterLease & H04 Single-Device Writer' (R, legacy_baseline, CI_VALIDATED): Enforce single local archive writer via kernel flock(LOCK_EX|LOCK_NB) WriterLease releasing cleanly on SIGKILL; retain H04 Option A (single local writer, no...."
     },
     {
       "group_id": "REQ-MERGE-020",
@@ -756,7 +875,7 @@
         "P8-FINAL-05",
         "CREF-328"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Streaming H03 RecoveryManifest ZFLREC4 & Truthful Rollback'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 1 CREF Desktop code contracts (CREF-328) + 3 G1.1 baseline rows (P5-03, P8-FINAL-03, P8-FINAL-05) describing the single atomic capability 'Streaming H03 RecoveryManifest ZFLREC4 & Truthful Rollback' (R, legacy_baseline, CI_VALIDATED): Stage, verify, and promote archive backups via 64 KiB streaming SHA-256/HMAC RecoveryManifest (ZFLREC4), recoverable promotion.journal, and truthful rollback...."
     },
     {
       "group_id": "REQ-MERGE-021",
@@ -774,7 +893,7 @@
         "REF-095",
         "REF-311"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Lossless Raw Protobuf/Payload Storage & Consolidated Aux Tables'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 3 REF documentary items (REF-029, REF-095, REF-311) + 5 CREF Desktop code contracts (CREF-010, CREF-011, CREF-012...) + 2 G1.1 baseline rows (P5-02, P5-04) describing the single atomic capability 'Lossless Raw Protobuf/Payload Storage & Consolidated Aux Tables' (R+, all, PARTIAL): Preserve raw protobuf/message fields inside encrypted archive rows for future backfill without field stripping, and store mutations/drafts/stickers/app-state...."
     },
     {
       "group_id": "REQ-MERGE-022",
@@ -793,7 +912,7 @@
         "CREF-307",
         "CREF-336"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Adaptive iPad Navigation Rail & Split View Layout'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 5 REF documentary items (REF-173, REF-174, REF-175...) + 4 CREF Desktop code contracts (CREF-280, CREF-301, CREF-307...) + 2 G1.1 baseline rows (P4-01, P4-03) describing the single atomic capability 'Adaptive iPad Navigation Rail & Split View Layout' (R+, v0.21.3..bd13e95, PARTIAL): Provide persistent navigation destinations (Chats, Calls, Starred, Archived, Locked, Settings, Account switcher) with unread indicators and adaptive iPad UIS...."
     },
     {
       "group_id": "REQ-MERGE-023",
@@ -813,7 +932,7 @@
         "CREF-286",
         "CREF-311"
       ],
-      "justification": "Normalized 12 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Chat List Rows, Draft/Tick/Typing Previews & Sorting'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 5 REF documentary items (REF-070, REF-165, REF-171...) + 3 CREF Desktop code contracts (CREF-001, CREF-286, CREF-311) + 3 G1.2 parity rows (MSG-04, MSG-05, MSG-15) + 1 G1.1 baseline rows (P4-02) describing the single atomic capability 'Chat List Rows, Draft/Tick/Typing Previews & Sorting' (R, all, PARTIAL): Render 68pt chat rows with circular avatar (or deterministic color initials), verified title, draft badge in accent, delivery tick in preview, live typing/re...."
     },
     {
       "group_id": "REQ-MERGE-024",
@@ -837,7 +956,7 @@
         "CREF-295",
         "CREF-040"
       ],
-      "justification": "Normalized 16 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Chat List Filter Chips & Mutually Exclusive Views'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 10 REF documentary items (REF-177, REF-178, REF-179...) + 5 CREF Desktop code contracts (CREF-024, CREF-035, CREF-286...) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability 'Chat List Filter Chips & Mutually Exclusive Views' (R+, v0.21.3..bd13e95, NOT_PORTED): Filter chat list via mutually exclusive chips (All, Unread, Favorites, Groups, Archived, Locked, and up to 20 local colored Labels with unread counters) plus...."
     },
     {
       "group_id": "REQ-MERGE-025",
@@ -849,7 +968,7 @@
         "CREF-252",
         "CREF-336"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Navigation History Back/Forward & Scroll Position Continuity'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 2 REF documentary items (REF-175, REF-176) + 2 CREF Desktop code contracts (CREF-252, CREF-336) describing the single atomic capability 'Navigation History Back/Forward & Scroll Position Continuity' (R+, v0.21.3..bd13e95, PARTIAL): Preserve per-chat scroll offset on send/switch, browser-like back/forward navigation stack across chats/calls/settings, and clean stack reset on account switch."
     },
     {
       "group_id": "REQ-MERGE-026",
@@ -865,7 +984,7 @@
         "REF-203",
         "CREF-265"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Deep Links (wa.me, whatsapp://, invite) & Draft-Safe Prefill'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 7 REF documentary items (REF-197, REF-198, REF-199...) + 1 CREF Desktop code contracts (CREF-265) describing the single atomic capability 'Deep Links (wa.me, whatsapp://, invite) & Draft-Safe Prefill' (R+, v0.21.3..bd13e95, NOT_PORTED): Parse wa.me/, whatsapp://send, and chat.whatsapp.com/ links cleanly, prefill composer without auto-sending or overwriting existing drafts, gate behind App/Ch...."
     },
     {
       "group_id": "REQ-MERGE-027",
@@ -879,7 +998,7 @@
         "CREF-271",
         "CREF-288"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'New Chat, New Contact & Direct Phone Number Lookup'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 3 REF documentary items (REF-165, REF-168, REF-169) + 2 CREF Desktop code contracts (CREF-271, CREF-288) + 1 G1.2 parity rows (MSG-04) describing the single atomic capability 'New Chat, New Contact & Direct Phone Number Lookup' (R, all, PARTIAL): Provide searchable New Chat modal (contacts + self-chat shortcut) and New Contact dialog with libphonenumber normalization, home-region adaptation, and optio...."
     },
     {
       "group_id": "REQ-MERGE-028",
@@ -896,7 +1015,7 @@
         "CREF-287",
         "CREF-311"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Structured Message Bubble Layout & Visual Hierarchy'."
+      "justification": "[MESSAGING_CORE] Consolidated 4 REF documentary items (REF-018, REF-171, REF-315...) + 2 CREF Desktop code contracts (CREF-287, CREF-311) + 1 G1.2 parity rows (MSG-01) + 2 G1.1 baseline rows (P4-02, P4-03) describing the single atomic capability 'Structured Message Bubble Layout & Visual Hierarchy' (R, all, PARTIAL): Render distinct incoming/outgoing structured bubbles (72% max width in WhatsApp style, 65% in Messages style) with separated group sender header (28pt avatar...."
     },
     {
       "group_id": "REQ-MERGE-029",
@@ -914,7 +1033,7 @@
         "CREF-124",
         "CREF-125"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Reliable Direct, Group & Self-Chat Text Send & Honest ACK'."
+      "justification": "[MESSAGING_CORE] Consolidated 2 REF documentary items (REF-002, REF-028) + 4 CREF Desktop code contracts (CREF-076, CREF-077, CREF-124...) + 2 G1.2 parity rows (MSG-01, MSG-02) + 2 G1.1 baseline rows (P1-03, P4-02) describing the single atomic capability 'Reliable Direct, Group & Self-Chat Text Send & Honest ACK' (R, all, WIRED): Send text messages with correlated pending->submitted->server-accepted->not-sent states, zero automatic resend on uncertain failures, and same-second monoton...."
     },
     {
       "group_id": "REQ-MERGE-030",
@@ -933,7 +1052,7 @@
         "CREF-311",
         "CREF-046"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Graphical Delivery & Read/Played Receipt Icons & Self-Chat Semantics'."
+      "justification": "[MESSAGING_CORE] Consolidated 2 REF documentary items (REF-018, REF-019) + 6 CREF Desktop code contracts (CREF-020, CREF-021, CREF-022...) + 2 G1.2 parity rows (MSG-02, MSG-05) + 1 G1.1 baseline rows (P4-02) describing the single atomic capability 'Graphical Delivery & Read/Played Receipt Icons & Self-Chat Semantics' (R, all, PARTIAL): Render clock (pending), single check (sent), double check (delivered), colored double check (read/played), and error icon in bubble footer; distinguish self-...."
     },
     {
       "group_id": "REQ-MERGE-031",
@@ -947,7 +1066,7 @@
         "CREF-050",
         "CREF-300"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Message Info Per-Recipient Receipts Sheet'."
+      "justification": "[MESSAGING_CORE] Consolidated 2 REF documentary items (REF-018, REF-019) + 3 CREF Desktop code contracts (CREF-049, CREF-050, CREF-300) + 1 G1.2 parity rows (MSG-02) describing the single atomic capability 'Message Info Per-Recipient Receipts Sheet' (R+, v0.21.3..bd13e95, NOT_PORTED): Show mini bubble preview and per-recipient Delivered/Read/Played timestamps in Message Info modal, preserving expected audience and partial-history notices."
     },
     {
       "group_id": "REQ-MERGE-032",
@@ -966,7 +1085,7 @@
         "CREF-311",
         "CREF-184"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'WhatsApp Text Markup, Clickable Spans & RTL/Bidi Layout'."
+      "justification": "[MESSAGING_CORE] Consolidated 4 REF documentary items (REF-006, REF-007, REF-008...) + 7 CREF Desktop code contracts (CREF-036, CREF-037, CREF-038...) describing the single atomic capability 'WhatsApp Text Markup, Clickable Spans & RTL/Bidi Layout' (R+, v0.21.3..bd13e95, NOT_PORTED): Parse and render WhatsApp formatting (*bold*, _italic_, ~strike~, `mono`, ```block```, > quote, bullet/numbered lists), clickable URL/phone/email spans, mixe...."
     },
     {
       "group_id": "REQ-MERGE-033",
@@ -982,7 +1101,7 @@
         "CREF-287",
         "CREF-317"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Rich Composer: Multiline, Formatting, Paste Rules & Enter Toggle'."
+      "justification": "[MESSAGING_CORE] Consolidated 6 REF documentary items (REF-001, REF-003, REF-004...) + 2 CREF Desktop code contracts (CREF-287, CREF-317) describing the single atomic capability 'Rich Composer: Multiline, Formatting, Paste Rules & Enter Toggle' (R, all, PARTIAL): Provide rounded pill composer with multiline input, Cut/Copy/Select All/Paste (text-only paste option vs image paste), formatting toolbar/shortcuts, configur...."
     },
     {
       "group_id": "REQ-MERGE-034",
@@ -996,7 +1115,7 @@
         "CREF-194",
         "CREF-249"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Accent-Insensitive @Mention Completion, @all & Verified Resolution'."
+      "justification": "[MESSAGING_CORE] Consolidated 3 REF documentary items (REF-009, REF-010, REF-011) + 2 CREF Desktop code contracts (CREF-194, CREF-249) + 1 G1.2 parity rows (MSG-09) describing the single atomic capability 'Accent-Insensitive @Mention Completion, @all & Verified Resolution' (R, all, PARTIAL): Autocomplete @mentions (accent/case-insensitive), restrict @all/@everyone to authorized group admins, resolve wire PN/LID mentions to human contact names (ne...."
     },
     {
       "group_id": "REQ-MERGE-035",
@@ -1010,7 +1129,7 @@
         "CREF-192",
         "CREF-287"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Quoted Replies, Jump-to-Quoted & Private Reply in Groups'."
+      "justification": "[MESSAGING_CORE] Consolidated 3 REF documentary items (REF-018, REF-023, REF-024) + 2 CREF Desktop code contracts (CREF-192, CREF-287) + 1 G1.2 parity rows (MSG-08) describing the single atomic capability 'Quoted Replies, Jump-to-Quoted & Private Reply in Groups' (R, all, PARTIAL): Render quoted reply strip with accent bar, resolved sender name, and summary (neutral fallback if missing/protected); support tap-to-scroll-and-highlight ori...."
     },
     {
       "group_id": "REQ-MERGE-036",
@@ -1024,7 +1143,7 @@
         "CREF-185",
         "CREF-186"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Message Editing with Original Preservation on Failure'."
+      "justification": "[MESSAGING_CORE] Consolidated 3 REF documentary items (REF-018, REF-020, REF-029) + 2 CREF Desktop code contracts (CREF-185, CREF-186) + 1 G1.2 parity rows (MSG-11) describing the single atomic capability 'Message Editing with Original Preservation on Failure' (R, all, PARTIAL): Edit own eligible messages with inline composer banner, server ACK confirmation, discrete 'Edited' badge, and guaranteed restoration of original text if edit...."
     },
     {
       "group_id": "REQ-MERGE-037",
@@ -1040,7 +1159,7 @@
         "CREF-187",
         "CREF-188"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Delete for Me, Revoke for Everyone & Multi-Delete Eligibility'."
+      "justification": "[MESSAGING_CORE] Consolidated 5 REF documentary items (REF-018, REF-025, REF-026...) + 2 CREF Desktop code contracts (CREF-187, CREF-188) + 1 G1.2 parity rows (MSG-11) describing the single atomic capability 'Delete for Me, Revoke for Everyone & Multi-Delete Eligibility' (R, all, PARTIAL): Support Delete for Me and confirmed Delete for Everyone (only offered when all selected items are eligible), tombstone sync, and neutral deleted-message plac...."
     },
     {
       "group_id": "REQ-MERGE-038",
@@ -1056,7 +1175,7 @@
         "CREF-193",
         "CREF-288"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Forward Picker, Review, Recipient Limits & View-Once Exclusion'."
+      "justification": "[MESSAGING_CORE] Consolidated 4 REF documentary items (REF-018, REF-021, REF-022...) + 2 CREF Desktop code contracts (CREF-193, CREF-288) + 2 G1.2 parity rows (MSG-10, MSG-14) describing the single atomic capability 'Forward Picker, Review, Recipient Limits & View-Once Exclusion' (R, all, PARTIAL): Forward single or multi-selected eligible messages through searchable multi-recipient picker with review footer, recipient limits, no partial send on destina...."
     },
     {
       "group_id": "REQ-MERGE-039",
@@ -1073,7 +1192,7 @@
         "CREF-305",
         "CREF-318"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Anchored Emoji Reaction Pills, Quick Bar, Click-Toggle & Reactor List'."
+      "justification": "[MESSAGING_CORE] Consolidated 2 REF documentary items (REF-018, REF-019) + 6 CREF Desktop code contracts (CREF-020, CREF-190, CREF-191...) + 1 G1.2 parity rows (MSG-12) describing the single atomic capability 'Anchored Emoji Reaction Pills, Quick Bar, Click-Toggle & Reactor List' (R+, v0.21.3..bd13e95, PARTIAL): Render anchored reaction pills below bubble with emoji+count, 6-emoji quick bar + full emoji picker, tap-existing-pill to toggle own reaction (#1318), reacto...."
     },
     {
       "group_id": "REQ-MERGE-040",
@@ -1092,7 +1211,7 @@
         "CREF-177",
         "CREF-090"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Initial Bulk History Sync & Diagnostics'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 1 REF documentary items (REF-303) + 6 CREF Desktop code contracts (CREF-173, CREF-174, CREF-175...) + 2 G1.2 parity rows (MSG-06, EXTRA-09) + 2 G1.1 baseline rows (P5-01, P5-04) describing the single atomic capability 'Initial Bulk History Sync & Diagnostics' (R, all, PARTIAL): Ingest initial WhatsApp history chunks without dropping queues, classify messages accurately (skip album/motion/HD children, emit Unsupported only for visibl...."
     },
     {
       "group_id": "REQ-MERGE-041",
@@ -1113,7 +1232,7 @@
         "CREF-202",
         "CREF-164"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Archive Keyset Pagination & Explicit On-Demand Phone History'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 4 REF documentary items (REF-029, REF-257, REF-304...) + 5 CREF Desktop code contracts (CREF-099, CREF-100, CREF-101...) + 2 G1.2 parity rows (MSG-06, MSG-07) + 2 G1.1 baseline rows (P5-01, P5-04) describing the single atomic capability 'Archive Keyset Pagination & Explicit On-Demand Phone History' (R, all, PARTIAL): Page local archive backward smoothly on scroll with stable anchor; request older history from online phone with per-chat bounded prefetch/backoff, non-empty/...."
     },
     {
       "group_id": "REQ-MERGE-042",
@@ -1128,7 +1247,7 @@
         "CREF-322",
         "CREF-337"
       ],
-      "justification": "Normalized 7 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Per-Account/Per-Chat Durable Drafts, Undo/Redo & Refused Recovery'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 3 REF documentary items (REF-001, REF-002, REF-069) + 3 CREF Desktop code contracts (CREF-030, CREF-322, CREF-337) + 1 G1.2 parity rows (MSG-15) describing the single atomic capability 'Per-Account/Per-Chat Durable Drafts, Undo/Redo & Refused Recovery' (R+, v0.21.3..bd13e95, PARTIAL): Persist text drafts per account+chat in encrypted archive (locked-chat protected), isolate undo/redo per chat, preserve draft when discarding staged attachme...."
     },
     {
       "group_id": "REQ-MERGE-043",
@@ -1154,7 +1273,7 @@
         "CREF-221",
         "CREF-268"
       ],
-      "justification": "Normalized 18 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Multi-Message Selection Mode & Formatted Transcript Copy'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 15 REF documentary items (REF-030, REF-031, REF-032...) + 3 CREF Desktop code contracts (CREF-220, CREF-221, CREF-268) describing the single atomic capability 'Multi-Message Selection Mode & Formatted Transcript Copy' (R+, v0.21.3..bd13e95, NOT_PORTED): Support multi-message selection (toggle, range Shift-click/drag, auto-scroll, delete/forward/star eligibility, preserve selection mode on last deselect) and...."
     },
     {
       "group_id": "REQ-MERGE-044",
@@ -1166,7 +1285,7 @@
         "REF-182",
         "CREF-304"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Global & In-Chat Search with Calendar Day Filter'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 2 REF documentary items (REF-181, REF-182) + 1 CREF Desktop code contracts (CREF-304) + 1 G1.2 parity rows (MSG-15) describing the single atomic capability 'Global & In-Chat Search with Calendar Day Filter' (R+, v0.21.3..bd13e95, PARTIAL): Search saved non-locked messages globally (sidebar) and per-chat (docked/overlay search pane) with calendar date filter, highlighted snippets, pagination wit...."
     },
     {
       "group_id": "REQ-MERGE-045",
@@ -1182,7 +1301,7 @@
         "CREF-026",
         "CREF-339"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Starred Messages Collection & Sync Recovery'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 5 REF documentary items (REF-037, REF-038, REF-039...) + 2 CREF Desktop code contracts (CREF-026, CREF-339) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability 'Starred Messages Collection & Sync Recovery' (R+, v0.21.3..bd13e95, PARTIAL): Star/unstar messages with discrete footer star icon, recover stars from synced history, list newest-first in Starred view (excluding locked chats), and jump...."
     },
     {
       "group_id": "REQ-MERGE-046",
@@ -1201,7 +1320,7 @@
         "CREF-041",
         "CREF-042"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Pinned Messages Banner, 3-Pin Cap, Synced Restore & Expiry'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 4 REF documentary items (REF-042, REF-043, REF-044...) + 6 CREF Desktop code contracts (CREF-047, CREF-048, CREF-316...) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability 'Pinned Messages Banner, 3-Pin Cap, Synced Restore & Expiry' (R+, v0.21.3..bd13e95, NOT_PORTED): Pin up to 3 messages per chat (reject 4th without silent overwrite), show cycling pin banner with jump-to-message, restore synced pins (#1284), emit pin even...."
     },
     {
       "group_id": "REQ-MERGE-047",
@@ -1212,7 +1331,7 @@
         "REF-176",
         "CREF-287"
       ],
-      "justification": "Normalized 3 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Unread Divider, Unread Mention Jump, Floating Date & Scroll-to-Bottom'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 2 REF documentary items (REF-012, REF-176) + 1 CREF Desktop code contracts (CREF-287) describing the single atomic capability 'Unread Divider, Unread Mention Jump, Floating Date & Scroll-to-Bottom' (R+, v0.21.3..bd13e95, NOT_PORTED): Render unread divider above first unread message, floating sticky date pill on scroll, unread mention badge/jump (even in muted groups), and jump-to-bottom b...."
     },
     {
       "group_id": "REQ-MERGE-048",
@@ -1235,7 +1354,7 @@
         "CREF-172",
         "CREF-338"
       ],
-      "justification": "Normalized 15 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Address-Book Contact Directory & Consistent Name Precedence'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 7 REF documentary items (REF-165, REF-166, REF-167...) + 6 CREF Desktop code contracts (CREF-013, CREF-014, CREF-015...) + 1 G1.2 parity rows (MSG-04) + 1 G1.1 baseline rows (P4-04) describing the single atomic capability 'Address-Book Contact Directory & Consistent Name Precedence' (R, all, PARTIAL): Maintain verified PN/LID contact directory (merging aliases safely), enforce address-book name precedence over push name across chats/mentions/replies/notifi...."
     },
     {
       "group_id": "REQ-MERGE-049",
@@ -1248,7 +1367,7 @@
         "CREF-016",
         "CREF-311"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Profile Pictures (Contacts, Groups, Self) & Bounded Avatar Cache'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 2 REF documentary items (REF-166, REF-269) + 2 CREF Desktop code contracts (CREF-016, CREF-311) + 1 G1.2 parity rows (MSG-04) describing the single atomic capability 'Profile Pictures (Contacts, Groups, Self) & Bounded Avatar Cache' (R, all, PARTIAL): Fetch, cache, and invalidate authorized profile pictures (preview & full) for contacts, groups, and self with stale-while-revalidate and fallback to determin...."
     },
     {
       "group_id": "REQ-MERGE-050",
@@ -1267,7 +1386,7 @@
         "CREF-199",
         "CREF-293"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Contact & Group Info Panel, Shared Tabs & Common Groups'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 7 REF documentary items (REF-170, REF-185, REF-190...) + 3 CREF Desktop code contracts (CREF-198, CREF-199, CREF-293) + 1 G1.2 parity rows (MSG-17) describing the single atomic capability 'Contact & Group Info Panel, Shared Tabs & Common Groups' (R+, v0.21.3..bd13e95, NOT_PORTED): Provide docked/pushed Info panel showing avatar, editable name/subject/description/photo, mute/lock/timer/block/clear/delete/export actions, shared Media/Doc...."
     },
     {
       "group_id": "REQ-MERGE-051",
@@ -1300,7 +1419,7 @@
         "CREF-150",
         "CREF-151"
       ],
-      "justification": "Normalized 25 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement '2-Step Group Creation & Group Admin/Invite Link Controls'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 5 REF documentary items (REF-190, REF-191, REF-192...) + 17 CREF Desktop code contracts (CREF-178, CREF-179, CREF-180...) + 2 G1.2 parity rows (MSG-03, MSG-17) + 1 G1.1 baseline rows (P1-07) describing the single atomic capability '2-Step Group Creation & Group Admin/Invite Link Controls' (R+, v0.21.3..bd13e95, PARTIAL): Implement 2-step New Group flow (member picker + subject/photo), group member add/remove/promote/demote with authority checks, locked-info & announce-only to...."
     },
     {
       "group_id": "REQ-MERGE-052",
@@ -1318,7 +1437,7 @@
         "CREF-121",
         "CREF-122"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Disappearing Messages Timer Sync & Event Notices'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 3 REF documentary items (REF-187, REF-188, REF-189) + 6 CREF Desktop code contracts (CREF-189, CREF-118, CREF-119...) + 1 G1.2 parity rows (MSG-13) describing the single atomic capability 'Disappearing Messages Timer Sync & Event Notices' (R, all, PARTIAL): Configure chat disappearing timers (Off/24h/7d/90d) with real server sync, pending/saving state, truthful readback (never optimistic local-only success), and...."
     },
     {
       "group_id": "REQ-MERGE-053",
@@ -1332,7 +1451,7 @@
         "CREF-019",
         "CREF-025"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Received Broadcast Routing & Non-Sendable Channel/Status Boundaries'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 1 REF documentary items (REF-325) + 4 CREF Desktop code contracts (CREF-017, CREF-018, CREF-019...) + 1 G1.2 parity rows (EXTRA-09) describing the single atomic capability 'Received Broadcast Routing & Non-Sendable Channel/Status Boundaries' (R+, v0.21.3..bd13e95, PARTIAL): Store incoming broadcast messages in sender chat and retain original list for receipt routing; preserve non-sendable channel/meta-ai/status classification bo...."
     },
     {
       "group_id": "REQ-MERGE-054",
@@ -1358,7 +1477,7 @@
         "CREF-092",
         "CREF-093"
       ],
-      "justification": "Normalized 18 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Bounded File-Backed Media Transport (>32 MiB) & Cancel/Progress'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 8 REF documentary items (REF-071, REF-076, REF-077...) + 6 CREF Desktop code contracts (CREF-195, CREF-196, CREF-341...) + 3 G1.2 parity rows (MED-01, MED-02, MED-20) + 1 G1.1 baseline rows (P6-01) describing the single atomic capability 'Bounded File-Backed Media Transport (>32 MiB) & Cancel/Progress' (R, all, CI_VALIDATED): Stream media uploads/downloads via file descriptors with length-aware deadlines, checked disk reserve, real progress/ETA, cancellation, hash/length verificat...."
     },
     {
       "group_id": "REQ-MERGE-055",
@@ -1376,7 +1495,7 @@
         "CREF-059",
         "REF-317"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Image Format Matrix, Compatible JPEG Conversion & HEIC/RAW Fallback'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 5 REF documentary items (REF-067, REF-068, REF-110...) + 1 CREF Desktop code contracts (CREF-059) + 3 G1.2 parity rows (MED-03, MED-04, MED-05) + 1 G1.1 baseline rows (P6-02) describing the single atomic capability 'Image Format Matrix, Compatible JPEG Conversion & HEIC/RAW Fallback' (R, all, CI_VALIDATED): Preserve JPEG original bytes/dimensions; convert PNG/WebP/BMP/TIFF to compatible JPEG; route HEIC/HEIF/RAW to Document fallback preserving original bytes."
     },
     {
       "group_id": "REQ-MERGE-056",
@@ -1390,7 +1509,7 @@
         "CREF-287",
         "CREF-321"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Protocol & Loose Media Album Grouping & Pause Splitting'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 3 REF documentary items (REF-073, REF-074, REF-075) + 2 CREF Desktop code contracts (CREF-287, CREF-321) + 1 G1.1 baseline rows (P6-06) describing the single atomic capability 'Protocol & Loose Media Album Grouping & Pause Splitting' (R+, v0.21.3..bd13e95, NOT_PORTED): Group protocol-parented albums and consecutive loose photos/videos (<=10 items, same sender/day/caption/quote, split on sender pause #1292) into multi-tile g...."
     },
     {
       "group_id": "REQ-MERGE-057",
@@ -1410,7 +1529,7 @@
         "CREF-281",
         "CREF-291"
       ],
-      "justification": "Normalized 12 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Inline Attachment Staging Strip, View-Once Photo & Non-Destructive Image Editor'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 7 REF documentary items (REF-061, REF-062, REF-063...) + 2 CREF Desktop code contracts (CREF-281, CREF-291) + 2 G1.2 parity rows (MED-16, MED-17) + 1 G1.1 baseline rows (P6-06) describing the single atomic capability 'Inline Attachment Staging Strip, View-Once Photo & Non-Destructive Image Editor' (R+, v0.21.3..bd13e95, PARTIAL): Provide inline 56pt attachment staging strip (add/remove/reorder, caption+quote on first, single-photo view-once toggle) and full-window non-destructive 8-ha...."
     },
     {
       "group_id": "REQ-MERGE-058",
@@ -1427,7 +1546,7 @@
         "CREF-292",
         "CREF-315"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Full-Window Media Viewer with Filmstrip, Zoom & Group Sender Header'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 3 REF documentary items (REF-104, REF-105, REF-112) + 3 CREF Desktop code contracts (CREF-241, CREF-292, CREF-315) + 1 G1.2 parity rows (MED-18) + 2 G1.1 baseline rows (P6-02, P6-07) describing the single atomic capability 'Full-Window Media Viewer with Filmstrip, Zoom & Group Sender Header' (R, all, NOT_PORTED): Provide full-screen photo/video viewer with zoom/pan/1:1/fit, bottom album thumbnail filmstrip, group sender display name (#1038), motion-photo toggle, video...."
     },
     {
       "group_id": "REQ-MERGE-059",
@@ -1448,7 +1567,7 @@
         "REF-115",
         "CREF-272"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'In-Place Video & Round PTV Playback with Speed/Seek/Poster'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 7 REF documentary items (REF-104, REF-105, REF-106...) + 1 CREF Desktop code contracts (CREF-272) + 4 G1.2 parity rows (MED-06, MED-07, MED-11, EXTRA-03) + 1 G1.1 baseline rows (P6-03) describing the single atomic capability 'In-Place Video & Round PTV Playback with Speed/Seek/Poster' (R, all, PARTIAL): Render MP4 video & circular PTV video notes with genuine poster, duration, inline silent/unmuted play, seek, speed toggle, and expanded playback; fallback MO...."
     },
     {
       "group_id": "REQ-MERGE-060",
@@ -1465,7 +1584,7 @@
         "CREF-319",
         "CREF-255"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Documents Card, 2-Line Name Wrap, Page Count & Open-In Ownership'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 5 REF documentary items (REF-067, REF-113, REF-114...) + 2 CREF Desktop code contracts (CREF-319, CREF-255) + 1 G1.2 parity rows (MED-15) + 1 G1.1 baseline rows (P6-05) describing the single atomic capability 'Documents Card, 2-Line Name Wrap, Page Count & Open-In Ownership' (R, all, PARTIAL): Preserve original document bytes/MIME/filename, render structured document card with 2-line filename wrap (#1308), size/page-count metadata, Save As, and UID...."
     },
     {
       "group_id": "REQ-MERGE-061",
@@ -1481,7 +1600,7 @@
         "CREF-240",
         "CREF-256"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Per-Category Media Cache Budget, Safe Eviction & Delete Cleanup'."
+      "justification": "[MEDIA_IMAGES_VIDEO_DOCS] Consolidated 4 REF documentary items (REF-235, REF-236, REF-237...) + 2 CREF Desktop code contracts (CREF-240, CREF-256) + 1 G1.2 parity rows (MED-19) + 1 G1.1 baseline rows (P6-07) describing the single atomic capability 'Per-Category Media Cache Budget, Safe Eviction & Delete Cleanup' (R, all, PARTIAL): Track storage totals by category (images/videos/stickers/other), enforce cache eviction and delete/revoke file cleanup without deleting shared or user-export...."
     },
     {
       "group_id": "REQ-MERGE-062",
@@ -1495,7 +1614,7 @@
         "REF-126",
         "REF-127"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Ordinary Audio Playback & Document Fallback'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 3 REF documentary items (REF-119, REF-126, REF-127) + 2 G1.2 parity rows (MED-08, MED-09) + 1 G1.1 baseline rows (P6-03) describing the single atomic capability 'Ordinary Audio Playback & Document Fallback' (R, all, PARTIAL): Play MP3/M4A/AAC/AMR/OGG audio messages with duration/metadata; route WAV/FLAC/AIFF/WMA to original Document pipeline."
     },
     {
       "group_id": "REQ-MERGE-063",
@@ -1516,7 +1635,7 @@
         "REF-132",
         "CREF-274"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'PTT Voice Recording (300s Cap), Ogg/Opus 48kHz & Measured 64-Bar Waveform'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 10 REF documentary items (REF-119, REF-120, REF-121...) + 1 CREF Desktop code contracts (CREF-274) + 1 G1.2 parity rows (MED-10) + 1 G1.1 baseline rows (P6-03) describing the single atomic capability 'PTT Voice Recording (300s Cap), Ogg/Opus 48kHz & Measured 64-Bar Waveform' (R, all, PARTIAL): Record PTT voice messages up to 300s with explicit send/cancel/discard, encode mono 48kHz Ogg/Opus, cap decode at 3600s against decompression bombs, and comp...."
     },
     {
       "group_id": "REQ-MERGE-064",
@@ -1530,7 +1649,7 @@
         "CREF-267",
         "CREF-310"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'WSOLA Pitch-Preserving Speed (1x/1.5x/2x) & Cross-Chat Voice Bar'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 3 REF documentary items (REF-124, REF-125, REF-259) + 3 CREF Desktop code contracts (CREF-248, CREF-267, CREF-310) describing the single atomic capability 'WSOLA Pitch-Preserving Speed (1x/1.5x/2x) & Cross-Chat Voice Bar' (R+, v0.21.3..bd13e95, NOT_PORTED): Support pitch-preserving WSOLA 1x/1.5x/2x playback speed, per-chat/global voice speed preference, AVAudioSession interruption/ducking, and persistent 44pt mi...."
     },
     {
       "group_id": "REQ-MERGE-065",
@@ -1547,7 +1666,7 @@
         "CREF-305",
         "CREF-312"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Unified 3-Tab Emoji, GIF & Sticker Picker with CLDR Search'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 5 REF documentary items (REF-005, REF-013, REF-014...) + 4 CREF Desktop code contracts (CREF-236, CREF-264, CREF-305...) describing the single atomic capability 'Unified 3-Tab Emoji, GIF & Sticker Picker with CLDR Search' (R+, v0.21.3..bd13e95, NOT_PORTED): Provide unified composer picker (Emoji categories + recent + CLDR keyword search #1044; GIFs trending/search/pagination + offscreen pause + GIPHY key error s...."
     },
     {
       "group_id": "REQ-MERGE-066",
@@ -1568,7 +1687,7 @@
         "CREF-205",
         "CREF-206"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Sticker Shelves, Bidirectional Favorite Sync & Recent Removal'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 5 REF documentary items (REF-046, REF-049, REF-050...) + 4 CREF Desktop code contracts (CREF-203, CREF-204, CREF-205...) + 3 G1.2 parity rows (MED-11, MED-12, MED-13) + 1 G1.1 baseline rows (P6-04) describing the single atomic capability 'Sticker Shelves, Bidirectional Favorite Sync & Recent Removal' (R, all, PARTIAL): Implement Recent (synced + phone recent removal), Favorites (bidirectional FAVORITE_STICKER sync), Received (deduplicated excluding locked/recent/favorites),...."
     },
     {
       "group_id": "REQ-MERGE-067",
@@ -1587,7 +1706,7 @@
         "CREF-203",
         "CREF-263"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Autonomous Sticker Import (.wastickers/Signal/Photos), Sticker Maker & Viewer'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 7 REF documentary items (REF-053, REF-055, REF-056...) + 2 CREF Desktop code contracts (CREF-203, CREF-263) + 1 G1.2 parity rows (MED-13) + 1 G1.1 baseline rows (P6-04) describing the single atomic capability 'Autonomous Sticker Import (.wastickers/Signal/Photos), Sticker Maker & Viewer' (R, all, PARTIAL): Replace helper-dependent document picker with autonomous app-owned inbox + Photo Library + .wastickers/Signal import, Sticker Maker (crop, transparency, WebP...."
     },
     {
       "group_id": "REQ-MERGE-068",
@@ -1602,7 +1721,7 @@
         "CREF-052",
         "CREF-244"
       ],
-      "justification": "Normalized 7 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Animated WebP Playback & Explicit Lottie Fallback (MED-14)'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 2 REF documentary items (REF-047, REF-048) + 2 CREF Desktop code contracts (CREF-052, CREF-244) + 2 G1.2 parity rows (MED-12, MED-14) + 1 G1.1 baseline rows (P6-04) describing the single atomic capability 'Animated WebP Playback & Explicit Lottie Fallback (MED-14)' (F, all, PARTIAL): Decode and animate WebP stickers with bounded memory and offscreen pause; render explicit fallback placeholder for Lottie (.was) stickers without misrouting...."
     },
     {
       "group_id": "REQ-MERGE-069",
@@ -1621,7 +1740,7 @@
         "CREF-144",
         "CREF-145"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Debounced Link Previews with Server Privacy Check & SSRF Guard'."
+      "justification": "[RICH_CONTENT] Consolidated 3 REF documentary items (REF-015, REF-016, REF-017) + 7 CREF Desktop code contracts (CREF-197, CREF-260, CREF-141...) + 1 G1.2 parity rows (EXTRA-01) describing the single atomic capability 'Debounced Link Previews with Server Privacy Check & SSRF Guard' (R+, v0.21.3..bd13e95, PARTIAL): Fetch first-URL preview only when server privacy setting permits, debounce composer edits, support cancel/dismiss, block local/private-IP SSRF, and render st...."
     },
     {
       "group_id": "REQ-MERGE-070",
@@ -1634,7 +1753,7 @@
         "REF-112",
         "CREF-251"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Motion Photos Paired Still+Video Playback'."
+      "justification": "[RICH_CONTENT] Consolidated 3 REF documentary items (REF-104, REF-105, REF-112) + 1 CREF Desktop code contracts (CREF-251) + 1 G1.2 parity rows (EXTRA-02) describing the single atomic capability 'Motion Photos Paired Still+Video Playback' (R+, v0.21.3..bd13e95, PARTIAL): Render incoming motion photo badge, download paired video clip on demand, toggle inline/viewer playback cleanly, and preserve still fallback on failure."
     },
     {
       "group_id": "REQ-MERGE-071",
@@ -1651,7 +1770,7 @@
         "CREF-237",
         "CREF-297"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Static Locations, Local Coordinate Parser & Live-Location Fallback'."
+      "justification": "[RICH_CONTENT] Consolidated 6 REF documentary items (REF-079, REF-080, REF-081...) + 2 CREF Desktop code contracts (CREF-237, CREF-297) + 1 G1.2 parity rows (EXTRA-04) describing the single atomic capability 'Static Locations, Local Coordinate Parser & Live-Location Fallback' (F, all, PARTIAL): Parse Google/Apple/OSM URLs, geo: URIs, and coordinates locally (no map fetch/short-link guess), preview before send, render incoming location cards with ope...."
     },
     {
       "group_id": "REQ-MERGE-072",
@@ -1662,7 +1781,7 @@
         "CREF-250",
         "CREF-287"
       ],
-      "justification": "Normalized 3 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Shared Contact Cards (vCard / Contact Array)'."
+      "justification": "[RICH_CONTENT] Consolidated 2 CREF Desktop code contracts (CREF-250, CREF-287) + 1 G1.2 parity rows (EXTRA-05) describing the single atomic capability 'Shared Contact Cards (vCard / Contact Array)' (R+, v0.21.3..bd13e95, PARTIAL): Parse bounded vCard / contact-array messages safely, render structured contact card with save/message actions, and support sending contact cards."
     },
     {
       "group_id": "REQ-MERGE-073",
@@ -1687,7 +1806,7 @@
         "CREF-159",
         "CREF-160"
       ],
-      "justification": "Normalized 17 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Polls Creation, Ballot Voting, Withdrawal & Voter Results Sheet'."
+      "justification": "[RICH_CONTENT] Consolidated 4 REF documentary items (REF-098, REF-116, REF-117...) + 12 CREF Desktop code contracts (CREF-049, CREF-050, CREF-201...) + 1 G1.2 parity rows (EXTRA-06) describing the single atomic capability 'Polls Creation, Ballot Voting, Withdrawal & Voter Results Sheet' (R+, v0.21.3..bd13e95, PARTIAL): Create polls (question, options, single/multi choice), vote/withdraw cleanly (fixing empty-hash delimiter bug), render interactive ballot card + results shee...."
     },
     {
       "group_id": "REQ-MERGE-074",
@@ -1725,7 +1844,7 @@
         "CREF-139",
         "CREF-140"
       ],
-      "justification": "Normalized 30 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Interactive Business Cards, Grouped Lists, Carousels & Unsupported Markers'."
+      "justification": "[RICH_CONTENT] Consolidated 20 REF documentary items (REF-085, REF-086, REF-087...) + 8 CREF Desktop code contracts (CREF-043, CREF-207, CREF-135...) + 2 G1.2 parity rows (EXTRA-07, EXTRA-08) describing the single atomic capability 'Interactive Business Cards, Grouped Lists, Carousels & Unsupported Markers' (F, all, PARTIAL): Render structured interactive cards (image/body/footer/buttons), support quick replies (preserving option ID + quote), grouped list dialog, local copy-code,...."
     },
     {
       "group_id": "REQ-MERGE-075",
@@ -1761,7 +1880,7 @@
         "CREF-210",
         "CREF-211"
       ],
-      "justification": "Normalized 28 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement '1:1 Voice & Video Call Signaling, FSM & Audio/Video Media Pipeline'."
+      "justification": "[CALLS_VOIP] Consolidated 16 REF documentary items (REF-133, REF-134, REF-135...) + 9 CREF Desktop code contracts (CREF-330, CREF-343, CREF-104...) + 1 G1.2 parity rows (EXTRA-11) + 2 G1.1 baseline rows (P6-03, P7-02) describing the single atomic capability '1:1 Voice & Video Call Signaling, FSM & Audio/Video Media Pipeline' (R+, all, CI_VALIDATED): Support 1:1 incoming/outgoing voice & video calls via canonical ZFLVoipState FSM, generation-guarded commands, Opus 16kHz + PLC + AVAudioSessionModeVoiceChat...."
     },
     {
       "group_id": "REQ-MERGE-076",
@@ -1779,7 +1898,7 @@
         "CREF-273",
         "CREF-313"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Safe Camera Capture, Switch Rollback, Orientation & Adaptive Bitrate'."
+      "justification": "[CALLS_VOIP] Consolidated 3 REF documentary items (REF-148, REF-149, REF-150) + 6 CREF Desktop code contracts (CREF-212, CREF-213, CREF-214...) + 1 G1.2 parity rows (EXTRA-11) describing the single atomic capability 'Safe Camera Capture, Switch Rollback, Orientation & Adaptive Bitrate' (R+, v0.21.3..bd13e95, PARTIAL): Coordinate camera & VTCompressionSession startup/rollback, preserve working camera input on failed switch, enforce top fps within A5 H.264 capability, and ad...."
     },
     {
       "group_id": "REQ-MERGE-077",
@@ -1799,7 +1918,7 @@
         "CREF-283",
         "CREF-209"
       ],
-      "justification": "Normalized 12 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Group Call Join, Participant Tiles, Device Picker & Minimized Call Strip'."
+      "justification": "[CALLS_VOIP] Consolidated 5 REF documentary items (REF-151, REF-152, REF-153...) + 6 CREF Desktop code contracts (CREF-230, CREF-231, CREF-233...) + 1 G1.2 parity rows (EXTRA-11) describing the single atomic capability 'Group Call Join, Participant Tiles, Device Picker & Minimized Call Strip' (R+, v0.21.3..bd13e95, PARTIAL): Render full call surface (ringing, 1:1 with self-PiP, group participant tiles with speaking/mute/hand-raise, mic/speaker/camera picker) and minimized persist...."
     },
     {
       "group_id": "REQ-MERGE-078",
@@ -1818,7 +1937,7 @@
         "CREF-331",
         "CREF-108"
       ],
-      "justification": "Normalized 11 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Dedicated Calls Tab, In-Chat Call Bubbles & Call Links'."
+      "justification": "[CALLS_VOIP] Consolidated 6 REF documentary items (REF-155, REF-156, REF-157...) + 3 CREF Desktop code contracts (CREF-284, CREF-331, CREF-108) + 2 G1.2 parity rows (EXTRA-10, EXTRA-11) describing the single atomic capability 'Dedicated Calls Tab, In-Chat Call Bubbles & Call Links' (R+, v0.21.3..bd13e95, PARTIAL): Provide dedicated Calls tab (All/Missed filter, start/join call link) + structured in-chat call-log bubbles with unified persisted store; preserve target-onl...."
     },
     {
       "group_id": "REQ-MERGE-079",
@@ -1834,7 +1953,7 @@
         "CREF-097",
         "CREF-098"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement '7 Server Privacy Categories & Blocked Contacts Manager'."
+      "justification": "[PRIVACY_LOCK_NOTIFICATIONS] Consolidated 3 REF documentary items (REF-186, REF-263, REF-264) + 4 CREF Desktop code contracts (CREF-257, CREF-282, CREF-097...) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability '7 Server Privacy Categories & Blocked Contacts Manager' (R+, v0.21.3..bd13e95, NOT_PORTED): Fetch, display, and update all 7 WhatsApp server privacy settings (Last Seen, Online, Profile Photo, About, Group Add, Read Receipts, Call Add) with pending/...."
     },
     {
       "group_id": "REQ-MERGE-080",
@@ -1852,7 +1971,7 @@
         "REF-322",
         "CREF-024"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Local Chat Lock Folder & Locked Content Redaction'."
+      "justification": "[PRIVACY_LOCK_NOTIFICATIONS] Consolidated 8 REF documentary items (REF-041, REF-051, REF-204...) + 1 CREF Desktop code contracts (CREF-024) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability 'Local Chat Lock Folder & Locked Content Redaction' (R+, v0.21.3..bd13e95, PARTIAL): Protect locked chats behind salted PBKDF2 local code, re-lock on folder leave, and strictly exclude locked chats from global search, exports, starred list, r...."
     },
     {
       "group_id": "REQ-MERGE-081",
@@ -1873,7 +1992,7 @@
         "CREF-224",
         "CREF-298"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Local App Lock Screen, Auto-Lock & Destructive Forgot-Password Flow'."
+      "justification": "[PRIVACY_LOCK_NOTIFICATIONS] Consolidated 9 REF documentary items (REF-265, REF-274, REF-275...) + 4 CREF Desktop code contracts (CREF-008, CREF-009, CREF-224...) describing the single atomic capability 'Local App Lock Screen, Auto-Lock & Destructive Forgot-Password Flow' (R+, v0.21.3..bd13e95, NOT_PORTED): Implement independent App Lock (salted slow verifier, manual/start/idle auto-lock, exponential wrong-password delay, stop playback & discard voice recording...."
     },
     {
       "group_id": "REQ-MERGE-082",
@@ -1895,7 +2014,7 @@
         "REF-262",
         "CREF-254"
       ],
-      "justification": "Normalized 14 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Privacy-Safe Local Notifications, Redaction & iOS 9.3.5 Boundary'."
+      "justification": "[PRIVACY_LOCK_NOTIFICATIONS] Consolidated 11 REF documentary items (REF-215, REF-216, REF-217...) + 1 CREF Desktop code contracts (CREF-254) + 1 G1.2 parity rows (MSG-18) + 1 G1.1 baseline rows (P7-02) describing the single atomic capability 'Privacy-Safe Local Notifications, Redaction & iOS 9.3.5 Boundary' (R, all, PARTIAL): Deliver foreground/local alerts honoring per-account/per-chat mute, 10-minute repeat throttle (mention override), strict content redaction when enabled or lo...."
     },
     {
       "group_id": "REQ-MERGE-083",
@@ -1909,7 +2028,7 @@
         "CREF-261",
         "CREF-308"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Searchable 8-Section Settings & Durable Settings Migration'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 3 REF documentary items (REF-252, REF-271, REF-273) + 2 CREF Desktop code contracts (CREF-261, CREF-308) + 1 G1.2 parity rows (EXTRA-12) describing the single atomic capability 'Searchable 8-Section Settings & Durable Settings Migration' (R+, v0.21.3..bd13e95, NOT_PORTED): Provide searchable Settings across 8 clean sections (Appearance, Chats, Notifications, Privacy, System, Account, Files, About) persisted in versioned JSON wi...."
     },
     {
       "group_id": "REQ-MERGE-084",
@@ -1930,7 +2049,7 @@
         "CREF-275",
         "CREF-290"
       ],
-      "justification": "Normalized 13 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement '21-Role Semantic Palette, Built-In Presets, Custom Themes & Wallpaper'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 10 REF documentary items (REF-253, REF-254, REF-298...) + 3 CREF Desktop code contracts (CREF-266, CREF-275, CREF-290) describing the single atomic capability '21-Role Semantic Palette, Built-In Presets, Custom Themes & Wallpaper' (R+, v0.21.3..bd13e95, PARTIAL): Support Default Dark/Light, Messages Dark/Light, curated presets, custom JSON theme palettes with invalid-file fallback, WCAG AA contrast, and solid/doodle-S...."
     },
     {
       "group_id": "REQ-MERGE-085",
@@ -1942,7 +2061,7 @@
         "REF-306",
         "CREF-320"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Account Profile (Photo, Display Name, About) & Linked Devices List'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 2 REF documentary items (REF-269, REF-306) + 1 CREF Desktop code contracts (CREF-320) + 1 G1.2 parity rows (EXTRA-12) describing the single atomic capability 'Account Profile (Photo, Display Name, About) & Linked Devices List' (R+, v0.21.3..bd13e95, PARTIAL): Display and edit own profile picture, display name, and About text with server ACK/partial-pending states, non-overlapping responsive layout (#1307), and rea...."
     },
     {
       "group_id": "REQ-MERGE-086",
@@ -1962,7 +2081,7 @@
         "CREF-113",
         "CREF-114"
       ],
-      "justification": "Normalized 12 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Safe Streaming Chat Export (UTF-8 Text + Optional Media Archive)'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 5 REF documentary items (REF-290, REF-291, REF-292...) + 6 CREF Desktop code contracts (CREF-027, CREF-028, CREF-029...) + 1 G1.2 parity rows (EXTRA-12) describing the single atomic capability 'Safe Streaming Chat Export (UTF-8 Text + Optional Media Archive)' (R+, v0.21.3..bd13e95, PARTIAL): Export eligible unlocked chat history cleanly via cancellable streaming job to UTF-8 text (UTC timestamps, senders, captions) + optional downloaded media ZIP...."
     },
     {
       "group_id": "REQ-MERGE-087",
@@ -1976,7 +2095,7 @@
         "CREF-323",
         "CREF-324"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'English UI Mandate, Locale Time/Date Formatting & Bundled Fonts/Icons'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 2 REF documentary items (REF-254, REF-331) + 4 CREF Desktop code contracts (CREF-239, CREF-271, CREF-323...) describing the single atomic capability 'English UI Mandate, Locale Time/Date Formatting & Bundled Fonts/Icons' (R, all, PARTIAL): Provide complete, consistent English UI strings (zero raw protocol/debug tokens) with locale-aware 12/24h time & date formatting, bundled Inter/Lucide/Noto a...."
     },
     {
       "group_id": "REQ-MERGE-088",
@@ -2003,7 +2122,7 @@
         "CREF-296",
         "CREF-303"
       ],
-      "justification": "Normalized 19 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'VoiceOver Labels, Stable Element IDs, Announcements & Focus Return'."
+      "justification": "[ACCESSIBILITY_ERGONOMICS] Consolidated 9 REF documentary items (REF-225, REF-226, REF-227...) + 10 CREF Desktop code contracts (CREF-001, CREF-002, CREF-003...) describing the single atomic capability 'VoiceOver Labels, Stable Element IDs, Announcements & Focus Return' (R+, v0.21.3..bd13e95, NOT_PORTED): Expose accurate UIAccessibility labels/values/traits on every bubble/album/control (redacted when locked), preserve VoiceOver focus on message arrival/deleti...."
     },
     {
       "group_id": "REQ-MERGE-089",
@@ -2015,7 +2134,7 @@
         "REF-233",
         "CREF-294"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'iPad Hardware Keyboard Shortcuts & Responsive Orientation'."
+      "justification": "[ACCESSIBILITY_ERGONOMICS] Consolidated 3 REF documentary items (REF-224, REF-232, REF-233) + 1 CREF Desktop code contracts (CREF-294) describing the single atomic capability 'iPad Hardware Keyboard Shortcuts & Responsive Orientation' (R+, v0.21.3..bd13e95, NOT_PORTED): Implement UIKeyCommand shortcuts (Cmd+F/Shift+F/K/N/Shift+L/Shift+A/1-9/Up/Down/Esc/?) with Shortcuts overlay and fluid portrait/landscape iPad ergonomics."
     },
     {
       "group_id": "REQ-MERGE-090",
@@ -2030,7 +2149,7 @@
         "CREF-324",
         "CREF-332"
       ],
-      "justification": "Normalized 7 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Dual-IPA Build Separation (Normal vs SSH), SBOM & License Clearance'."
+      "justification": "[PACKAGING_QUALIFICATION] Consolidated 3 REF documentary items (REF-295, REF-296, REF-331) + 2 CREF Desktop code contracts (CREF-324, CREF-332) + 2 G1.1 baseline rows (P8-01, P8-02) describing the single atomic capability 'Dual-IPA Build Separation (Normal vs SSH), SBOM & License Clearance' (R, legacy_baseline, CI_VALIDATED): Produce separate signed Normal and SSH qualification ARMv7 IPAs from exact candidate SHA with zero diagnostic keys/entry points in Normal IPA, complete SPDX...."
     },
     {
       "group_id": "REQ-MERGE-091",
@@ -2061,7 +2180,7 @@
         "CREF-334",
         "CREF-246"
       ],
-      "justification": "Normalized 23 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Redacted User Log Export & Synthetic Offline Tour Harness'."
+      "justification": "[PACKAGING_QUALIFICATION] Consolidated 6 REF documentary items (REF-251, REF-286, REF-287...) + 15 CREF Desktop code contracts (CREF-217, CREF-218, CREF-225...) + 2 G1.1 baseline rows (P2-01, P5-01) describing the single atomic capability 'Redacted User Log Export & Synthetic Offline Tour Harness' (R+, all, PARTIAL): Provide PII-free redacted diagnostic log export and deterministic synthetic offline UI tour/fixture harness covering all 249 apply_flags (261 total w/ 12 CLI...."
     },
     {
       "group_id": "REQ-MERGE-092",
@@ -2073,7 +2192,7 @@
         "REF-329",
         "REF-330"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Authorized Physical iPad2,4 A5 Visual, Functional & Live Acceptance (T26)'."
+      "justification": "[PACKAGING_QUALIFICATION] Consolidated 2 REF documentary items (REF-329, REF-330) + 2 G1.1 baseline rows (P8-02, P2-02) describing the single atomic capability 'Authorized Physical iPad2,4 A5 Visual, Functional & Live Acceptance (T26)' (R, all, BLOCKED): Execute authorized physical iPad2,4 (iOS 9.3.5, A5 512MB) functional, visual screenshot-diff, RSS/CPU/FPS, and live WhatsApp interoperability qualification o...."
     },
     {
       "group_id": "REQ-MERGE-093",
@@ -2087,7 +2206,7 @@
         "CREF-110",
         "CREF-111"
       ],
-      "justification": "Normalized 6 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Channel Metadata, Newsletter Pictures & Bot Reply Formatting'."
+      "justification": "[GROUPS_CONTACTS] Consolidated 5 CREF Desktop code contracts (CREF-102, CREF-103, CREF-109...) + 1 G1.2 parity rows (EXTRA-09) describing the single atomic capability 'Channel Metadata, Newsletter Pictures & Bot Reply Formatting' (R+, v0.21.3..bd13e95, NOT_PORTED): Handle newsletter/channel preview/full pictures separately from user avatars and format AI/bot rich replies (fenced code, tables, formulas, image alt) cleanl...."
     },
     {
       "group_id": "REQ-MERGE-094",
@@ -2104,7 +2223,7 @@
         "CREF-129",
         "CREF-342"
       ],
-      "justification": "Normalized 9 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Keep Chats Archived Preference & Authoritative App-State Sync'."
+      "justification": "[CHATS_NAVIGATION] Consolidated 1 REF documentary items (REF-258) + 7 CREF Desktop code contracts (CREF-078, CREF-094, CREF-095...) + 1 G1.2 parity rows (MSG-16) describing the single atomic capability 'Keep Chats Archived Preference & Authoritative App-State Sync' (R+, v0.21.3..bd13e95, PARTIAL): Sync phone 'Keep chats archived' preference, single-flight archive/mute/pin/favorite mutations with backoff, and reconcile app-state snapshots cleanly withou...."
     },
     {
       "group_id": "REQ-MERGE-095",
@@ -2116,7 +2235,7 @@
         "REF-268",
         "CREF-305"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'GIPHY API Key Configuration & Controlled GIF Media Fetch'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 3 REF documentary items (REF-013, REF-014, REF-268) + 1 CREF Desktop code contracts (CREF-305) describing the single atomic capability 'GIPHY API Key Configuration & Controlled GIF Media Fetch' (R+, v0.21.3..bd13e95, NOT_PORTED): Allow optional user-configured GIPHY API key in Settings (or build-time fallback), fetch trending/search GIF pages with explicit bad-key errors and offscreen...."
     },
     {
       "group_id": "REQ-MERGE-096",
@@ -2128,7 +2247,7 @@
         "CREF-117",
         "CREF-123"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Private Directory Protection, Legacy Migration & Device Store Compatibility'."
+      "justification": "[ARCHIVE_DURABILITY] Consolidated 2 REF documentary items (REF-243, REF-244) + 2 CREF Desktop code contracts (CREF-117, CREF-123) describing the single atomic capability 'Private Directory Protection, Legacy Migration & Device Store Compatibility' (R, all, PARTIAL): Enforce 0700 private directories without symlink traversal, migrate legacy storage layouts without overwrite, and maintain sqlite device store schema compati...."
     },
     {
       "group_id": "REQ-MERGE-097",
@@ -2141,7 +2260,7 @@
         "REF-283",
         "REF-284"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Signed Release Provenance, Backup & Rollback Verification'."
+      "justification": "[PACKAGING_QUALIFICATION] Consolidated 3 REF documentary items (REF-282, REF-283, REF-284) + 2 G1.1 baseline rows (P8-01, P8-02) describing the single atomic capability 'Signed Release Provenance, Backup & Rollback Verification' (R, all, CI_VALIDATED): Verify signed release artifact SHA-256 digests, retain pre-upgrade backup and fail-closed rollback on startup/install failure, and track manual IPA/SSH distr...."
     },
     {
       "group_id": "REQ-MERGE-098",
@@ -2154,7 +2273,7 @@
         "CREF-123",
         "CREF-308"
       ],
-      "justification": "Normalized 5 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Files, Cache, Download Folder & Log Management in Settings'."
+      "justification": "[SETTINGS_THEMES_I18N] Consolidated 3 REF documentary items (REF-239, REF-240, REF-270) + 2 CREF Desktop code contracts (CREF-123, CREF-308) describing the single atomic capability 'Files, Cache, Download Folder & Log Management in Settings' (R+, v0.21.3..bd13e95, PARTIAL): Display per-category storage stats in Settings > Files, select/validate download destination, clear bounded media cache safely, and access redacted diagnosti...."
     },
     {
       "group_id": "REQ-MERGE-099",
@@ -2182,7 +2301,7 @@
         "CREF-169",
         "CREF-170"
       ],
-      "justification": "Normalized 20 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Sticker Import Pipeline (.wastickers, Signal Packs, Animated APNG/GIF->WebP)'."
+      "justification": "[VOICE_AUDIO_STICKERS_GIFS] Consolidated 6 REF documentary items (REF-055, REF-056, REF-057...) + 13 CREF Desktop code contracts (CREF-079, CREF-080, CREF-081...) + 1 G1.2 parity rows (MED-13) describing the single atomic capability 'Sticker Import Pipeline (.wastickers, Signal Packs, Animated APNG/GIF->WebP)' (R+, v0.21.3..bd13e95, PARTIAL): Import .wastickers ZIPs and Signal encrypted sticker packs with zip-bomb/inflated-byte caps, convert static/APNG/GIF images to <=512px WebP with 100KiB ladde...."
     },
     {
       "group_id": "REQ-MERGE-100",
@@ -2194,7 +2313,7 @@
         "CREF-146",
         "CREF-147"
       ],
-      "justification": "Normalized 4 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Link Preview Privacy Setting Recovery & Regular Snapshot Sync'."
+      "justification": "[RICH_CONTENT] Consolidated 1 REF documentary items (REF-016) + 2 CREF Desktop code contracts (CREF-146, CREF-147) + 1 G1.2 parity rows (EXTRA-01) describing the single atomic capability 'Link Preview Privacy Setting Recovery & Regular Snapshot Sync' (R+, v0.21.3..bd13e95, NOT_PORTED): Default link previews to disabled until Regular app-state snapshot confirms server privacy preference; ignore stale generations and storage failures safely."
     },
     {
       "group_id": "REQ-MERGE-101",
@@ -2212,7 +2331,7 @@
         "CREF-126",
         "CREF-127"
       ],
-      "justification": "Normalized 10 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Early Event Replay, Actor-Ordered Reactions & Alias Rekeying'."
+      "justification": "[MESSAGING_CORE] Consolidated 2 REF documentary items (REF-019, REF-309) + 6 CREF Desktop code contracts (CREF-046, CREF-051, CREF-053...) + 2 G1.2 parity rows (MSG-02, MSG-12) describing the single atomic capability 'Early Event Replay, Actor-Ordered Reactions & Alias Rekeying' (R+, all, PARTIAL): Buffer and replay out-of-order reactions/receipts/edits by canonical sender+message ID with monotonic age pruning, per-actor ordering barrier, and PN/LID rek...."
     },
     {
       "group_id": "REQ-MERGE-102",
@@ -2228,7 +2347,7 @@
         "CREF-162",
         "CREF-163"
       ],
-      "justification": "Normalized 8 overlapping REF/CREF/G1.1/G1.2 documentary & code entries into atomic requirement 'Controlled Older-History Prefetch Queue & Poll History Backoff'."
+      "justification": "[HISTORY_SEARCH_DRAFTS] Consolidated 1 REF documentary items (REF-257) + 6 CREF Desktop code contracts (CREF-152, CREF-153, CREF-156...) + 1 G1.2 parity rows (MSG-06) describing the single atomic capability 'Controlled Older-History Prefetch Queue & Poll History Backoff' (R+, v0.21.3..bd13e95, PARTIAL): Prioritize focused/pinned/recent unarchived chats for bounded background older-history & poll-vote history requests with active phone-job serialization and e...."
     }
   ],
   "requirement_and_finding_splits": [
@@ -2253,27 +2372,28 @@
         "REQ-0049",
         "REQ-0085"
       ],
-      "justification": "REF-269 combined own profile display name, About, profile picture, and linked device unlink; split into avatar cache/fetch vs profile/devices UI."
+      "justification": "REF-269 combined own profile display name, About, profile picture, and linked device unlink; split into avatar cache/fetch (REQ-0049) vs profile/devices UI (REQ-0085)."
     },
     {
       "split_id": "SPLIT-003",
       "original_id": "ZFL-A12-008",
       "target_canonical_ids": [
-        "DEF-0090",
+        "DEF-0049",
+        "DEF-0050",
         "REQ-0022",
         "REQ-0023",
         "REQ-0084"
       ],
-      "justification": "ZFL-A12-008 combined split-view navigation, chat list layout, themes, and technical controls exposure; tracked across navigation/chat-list and theme/settings requirements."
+      "justification": "ZFL-A12-008 combined split-view navigation/rail (DEF-0049), chat list filter chips/labels (DEF-0050), and 21-role theme engine (REQ-0084); split across independent root causes."
     },
     {
       "split_id": "SPLIT-004",
       "original_id": "A13-123",
       "target_canonical_ids": [
-        "DEF-0083",
-        "DEF-0112"
+        "DEF-0054",
+        "DEF-0062"
       ],
-      "justification": "A13-123 spanned two post-c50a0d5 Desktop features (#1318 click-reaction toggle and #1284 synced pin restore); split cleanly across Reactions DEF-0083 and Pins DEF-0112."
+      "justification": "A13-123 spanned two post-c50a0d5 Desktop enhancements (#1318 click-reaction toggle -> DEF-0054, and #1284 synced pin restore -> DEF-0062); split cleanly across Reactions and Pinned Messages."
     },
     {
       "split_id": "SPLIT-005",
@@ -2282,15 +2402,15 @@
         "REQ-0015",
         "REQ-0028"
       ],
-      "justification": "High-level product contract REF-315 ('Encrypted local history and common message types') split to its atomic archive encryption and structured message bubble requirements."
+      "justification": "High-level product contract REF-315 ('Encrypted local history and common message types') split into atomic archive encryption (REQ-0015) and structured message bubble rendering (REQ-0028)."
     }
   ],
   "superseded_entries": [
     {
       "original_id": "A13-035",
       "superseded_aspect": "Phone-synced labels claim",
-      "superseded_by": "CP14 / REF-207 / REQ-0024",
-      "justification": "CP14 proved Desktop labels are strictly local (never WhatsApp Business phone-synced); retained only the app-state bootstrap defect in DEF-0107."
+      "superseded_by": "CP14 / REF-207 / REQ-0024 / DEF-0063",
+      "justification": "CP14 proved Desktop labels are strictly local (never WhatsApp Business phone-synced); retained only the app-state bootstrap defect in DEF-0063."
     },
     {
       "original_id": "A13-207",
@@ -2306,15 +2426,15 @@
     },
     {
       "original_id": "ZFL-A04-004",
-      "superseded_aspect": "Offline-CI completion vs UI parity",
-      "superseded_by": "DEF-0083",
-      "justification": "Rust/C contract passed offline CI, but physical A12/A13 audit demonstrated 2-emoji truncation & text-concatenated bubbles."
+      "superseded_aspect": "Offline-CI completion vs UI/replay parity",
+      "superseded_by": "DEF-0054",
+      "justification": "Rust/C contract passed offline CI, but physical A12/A13 audit demonstrated 2-emoji truncation, text-concatenated bubbles, and actor-order gaps; reopened and merged into DEF-0054."
     },
     {
       "original_id": "ZFL-A05-012",
-      "superseded_aspect": "Offline-CI completion vs UI parity",
-      "superseded_by": "REQ-0069 / DEF-0081",
-      "justification": "Link preview Rust helper passed offline CI without privacy pre-check or UIKit structured card rendering."
+      "superseded_aspect": "Offline-CI completion vs UI/privacy parity",
+      "superseded_by": "REQ-0069 / REQ-0100 / DEF-0108",
+      "justification": "Link preview Rust helper passed offline CI without server privacy pre-check (REQ-0100), SSRF guard, or UIKit structured card rendering; reconciled into DEF-0108."
     }
   ],
   "unresolved_conflicts": [
@@ -2353,7 +2473,7 @@
         "Legacy zfl_live.rs R9382 (128 MiB ceiling)",
         "Legacy ZFLLiveBackend.m U1567 (no arbitrary ceiling)"
       ],
-      "disposition": "DEF-0106 / D06",
+      "disposition": "DEF-0095 / D06",
       "resolution": "Unified bounded streaming disk-checked contract across Rust and UIKit without arbitrary 32 MiB product cap."
     }
   ]

@@ -1,0 +1,742 @@
+{
+  "A13-001": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-001 | P1 | **Proxy false-success risk.** Desktop [worker.rs L7927\u20137933](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L7927-L7933) configures proxy and restarts active bot. Legacy [account op L4697\u20134743](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L4697-L4743), [AccountControlPlan L11349\u201311362](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L11349-L11362) validates and assigns proxy_url in memory, then default branch reports wire_ok=true. Whole inspected Rust adapter contains no other proxy application to transport. UI offers Configure Network Proxy and displays stored value. This does not demonstrate a changed network route. Treat as source-confirmed missing application/false-positive result in inspected path; no claim network test performed. Require actual route, safe validation, reconnect, failure/rollback, no credential exposure, verify egress via controlled proxy; never silently bypass selected proxy. |"
+    },
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "A13-001/002/003 have concrete inspected-path discrepancies. A13-004..007 are targeted source gaps requiring complete call-chain closure, not claims of additional physical failure. Existing A12-017/018 cover full audit/gate; do not create a second implementation roadmap or count audit IDs as distinct features. Preserve A11 and A12 normative IDs, G1.3 and H04."
+    }
+  ],
+  "A13-002": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-002 | P1 | **Linked-device inspection is not a device list.** [AccountControlPlan L11348](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L11348) returns linked_devices_listed without querying roster; [runtime result L4733\u20134748](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L4733-L4748) supplies PN/LID and capabilities, not device records. UI is explicitly labelled Inspect Linked Device Identity; do not claim UI promised roster, but internal success tag misleading relative to full account parity. op4 only confirmed device_id==1 logs out, others refused. Require authenticated supported roster/status and safe explicit unlink if exposed; distinguish own-device identity from listing, no automatic mutations. |"
+    }
+  ],
+  "A13-003": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-003 | P2 | **Reaction selection truncated.** [Legacy message menu L4330\u20134334](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L4330-L4334) explicitly offers two reaction emoji choices; Desktop [picker.rs L420\u2013574](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ui/picker.rs#L420-L574) has reaction picker and categories. This is separate from A12-014 reaction display. Verify complete chooser, add/change/remove, accessible flow and valid grapheme handling. |"
+    }
+  ],
+  "A13-004": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-004 | P1 | **Poll creation trace missing.** Desktop [backend.rs L190\u2013211](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend.rs#L190-L211), [worker dispatch L7521\u20137530](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L7521-L7530) exposes CreatePoll and VotePoll. Legacy has zfl_live_vote_poll and voting action sheet; full adapter search for create_poll / poll creation found a projection test comment at L10413, no corresponding runtime create call or explicit create poll control in inspected UI. Source gap candidate (not proof every indirect route absent); require complete creation/edit draft/options, send/ACK, decrypt/vote/results and rich presentation, not just poll receive/vote. Trace EXTRA-06. |"
+    },
+    {
+      "file": "44_ZFL_AUDIT_01_A13_CP06_Command_event_route_ledger_and_cross_l.md",
+      "text": "* **A13-004 expanded \u2014 incompatible poll schema:** Legacy R10314\u201310338 emits title, array of option-name strings, selectable_count; enrich_rich_projection R859\u2013875 attaches that object to live/history envelope R1731\u20131735 and R3254\u20133258; U2277 directly stores event.rich. U1018\u20131025 and U4304\u20134315 expect question and dictionaries name/hash, skip every string. Therefore this projection cannot render/select its actual options through the inspected UI path. The offline projection test R10413\u201310425 asserts only array length, not consumer compatibility. A separate archive fixture R14294 uses question/options dictionaries unlike actual producer. R4467\u20134497 vote_raw consumes names and calculates SHA256; UI passes hash if present, name otherwise. Audit and unify option identity/name vs hash; verify vote_raw API, encrypted poll secret recovery, multiple selection, withdrawal, history and results without leaking keys. Do not equate existence of vote API with usable poll."
+    }
+  ],
+  "A13-005": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-005 | P1 | **Receipt information detail.** Desktop [message_info.rs L11\u2013303](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ui/message_info.rs#L11-L303) and WatchReceipts [worker L7613\u20137615](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L7613-L7615) separate direct/group information, per-recipient times and watch lifecycle. Legacy [L2652\u20132659](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2652-L2659) processes receipt event labels, menu lacks Message Info in inspected action list. Candidate integration gap distinct from A12-013 icon rendering. Verify full route and test group aggregation, recipient accuracy, own event distinction, unknown timestamps. |"
+    }
+  ],
+  "A13-006": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-006 | P1 | **Server privacy controls vs local preferences.** Desktop [worker L8605\u20138619](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L8605-L8619) fetches and applies AccountPrivacy with success/failure. Legacy controls [L5611\u20135617](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5611-L5617) expose local alerts/redaction, typing, online, read receipt preferences; inspected adapter and UI contain no account_privacy/AccountPrivacy or link_previews_disabled route. Trace exact upstream server choices and implemented target capabilities, not confuse local switch with server-setting sync. No unapproved account changes. |"
+    }
+  ],
+  "A13-007": [
+    {
+      "file": "41_ZFL_AUDIT_01_A13_CP03_Independent_command_event_content_cens.md",
+      "text": "| A13-007 | P1 | **Whole chat delete/clear trace missing.** Desktop [worker L8853\u20138906](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L8853-L8906) phone-first delete/clear, error offline; both APIs present in pinned engine. Legacy message-level delete exists, no .delete_chat/.clear_chat call found in inspected adapter; target menu offers archive/pin/mute/lock/block rather than whole-chat clear. Candidate gap; verify actual route, explicit confirmation, remote/local distinction, authenticated ACK and safe archive/nonce handling. No automatic deletion or test with personal data. |"
+    }
+  ],
+  "A13-008": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-008 (P1) Rich content renderer architecture: explicit confirmed flattened presentation of link/location/contact/poll/interactive/document; map A12-012/016 and MED/EXTRA existing IDs, no duplicate corrective work."
+    }
+  ],
+  "A13-009": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-009 (P2) Settings structure and personalization: 8 Desktop sections vs narrow target settings/controls; preserve working theme/density, audit all individual choices and persistence; not claim every setting absent."
+    },
+    {
+      "file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+      "text": "A13-009/052/075: canonical raw32/base64/hex digest vs prefixed local maker ID; do not strip prefixes indiscriminately. RegularLow and RegularHigh recovery require actual event subscription and privacy eligibility. A13-029/033: preserve verified manual transfer; fetch_media bool loses typed throttle/expired/verification/IO outcome. Do not circumvent rate limits or introduce unapproved scheduled retrieval. A13-018/026/053/054: Desktop batching tests inspected not executed; ignored benchmark fixture sizes are not measurements. Preserve row AEAD/nonce/H04. A13-057/012: UIKit may handle bidi shaping; no blind egui port. A13-006/036/072: known-empty/unknown blocklist semantics refine existing obligations."
+    }
+  ],
+  "A13-010": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-010 (P2) Navigation and information architecture: rail/chats/calls/starred/archived/locked + info/media panes vs donor tab and generic menus; audit destination reachability, selection, responsive layout, hidden states and native equivalent."
+    },
+    {
+      "file": "43_ZFL_AUDIT_01_A13_CP05_UI_census_closure_and_independent_dono.md",
+      "text": "**A13-010 \u2014 Navigation structure:** replay coordinator retains UISplitViewControllerDisplayModeAllVisible and adds account tab, tab icons and appearance updates. Chat view still exposes Older/Actions/Attach textual navbar actions; patched list exposes Menu and Search. This is an actual integration, but not complete destination hierarchy/interaction of upstream. Need native navigation for chats/calls/starred/archive/locked/info/shared media, meaningful headers, responsive split/collapse and state restoration. Single-account and X exclusions maintained."
+    },
+    {
+      "file": "43_ZFL_AUDIT_01_A13_CP05_UI_census_closure_and_independent_dono.md",
+      "text": "**A13-010/011 \u2014 Group creation:** [Desktop new_group.rs L70\u2013362](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ui/new_group.rs#L70-L362) member-selection stages/chips, naming and photo. [Legacy New Group menu](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L4474-L4486) uses alert-based input. Require discoverable contact picker, authenticated routing, selection/review, permitted metadata/picture and trustworthy success/errors. No mutation performed."
+    }
+  ],
+  "A13-011": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-011 (P1) Composer/review/editor and interactive dialogs: compare attachment_preview, image_editor, dialogs, polls, locations, voice_bar; target batch composer/menu exists; prove complete sequences and cancellation, not generic action equivalence."
+    },
+    {
+      "file": "43_ZFL_AUDIT_01_A13_CP05_UI_census_closure_and_independent_dono.md",
+      "text": "**A13-011 \u2014 Composer:** donor [NGChatInputBar.m L7\u20139, L64\u201379](https://github.com/IlyaBOT/ninegram/blob/336fe613098e4cba5f14de50a2d422b3ce1f8f5e/UI/Chat/NGChatInputBar.m#L7-L9) uses UITextField, not multiline UITextView. Replayed output retains single-line field, Send text button and adds Stkr/Mic labels with fixed 36x34-point frames (output L69\u201370; patch [L362\u2013392](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/patch-live-donor.py#L362-L392)). Chat view retains fixed 52pt input bar (patch L151). No full multiline/growing composer, attachment review or rich reply/mention strip in this component. Control frames below customary 44pt target are an accessibility audit issue; actual hit areas/VoiceOver require device test. Preserve draft/typing hooks already implemented. Require multiline, cursor/selection, emoji/mentions, contextual reply/edit, review/caption, recording preview/cancel, keyboard/rotation, iconography and reachable controls."
+    },
+    {
+      "file": "43_ZFL_AUDIT_01_A13_CP05_UI_census_closure_and_independent_dono.md",
+      "text": "**A13-011/013 \u2014 Media player:** [Legacy ZFLAttachmentPlayer L210\u2013318](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L210-L318) has white background, generic modal sticker/audio title, animated image view, or AVAudioPlayer with seek slider, elapsed/duration, Play/Pause and timer. It starts audio automatically after opening and closes on background; no rate selector or full inline waveform player in this component. Desktop [image_preview.rs L35\u2013183, L1012, L1420, L1492](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ui/image_preview.rs#L35-L183) provides richer media viewer with strip/navigation/actions; voice playback speed [conversation.rs L5633\u20135702](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ui/conversation.rs#L5633-L5702). Require unified media preview/playback, explicit user actions, seek/rate/waveform and theme, no accidental auto-send, resource cleanup and continuity semantics. Do not infer absent waveform data or failed codecs from this modal. Device decode/performance remains untested."
+    }
+  ],
+  "A13-012": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-012 (P2) Accessibility/localization/design primitives: inspect focus, keys, widgets, glass, i18n, a11y and theme, test VoiceOver, Dynamic Type/native scaling, touch targets, orientation, truncation, contrast and hardware keyboard. Source leads, not physical failures."
+    }
+  ],
+  "A13-013": [
+    {
+      "file": "42_ZFL_AUDIT_01_A13_CP04_UI_navigation_settings_and_content_ren.md",
+      "text": "A13-013 (P2) Storage/cache/download and notifications UX: compare per-category storage, export, download policy, sounds, preview and repeat suppression; preserve safe cache eviction, account boundary and no implicit background/push promise. Source leads."
+    }
+  ],
+  "A13-015": [
+    {
+      "file": "44_ZFL_AUDIT_01_A13_CP06_Command_event_route_ledger_and_cross_l.md",
+      "text": "* **A13-015 \u2014 incompatible rich-content schema and archive admission:** R10340\u201310353 emits kind interactive_buttons and dictionaries id/label; U1027\u20131032 expects prefix interactive and joins array for text rather than component controls. R6027\u20136031 allows interactive but not interactive_buttons; R6095 rejects archive message with unaccepted rich kind; R5765\u20135768 similarly rejects invalid enriched mutations. U1848\u20131856 strips secret keys without normalizing kind. This is a concrete mismatch in the inspected producer/validator path, potentially causing rejected archive rows, not a demonstrated root cause of all physical history failures. Audit every producer\u2192ABI\u2192model\u2192archive\u2192renderer\u2192action schema (including live_location/contacts_array/link-preview/phone-only) with actual production envelopes, not independent handcrafted fixtures. Preserve allowlists, validation and protected-content policy; do not broaden permissively."
+    }
+  ],
+  "A13-014": [
+    {
+      "file": "44_ZFL_AUDIT_01_A13_CP06_Command_event_route_ledger_and_cross_l.md",
+      "text": "* **A13-014 \u2014 forwarding and mention composition:** U3784\u20133807 forwards only message.text through zfl_live_forward_text_ex; R4499\u20134540 constructs Message::text before prepare_forward_message. For media/rich content this is not typed forwarding; it may forward a summary as text if eligible. Desktop worker L10005\u201310039 and L10210+ has message selection/forward limit/job. Require typed payload fidelity, safe multi-selection, destinations and limits; protected/revoked/uncertain restrictions remain. U3395\u20133432 builds mentions by matching 6\u201320 ASCII digits after @ and appending @s.whatsapp.net, not authenticated contact/participant selection; separate user-visible mention composer from A12-005 render, preserve routing safeguards. Source result, no personal messages sent."
+    }
+  ],
+  "A13-016": [
+    {
+      "file": "44_ZFL_AUDIT_01_A13_CP06_Command_event_route_ledger_and_cross_l.md",
+      "text": "* **A13-016 \u2014 export workflow:** U4241\u20134295 runs a private temp JSON export with archive generation/protection checks, truncation notice and Open-In; R12367\u201312456 reads at most 16 pages and exports text/media type hints, no media bundle parameter or running job cancellation/progress in this ABI. Desktop worker L7650\u20137670 include_media/request/progress/cancel and UI chat_export.rs. This is a scoped, implemented export but not full parity. Verify approved G1.3 constraints and size/media policy before any expansion, no protected export or personal data in tests."
+    }
+  ],
+  "A13-017": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-017 (P1) \u2014 local sent media persistence:** R4640\u20134649 emits kind=submitted with media and eligibility for qualified direct sends. U2625\u20132628 archives it when record succeeds, U1880\u20131888 retains media. R6341\u20136343 rejects submitted if media is present. If a matching phone echo arrives while the same model remains in memory, U2487\u20132506 considers it duplicate and persists only enrichment, not a base row. A valid ordinary echo arriving after eviction/restart may repair this; not a claim all sent media permanently lost. Require durable base-row acknowledgment before treating duplicate as persisted, exact idempotent submitted/echo merge, ACK semantics, negative group/protected tests and device reopen; no bypass of archive admission."
+    }
+  ],
+  "A13-018": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-018 (P1) \u2014 mutation timestamp and ordering:** R715\u2013805 produces event.timestamp, actor, target_from_me and target_participant. U3453\u20133559 builds fresh dictionaries for edit/revoke/delete/react/pin/poll without timestamp; U1934 substitutes current wall-clock time. UI also applies edit/reaction/pin in arrival order, while R5655\u20135714 orders by (timestamp,seq). Thus delayed/replayed older edit/pin/reaction may overwrite newer and durable ordering differs from origin. R5683\u20135689 and R5707\u20135713 delete actor entry when reaction/vote removed; no per-actor removal tombstone remains, so an older add can resurrect after a newer remove even when true timestamps supplied. Require source timestamps, explicit local ACK timestamps when absent, ordering guards/tombstones, stable actor/target direction, duplicate handling, model/archive consistency and reopen tests."
+    }
+  ],
+  "A13-019": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-019 (P1) \u2014 persistence feedback and base/duplicate convergence:** U1931\u20131946 dispatches mutation helper and wipes nonce, with no result handling in caller; verify helper and expose durable success/failure, don't claim error necessarily ignored inside helper. U1873\u20131875 drops writes when busy; U2487\u20132506 uses in-memory presence as duplicate, not durable base existence. R6348\u20136369 rejects conflicting duplicate envelopes rather than silently overwrite (preserve protection). Historical U1900\u20131925 handles inserted and negative only, duplicate rc=1 not counted as saved or rendered. Need explicit inserted/duplicate/rejected/mutation result, reconcile readback and retry bounded safe writes (never network resend). No confirmed causal explanation of zero history."
+    },
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-019 refinement (confirmed, no new ID):** H zfl_archive_persist_prepared_mutation returns void, discards int32_t persist result and has no failure path to caller if RNG/body invalid. U1931\u20131946 has no callback. Earlier uncertainty resolved: UI can remain updated even if mutation fails durable write. Require result propagation and explicit uncertain/rejected states. Avoid resend of network operations."
+    }
+  ],
+  "A13-020": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-020 (P1) \u2014 delivery data fidelity:** R3736\u20133750 explicitly returns for group receipts, caps 32 IDs, emits dialog/id/status only (no per-participant/timestamp). U2160\u20132189 and U2652\u20132659 hold delivery labels in memory; reopened U2289 sets outgoing historical status unknown; mutation operations R5656\u20135779 contain no receipt or star op. Group receipt exclusion is intentional current implementation; determine scope and authenticated recipient semantics before enabling. Need durable typed receipt records, per-recipient evidence, separate own events, no false delivery/read, retention policy and platform scope review. Cross-link A12-013/A13-005."
+    },
+    {
+      "file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+      "text": "A13-020/005 per-recipient receipts: reference stores expected audience, earliest recipient stage times, aggregate minimum, edit-ID alias and pending receipt queue; R3739 excludes group receipts and R3747 emits no timestamp or actor. A13-018/035/038 alias semantics and marks: compare transactional metadata transfer and rollback, preserve actual authenticated PN/LID mapping and removal barriers. A13-052/053 test fidelity: reference reconcile_tests.rs L198\u2013251 fault injection is actual source test, not executed here. A13-009/052 sticker collection: reference distinguishes removal timestamp and phone confirmation; Legacy hash-only collections cannot represent those states by themselves. A13-207 is NOT a defect ID: REF-207 local labels only; preserve CP14 correction. No new unsupported server mutation introduced."
+    }
+  ],
+  "A13-021": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-021 (P1) \u2014 revoked media model/action inconsistency:** U3487 sets revoked flag only; U978\u2013980 hides body text, but U4303 opens mediaReference before any revoked guard and U1567\u20131596 checks reference/connectivity/budget, no revoked/viewOnce guard at entry. R5859\u20135864 clears media/rich/context in rehydrated archive projection. Source-confirmed inconsistency; risk of stale live media action, NOT evidence revoked media actually downloadable from server or private content disclosed. Require immediate invalidation of preview/download capabilities, all tap/long-press/open paths fail safely, race/cancellation tests using synthetic local media, no attempt with actual deleted messages."
+    }
+  ],
+  "A13-022": [
+    {
+      "file": "45_ZFL_AUDIT_01_A13_CP07_Cross_layer_data_contracts_archive_adm.md",
+      "text": "**A13-022 (P1) \u2014 context field loss and oversized event risk:** R683\u2013713 uses is_forwarded/forwarding_score, U989 checks forwarded/forward_score and U1843 strips both canonical fields. R6011\u20136025 accepts them. Forwarding badge/context thus lost through UI/persistence for that path; distinguish top-level forwarded flag. R10296\u201310309 permits 16 vCards each <=16KiB, no total cap in projection, while R9\u201310 MAX_EVENT=32768, R3014\u20133019 stops engine on oversized event or queue full. Synthetic aggregate can exceed 32KiB; potential disconnect trigger, not proven on device. Keep fail-closed backpressure; validate aggregate size before enqueue, use bounded structured representation and explicit refusal/partial telemetry, never silently truncate identity or protected fields."
+    }
+  ],
+  "A13-023": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-023 (P1; security/durability) \u2014 mutation log nonce and completeness domain.** R1364\u20131402 derives a single ArchiveKeys encryption key, uses AES-256-GCM. R6374\u20136436 main append uses ledger/anchor reserved epoch nonce. R6601\u20136616 passes the same keys to append_mutation; R5816\u20135846 seals with caller-provided 96-bit nonce without ledger reservation; H helper obtains randomness, but this is not the same uniqueness guarantee. Distinct AAD/token domain does not separate encryption keys. No evidence of actual nonce reuse, compromise or exploitation. R5784\u20135814 returns empty valid log on missing file, authenticates each present record/account/seq and checks contiguous prefix, but does not bind expected last mutation sequence/digest to trusted archive state. Main anchor verification R6105\u20136183 covers DB chain, not mutation suffix. Missing log or a valid shortened prefix can therefore be accepted; old edit/revoke/delete-local state may disappear on reopen. Need small, coherent authenticated mutation storage using qualified crypto and nonces; evaluate reuse of existing transactional engine with versioned schema versus separately keyed/anchored journal. No automatic migration or restoration over old writable archive. Existing read-only archive access and privacy constraints preserved. Not a new external anti-rollback service requirement."
+    },
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "A13-023..028 proposed (28 A13 IDs total, overlapping prior findings); A13-019 extended. No code, branch, CI, device, account or personal database changes. No private data published. Actual owner's Desktop revision unconfirmed. Full contract, lifecycle, runtime fault injection, resource measurement and visual/physical acceptance still incomplete. FULL_PARITY_INVENTORY=PENDING; FINAL_ACCEPTED=false."
+    }
+  ],
+  "A13-024": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-024 (P1) \u2014 partial/uncertain mutation write and recovery.** R5835\u20135844 restores in-memory state/next_seq on write_all or sync_all error, but cannot undo bytes already written and does not latch a blocked writer state. Another append may write same sequence after uncertain prior outcome; R5795\u20135809 rejects invalid/duplicate sequence or undecodable line on next reopen. A full valid last record without final newline can also parse as complete during load, yet append starts without separator. Treat uncertain write as blocked pending verified non-destructive recovery, never blindly retry. File creation uses mode 0600; inspect complete metadata, parent durability, truncation policy and actual recovery under faults. No actual disk fault test, nonce collision, or device corruption claimed. Existing DB recovery windows do not cover this separate log."
+    }
+  ],
+  "A13-025": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-025 (P1) \u2014 unbounded mutation memory and write amplification.** R5786 reads entire log with std::fs::read then replay into BTreeMap of per-message states (R5599\u20135620). R5827 clones entire states map before each append; R5840 fsyncs each record. No cap or compaction in inspected load/append path, unlike bounded main pages. Consequence: O(log file size) startup read, O(number/size of retained states) temporary clone per mutation, possible growing memory/IO costs on 512MB A5. Mutation task U1931\u20131946 uses same serial archive queue without _archivePending accounting; base writes bounded at 32, historical drain <16, but these bounds do not cover mutation backlog. Require bounded incremental replay/index/checkpoint or transactional design, queue accounting across work types, storage budget and fault-safe compaction; measure RSS/latency/IO on physical iPad, no invented benchmark."
+    }
+  ],
+  "A13-026": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-026 (P1) \u2014 history scheduling, admission and continuity.** R3094 history chunks queue capacity 2; R3629\u20133641 accepts types 0/2/3/6 and uses try_send; oversize/full coalesces into one partial bool. R3921\u20133961 only receives another chunk after parsed rows empty, resolves LIDs sequentially and decompresses twice (import_lids and import_chunk); R1792\u20131808 returns Err if >64 distinct eligible LIDs, then R3929 ignores Err and uses empty alias map, so can exclude every LID route. R1770 duplicate normalized route or >512 distinct routes rejects whole chunk, including prior accepted rows; R1772 lock/ephemeral/withheld guard preserved. R1696\u20131700 bounds 1MiB compressed/8MiB inflated/512KiB conversation/2048 rows/2MiB parsed. R3955\u20133961 handles full history queue by push_front (good), but clears on closed; volatile rows/chunks are not durable before UI archive append. U2773\u20132797 only drains while connected and writer allowed; U2009\u20132017 sets disconnected/stopping immediately; U2815\u20132829 destroys/clears session and history UI state. Therefore normal stop/background can discard in-flight unpersisted history, and burst arrival can drop chunks. Not confirmed causal diagnosis of owner's zero imports. Require backpressure/protocol-aware resync or bounded authorized staging, per-stage counters, cancellation-safe handoff, explicit resume/checkpoint and not falsely report complete. No protected payload caching or uncontrolled infinite queues. Validate lock-field semantics against exact upstream and privacy requirements before changing anything."
+    }
+  ],
+  "A13-027": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-027 (P1) \u2014 archive lifecycle and convergence.** U1795 marks archive accepting before async open and U1820 learns read-only only at main completion; U1871\u20131925 may enqueue while open pending. Queue serializes open/append/close, but admission and outcome need separate state OPENING/WRITABLE/READONLY/BLOCKED/CLOSING. U1996/U2816 increments generation and resets counts, U1938 drops stale queued mutations before persist, U1898 discards old-generation callbacks even if base writes finished. U1720\u20131726 close queued, not acknowledged to lifecycle; preserve current single-owner serialization, add explicitly bounded drain and classify persisted/discarded/unknown before restart. U1754\u20131778 loads up to 512 saved dialog summaries at one watermark while history appends; U1900\u20131925 updates only exhausted window for imported older rows, U3067\u20133069 fixed cursor. Imported rows with later insert seq may be outside current snapshot until refresh. Need convergence after import and generation transitions, consistent stable cursor semantics and visible progress (not simply unlimited in-memory rows). No direct device result."
+    }
+  ],
+  "A13-028": [
+    {
+      "file": "46_ZFL_AUDIT_01_A13_CP08_Archive_lifecycle_mutation_durability_.md",
+      "text": "**A13-028 (P1) \u2014 paging/export omission after local deletions.** R6444\u20136483 filters deleted_local with apply_to_event, advances cursor from scanned rows and emits more=true if eight raw rows scanned, even when visible rows empty (correct paged semantics). R12416\u201312451 export breaks immediately if visible page_rows empty, before checking more or advancing cursor; older eligible messages can be omitted without archive_truncated=true. DB119\u2013138 selects latest base row per dialog before mutation filtering, R6474 skips deleted row without finding previous surviving row, so saved dialog summaries can omit a dialog that still has older eligible messages. Require cursor-aware export, latest surviving visible metadata, bounded pagination and truthful counts. Preserve local-delete/lock/privacy semantics and safe export limits. No personal export performed."
+    }
+  ],
+  "A13-029": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-029 (P1) \u2014 contradictory transport and disk reservation limits.** R9382\u20139473 has 128MiB ceiling with disk policy; U1567\u20131585 explicitly advertises 128MiB, then requires global reservation. R10685\u201310693 cap max_expanded_output_bytes=64MiB, R10735\u201310753 enforces total reserved<=64MiB. U3264\u20133306 single file upload also uses the receive/expand budget. Hence >64MiB requests cannot be admitted through these UI paths even with adequate free storage; smaller concurrent requests can also fail. Source-derived, not measured. Keep bounded resource policy, reconcile file/transport, ciphertext, decoded output, concurrency and free-space accounting; do not blindly increase limit or label service limit. R10747 checks headroom+current request, not all outstanding reservation bytes: concurrent unmaterialized reservations need accounting. R9465\u20139466 admits unknown available disk at Rust policy (native reservation still checks disk for inspected routes). Review Darwin statvfs ABI against pinned SDK before asserting platform correctness."
+    }
+  ],
+  "A13-030": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-030 (P1) \u2014 decode expansion is not reserved using actual output.** U1641 reserves min(64MiB,compressed_size*12) for Ogg, while C40\u201382 decodes up to 600s of 48kHz PCM mono/stereo, writing actual frames to WAV. 600s stereo = 115200044 bytes including WAV header (~109.86MiB), larger than total 64MiB budget even ignoring input. A synthetic 1.8MB compressed stereo file duration assumption yields 21600000-byte estimate, not upper bound. This is arithmetic on allowed parameters, not a decoded fixture or device measurement. Use inspected channel/sample count, exact checked output size or streaming playback, disk headroom and cancellation; retain C corruption/length/chained stream checks. WebP estimate similarly not proven upper bound for PNG encode; decoder C15\u201336 limits pixels and copies one frame. Separate disk and decoded RAM budget, fail safely or provide original-as-document when appropriate."
+    }
+  ],
+  "A13-031": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-031 (P1) \u2014 premature release of sticker upload reservation.** U5274\u20135287 reserves file.length, queues zfl_live_send_file and releases immediately regardless of asynchronous transfer completion. Ordinary attachment U3294 stores reserved_bytes with opId until terminal/teardown (preserve). Sticker path lacks same reservation ownership and explicit operation correlation in this function; trace full send events including local model and archive (possible unrecorded submitted event, not yet established). Keep reservation through upload completion/cancellation, exactly-once release, no implicit resend/duplicate, truthful queued vs accepted state."
+    }
+  ],
+  "A13-032": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-032 (P1) \u2014 importing is coupled to sending; voice stop auto-sends.** U5294\u20135342 WebP picker saves private file, indexes collection, immediately calls sendStickerFile. Importing a library item must not transmit it without explicit send intent. Existing operator report helper failure A12-010 remains. U3983\u20134035 Mic toggle stops recording, encodes Ogg then directly submits after generation/eligibility check; no review/preview/explicit confirm in this path. This is a source-confirmed interaction gap, not claim user accidentally sent anything. Native review/cancel/confirm flow, duration/waveform, reusable library imports, status and persistent favorites separate from send. Desktop [sticker_maker.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/sticker_maker.rs#L13-L70) actual picture-to-WebP transformation, [sticker_import.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/sticker_import.rs#L252-L447) bounded Signal/archive/WhatsApp pack imports, and [voice.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/voice.rs#L151-L269) encode, normalize, waveform, resample. Inspect compatibility and licensing before reuse; no external provider enabled by this audit. Extend A12-009..011/A13-011 rather than duplicate implementation."
+    }
+  ],
+  "A13-033": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-033 (P2) \u2014 cache, download and playback integration.** U1552\u20131566 clears local media temp on close; U1567\u20131621 requires connected and starts new token/path; no reuse/offline read of previously opened ordinary media in inspected path. R10675\u201310732 cache is a queue of string keys+cost only, no image data, and U call sites use ops 3/4/5, not insert/contains. Separate actual PreviewCache exists (U1323\u20131329 clears it); do not claim no cache at all. R12258\u201312312 accounting model alone cannot prove evicts actual decoded objects or disk file lifecycle. Desktop [image_cache.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/image_cache.rs#L28-L115) actual texture registration/touch/forget/sweep; [video.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/video.rs#L104-L173) timeline/rate/seek; U1695\u20131705 delegates other formats to UIDocumentInteractionController, no equivalent guaranteed viewer. Audit actual cache owners, offline access permitted by privacy, eviction/refcount, authorized media-key lifetime, progressive transfer, cancel/retry/expired media feedback, thumbnails, document/video/audio/GIF/PTV/live-photo variants, system helper dependency; preserve existing cache cleanup and do not cache protected media."
+    },
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-033 refinement:** U5675\u20135679 labels Cache Evicted after memoryWarning (U1323\u20131329) clears NSCache, presence and Rust cache accounting. Does not establish deletion of disk media or stickers; distinguish unique local library from recoverable cache, show actual storage totals and outcomes. Export U4244/4272 correctly rechecks lock on completion (unlike search), preserve. No new runtime tests."
+    }
+  ],
+  "A13-034": [
+    {
+      "file": "47_ZFL_AUDIT_01_A13_CP09_Media_codec_transfer_cache_and_call_pa.md",
+      "text": "**A13-034 (P1) \u2014 call media setup vs signaling and adaptive behavior.** T02 says native A5 AV stack physical blocker. U6243\u20136252 creates 352x288 H264 Baseline 3.1 session, requests real-time/no frame reorder/keyframe interval30/350kbps, discards property-setting and PrepareToEncodeFrames statuses, then stores encoder. Encoder creation failure sets detail note; camera session starts independently U6261\u20136277. U6370\u20136420 AudioQueue input/output 16kHz mono with Opus and AVAudioSession VoiceChat; partial allocation/enqueue results not comprehensively checked, start failure cleanup exists. No proof hardware encoding is selected, negotiated constraints satisfied, full duplex audio/echo or group/video stable. Desktop [call_audio/chain.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/call_audio/chain.rs#L239-L342) render/capture chain and metrics, [call_audio/echo.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/call_audio/echo.rs#L251-L360) echo pipeline, [video_rate.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/video_rate.rs#L182-L221) queue drops/bitrate and adaptation; compare semantics, use native audio processing when equivalent rather than blindly port desktop DSP. Fixed settings in inspected call setup do not prove all adaptation absent in engine. Require end-to-end media-ready state separate from signaling, hardware property/format results, safe fallback, interruption/route transitions, audio-only/video upgrades, stream generation and cleanup, measured A5 encode/decode, duplex/jitter/echo/latency and thermal/RSS/CPU. No real call or permissions requested."
+    }
+  ],
+  "A13-035": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-035 P1 \u2014 app-state one-way projection and bootstrap.** U1278\u20131284 initializes transient sets for archived/pinned/muted/locked/blocked and pending ops, U1391\u20131415 clears on account reset. U3818\u20133855 applies optimistic local mutations and R4389\u20134465 issues real engine requests, but explicit inbound remote update consumers and durable bootstrap of those sets not found. U4400\u20134406 uses these sets to choose actions; U4244/4272/4497\u20134502 relies on lock/unknown sets for export/search. Remote lock/mute may not be reflected after other device change or process restart; risk of stale privacy presentation, NOT demonstration protected payload disclosed. Require authenticated initial snapshot + ordered remote patches, durable account-scoped state, unknown distinct from false, reliable lock reconciliation before privacy-sensitive search/export/notification. Preserve fail-closed archive rules; do not make all messages persist merely to obtain parity. Extend A13-006/007/010, A12-002/006."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-035 P1 \u2014 incoming app-state and initial hydration/convergence gap.** U1281\u20131285 initializes local sets; U1383\u20131415 clears them on account reset; U3822\u20133833 modifies optimistically. R1010\u20131016 HistoryDialog carries only dialog/name/timer; R1046\u20131047 deliberately skips other personal records. Outgoing ACK alone is not phone-to-iPad sync. Audit authenticated initial app-state snapshot, updates, versions/timestamps, durable metadata per account, out-of-order and duplicate reconciliation, offline recovery, read/unread, archive/mute expiration, pin/star/labels/favorites, blocklist, removal/tombstones, group and own profile metadata, sticker events. Scope existing G1.3/H04 and protected-chat rules. Do not treat unknown locked state as unlocked or trust arbitrary phone-number aliases. No claim engine lacks internal app-state processing, no physical evidence of server drift."
+    }
+  ],
+  "A13-036": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-036 P1 \u2014 optimistic rollback is not versioned reconciliation.** U3833 snapshots previous value per operation. U3565\u20133606 ACK sets status, NACK restores that prior value; absent snapshot fallback toggles current boolean. R4460\u20134463 emits timeout uncertain and rollback. Synthetic sequence starting false, two toggles true then false, both fail in order: rollback A restores false, rollback B restores true, although neither remote change occurred. Repeated unmatched NACK can toggle state. Lock timeout marks unknown in some branches, good but not a full reconcile; ACK removes unknown without checking later op version. Require per-account route/action versions, authoritative state plus pending operations, idempotent ACK/NACK, remote ordering, snapshot refresh on uncertain outcome, no blind mutation retry or fallback toggle. No remote actions executed."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-036 P1 \u2014 optimistic app-state ordering and identity.** U3818\u20133855 stores independent previous-state snapshots with op_id, updates immediately, no same-resource serialized intent guard in inspected method. U3565\u20133606 removes pending entry and restores previous value for each NACK; when snapshot absent, toggles local value blindly based on op. In synthetic same-chat A=true then B=false, both refused, independent snapshots can leave true although neither write succeeded. Timeout is not proof server did not commit; current UI reports rollback even on uncertain. Preserve unknownPrivacyDialogs for lock ambiguity (U3586/3599) and do not conflate optimistic unlock with verified server state. U3839\u20133842 drops structured star from_me/participant when JSON exceeds 256 bytes; R4417\u20134435 interprets raw id as from_me=true, no participant. This conditional fallback changes identity; refuse oversized or pass a bounded typed identity rather than alter semantics. Require versioned operations by authenticated chat/target, stale/duplicate response handling, exact pending correlation, server readback on uncertain, no blind inversion or auto retry. Not a demonstrated actual wrong-target mutation on device."
+    },
+    {
+      "file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+      "text": "A13-036/072: archive request uses None range vs Desktop newest phone-visible range, actual upstream default behavior requires inspection before calling it a protocol failure. Blocking uses authoritative server list without archive copy, retains confirmed state on fetch failure and returns typed unsent payload if block arrives after queue; do not just disable UI buttons. A13-080 export: reference retains cancellation ownership through blocked storage and reports pending rather than success; Legacy has generation and final privacy recheck worth preserving. Device-store compatibility is schema-only and specific to Desktop 0.14; do not add arbitrary column to Legacy or access secrets. Bot and channel support: current PN/LID/group route contract is intentional, so read-only capability requires explicit approved scope disposition, no silent broadening of account/privacy/automation policy."
+    }
+  ],
+  "A13-037": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-037 P1 \u2014 star target identity truncation.** U3827 resolves by dialog/raw ID with participant:nil, U3839\u20133842 builds JSON with direction/participant but falls back to raw ID when >256 bytes. R4417\u20134432 interprets raw ID as from_me=true, participant=None. Thus long structured target can lose direction and participant rather than reject safely; group incoming guard then sees from_me=true. Source mismatch, not proof wrong message was actually starred. Require structured bounded ABI with exact full composite target and direction, explicit refusal when ambiguous/oversized, preserve correct server ownership/validation, no destructive tests with personal messages. Also rollback U3589 resolves participant:nil; link A13-018/020."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-037 P1 \u2014 CSV vs single-message ABI mismatch.** U3722\u20133733 gathers all incoming in-memory IDs for dialog, comma joins them, passes bytes to zfl_live_mark_read, ignores return. R8181\u20138214 rejects id_len>256 and pushes the ENTIRE string as one Vec element, never splits it. R4091\u20134109 passes vector to mark_as_read; R8078\u20138081 permits at most 32 IDs, but receives one comma-joined value; R7876\u20137877 intentionally excludes self/group receipt send. Multiple IDs are therefore not represented faithfully; aggregate longer than 256 rejected before mark_chat_as_read. U1475\u20131482 clears unread badge before remote result, no correlated failure recovery in caller. Need typed bounded list or individual validated batches with direction/participant, exact response and local unread vs server read separation. Preserve privacy read-receipt policy and no self/unknown identity receipt. Distinguish A13-020 receipt display/durability and A13-005 per-recipient detail. No real receipts or account changes sent."
+    }
+  ],
+  "A13-038": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-038 P1 \u2014 disappearing timer control misrepresents remote configuration.** U4408\u20134415 menu sets _ephemeralSeconds and status Timer set, no remote mutation call in handler; send routes U3281/3400/3790 use local value. R2829\u20132848 verifies policy against observations for outgoing sends, and R3277 emits aggregate timer_observed/conflict without route/value; U2697\u20132699 counts only. Local per-send expiry policy is not an authoritative chat timer setting. Require exact upstream supported timer read/update and ACK/readback, distinguish per-send timer from conversation policy, handle remote changes/conflicts and unknown state, preserve fail-closed protection; never send ordinary persistent messages to unknown protected chats. Existing guard not to be disabled. No remote timer changed."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-038 P1 \u2014 incomplete contact/identity lifecycle.** No complete durable contact roster, new chat discovery, verified mapping reconciliation and name source precedence established in inspected path. Need independent product audit of contact snapshot/update/remove, local chosen name vs push name vs remote metadata, authenticated PN/LID merge and conflict handling, stable internal identity, self/group/contact PFP and info, search and username/number discovery, chats with zero messages; no guessed alias or fake contact. Preserve existing fail-closed unresolved LID behavior until exact upstream eligibility and safe alternative demonstrated. A12-003/007/015 and A13-010 extend. ContactDirectory presence not evidence of full contact sync. No actual personal identifiers collected."
+    }
+  ],
+  "A13-039": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-039 P1 \u2014 contact directory and PN/LID lifecycle.** R407\u2013416 authenticated get_lid_pn_entry, 2s timeout, self mapping; R7915\u20137969 validates one-to-one mapping/conflicts, sanitizes names, optional avatar. R3375\u20133376 upserts alternate and sender label, R3431\u20133440 consumes ContactUpdate, R4120\u20134126 saves contact remotely. All actual upserts shown pass avatar None; no full roster bootstrap, removal/number change explicit consumers or durable directory projection in inspected path. U2515\u20132522 puts contact name in _historyNames; U2923\u20132926 excludes non-self chat without message/summary even if contact name exists. Contacts without message do not automatically become visible chats; must have independent contact picker/roster, verified identities, names/phone label distinction, authorized avatar cache, deletion/rename and number-change convergence. R417\u2013426 correctly distinguishes push label from authenticated identity; preserve this distinction and conflict rejection. R3345 looks up group participant via directory, which keys canonical PN and optional verified LID; verify exact resolution/fallback and preserve original wire group participant. No assumption every unresolved LID can be resolved."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-039 P1 \u2014 group partial-result schema and remote metadata convergence.** R4134\u20134195 fetches server metadata before admin actions, checks authorization, distinguishes rejected/uncertain and summarize_participant_changes (R2851\u20132912). Preserve these controls. Summary includes status, applied_count, rejected_count, invite_required_count and results. But R4158\u20134163 copies status/results only to group_action_result (and only results to group_updated); U2532\u20132540 reads top-level applied_count/rejected_count. Missing numeric keys become zero in ObjC, so partial changes can be shown as 0 applied/0 rejected. U2523\u20132550 handles group_created subject/summary and status labels, does not consume participant results into a complete roster. R4185\u20134188 successful subject/lock/announce/leave returns group_updated(dialog) without updated metadata; no specific GroupUpdate subscription in inspected source. W4460\u20134477 processes group changes even before messages. Require exact typed result including invite-required outcomes, selected targets, authoritative refresh on uncertain/partial, group metadata/membership/admin/subject/about/picture/invite/privacy flows, phone-created group visibility, remote event versions and safe explicit member actions. No invitation or membership mutation executed."
+    }
+  ],
+  "A13-040": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-040 P2 \u2014 group metadata projection incomplete.** R3840\u20133847 fetches participating groups once and maps only ID/subject; R1986\u20132002 bounded names batches, U2907\u20132920 merges. R4177\u20134186 subject setter emits group_updated with dialog only, U2547\u20132550 changes generic status, does not update subject in this handler. Remote GroupUpdate not explicitly consumed. New group U2526\u20132529 creates local summary, remote group discovery without messages can be excluded by U2926. Need authoritative roster, subject/description/photo, role and membership/permission changes, creation/removal/invite states, ordered metadata, explicit protected group handling. Preserve fresh group authority preflight and per-target failure/partial results. No group action performed."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-040 P1 \u2014 unread/notification saturation and policy coherence.** Replace with bounded time-aware dedup plus durable unread/read synchronization, not unbounded set. Separate notification freshness from receipt/read-state accounting; no historical notification flood. H16 permits only not foreground and system allowed; U1465\u20131467 requests Alert|Badge, not Sound. U1496\u20131505 and U1523\u20131529 gate on local muted/locked sets but not unknownPrivacyDialogs, whereas U4244/4497 explicitly guard unknown lock for export/search. Incoming call path U3610\u20133620 builds caller-name notification outside redacted-alert/mute permission check in inspected method. This is a privacy-policy inconsistency risk, not proven disclosure; default redaction for message previews remains a good protection. Audit remote lock/mute updates, redaction including calls, fresh vs replayed, permission, preview/sounds, per-chat/group policy, notification tap navigation, dedup vs unread and background constraints. Preserve no-push-APNs claim (R10983). Desktop [notify.rs L171\u2013308](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/notify.rs#L171-L308) includes bounded waiting, release, cancellation, per-account/chat throttle and clear; [L314\u2013450](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/notify.rs#L314-L450) sound policy, [L462\u2013495](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/notify.rs#L462-L495) redaction. Adapt natively; no external push relay without explicit design approval."
+    },
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-040 refinement, no new ID:** U1498\u20131505 and U1526\u20131529 local message notices set alertBody only; U3618\u20133620 separate call notice. P does not patch NGAppDelegate; pinned N/App/NGAppDelegate.m implements startup only. No click-target identity/notification cancellation shown in these inspected paths. W2135 registers only offline diagnostic scheme. Product link handling must be designed explicitly for iOS9, not hijack official app scheme. No actual link opened, no notification posted."
+    }
+  ],
+  "A13-041": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-041 P1 \u2014 notification admission exhaustion.** H9\u201316 requires seen<1024 and fresh within 120s past/5s future. U1484\u20131494 and U1508\u20131521 add keys before unread/alert decision (even visible chats consume slots). No eviction in inspected _notificationSeen uses, cleared on account reset/new phone pairing, not ordinary running session. After 1024 accepted unique events, all further unread/notification admission fails until reset; bounded set is correct resource goal but permanent saturation is not. Require bounded TTL/LRU or durable cursor/dedup, independent unread reconciliation, freshness and own-device suppression, preserve no historical notifications, no unbounded growth. Synthetic predicate confirmed threshold, no actual 1024-message test."
+    },
+    {
+      "file": "49_ZFL_AUDIT_01_A13_CP10_App_state_contacts_groups_identity_not.md",
+      "text": "**A13-041 P1 \u2014 presence and privacy state lifecycle.** R3410\u20133419 projects group presence only dialog/state, omits participant; U2562\u20132598 stores per-dialog single chatstate + online with shared timestamp; distinct typing users and independent freshness lost. Contact presence expiration prunes on receiving events, not demonstrated continuous timer-driven UI expiration. U1286 initializes typing YES whereas Rust R10977\u201310984 defaults false; U4226\u20134232 changes in-memory switches and pushes preferences, no durable preference write found in full variable occurrence review. UI may override Rust safe default and revert user choice after process restart. Distinguish local online/typing, local alerts/redaction/read receipt from server-side account privacy. Desktop [privacy.rs L18\u201325](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/privacy.rs#L18-L25) defines LastSeen, Online, Profile, About, GroupAdd, ReadReceipts, CallAdd; [L186\u2013248](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/privacy.rs#L186-L248) tracks fetched/pending/confirmed state. Preserve account privacy and no speculative remote updates. Require preferences explicitly persisted per account, safe defaults, result/failure separation, independent TTLs, participant-aware group typing (where permitted), verified server privacy fetch/set and display stale/unavailable. Cross-link A12-006 and A13-006. No settings altered."
+    }
+  ],
+  "A13-042": [
+    {
+      "file": "48_ZFL_AUDIT_01_A13_CP10_Multidevice_app_state_contact_group_id.md",
+      "text": "**A13-042 P1 \u2014 notification/receipt consistency and privacy.** U1475\u20131482 clears unread locally before markDialogRead result; U2512\u20132514 marked_read clears again; no explicit remote MarkChatAsReadUpdate consumer. Rust R3349\u20133355/R3393\u20133397 emits local_notice then message, U1512 local_notice dedup uses [dialog,id], U1485 incoming uses composite routeKey (group participant included); group key shapes differ and local_notice can lack participant. Possible double counting/alerts or collision across group senders when both paths admitted; verify precise EventKey, ordering and background drain rather than claim physical duplicate. U1496\u20131505 and U1523\u20131529 checks _lockedDialogs/_mutedDialogs but not _unknownPrivacyDialogs in inspected alert gate; risk if privacy state unknown and non-redacted preference enabled. Require unified dedup identity and state, authoritative read-through timestamp/range, truthful unread counts, redacted default on unknown, suppression of protected/blocked/muted as appropriate. H notification_alert only background; local notifications not APNs, background engine stops per ADR0007. No promise continuous notification delivery on iOS9 or new external relay."
+    },
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-042 P1 \u2014 incomplete uncertain-operation barrier.** U2028\u20132035 uncertainLifecycleWork checks in-flight native action dispatch, pending text, history, picker, media, recorder, export and unsettled visible messages. It does NOT directly check _pendingAppStateOps or _pendingSendOps dictionaries, pending archive mutations/writes or an active call. U3694\u20133705 increments _inFlightActions until synchronous ABI enqueue block returns, not until Rust wire operation settles. R9297\u20139300 queue admission is not server result; R4389\u20134465 may wait up to 15s for app-state operation. U3833 records pending op until U3571 ACK/NACK, but U2805 calls uncertainty gate and U2826 clears send ops during teardown without globally reconciling all pending actions. Thus a clean transport stop can coexist with an unresolved app-state action, or a queued action whose native dispatch completed. This is source-confirmed missing checks, not proof automatic reconnect actually caused duplication. Require unified per-generation operation registry covering queued/in-flight/acknowledged/rejected/uncertain and local durable state, including calls and archives with correct separate cancellation semantics. No automatic replay/resend/re-pair; readback and explicit disposition on uncertain server effects. Extend A13-019/027/036."
+    }
+  ],
+  "A13-043": [
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-043 P1 \u2014 stale queued native actions can disappear without completion.** U3694\u20133705 discards block if engine generation changed or stopping, decrements inFlight but invokes no cancellation completion. U3818\u20133855 applies optimistic state before enqueue and creates op_id; only callback inside executed block handles synchronous FFI rejection. Therefore an invalidated block can leave optimistic state/pending entry without a terminal result. U1383\u20131415 clears dictionaries on account reset but U1996\u20132004 ordinary resume does not reconcile _pendingAppStateOps. Preserve generation rejection; add explicit cancellation/result and exact-once terminal accounting, bounded queue ownership, no action transfer across accounts. Distinguish a known never-submitted cancellation from an uncertain submitted action. No actual account mutation performed."
+    }
+  ],
+  "A13-044": [
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-044 P1 \u2014 session quarantine is a non-transactional multi-file move.** U1420\u20131459 checks no engine/running, creates quarantine directory then moves sqlite, -wal, -shm, -journal sequentially. Any move failure returns immediately (U1440) without undoing previous moves, persisted manifest, or latch requiring recovery before further session starts; application kill between moves same problem. Example model: main db moved, wal move fails -> main absent, wal remains; DB542\u2013548 reports corrupt/orphaned. Another partial arrangement may be misleading without inventory. U1426 ignores RNG status for quarantine name, secondary concern not proof collision. Require stopped sole-owner verification, private mode/ownership, complete inventory, atomic directory relocation where safe or staged recoverable manifest and durable verification, explicit recovery paths and no destructive overwrite. Keep old archive/keychain separate and no automatic restoration/repair. No quarantine performed."
+    }
+  ],
+  "A13-045": [
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-045 P1 \u2014 session probe semantics and credential protection verification.** DB542\u2013582 checks regular nonempty main file, read-only SQLite quick_check, table device and nonempty first row PN; query failure for table lookup is mapped to false/unpaired. It does not validate canonical PN, required credential set, device slot coherence, file ownership/permissions/sidecars, nor remote session authorization. Tests DB606+ establish this limited contract. U1372 calls that hasSession; U1955\u20131960 labels existing session linked. Require distinguish locally plausible session / complete credentials / server-authenticated / revoked / inaccessible / corrupt or unknown, no inference of remote validity from PN. S1613\u20131618 open defaults; S1277\u20131292 one writer/one reader, synchronous NORMAL, no connection_init or commit_barrier; S1730 WAL; R3030 calls SqliteStore::open. S279\u2013280 serializes noise/identity keys into store records. CI1600 selects sqlite-storage-bundled, not SQLCipher explicitly; no application-level keying hook in inspected open call. This differs from personal archive AEAD; not evidence device-level data protection is absent, nor that session keys were exposed. U1305 ignores backup-exclusion error; create attrs do not prove protection of existing files and all sidecars on physical iOS9. Require controlled metadata-only permission/file-protection/backup checks, approved credential lifecycle and fault-injection for interrupted persistence. Document threat model including device compromise, no export/readback of secret contents, no silent migration to an incompatible crypto layer."
+    }
+  ],
+  "A13-046": [
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-046 P1 \u2014 pairing expiry and backoff lifecycle.** R3118\u20133157 emits code TTL and epoch, refresh increments epoch; U2458\u20132466 accepts epoch zero or >=current and derives NSDate wall-clock expiry at receipt, U2761 expires from wall clock. U2436\u20132442 refresh clears code even for a non-advancing epoch; source does not establish stale callback order is impossible. Clock adjustment, queue delay and stale refresh must be tested; use source monotonic deadline/generation and explicit invalidation, not extend server TTL. R3139\u20133146 and R3677\u20133696 preserve available backoff values; U2451/2737 stores last_backoff_secs and presents explanation; U1994 removes it on start; no durable earliest-authorized retry gate identified in U1950\u20131988. Require honor server restrictions across restarts/manual UI, not just automatic reconnect, no attempts to circumvent temporary ban, no repeated pairing code request; confirm exact upstream server/backoff semantics first. No real pairing/backoff exercised."
+    }
+  ],
+  "A13-047": [
+    {
+      "file": "50_ZFL_AUDIT_01_A13_CP11_Authentication_credential_storage_tran.md",
+      "text": "**A13-047 P1 \u2014 transport equivalence and network failure classification.** R3112 chooses uncustomized TokioWebSocketTransportFactory. Upstream [transport lib.rs L609\u2013626](https://github.com/oxidezap/whatsapp-rust/blob/c0d5bac823da23e23d0b749de947241fb5e67000/transports/tokio-transport/src/lib.rs#L609-L626) supports custom dialer and default verified TLS connector. Desktop [transport.rs L32\u201375, L213\u2013255](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/transport.rs#L213-L255) explicitly resolves and interleaves IPv6/IPv4, races addresses with 250ms head start; Desktop [worker L3256\u20133275](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker.rs#L3256-L3275) chooses proxy transport+HTTP agent or HappyEyeballs factory. Legacy adapter lacks that explicit Desktop address-racing route; default underlying connector may provide fallback, not fully inspected; do not conclude IPv6 broken or connect failures caused by DNS. Existing A13-001 proxy mismatch extended to both WebSocket and HTTP routing (no new proxy duplicate). R3704\u20133718 recovery flag requires !pair && was_ready; pre-ready resume failure is not auto recovery, fresh paired session intentionally not auto opt-in. R3644\u20133697 disarms on terminal protocol faults; preserve. Require coherent DNS, address fallback, route choice for signaling/media, trustworthy timeout/error/backoff classification, certificate/Noise verification, controlled dual-stack and reconnect qualification. No disabling verification or bypassing service safeguards."
+    }
+  ],
+  "A13-048": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-048 P1 \u2014 feature-policy verification is subset-only.** [generate-sbom.py L173\u2013175](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/generate-sbom.py#L173-L175) requires set(requested features) <= set(actual Cargo event features). It accepts unexpected additional features; [L305\u2013312](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/generate-sbom.py#L305-L312) records cargo_features from requested args and default_features=False as literal while row cargo_feature_sets preserves actual evidence. Actual transitive/implicit feature closure may legitimately add features; do not require equality with only seven CLI names. Define reviewed allowed effective feature closure and prohibited features by package/profile/target; compare compiled Cargo events, feature graph, dependency identities and link evidence; distinguish requested from resolved. Existing TLS canary and normal/SSH checks retained. No forbidden actual feature or bypass established."
+    },
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "A13-048..054 proposed, total A13 IDs=54; reconcile overlap, no independent-feature totals. Need acquire actual 221-row Build-Inventory/SBOM, Cargo artifact stream and patched lock, feature closure, patch and compiler evidence from exact normal/SSH artifacts, audit each component including license unknowns and native/host scopes, run scanners offline or in controlled CI and review actual advisory matches. No need to re-download on device or mutate account. Next independent product census focus non-UI Desktop modules and complete documentation of source reference, demo/tour/interaction states, all remaining model/command/event paths and full deduplicated acceptance matrix. Historical reference known, actual owner Desktop version and exhaustive documentation pending. No source, branch, CI, device, credentials, account or DB modifications; issue documentation only. N\u00e3o alterei c\u00f3digo nem publiquei fotografias ou mensagens privadas. DEPENDENCY_AUDIT=PARTIAL; ADVISORY_SCAN=TARGETED_ONLY; EXHAUSTIVE_DESKTOP_DOCUMENTATION=PENDING; FULL_PARITY_INVENTORY=PENDING; FINAL_ACCEPTED=false."
+    }
+  ],
+  "A13-049": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-049 P2 \u2014 SBOM version identity and scanner interoperability.** Generator L176\u2013180 records repository/homepage (or NOASSERTION) for most crates rather than exact resolved source URI/revision/checksum; L202\u2013208 retains cargo_id and root revision in inventory; L275\u2013287 SPDX packages omit externalRefs/purl, all Rust licenseConcluded=NOASSERTION and edges mostly root DEPENDS_ON, not full transitive dependency graph. This is valid conservative disclosure but insufficient alone for precise automated vulnerability correlation, local patches and supply-chain comparison. Add exact source/checksum/Git revision/patch digest and ecosystem purl where applicable, actual dependency edges and host/build scope, explicit system frameworks/native components and attribution limits, retain target staticlib-input-unresolved for ThinLTO. Do not equate lack of link-map attribution with absence or infer CPE for unrelated products. Generate complementary CycloneDX if helpful; do not discard existing SPDX provenance."
+    }
+  ],
+  "A13-050": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-050 P1 \u2014 license resolution is disclosure, not release clearance.** [sbom_policy.py L99\u2013117](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/sbom_policy.py#L99-L117) requires either license_texts or notice_gap, accepts NOASSERTION, verifies hashes and declaration consistency. It does not enforce reviewed conclusion or closure of missing/unknown notices. [generator L209\u2013220](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/generate-sbom.py#L209-L220) retains original Cargo declaration and supplements pinned sources; this is intentional transparency, not evidence missing notices are acceptable for arbitrary redistribution. Exact candidate root tree has no LICENSE/COPYING/NOTICE file at root. Engine and donor LICENSE read directly at pinned commits are MIT; historical Desktop Cargo.toml declares MIT. Do not assign inherited MIT to all Legacy first-party code or treat absence of first-party license as public-domain. Decide first-party distribution terms explicitly by rights holder, review all actual target packages including dual license selections, copyright and notices, patched ring/nix and Rust std source, assets/branding and donor attribution, native codec PATENTS, possible bundled components; distinguish declared, concluded, unresolved and text gaps. Not legal conclusion of infringement. No licensing change made."
+    }
+  ],
+  "A13-051": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-051 P1 \u2014 security advisory and patch-applicability coverage not established.** Source inspection of P43, global evidence workflow, SBOM generator/policy and host regression entrypoints found no automated cargo-audit/OSV/Grype gate in these inspected paths. Do not claim every historical workflow lacks security scan. Need timestamped actual selected-artifact scan against RustSec/GHSA/OSV and native codec/SQLite sources, host/build tool separate, exact lock and patched source identity, platform/feature reachability, explicit VEX/disposition, update review and regression; never auto-update incompatible ARM dependencies. Targeted review in section 4 not full scan. Old iOS9 remains platform risk independent of modern library versions; no claim system patching by client."
+    }
+  ],
+  "A13-052": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-052 P1 \u2014 alternate-source host qualification mixes checkouts.** [host-regression.py L109\u2013124](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/host-regression.py#L109-L124) extracts canonical workflow from source but compares host-check scripts in ROOT (executor checkout); L126\u2013152 copies source/native and source/scripts to temp work yet executes ROOT/scripts/host-checks; CLI L155\u2013171 accepts --source. If ROOT != source, candidate host-check modifications may be ignored and provenance mixes revisions. Standard invocation with ROOT==source not shown affected. Fix by binding all script reads/execution to chosen verified source, or reject alternate source for qualification; include exact executed script digests, test two deliberately divergent synthetic checkout scripts and verify no success can reference unrelated script bytes. Preserve historical baseline restriction and global equivalence. No script executed or changed in this audit."
+    }
+  ],
+  "A13-053": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-053 P1 \u2014 cross-layer test oracles insufficient for full product parity.** [test-integration-end-to-end.py](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/test-integration-end-to-end.py) explicitly labels itself static FFI/ObjC/CI wiring test; counts symbol occurrences and checks hook names. [test-rich-content.py](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/test-rich-content.py) checks symbols and offline harness inclusion. [R10413\u201310425](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L10413-L10425) tests poll projection array length only; actual UIKit expects dictionaries and question, confirmed CP06. [R13212\u201313288](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L13212-L13288) FFI integration really exercises drafts and archive/search/export but constructs its own JSON, does not pass actual UI producer/consumer shape. [test-ui-residual-contracts.py](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/test-ui-residual-contracts.py) executes actual portable C policy and mutation tests with stub persist returning zero, active ObjC handoffs checked by text; no UIKit callback behavior or failed persist propagation (CP08). These are valid bounded tests, not fraudulent or all mocked; names must not be used as evidence of full product end-to-end equivalence. 44/44 function enumeration is necessary but does not detect missing user flows. Require per-requirement production-shaped fixtures across protobuf\u2192Rust\u2192FFI\u2192ObjC\u2192archive\u2192render/action, negative controls that fail for known CP06\u201311 defects, real ARM physical/media/lifecycle and synthetic visual comparisons. Prior 3 failures/1 error of full historical discovery reported by Codex still not independently reproduced here; distinguish host fast/global and full historical suite, no reclassification as pre-existing without exact baseline evidence. Retain all prior 80/18/47 IDs and tests."
+    }
+  ],
+  "A13-054": [
+    {
+      "file": "51_ZFL_AUDIT_01_A13_CP12_Toolchain_SBOM_supply_chain_and_test_f.md",
+      "text": "**A13-054 P1 \u2014 patched crypto/toolchain qualification scope.** Native ARM code differs materially from upstream releases via ios32 assembly reactivation, Poly1305 portable dispatch, std clock/waker/SDK adaptations; [scripts/host-checks/identity.sh](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/host-checks/identity.sh) executes Linux host with same seven requested features but not patched ARM codegen; [codecs.sh](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/scripts/host-checks/codecs.sh) uses real generated WebP/Opus inputs on host, not ARM. No evidence actual patch corrupts crypto or ABI; prior exact artifact import/symbol/canary evidence preserved. Need exact patch-by-patch provenance, differential known-answer crypto and transport tests on actual ARM binary, failure behavior, boundary/clock precision, feature config, SDK ABI, codec malformed fixtures and measured A5 budgets. Hashing original compiler archive proves designated artifact identity, not independent source reproducibility; document accepted toolchain provenance and remaining trust. Runner ubuntu-24.04, apt packages and spdx-tools==0.8.3 (transitives not shown pinned in workflow); distinguish build environment reproducibility from product vulnerability. No new build, no security check disabled."
+    }
+  ],
+  "A13-055": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-055 media albums | [guide L348\u2013362](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L348-L362); demo flags media-album, replies, failed, partial, oversized, midnight, before | Source-confirmed Legacy classifier R630\u2013641 skips album messages/associated children, test R7777\u20137801 asserts skip. Need protocol grouping, day/sender/caption/quote boundaries, per-item retry/actions and download/save all. Preserve protected child rules; not all ordinary photos proven lost. |"
+    }
+  ],
+  "A13-056": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-056 private reply in group | [guide L103\u2013110](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L103-L110); demo private-reply variants | Not located in Legacy main UI/ABI keyword review. Need authenticated sender route, quote origin, draft preservation, locked-source protection, explicit send; no guess route. |"
+    }
+  ],
+  "A13-057": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-057 text editing and layout | [guide L9\u201347](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L9-L47); [markup.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/markup.rs) supports formatting, selectable text, links/numbers/mail, mentions; [bidi.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/bidi.rs) handles visual/logical order; [ime.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/ime.rs) platform-specific echo | Legacy donor single UITextField and UILabel CP05, no explicit markup/selection integration found in inspected files. UIKit may handle some bidi and IME natively; must test mixed Arabic/Hebrew/Latin, grapheme/caret/selection, quote/list/code, emoji, undo/redo scoped per chat, paste text-only, correct clickable spans. Don't port egui-specific fix blindly. |"
+    }
+  ],
+  "A13-058": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-058 multi-message selection and copying | [guide L155\u2013175,684\u2013703](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L155-L175) | CP06 forwarding text-only; full selection range, multi-select, original-order batch, auto-scroll and copy sender/time/caption across offscreen rows not traced; native touch equivalents, privacy exclusions, no bulk automation. |"
+    }
+  ],
+  "A13-059": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-059 navigation and transcript continuity | [guide L755\u2013781](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L755-L781); [nav.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/nav.rs) browser-like history, overlay guard, account boundary | Need preserve scroll on send, first unread/mention jump, newest jump, floating date, chat-list position/reordering, navigation back/forward/focus, draft ranking and restored filter. Not merely visually different bubbles. Native back gesture may differ; no physical tests. |"
+    }
+  ],
+  "A13-060": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-060 deep links and draft collision | [guide L922\u2013961](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L922-L961) | Need typed safe open chat/number/invite route, prefilled text never auto-sent or replacing draft, locked-state gating, invalid-link refusal, native lifecycle handling. Platform scheme conflict with official app needs explicit disposition; no association added or external link executed. |"
+    }
+  ],
+  "A13-061": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-061 local app lock | [app_lock.rs](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/app_lock.rs) salted verifier, delay, idle/manual/start lock; [settings L293\u2013316](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_reference/settings-and-files.md#L293-L316); demo app-lock variants | Separate app lock from locked-chat remote policy and archive encryption. Target route not established; require native privacy screen, secure verifier/attempt limits, restore/forgot flow approved before destructive unlink, notification/accessibility redaction. |"
+    }
+  ],
+  "A13-062": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-062 received broadcast routing | [archive/broadcast_lists.rs L1\u20137,33\u2013114](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/archive/broadcast_lists.rs#L1-L114) stores incoming broadcast in sender chat and original list for receipt routing; R1713 rejects broadcast historical, R498 rejects status route | Current intentional exclusions require scope review, not blanket enabling broadcast send/status. Need distinguish received broadcast messages, statuses, list recipients, authenticated sender and receipts; retain privacy policies; no bulk broadcast or unauthorized send. |"
+    }
+  ],
+  "A13-063": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-063 recoverable draft/send and timeline semantics | [guide L9\u201318,139\u2013153,316\u2013330](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L139-L153) distinguishes development server ACK timestamp, same-second order, edited reply history, refused text/media restoring correct draft and no overwriting newer draft | CP06/08/11 cover parts but no complete per-chat text/attachment/reply/edit recovery trace or ordered history equivalence. Need exact correlation, no duplicate send, explicit uncertain state, no automatic resend under existing policy. |"
+    }
+  ],
+  "A13-064": [
+    {
+      "file": "52_ZFL_AUDIT_01_A13_CP13_Exhaustive_reference_first_census_corr.md",
+      "text": "| A13-064 accessible timeline and controls | [guide L1071\u20131116](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/docs/_guide/using-zapfast.md#L1071-L1116) announces state changes without stealing focus, grouped message/album list position, sender/time/receipt/quote/reaction, action menu focus, protected screen | Extend CP05 A13-012, separate test requirement for VoiceOver traversal and announcements incl. locked redaction; no UIKit runtime tested. |"
+    }
+  ],
+  "A13-065": [
+    {
+      "file": "54_ZFL_AUDIT_01_A13_CP15_Positive_requirement_trace_batch_1_REF.md",
+      "text": "### New positive-path finding: REF-001/002 draft concurrency (A13-065 proposed P1)"
+    }
+  ],
+  "A13-066": [
+    {
+      "file": "55_ZFL_AUDIT_01_A13_CP16_Positive_requirement_trace_batch_2_REF.md",
+      "text": "**A13-066 P1 \u2014 batch restart can replay submitted/uncertain items.** U5518\u20135531 marks current submitted or uncertain, stops on uncertain (good), but reenables Send Batch. U5442\u20135460 preflights every URL, resets index zero and sends first item; R12236\u201312254 constructs new Pending state for all files and replaces global batch slot. No filter for previously submitted/uncertain items or explicit reconciliation on this restart path. Synthetic [A submitted,B uncertain,C pending] -> press Send Batch -> [A pending,B pending,C pending], begins A again. This is a risk of duplicate sends if user presses button, not a claim actual duplicates occurred or automatic retry exists. Require immutable batch ID, per-item outcome/readback, explicit eligible remaining items, known failure versus uncertain distinction and no re-enqueue without verified decision. U5389/5481 uses controller-local sequence and index, so recreated controllers can repeat op IDs; U5405 observes notification with object:nil and U5512 matches only op ID. A late old terminal event can conditionally be attributed to a new batch with matching ID. R13073 global batch slot and R13151\u201313175 mutation by index alone cannot distinguish owners. Require account/generation/batch/item correlation and fail closed stale events. No actual network sends."
+    }
+  ],
+  "A13-067": [
+    {
+      "file": "55_ZFL_AUDIT_01_A13_CP16_Positive_requirement_trace_batch_2_REF.md",
+      "text": "**A13-067 P1 \u2014 batch cancellation and ownership mismatch.** U5420\u20135432 marks active+remaining items Cancelled, clears activeOpId and releases reservation immediately; H46\u201350 calls only state op 2, R13156 invokes cancel_item which changes in-memory Pending->Cancelled (R10573\u201310580); no transfer cancellation in this call chain. Actual SendDiskContext queued separately R11699\u201311703, U5489\u20135491. Active transfer can remain unresolved while UI calls it Cancelled and drops tracking. No proof actual upload completed after cancel. Use true bounded cancellation, await terminal/uncertain outcome and retain resource ownership through teardown; cancel unsubmitted items separately. R12251\u201312254 mutates global slot BEFORE output copy succeeds; a failed preflight output can replace prior batch, unlike R13172\u201313175 conditional state commit. U5471 queries next index but discards output, proceeds with its own i; U5521/5525 ignores result of state update. U5452\u20135453 and U5489\u20135491 pass NULL reply ID, op_id only; first caption is provided but first quote is lost despite R10556\u201310558 apply_context. Fix actual plan/ABI consistency, immutable validated context and exact user intent. Extend A13-031/042/043/065, not blanket queue expansion."
+    }
+  ],
+  "A13-068": [
+    {
+      "file": "55_ZFL_AUDIT_01_A13_CP16_Positive_requirement_trace_batch_2_REF.md",
+      "text": "**A13-068 P1 \u2014 poll vote delimiter and withdrawal contract.** U3810 rejects hashes.count==0; R11556 rejects opt_len==0, so empty-selection withdrawal cannot pass these routes. R11566 splits on comma OR newline and trims names; a valid single option containing comma is transformed into multiple strings, e.g. synthetic \"Alpha, Beta\" -> [\"Alpha\",\"Beta\"]. R4478 vote_raw gets these strings and R4481\u20134487 hashes them. Actual UI already has incompatible poll options schema CP06 and one-option action sheet U4312; do not claim vote succeeds. Use typed list of canonical option identities/names, explicit withdraw, single/multiple selection semantics, validation against original option bytes and encrypted vote policy, correlated response; no guessed votes. Synthetic string transformation only, not service execution. Preserve protected content and timer policy."
+    }
+  ],
+  "A13-069": [
+    {
+      "file": "56_ZFL_AUDIT_01_A13_CP17_Positive_requirement_trace_batch_3_REF.md",
+      "text": "**A13-069 P1 \u2014 false timer confirmation.** U4408\u20134415 chooses numeric seconds, changes local _ephemeralSeconds and says Timer set, no remote call in handler. U3400\u20133427 and U3281 pass local value into send ABI. R4329\u20134333 and R4346\u20134350 independently reject when ephemeral_send_allowed false; preserve fail-closed timer and archive guards. User selecting a new timer does not demonstrate server state changed. Require actual authorized upstream operation if within approved scope, pending/confirmed/unknown, authoritative readback and accurate display; no timer override or archive admission relaxation."
+    }
+  ],
+  "A13-070": [
+    {
+      "file": "56_ZFL_AUDIT_01_A13_CP17_Positive_requirement_trace_batch_3_REF.md",
+      "text": "**A13-070 P1 \u2014 search result privacy and stale-state handoff.** U4497\u20134506 captures lock and unknown-privacy exclusion set before asynchronous archive work; R6550\u20136557 correctly filters given set and revoked/protected rows. U4518\u20134523 checks archive generation only, not current lock state or privacy generation. U5180\u20135182 applies results without query generation or cursor identity; U5201\u20135204 displays raw text/dialog/time; U5206\u20135209 only handles load-more selection. A chat locked after snapshot may still appear in result completion or retained rows; repeated Load More can submit same cursor before completion. No evidence actual private text disclosed. Require invalidation and revalidation on completion/render, explicit current privacy state, clear result buffers when locked, query+cursor single-flight ownership, no duplicate page append, exact typed jump. Keep authenticated archive and excluded-chat policy. Separate from engine hydration CP10."
+    }
+  ],
+  "A13-071": [
+    {
+      "file": "56_ZFL_AUDIT_01_A13_CP17_Positive_requirement_trace_batch_3_REF.md",
+      "text": "**A13-071 P1 \u2014 terminal call control admission vs outcome.** U6594\u20136597 and U6610\u20136614 retry only rc==2; negative refusal or stale-generation rc=1 also cause local cleanup/dismissal. R12559\u201312590 distinguishes -1 invalid, -2 not ready, 1 stale, 2 queue full, 0 queued (not confirmed). Actual worker R5092\u20135113 and R5117\u20135143 performs remote termination asynchronously. U4146 uses backend current generation rather than captured controller generation; U3663\u20133664 upgrade prompt reads mutable currentCallID on action. Risk stale controls or premature local completion, not demonstrated wrong call/remote continuation. Require immutable call identity/generation across permission and confirmation callbacks, terminal outcome handling and separate local stop vs confirmed remote termination. Preserve immediate safety of local mic/camera stop and do not replay uncertain control. Early setup abort already implemented."
+    }
+  ],
+  "A13-072": [
+    {
+      "file": "56_ZFL_AUDIT_01_A13_CP17_Positive_requirement_trace_batch_3_REF.md",
+      "text": "**A13-072 P1 \u2014 chat presentation and action gates ignore confirmed local state.** U2972\u20132978 sorts only last-message date and identifier, ignoring _pinnedDialogs despite real pin action U4402. U3075\u20133083 and U4123\u20134141 lack blocked-dialog check; U4405\u20134407 directly submits block action. R service/route validation may reject blocked sends/calls; not claim bypass of server policy. U2949\u20132980 does not filter locked/archived rows in this list builder; trace other UI gates before concluding end-to-end exposure. Require model-derived pin/archive/filter state, block confirmation and local eligibility (incl unknown lock protection), no weakening of protocol checks. Existing REF-204 full lock semantics will be audited next."
+    }
+  ],
+  "A13-073": [
+    {
+      "file": "56_ZFL_AUDIT_01_A13_CP17_Positive_requirement_trace_batch_3_REF.md",
+      "text": "**A13-073 P2 \u2014 call history lacks functional row action and stable ordering.** U4183\u20134210 moves merged call to head regardless of timestamp; U4214\u20134218 upserts returned engine list sequentially; order therefore depends on arrival/enumeration rather than explicit comparator. No claim exact runtime ordering without fixture. U5632\u20135637 shows flat peer/status/direction/duration; U5641\u20135663 ignores history row taps. Require stable chronological history, grouped/missed filters, exact jump/callback, no automatic call, durable account-scoped recovery. Existing bounded 128-entry dedup and missed/log events useful. Full history retention policy requires decision, not unbounded RAM."
+    }
+  ],
+  "A13-074": [
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-074 P1 \u2014 inconsistent lock policy at presentation boundaries.** U3825 stores optimistic lock state, U4497\u20134506 and U4244/4272 guard search/export. U2922\u20132940 constructs name and last-message summary without lock/unknown check, U2949\u20132980 constructs and sorts list without these sets, U2984\u20132994 returns merged transcript without them; U2996\u20133016 history opening/admission lacks same check. U1790\u20131834 restores recent rows into model. U1494 and U1521 increment unread and update app badge before muted/locked notification gate; U1472 sums all unread. These are source-confirmed missing checks at the listed boundaries, not proof actual remote lock was known or private messages disclosed. Existing engine privacy exclusions must remain fail-closed. Require central authoritative privacy eligibility and versioned invalidation at all render/action/search/notification/accessibility/media/cache/history boundaries, not simply deleting protected data or changing archive admission. No local locked-folder code assumed. Extend A13-035/040/070/072."
+    }
+  ],
+  "A13-075": [
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-075 P1 \u2014 sticker collection read failure indistinguishable from empty collection.** R12117\u201312131 initializes default state and ignores both read and JSON parse failure; R12174\u201312183 writes modified state after next accepted mutation. In contrast R11827\u201311837 draft store distinguishes missing from errors and malformed JSON. Synthetic existing invalid/unreadable collection -> default empty -> valid favorite/recent mutation -> replacement index if write succeeds. No actual file corruption or loss on device asserted. Require distinguish missing/valid/invalid/unavailable, preserve existing data on uncertain, explicit recoverable repair and bounded schema validation. U5334\u20135336 removes cached WebP on any reloadOp failure; R12174\u201312191 may already commit collection before output-copy failure, so result/commit state should be separate. No deletion of actual collection."
+    }
+  ],
+  "A13-076": [
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-076 P1 \u2014 auxiliary private-state writer not equivalent to archive durability.** R11524\u201311541 only checks absolute path/no parent component and that symlink_metadata(dir) succeeds, opens fixed .part with create/truncate and requested 0600, syncs file and renames without parent directory sync. Does not verify existing stage is owned regular private file, does not ensure exclusive no-follow open or directory type/ownership, and no complete uncertain-rename recovery. R11855 drafts and R12180 stickers use it. App-private container limits exposure; no evidence path was externally modified, no exploit or secret access attempted. Require validated owned directory/regular files, unique exclusive staging, file and directory durability, serialized writer and failure propagation; preserve existing private-mode intent. Do not equate this with encrypted SQLite append or claim general remote vulnerability."
+    }
+  ],
+  "A13-077": [
+    {
+      "file": "57_ZFL_AUDIT_01_A13_CP18_Positive_requirement_trace_batch_4_REF.md",
+      "text": "**A13-077 P2 \u2014 archive open status loses actionable recovery distinction.** U350\u2013367/389\u2013397 returns exact Keychain status and correctly refuses regeneration for existing archive. U4678 collapses non-success to failed open; U1809\u20131818 generic status, no distinct missing-key vs locked/unavailable/corrupt recovery. Preserve no replacement/no plaintext policy; report sanitized typed status and explicit retry or read-only recovery, never log key material. Existing CP11 session and CP08 archive gates remain separate."
+    }
+  ],
+  "A13-078": [
+    {
+      "file": "58_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-078 P1 \u2014 session wipe control has incompatible request/result contracts.** U5695\u20135703 confirms op5 with empty text; R4701 maps to DeleteAccountData with chat_id empty, R11373\u201311378 rejects empty even confirmed. R4753\u20134756 emits action_refused. U2609 expects wipe_allowed but R4736\u20134751 account_control_result does not contain it; full Rust source search found no wipe_allowed producer. Changing input alone cannot make safe wipe: op5 has no actual deletion in R4714\u20134732 default success path, U2610 would unlink only main session file without checked engine release or sidecars if event existed. No deletion executed. Define precise destructive scope and confirmation, stopped writer and complete owned inventory, preserve unrelated archive/keys, explicit errors and verified results. Do not enable latent branch or bypass validation. Logout confirmed server path R4722\u20134727 is different; CP11 recovery retained."
+    },
+    {
+      "file": "59_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-078 P1 \u2014 account profile and device-control result truthfulness.** R11335\u201311348 mutates display_name in plan before any server request and returns linked_devices_listed without listing. R4704\u20134720 applies plan before set_push_name; on wire failure emits ok=false but still includes mutated disp. U2602\u20132605 copies full event, U5622 shows display_name without checking ok. Thus proposed name can appear in profile even after confirmed failure; timeout needs unknown/readback rather than success or false rollback. R4734\u20134750 returns own PN/LID and capabilities, not a complete device list; U5623\u20135624 is appropriately labeled Inspect Linked Device Identity but engine status overstates result. U4234\u20134239 drops ABI return; R11761\u201311794 distinguishes invalid/not ready/queue-full/admitted. Need typed per-operation outcome, correlated ID, separate proposed/confirmed fields, actual supported device data and clear unsupported result. Existing proxy plan issue A13-001 retained; no actual account/profile change."
+    }
+  ],
+  "A13-079": [
+    {
+      "file": "58_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-079 P1 \u2014 export cancellation token disconnected from active operation.** U4258 supplies is_locked=0,cancelled=0 after local precheck, R12394 creates private cancellation flag and checks only input boolean before export; U has no handle to change that job flag during scanning/writing. U4271\u20134276 rechecks lock/generation on completion and deletes output if changed (preserve), but no in-flight cancellation, deletion/unlink invalidation or explicit unencrypted warning established. R11300 rename may overwrite existing final path when same destination used, though current UI creates exclusive temporary directory and delegates external save; no demonstrated overwrite. Need authorized job identity and shared cancellation, recheck policy before publication, bounded streaming complete eligible pages, no-clobber semantics, truthful incomplete results, no network fetch. A13-028 export omissions extended, not duplicate."
+    },
+    {
+      "file": "59_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-079 P1 \u2014 destructive session control contract incomplete.** U5695\u20135703 sends op5 with empty text after confirmation. R11779\u201311784 maps empty text to None, R4701 maps to empty chat_id, R11373\u201311377 rejects empty even confirmed. Therefore actual Wipe Local Session path rejects before successful result. U2609\u20132612 checks wipe_allowed, absent in inspected R4736\u20134751 result; branch would unlink only session main file and reset transient state, without joined-stop/sidecar handling. Do NOT activate that branch merely by adding a flag. Define explicit stopped-session reset, complete inventory/sidecar treatment, confirmed scope, archive/keychain preservation and recoverable failure; distinct remote unlink and local reset, no automatic re-pair. R4722\u20134727 requires confirmed deregistration and U2606\u20132608 requests stop on logged_out; preserve. No destructive operation executed."
+    }
+  ],
+  "A13-080": [
+    {
+      "file": "58_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-080 P1 \u2014 account identity transition and archive ownership not explicitly coupled at UI boundary.** U4655\u20134657 uses one fixed archive root; account binding is in authenticated R6620\u20136631 open, not per-account root (correct CP18 REF-234 interpretation: drafts/stickers paths scoped, archive owner-bound). U2470\u20132474 resets transient state on different account but U1383\u20131419 does not close archive or increment archive generation; U1790 returns if already accepting (non-readonly open). U1871\u20131895 appends through current handle without comparing current authenticated owner to archive owner in this method. Conditional hazard if mismatched connected event arrives while previous archive remains open; no actual transition or cross-account write demonstrated, existing single-session constraints may prevent ordinary occurrence. Require atomic owner/generation transition, close/ack old archive, enforce event owner and write eligibility, read-only view isolation from live model and per-owner preferences. Do not expand multi-account scope or weaken authenticated identity/H04."
+    },
+    {
+      "file": "59_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-080 P1 \u2014 export job lifecycle and format fidelity.** U4256\u20134258 dispatches archive work with fixed is_locked=0,cancelled=0; R12395\u201312398 cancellation only initial and local job has no live cancellation handle exposed by this ABI. R11248/11296 check job cancellation but cannot receive a changed UI flag in this route. _exportTempDir only set in U4286 on completion; pending job absent from that ownership gate. U4271\u20134276 correctly rechecks archive generation and lock and removes completed output on mismatch; retain. R12416\u201312453 caps 16 pages and CP08 A13-028 empty-page bug; output R11259\u201311272 only message_id/body and chat metadata, no time/sender/ZIP. R11283\u201311304 exclusive staging and sync good; rename could replace existing final in caller-supplied destination, while production UI creates a unique temp directory (do not claim actual overwrite). Require real cancellable per-generation export job, truthful pending/completion state, recheck policy before publish, no network fetch, chronological bounded streaming full eligible export with explicit truncation, optional existing-media package and plaintext warning. No actual export or data access."
+    }
+  ],
+  "A13-081": [
+    {
+      "file": "58_ZFL_AUDIT_01_A13_CP19_Positive_requirement_trace_batch_5_REF.md",
+      "text": "**A13-081 P2 \u2014 theme propagation/validation contract incomplete.** P532\u2013560 accepts only three fixed modes and two densities, invalid stored name falls to Classic Light, invalid setter silent; no JSON palette, follow-system mode or last-good invalid palette recovery. P28\u201357/79\u2013103/430\u2013485 updates navigation/list/settings, but full patch occurrence census has no appearance-change observer for chat controller; placeholder observer exists P594\u2013600. No actual stale rendering demonstrated; native UIAppearance and later reuse may update some controls. Require semantic token inventory across all surfaces (not merely colors copied from Desktop), versioned theme validation, accessible native equivalents and real screenshot/rotation/live-change tests. Extend CP05 A13-009/012; no assumption iOS9 system dark mode API exists."
+    },
+    {
+      "file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-081 P2 \u2014 badge unit and eligibility mismatch.** [Desktop account.rs L315\u2013327](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/account.rs#L315-L327) counts eligible unread CHATS once, filters archived/locked/muted(now) and looks_unread. [Legacy U1470\u20131474](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L1470-L1474) sums unread MESSAGE counts, no filtering. Prior A13-040/074 already covers privacy/saturation, this refinement isolates unit mismatch and eligibility. Synthetic A=3 messages, B=2, C muted=4 -> reference 2 eligible chats, target predicate 9 messages if those counts are present. This is a calculation from source, not a device observation. iOS app badge vs Desktop taskbar is a platform presentation choice requiring explicit disposition; never use count to expose locked activity. Distinguish unread model from alert and badge policy."
+    }
+  ],
+  "A13-082": [
+    {
+      "file": "60_ZFL_AUDIT_01_A13_CP20_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-082 P1 \u2014 draft protection and deletion lifecycle equivalence.** [Desktop drafts.rs L1\u201346](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/archive/drafts.rs#L1-L46) stores draft text inside encrypted archive with updated_at, and [test L54\u201395](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/archive/drafts.rs#L54-L95) asserts restart and clear_chat cleanup. [Desktop encryption.rs L245\u2013269](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/archive/encryption.rs#L245-L269) applies SQLCipher key and verifies page. [Legacy R11798\u201311855](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L11798-L11855) serializes BTreeMap of raw draft strings to JSON via auxiliary private writer, not archive AEAD; [U3872\u20133878](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3872-L3878) drops write return. Legacy archive AEAD [R1364\u20131402](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L1364-L1402) is deliberately different architecture and must retain approved H04/nonce controls. The application-level draft encryption coverage differs. Device file protection may still apply; no claim extracted plaintext from physical iPad or demonstrated disclosure. Require approved equivalent sensitivity, atomic revision-aware writes, failure handling and chat-clear/delete lifecycle; do not adopt SQLCipher blindly or export keys. Cross-link A13-065/076."
+    }
+  ],
+  "A13-083": [
+    {
+      "file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-083 P1 \u2014 incoming poll vote event contract and recovery.** [R809\u2013825](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L809-L825) projects incoming vote as kind=message_mutation, op=poll_update, with target id and timestamp. [R3301\u20133330](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L3301-L3330) tries decryption using PollSecretCache (128 volatile entries, R836\u2013856; per-worker creation R3073), adds vote_status/option_hashes and emits unchanged kind/op. [U2510\u20132511](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2510-L2511) dispatches to handleMutationEvent, but entire handler U3453\u20133559 has branches edit/revoke/delete/react/pin and poll_voted ONLY (U3529). There is no poll_update branch. R4487 emits poll_voted for outgoing operation, distinct from incoming route. Thus incoming projected votes, including decrypted, do not reach the poll-specific model or persist call through this handler. Source-confirmed, not a physical vote observation. Independent of previous A13-015 schema and A13-068 delimiter/withdrawal. Additionally unknown vote output contains no retained encrypted vote payload in this route; no durable pending/recovery queue demonstrated. U3533 increments unknown count per event and R5694 similarly increments; R5711 removes actor entry on empty selection, losing timestamp barrier. [Desktop polls.rs L97\u2013166](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/archive/polls.rs#L97-L166) demonstrates latest-per-voter ordering, same-event decode completion, durable withdrawal and retry queue. Require one typed incoming/outgoing contract, exact actor/target/event identity, protected eligible encrypted vote retention, bounded pending decrypt and stale/withdrawal tombstones, test producer-to-consumer actual event shape including before-parent, replay, restart, failed decrypt and late result. Do not retain protected/disappearing content contrary to approved policy. No actual vote sent or read."
+    }
+  ],
+  "A13-084": [
+    {
+      "file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-084 P1 \u2014 recording completion and shared recorder ownership.** [U3976\u20133980](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3976-L3980) handles finish only when flag=false. U4070 invokes recordForDuration; successful natural/timed stop has no explicit ready/send/discard transition in this handler. [U3983\u20133992](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3983-L3992) submits existing capture only when recording is still true; if completed successfully, later Voice tap falls through to permission/start (U4041\u20134077) and can replace references. [U3081\u20133083](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3081-L3083) canAttachTo does not check voiceEncoding/recorder ownership; U4045 only rechecks archive generation and canAttachTo. [R13078\u201313131](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L13078-L13131) start creates new session and replaces global slot, without checking prior session state or generation. U2031 uncertainty gate uses recording flag rather than existence of completed unsubmitted capture. Conditional risk of losing a completed recording, orphaned staging or mixing finish metadata from overlapping starts, not reproduced. Preserve U3988 target dialog capture, U4027 generation check, explicit second-tap send/cancel and cleanup. Require unique recording generation/owner at permission, opening, capture, ready, encoding, submitted, cancel/failure; maintain pending ownership until completion/disposition; never auto-send at timeout; no new capture while previous job unresolved; acknowledge actual first sample and distinguish system interruption. [Desktop audio.rs L883\u2013934,973\u20131023](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/audio.rs#L973-L1023) reference handles stop before device opens and retains captured prefix on stall. Desktop 15-min limit not a requirement for A5; existing Legacy duration/resource limits retained pending measurement."
+    }
+  ],
+  "A13-085": [
+    {
+      "file": "61_ZFL_AUDIT_01_A13_CP21_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-085 P2 \u2014 audio playback completion truthfulness.** [U248\u2013261,295\u2013311](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L248-L311) uses AVAudioPlayer, play return ignored and finish delegate discards successfully flag, resets position on both outcomes; no explicit audioPlayerDecodeErrorDidOccur handler found in inspected file. Timer repeats until close, even paused/finished. This is a source difference, not proof actual playback always fails or OS audio output remains active. Require distinguish preparation failure, natural completion, interruption, decode/output failure, stop and pause; preserve meaningful position/retry, only autoplay/played signal for correct outcome and privacy policy; stop needless UI work and measure native output release. Reference audio.rs L443\u2013535 releases on completion, exposes finish identity and bounded output recovery. No actual audio device or recording used."
+    }
+  ],
+  "A13-086": [
+    {
+      "file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-086 P1 \u2014 valid sticker collection exceeds UI response capacity.** [R9959\u20139995](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L9959-L9995) permits 128 favorites and 128 recents with hashes <=128 bytes. [U5298\u20135310](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5298-L5310) generates 74-character maker identifiers (10-char prefix zfl-maker- + 64 hex). [U5256\u20135273](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5256-L5273) supplies fixed 16384-byte output and accepts only rc=0. Synthetic JS serialization with 128 distinct 74-char ASCII hashes in both arrays and maker:null produces 19752 bytes, exceeding capacity by 3368 bytes. Identical membership in both sets is allowed by current model. No real files created. R11498\u201311509 writes required size and returns 2, which caller discards. R12174\u201312192 persists changed collection before response-copy success; import U5334\u20135336 may unlink cached WebP after already-committed index change. Hence valid state can become unreadable via picker, and a response failure can be mistaken for mutation failure. Extend A13-075/076: bounded paged read or size-negotiated nonmutating query, independently correlated mutation commit outcome, retry read not mutation, validate capacity/serialize before commit when transactional contract requires, never delete an already-owned copy on ambiguous result. Test full supported collection, exact threshold, restart and injected output failure. No actual user collection size known."
+    }
+  ],
+  "A13-087": [
+    {
+      "file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-087 P1 \u2014 send failure silently toggles favorite.** [U5347\u20135357](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5347-L5357) labels local item Tap to send and accessory favorite toggle. [U5363\u20135372](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5363-L5372) attempts open/send for available cached file; if open/queue admission fails, falls through to reloadOp 3 or 2 depending shelf. This removes/adds favorite despite send intent. A missing file also goes directly to toggle, with label appropriate to missing local case but no recovery action. [U5274\u20135287](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5274-L5287) returns only queue-admission bool and releases reservation immediately (CP09). Require action-specific typed intent, separate explicit favorite control from failed send, preserve collection membership on refusal, surface recoverable missing file and actual queue result. Synthetic tests only; no actual sends or favorites changed."
+    }
+  ],
+  "A13-088": [
+    {
+      "file": "62_ZFL_AUDIT_01_A13_CP22_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-088 P1 \u2014 unversioned read completion clears newer unread state.** [U1475\u20131482](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L1475-L1482) clears local unread before asynchronous read request; U1484\u20131530 increments unread for new eligible messages when chat not visible. [R4091\u20134112](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L4091-L4112) emits marked_read with dialog and receipt_sent but no operation id or through watermark. [U2512\u20132514](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2512-L2514) clears entire dialog unread on completion. Conditional sequence: open chat/read A, leave, B arrives and increments, delayed marked_read for A removes B count. No actual unread loss observed. U3722\u20133733 collects CSV and ignores admission result, R8181\u20138216 interprets CSV as single ID (existing A13-037). Reference [read_sync.rs L13\u201375](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/read_sync.rs#L13-L75) ties completion to chat/position/read direction and shares collection backoff. Require watermark/intent/generation and typed receipt list, separate local visibility/read from authoritative app-state/receipt delivery, preserve newer unread, explicit failure/uncertain and capped retry only where approved idempotent semantics permit. No privacy policy relaxation or sending receipts automatically outside current policy."
+    }
+  ],
+  "A13-089": [
+    {
+      "file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-089 P1 \u2014 busy offer outcome not confirmed at protocol boundary.** [Legacy R3461\u20133507](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L3461-L3507) checks non-idle, records busy history and emits call_busy_offer. No reject request in that branch; [U3677\u20133680](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3677-L3680) records/display busy locally. Only reject calls found in R5101 and R5136 explicit control paths. [Desktop calls.rs L747\u2013831](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker/calls.rs#L747-L831) routes by call ID, handles unsupported group as phone-only without remote refusal, explicitly rejects second valid offer while preserving active call. Caller might continue ringing in Legacy, but actual service timeout/other-device behavior unverified. Require explicit busy outcome policy, exact offer identity and authorized remote response only when appropriate; do not blindly reject unsupported group offer and interfere with phone. Do not treat local busy log as confirmed remote outcome. Synthetic two-call and phone-only fixture; no real calls."
+    }
+  ],
+  "A13-090": [
+    {
+      "file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-090 P1 \u2014 unrelated rejection can terminate unassigned outgoing call.** [R3537\u20133563](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L3537-L3563) handles CallAction::Reject. matched_inc_gen and matched_active enforce exact call ID, but dialing_unassigned is true when state DIALING and active_call_id None, regardless of received ID. OR accepts unrelated reject and resets idle/emits call_ended with current generation. Synthetic A placing with no ID, unrelated late rejection B -> dialing_unassigned=true -> reset A; actual reachability depends on signaling ordering and setup task, not physical reproduction. Require bind setup attempt to authenticated offer/expected call ID before accepting termination, hold bounded unmatched events for correlation or ignore per protocol, no wildcard matching solely on state. Preserve early cancel and local capture cleanup. Crosslink A13-071. Desktop exact ID routing and generation-specific release in calls.rs L158\u2013181,747\u2013765."
+    }
+  ],
+  "A13-091": [
+    {
+      "file": "63_ZFL_AUDIT_01_A13_CP23_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-091 P2 \u2014 contact projection collapses names and ignores directory refusal.** [R3432\u20133442](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L3432-L3442) selects full_name.or(first_name) before validating; valid first name can be discarded if full name is present but empty/invalid. ContactDirectory::upsert [R7907\u20137969](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L7907-L7969) rejects name equal to canonical JID or PN user, and returns bool; event producer ignores result and emits contact_saved anyway. [U2515\u20132522](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2515-L2522) stores event label and announces Saved contact regardless of directory acceptance. Synthetic canonical PN label rejected by directory but passed by safe_push_name -> UI and directory can disagree. No actual user names accessed. Reference contact_names.rs L14\u201365 preserves migration requirement for compound first names; full name and first name are distinct semantics. Require typed source/quality/identity, validate each field independently, publish only accepted canonical change with actual origin, durable readback and separate user save vs remote sync notice. No weakening of verified PN/LID and label sanitization. Crosslink A13-038."
+    }
+  ],
+  "A13-092": [
+    {
+      "file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-092 P1 \u2014 timer observation has no actionable UI contract.** [R883\u2013947](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L883-L947) already implements bounded timestamped TimerObservations and eviction restrictions; preserve. [R3269\u20133280](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L3269-L3280) resolves dialog and updates engine timer state, then emits only kind=timer_unknown/timer_observed/timer_conflict, without dialog, seconds, setting time or actor. [U2697\u20132699](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2697-L2699) explicitly counts aggregate only; _confirmedTimers appears only in declaration, initialization and reset (U1215,1283,1399). This is separate from A13-069 local-only menu: even a genuine observed phone change cannot update per-chat timer in this event path. Reference disappearing.rs L53\u2013124,147\u2013235 distinguishes direct ACK from group IQ, L317\u2013366 files stable eligible notice. Require a private, typed in-process model event separate from sanitized aggregate diagnostics, current canonical identity, confirmed/unknown/conflict and authoritative timestamp, no protected payload persistence, no change to fail-closed timer guards. Do not copy Desktop notice persistence if current approved privacy policy excludes it; decide equivalent safe presentation. No actual timer change."
+    }
+  ],
+  "A13-093": [
+    {
+      "file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-093 P1 \u2014 reaction removal discards per-actor ordering barrier.** [R5679\u20135691](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L5679-L5691) compares incoming stamp to actor entry and on empty emoji removes the entry. Synthetic state: actor adds at (100,1), removes at (200,2), replay older add at (150,3); absence of actor makes is_none_or true, so replay can restore removed reaction even when correct source timestamps supplied. Independent of A13-018 loss of source timestamp in U. [U3500\u20133519](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L3500-L3519) likewise removes actor entry without version, fallback infers self from target_from_me (target direction not actor identity) or increments anonymous count. Require timestamped removal marker and typed verified actor/target (unknown must not be reclassified as self), deterministic tie resolution, bounded retention with safe replay horizon, convergence of live/history/reopen. Reference early_events.rs L90\u2013105 keeps newest per sender before parent; not a claim that all upstream persisted reaction handling is flawless. No actual reactions sent or read."
+    }
+  ],
+  "A13-094": [
+    {
+      "file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-094 P1 \u2014 group permission/subject/leave timeout conflated with rejection; no confirmed model projection.** [R4173\u20134189](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L4173-L4189) reduces timeout and server error to bool using is_ok_and, emits generic action_refused on either. Timeout does not prove mutation did not apply. Success group_updated contains dialog only; [U2523\u20132550](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2523-L2550) primarily reports status, no correlated permission/roster projection for these events. Member changes R4157\u20134167 already distinguish uncertain vs rejected, but counts dropped (A13-039). Require operation identity, expected target/state, distinct confirmed/refused/uncertain, authoritative refresh before any repeat, generation-protected model. Reference group_admin.rs L254\u2013430 gives typed results, metadata refresh on refusal and settings_generation. Do not introduce retries for ambiguous changes."
+    }
+  ],
+  "A13-095": [
+    {
+      "file": "64_ZFL_AUDIT_01_A13_CP24_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-095 P1 \u2014 group target eligibility not checked at local authority boundary.** R4136\u20134140 fetches metadata and evaluates actor authority; R8423\u20138438 guards confirmed own membership/admin and rejects parent/missing identity. Preserve these safeguards. R4147\u20134154 then parses target JID and calls participant operation without comparing target to group creator/self/current membership. Reference group_admin.rs L188\u2013253 checks all three; L82\u2013127 dedups additions and excludes self/current. Server may refuse unsupported targets; this finding is a local-policy disparity, not server bypass or actual unauthorized mutation. Require exact verified target mapping, explicit operation-specific preconditions, no assumptions about missing creator metadata, user confirmation and authoritative response/readback. No group action executed."
+    }
+  ],
+  "A13-096": [
+    {
+      "file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-096 P1 \u2014 group creation has no confirmed membership/readback contract and conflates timeout with refusal.** [R4197\u20134224](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L4197-L4224) emits group_created directly from create_group result, with participants/subject, no request identity and no follow-up metadata fetch in that path; timeout and explicit error share action_refused. [U2523\u20132531](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L2523-L2531) consumes subject and dialog, inserts a summary with local clock, ignores participants/count. [Reference new_group.rs L84\u2013129](https://github.com/crmne/zapfast/blob/c50a0d511930b4b56630b4deaa77449f8dc46d4c/src/backend/worker/new_group.rs#L84-L129) re-fetches metadata to discover unadded members; files rights, participants and creation time L142\u2013195. Newer engine [groups.rs L1867\u20131911](https://github.com/oxidezap/whatsapp-rust/blob/c0d5bac823da23e23d0b749de947241fb5e67000/src/features/groups.rs#L1867-L1911) resolves missing LID mappings and normalizes participants, returns metadata converted from group IQ. Do not claim historical bug where refused participants appear as members still exists in newer engine without exact IQ parser fixture. Independently confirmed missing post-create readback/model consumption and ambiguous timeout. Require exact request/generation, distinguish created/uncertain/not-created, refresh verified metadata, report actual unadded or unverified roster, never retry uncertain creation automatically. No group created."
+    }
+  ],
+  "A13-097": [
+    {
+      "file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-097 P1 \u2014 poll definition and exact option identity divergence.** [R10314\u201310338](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L10314-L10338) reads only poll_creation_message and uses safe_push_name for option names; [R419\u2013424](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L419-L424) trims input. R4478\u20134487 hashes option bytes supplied to outgoing vote; R11566 additionally splits/trims CSV. Reference polls.rs L14\u201320 recognizes v1/v2/v3/v5/v6 and L96\u2013110 hashes exact option bytes. A synthetic wire option with leading/trailing whitespace has different original vs trimmed byte sequence, therefore potentially different option hash. Actual service normalization and extended-slot routing under pinned engine still require producer-to-consumer fixture; not a claim real vote failed. Also R3223 extracts only base-context secret; reference L85\u201394 accepts outer/base context or definition enc_key, and validates 32 bytes. Require supported variant inventory, preserve original option identity separately from sanitized display label, typed selection/withdrawal with exact bounds, and verify authoritative key extraction without revealing or logging secrets. Extends A13-015/068/083, not duplicate defect count."
+    }
+  ],
+  "A13-098": [
+    {
+      "file": "65_ZFL_AUDIT_01_A13_CP25_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-098 P1 \u2014 poll presentation lacks hidden-voter policy and consistent selection semantics.** [R10331\u201310337](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L10331-L10337) projects selectable_count but no hide_participant_name; missing count defaults1, zero stays0. Reference polls.rs L311\u2013405 recovers flag and treats zero as options.len(), limits count, derives can_vote from eligible key, only builds named voter detail when allowed. U3543\u20133558 maintains actor-keyed tallies; incoming event mismatch already CP21. This is a missing privacy/selection contract, not evidence actual hidden voters were exposed, nor instruction to persist all identities. Require verify exact wire semantics by variant and engine; hide/unknown policy fail closed for named presentation, notification, search, export and accessibility; counts must not invent certainty; preserve existing protected-data restrictions. No actual vote or poll opened."
+    }
+  ],
+  "A13-099": [
+    {
+      "file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-099 P1 \u2014 sticker import validates metadata, not whole file, before publishing and attempting send.** [U5298\u20135342](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5298-L5342) reads up to512KiB, hashes whole bytes, passes only first512 bytes and length to op5, publishes local file before validation, indexes recent, then attempts send. [R9999\u201310008](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L9999-L10008) calls disk_webp_meta and checks width/height/length. [R2292\u20132329](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L2292-L2329) VP8L branch checks header signature and dimensions only, not complete RIFF size/chunk/bitstream. Existing offline_stickers_contract R10016\u201310028 uses a 25-byte header fixture and separately claimed 8192-byte length; proves metadata parsing, not full valid WebP. R2356 and R2512\u20132515 use same metadata route in disk-send preflight. R12145\u201312170 records recent on this predicate. Invalid/truncated body with valid metadata can pass predicate and be indexed; subsequent upload/recipient decode outcome not physically reproduced. Require bounded complete format validation before publishing local ownership and send; exact actual length and immutable byte identity; no unconditional decode on main thread. Preserve exclusive staging, file-size cap and content digest. No actual file or send. Crosslink A13-032/075/086."
+    }
+  ],
+  "A13-100": [
+    {
+      "file": "66_ZFL_AUDIT_01_A13_CP26_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-100 P2 \u2014 inline image decode failure and synchronous layout cost.** [U605\u2013638](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L605-L638) already imposes 12KiB, JPEG/PNG signature, single image, <=2048 per side and <=4194304 pixels, downsample <=192; NSCache count32/cost4MiB and memory-warning eviction. Preserve these tighter native limits, not Desktop full-photo 512MiB allowance. [U662\u2013679](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L662-L679) calls DecodePreview on every cache miss, caches only successful image.CGImage, and ZFLInlineHeight calls ZFLInlineImage. [P394\u2013425](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/patch-live-donor.py#L394-L425) calls height helper during row sizing, image helper during cell configuration and height again at layout. Malformed in-bound thumbnail returning nil thus causes repeat work on subsequent sizing/configuration; valid image can repeat after eviction. Source-confirmed absence of negative result caching and synchronous decode from rendering path, not demonstrated device hang. Require bounded identity/version-keyed pending/success/failure states, decode outside critical layout when supported, fixed placeholder geometry, owner/privacy-generation cancellation and measured A5 latency/RSS. NSCache limits are eviction policy, not total process ceiling. System document viewer U1695\u20131719 separate qualification. No hostile image created/opened."
+    }
+  ],
+  "A13-101": [
+    {
+      "file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-101 P1 \u2014 capture admission loses partial blocks and overload retains old audio.** [U5783\u20135806](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5783-L5806) only consumes buffer when byte count equals 960*sizeof(i16); other lengths are re-enqueued without accumulated remainder. The OS may usually fill buffers exactly; actual callback lengths unmeasured. R2657\u20132661 allocates16 PCM and encoded frames per queue. R12670\u201312683 and R12715\u201312735 use try_send, full ->2 drops newest; U ignores push return. One full PCM queue =16*960/16000=0.96s of samples, not measured network latency; three initial 960-sample output buffers add 0.18s of priming silence, not necessarily additive to steady-state delay. Reference call_audio.rs L173\u2013200 carries samples; L845\u2013867 replaces oldest capture frame. Require exact frame accumulation, bounded queue age/overflow with typed counters, appropriate freshness policy in both directions, no blocking real-time callback. Preserve mute, generation, drain_media R2779\u20132796 and reset_idle R2817\u20132825. Measure CPU, callback cadence, jitter, end-to-end latency and stale audio with synthetic fixtures; no blind adoption of five-frame Desktop cap. No actual delay measured."
+    }
+  ],
+  "A13-102": [
+    {
+      "file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-102 P1 \u2014 interrupted audio marked resumed before confirmed restart.** [U6324\u20136357](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L6324-L6357) sets _audioPaused=NO before category/mode/active result; failure leaves _audioStarted=YES, _audioPaused=NO, queues paused. Retry startAudioIfNeeded at U6364 returns if started. On successful session activation, both AudioQueueStart returns ignored, route override ignored. Initial startup U6395\u20136410 also ignores individual allocation/enqueue failures; callback re-enqueue U5806/5870 return ignored. _audioStarted true only after queue starts succeed, but does not prove full buffer readiness or actual delivery. Require state transition after both directions confirmed, partial restart cleanup, typed route/session failure and bounded recovery without stale owner, and explicit no-resume when system declines. Preserve existing interruption observer and cleanup; no real iOS interruption reproduced."
+    }
+  ],
+  "A13-103": [
+    {
+      "file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-103 P1 \u2014 insufficient Opus buffer may indefinitely retain head frame.** [R12774\u201312836](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/abi/zfl_live.rs#L12774-L12836) consumes pending_opus_rx before channel; when caller cap < frame.data.len and length<=8192, reinserts same frame, returns2 and required out_len. [U5809\u20135870](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L5809-L5870) always uses uint8_t pkt[2048], checks only rc==0, falls back PCM/PLC/silence; never retries with negotiated capacity or discards over-cap frame. For synthetic admitted length 2049..8192, next call repeats same predicate, blocks newer Opus frames until drain/reset. This is a source contract mismatch; whether engine/protocol can produce such encoded frames in real calls remains unverified, not claim normal Opus exceeds cap. Require one reviewed maximum at producer/consumer, bounded capacity negotiation or explicit discard/error, no infinite pending, fixture at 2048/2049/8192/8193 plus valid following frame. Preserve safe copy and no unchecked allocation. No payload generated or transmitted."
+    }
+  ],
+  "A13-104": [
+    {
+      "file": "67_ZFL_AUDIT_01_A13_CP27_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-104 P2 \u2014 call audio health reason/counter projection and recovery status.** R4853\u20134857 forwards reason/ms but omits rtp_received/frames_produced; U3685\u20133688 global status includes reason, modal U6536\u20136539 generic quiet/reconnecting. U6567 renders _activeDetailNote indefinitely until another event changes it; no explicit native healthy transition in inspected path. Reference calls.rs L2933\u20132974 maps typed reason/stall and dedups, clears prior alarm on codec switch (which by itself does not prove audible audio). Require distinct transport/decoder/hardware diagnostics, aggregate counters and a verified recovery transition based on delivery/playback evidence; avoid claiming reconnect when merely waiting. No logging of samples, tokens, private IDs. Crosslink A13-034/085."
+    }
+  ],
+  "A13-105": [
+    {
+      "file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-105 P1 \u2014 camera switch can remove working input without successful replacement.** [U6296\u20136309](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L6296-L6309) sets _camPosition before checking canAddInput; removes all prior inputs; if canAddInput=false commits configuration without restoring original input; proceeds orientation and keyframe request regardless. U6101\u20136105 returns default device if requested position missing; desired position can differ from actual device. Conditional failure path is demonstrable; actual hardware outcome untested. Require separate requested/actual position, validate/stage configuration and restore previous input on refusal where possible, truthful unavailable state if rollback fails; correlate capture/encoder generation so old frame cannot become new. Reference calls.rs L3598\u20133616 reports resume errors but deliberately releases old camera first; do not claim perfect reference rollback. Preserve audio and existing late-frame drop. No actual camera opened."
+    }
+  ],
+  "A13-106": [
+    {
+      "file": "68_ZFL_AUDIT_01_A13_CP28_Code_derived_positive_requirements_mod.md",
+      "text": "**A13-106 P1 \u2014 encoder and camera setup readiness not coordinated.** [U6233\u20136279](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L6233-L6279) queues encoder creation before canAddInput/canAddOutput checks; if either fails, function returns without rollback of that queued encoder, until later stop/cleanup. It sets fixed preset and starts camera on calling thread, while async encoder creation separately may fail; preview/session can run with no encoder. [U6432\u20136442](https://github.com/LMhdez/zapfast-legacy/blob/ad238cd6b9a44024d654a7adc95b40d39eeca7ac/native/ui/ZFLLiveBackend.m#L6432-L6442) ignores VTCompressionSessionEncodeFrame return; encode callback U5873\u20135876 returns on error without observable failure. Earlier A13-034 already addresses codec property status and budget; this finding isolates partial initialization/encode failure state. Require bounded startup with all needed resources confirmed, explicit preview-only vs sending state, rollback/cleanup of partial allocations, correct actual format/timestamp and audio unaffected. On real permission denial do not enable camera. No actual video transmitted."
+    }
+  ]
+}

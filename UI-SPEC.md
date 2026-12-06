@@ -3,7 +3,7 @@
 - **Visual Reference Baseline**: `crmne/zapfast @ c50a0d511930b4b56630b4deaa77449f8dc46d4c` (`src/theme.rs`, `src/ui/*.rs`, `src/demo.rs`)
 - **Total Cataloged Visual Surfaces/States**: `76` (`VIS-0001..VIS-0076`)
 - **Total Mapped Interaction Flows**: `64` (`UX-0001..UX-0064`)
-- **Total Demo Flags & CLI Switches Reconciled**: `261` (`249` `apply_flags` + `12` CLI switches)
+- **Total Demo Flags & CLI Switches Reconciled**: `261` (`249` `apply_flags` across `213` match arms — reconciled from preliminary `234` count — + `12` CLI switches)
 
 ## 1. Root Cause of Current Legacy Visual Failures (`VISUAL-DIFF-REPORT.json`)
 
@@ -44,21 +44,6 @@
 - **Contrast Guarantees**: Text / Secondary / Dim >= `4.5:1` on surface & bubble fills (`Palette::on_bubble`); Read ticks >= `3.0:1`.
 - **Typography (`pt`)**: Heading `22.0`, Message Body (WhatsApp `14.5`, Messages `13.0`), Body/Button `14.0`, Monospace `13.0`, Small `11.5`.
 - **Core Layout Metrics (`pt`)**: `ROW_HEIGHT = 68.0`, `TOP_BAR_HEIGHT = 60.0`, `RAIL_WIDTH = 52.0`, `COMPOSER_RADIUS = 24`, Minimum Touch Target `44.0pt` on iPad.
-
-### 2.2 Ten Bundled `fastframe-theme` Preset Themes
-
-| Preset File | Base | Window | Surface | Text | Accent | Danger |
-|---|---|---|---|---|---|---|
-| `Catppuccin Frappe.json` | `dark` | `#303446` | `#414559` | `#c6d0f5` | `#8caaee` | `#e78284` |
-| `Catppuccin Latte.json` | `light` | `#eff1f5` | `#e2e4ea` | `#4c4f69` | `#1e66f5` | `#d20f39` |
-| `Catppuccin Macchiato.json` | `dark` | `#24273a` | `#363a4f` | `#cad3f5` | `#8aadf4` | `#ed8796` |
-| `Catppuccin.json` | `dark` | `#1e1e2e` | `#2c2d3e` | `#cdd6f4` | `#89b4fa` | `#f38ba8` |
-| `Nord.json` | `dark` | `#2e3440` | `#3c424e` | `#d8dee9` | `#81a1c1` | `#bf616a` |
-| `Ristretto.json` | `dark` | `#2c2525` | `#3b3334` | `#e6d9db` | `#f38d70` | `#fd6883` |
-| `Rose Pine Dawn.json` | `light` | `#faf4ed` | `#f2e9e1` | `#575279` | `#907aa9` | `#b4637a` |
-| `Rose Pine Moon.json` | `dark` | `#232136` | `#393552` | `#e0def4` | `#c4a7e7` | `#eb6f92` |
-| `Rose Pine.json` | `dark` | `#191724` | `#26233a` | `#e0def4` | `#c4a7e7` | `#eb6f92` |
-| `Tokyo Night.json` | `dark` | `#1a1b26` | `#252734` | `#a9b1d6` | `#7aa2f7` | `#f7768e` |
 
 ## 3. Asset & Licensing Clearance (`ASSET-INVENTORY.json`)
 
@@ -237,6 +222,27 @@
 
 ## 7. Reference Screenshot & Physical Visual Parity Verification (`SCREENSHOT-MANIFEST.json` / `VISUAL-ACCEPTANCE.json`)
 
-- **Desktop Headless Capture Status**: `PENDING_BUILD` (`0` captured files)
+- **Desktop Headless Capture Status**: `CAPTURED_COMPLETE` (`18` captured files)
 - **Legacy Device/Simulator Capture Status**: `BLOCKED_NO_PHYSICAL_IPAD2_OR_XCODE_HOST` — Target is physical iPad2,4 ARMv7 iOS 9.3.5 (no Xcode/iOS Simulator on Linux VM; physical device parity execution reserved for authorized T26 / TEST-0057 phase per AGENTS.md).
 - **Visual Acceptance Criteria Count**: `76` (`SPECIFIED_PENDING_IMPLEMENTATION_AND_PHYSICAL_CAPTURE`)
+
+| Shot ID | Flags | File | Dimensions | SHA-256 |
+|---|---|---|---|---|
+| `SHOT-01` | `chat` | `spec/reference-screenshots/SHOT-01_chat.png` | `1280x800` | `defdcae42819c1f8...` |
+| `SHOT-02` | `chat,light` | `spec/reference-screenshots/SHOT-02_chat_light.png` | `1280x800` | `2e22d9774f24e7cf...` |
+| `SHOT-03` | `chat,messages` | `spec/reference-screenshots/SHOT-03_chat_messages.png` | `1280x800` | `9813833a3c33b3d4...` |
+| `SHOT-04` | `chat,messages-light` | `spec/reference-screenshots/SHOT-04_chat_messages-light.png` | `1280x800` | `751fb01e9cefdb15...` |
+| `SHOT-05` | `login` | `spec/reference-screenshots/SHOT-05_login.png` | `1280x800` | `2f23333b045c5430...` |
+| `SHOT-06` | `pair` | `spec/reference-screenshots/SHOT-06_pair.png` | `1280x800` | `55ed04924dda54f1...` |
+| `SHOT-07` | `composer-tools,reply` | `spec/reference-screenshots/SHOT-07_composer-tools_reply.png` | `1280x800` | `c0caed80e9201936...` |
+| `SHOT-08` | `reactions,quotes,pinned` | `spec/reference-screenshots/SHOT-08_reactions_quotes_pinned.png` | `1280x800` | `e277018df4b319fb...` |
+| `SHOT-09` | `poll-voted,location,shared-contact` | `spec/reference-screenshots/SHOT-09_poll-voted_location_shared-contact.png` | `1280x800` | `b5d5da89564c2f00...` |
+| `SHOT-10` | `carousel,interactive-actions` | `spec/reference-screenshots/SHOT-10_carousel_interactive-actions.png` | `1280x800` | `13568c1fc0018055...` |
+| `SHOT-11` | `voice,video,documents` | `spec/reference-screenshots/SHOT-11_voice_video_documents.png` | `1280x800` | `ef3d82ed3859baf4...` |
+| `SHOT-12` | `stickers,gifs` | `spec/reference-screenshots/SHOT-12_stickers_gifs.png` | `1280x800` | `07f462b0515e87eb...` |
+| `SHOT-13` | `group-info,message-info` | `spec/reference-screenshots/SHOT-13_group-info_message-info.png` | `1280x800` | `dba9daf60511b342...` |
+| `SHOT-14` | `calls,group-call` | `spec/reference-screenshots/SHOT-14_calls_group-call.png` | `1280x800` | `43b195a3ced8360f...` |
+| `SHOT-15` | `settings,shortcuts` | `spec/reference-screenshots/SHOT-15_settings_shortcuts.png` | `1280x800` | `c8c22ae3af12ac70...` |
+| `SHOT-16` | `app-lock,locked-open` | `spec/reference-screenshots/SHOT-16_app-lock_locked-open.png` | `1280x800` | `fd407a7ea23be4ec...` |
+| `SHOT-17` | `preview,crop` | `spec/reference-screenshots/SHOT-17_preview_crop.png` | `1280x800` | `18b12fcdc253e3f2...` |
+| `SHOT-18` | `rtl-self,meta-ai` | `spec/reference-screenshots/SHOT-18_rtl-self_meta-ai.png` | `1280x800` | `20f57f49b23b5c6e...` |
