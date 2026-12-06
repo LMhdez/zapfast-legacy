@@ -98,7 +98,32 @@ class ZFLCoreAndKitTests(unittest.TestCase):
             "ZFLAccountDetailViewController.m",
             "ZFLStatePlaceholderView.h",
             "ZFLStatePlaceholderView.m",
+            "ZFLCoreBridge.h",
+            "ZFLCoreBridge.m",
+            "ZFLChatFilterBar.h",
+            "ZFLChatFilterBar.m",
+            "ZFLLabelsViewController.h",
+            "ZFLLabelsViewController.m",
+            "ZFLPinBannerView.h",
+            "ZFLPinBannerView.m",
+            "ZFLConversationInfoController.h",
+            "ZFLConversationInfoController.m",
+            "ZFLRichMessageCards.h",
+            "ZFLRichMessageCards.m",
+            "ZFLVoiceBarView.h",
+            "ZFLVoiceBarView.m",
+            "ZFLStagingStripView.h",
+            "ZFLStagingStripView.m",
+            "ZFLImageCropEditorController.h",
+            "ZFLImageCropEditorController.m",
+            "ZFLMediaViewerController.h",
+            "ZFLMediaViewerController.m",
+            "ZFLCallBannerView.h",
+            "ZFLCallBannerView.m",
+            "ZFLStickerImporter.h",
+            "ZFLStickerImporter.m",
         ]
+        import re
         for fname in required_files:
             p = KIT_DIR / fname
             self.assertTrue(p.is_file(), f"Missing ZFLKit component: {fname}")
@@ -106,6 +131,9 @@ class ZFLCoreAndKitTests(unittest.TestCase):
             self.assertNotIn("01.01.70", text.replace('isEqualToString:@"01.01.70"', ""))
             for forbidden in ("NSNotificationName", "UIGraphicsImageRenderer", "safeAreaInsets", "prefersLargeTitles"):
                 self.assertNotIn(forbidden, text, f"iOS 10+ API {forbidden} found in {fname}")
+            self.assertIsNone(re.search(r"applyThemeToCell:[^;\]]*\]", text.replace("grouped:", "__GROUPED__")) if "applyThemeToCell:" in text and "grouped:" not in text.split("applyThemeToCell:")[1].split("]")[0] else None)
+            for call in re.findall(r"applyThemeToCell:[^\]]+\]", text):
+                self.assertIn("grouped:", call, f"Missing grouped: parameter in {fname}: {call}")
 
         backend = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
         self.assertIn('btn[@"title"]', backend)

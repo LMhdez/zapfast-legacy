@@ -134,7 +134,7 @@
     ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"InfoCell"];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:@"InfoCell"];
-    [[ZFLThemeManager sharedManager] applyThemeToCell:cell];
+    [[ZFLThemeManager sharedManager] applyThemeToCell:cell grouped:YES];
     cell.accessoryType = UITableViewCellAccessoryNone;
     cell.textLabel.textColor = p.textColor;
     cell.detailTextLabel.textColor = p.secondaryColor;

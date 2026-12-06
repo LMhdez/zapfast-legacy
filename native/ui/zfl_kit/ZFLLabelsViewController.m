@@ -118,7 +118,7 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"LabelCell"];
     }
     ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
-    [[ZFLThemeManager sharedManager] applyThemeToCell:cell];
+    [[ZFLThemeManager sharedManager] applyThemeToCell:cell grouped:NO];
     if (_labels.count == 0) {
         cell.textLabel.text = @"No labels yet";
         cell.detailTextLabel.text = @"Tap + to add a label (max 20)";
