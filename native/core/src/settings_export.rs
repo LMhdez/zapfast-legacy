@@ -56,10 +56,14 @@ pub fn search_settings(query: &str) -> Vec<&'static SettingEntry> {
         .collect()
 }
 
+use serde::{Deserialize, Serialize};
+
 /// 10-minute per-chat notification throttle + 32-alert delivered window cap (TASK-0034).
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct NotificationThrottle {
+    #[serde(default)]
     last_per_dialog: HashMap<String, i64>,
+    #[serde(default)]
     recent_ids: VecDeque<String>,
 }
 

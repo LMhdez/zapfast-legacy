@@ -50,6 +50,10 @@ class SyntheticTour249Tests(unittest.TestCase):
             "ZFLLoginLinkingViewController", "ZFLAccountSwitcherPopover",
             "ZFLMediaPickerViewController", "ZFLCallsStageViewController",
             "ZFLSettingsSplitViewController",
+            "ZFLCoreBridge", "ZFLChatFilterBar", "ZFLLabelsViewController",
+            "ZFLPinBannerView", "ZFLConversationInfoController", "ZFLRichMessageCards",
+            "ZFLVoiceBarView", "ZFLStagingStripView", "ZFLImageCropEditorController",
+            "ZFLMediaViewerController", "ZFLCallBannerView", "ZFLStickerImporter",
         }
         self.assertTrue(required_core.issubset(core_files), required_core - core_files)
         self.assertTrue(required_kit.issubset(kit_files), required_kit - kit_files)
@@ -100,6 +104,21 @@ TOUR_ROWS = [
     ("attach", 0, "/tmp/invoice.pdf.exe"),
     ("attach", 1, "/tmp/invoice.pdf"),
     ("redact", 0, "peer=15550001111@s.whatsapp.net proxy=socks5://u:pw@1.2.3.4:1080 ok"),
+    ("filter_chats", 0, '{"chip":"All","chats":[{"dialog_id":"a","is_group":false,"is_favorite":false,"is_archived":false,"is_locked":false,"pinned_rank":null,"unread_count":1,"label_ids":["l1"],"last_timestamp":20}]}'),
+    ("label_catalog", 0, '{"op":"add","id":"l1","name":"Work","color_hex":"#00a884","labels":[]}'),
+    ("pin_banner", 0, '{"op":"pin","msg_id":"m4","pinned_ids":["m3","m2","m1"],"active_index":0}'),
+    ("calendar_index", 0, '{"messages":[{"id":"m1","ts":1700000000},{"id":"m2","ts":1700000100}]}'),
+    ("transcript", 0, '{"copied":"hi","rows":[{"header":"[1] A: ","body":"hi"},{"header":"[2] B: ","body":"yo"}]}'),
+    ("mentions", 0, '{"text":"hey @todos","alias":"todos","query":"tó"}'),
+    ("poll_create", 0, '{"title":"Lunch?","options":["Tacos","Sushi"],"selectable_count":1}'),
+    ("album_layout", 0, '{"count":6,"same_sender":true,"prev_ts":100,"next_ts":115,"is_media":true,"current_group_len":2}'),
+    ("crop_image", 0, '{"op":"rotate_cw","state":{"left":0.0,"top":0.0,"right":1.0,"bottom":1.0,"quarter_turns":1}}'),
+    ("sticker_search", 0, '{"query":"frog","recent":["/s/frog.webp"],"emojis":{"/s/frog.webp":["🐸"]}}'),
+    ("video_rate", 0, '{"call_id":"c-tour-1","event":"loss","elapsed_ms":1000,"fraction_lost":128}'),
+    ("memory_budget", 0, '{"texture_limit":1000,"animation_limit":500,"entries":[{"key":"a","bytes":600,"animated":false}],"visible_keys":["a"]}'),
+    ("privacy_snap", 0, '{"op":"apply_fetch","fetched":{"last":"contacts","profile":"all"}}'),
+    ("settings_migr", 0, '{"op":"migrate","settings_json":{"theme":"WhatsApp Dark"}}'),
+    ("resolve_target", 0, "https://wa.me/15551234567?text=hello%20world"),
 ]
 
 
@@ -127,15 +146,24 @@ class ExecutableTourTests(unittest.TestCase):
         self.assertIn("navigationRail:(ZFLNavigationRailView*)rail didSelectDestination:", backend)
         for cls in ("ZFLSplitViewController", "ZFLLoginLinkingViewController",
                     "ZFLAccountSwitcherPopover", "ZFLMediaPickerViewController",
-                    "ZFLCallsStageViewController", "ZFLSettingsSplitViewController"):
+                    "ZFLCallsStageViewController", "ZFLSettingsSplitViewController",
+                    "ZFLChatFilterBar", "ZFLLabelsViewController", "ZFLPinBannerView",
+                    "ZFLConversationInfoController", "ZFLVoiceBarView",
+                    "ZFLStagingStripView", "ZFLImageCropEditorController",
+                    "ZFLMediaViewerController", "ZFLCallBannerView"):
             self.assertRegex(backend, rf"\[\[{cls}\s+alloc\]", f"{cls} never instantiated in ZFLLiveBackend.m")
+        self.assertIn("ZFLCoreBridge", backend)
+        self.assertIn("ZFLRichMessageCards", backend)
+        self.assertIn("ZFLStickerImporter", backend)
         self.assertIn("ZFLRichComposerView", patch)
         self.assertIn("ZFLBubbleViewModelForMessage", patch)
         self.assertIn("ZFLIcons", patch)
         # Real backend operations behind the UI.
         for sym in ("zfl_live_set_proxy", "zfl_live_fetch_link_preview", "zfl_live_export_start",
                     "zfl_live_export_poll", "zfl_live_export_cancel", "zfl_personal_archive_aux_put",
-                    "zfl_personal_archive_aux_get", "zfl_core_redact_log", "zfl_core_message_is_rtl"):
+                    "zfl_personal_archive_aux_get", "zfl_core_redact_log", "zfl_core_message_is_rtl",
+                    "zfl_live_create_poll", "zfl_live_privacy_op", "zfl_live_lookup_picture",
+                    "zfl_live_set_chat_ephemeral"):
             self.assertIn(sym, backend, f"{sym} not called from the UIKit backend")
 
     def test_theme_getters_do_not_mutate_or_renotify(self):

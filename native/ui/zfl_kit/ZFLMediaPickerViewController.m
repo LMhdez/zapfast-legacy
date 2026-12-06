@@ -1,4 +1,5 @@
 #import "ZFLMediaPickerViewController.h"
+#import "ZFLCoreBridge.h"
 #import "ZFLDesignTokens.h"
 
 @implementation ZFLMediaPickerViewController {
@@ -159,6 +160,18 @@
     ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
     cell.backgroundColor = p.overlayColor;
     cell.contentView.backgroundColor = p.overlayColor;
+    if (_selectedTab == ZFLPickerTabStickers) {
+        NSDictionary *st = _stickers[(NSUInteger)indexPath.item];
+        NSString *spath = [st[@"path"] isKindOfClass:[NSString class]] ? st[@"path"] : nil;
+        UIImage *img = spath.length ? [UIImage imageWithContentsOfFile:spath] : nil;
+        if (img) {
+            UIImageView *iv = [[UIImageView alloc] initWithFrame:cell.contentView.bounds];
+            iv.contentMode = UIViewContentModeScaleAspectFit;
+            iv.image = img;
+            [cell.contentView addSubview:iv];
+            return cell;
+        }
+    }
     UILabel *lbl = [[UILabel alloc] initWithFrame:cell.contentView.bounds];
     lbl.textAlignment = NSTextAlignmentCenter;
     lbl.textColor = p.textColor;
@@ -174,7 +187,8 @@
         lbl.textColor = p.accentColor;
     } else {
         NSDictionary *st = _stickers[(NSUInteger)indexPath.item];
-        lbl.text = [st[@"emoji"] isKindOfClass:[NSString class]] ? st[@"emoji"] : @"🧩";
+        NSArray *emos = [st[@"emojis"] isKindOfClass:[NSArray class]] ? st[@"emojis"] : nil;
+        lbl.text = emos.count ? emos.firstObject : ([st[@"emoji"] isKindOfClass:[NSString class]] ? st[@"emoji"] : @"🧩");
         lbl.font = [UIFont systemFontOfSize:22.0];
     }
     [cell.contentView addSubview:lbl];
@@ -183,12 +197,30 @@
 
 - (void)collectionView:(UICollectionView*)collectionView willDisplayCell:(UICollectionViewCell*)cell
     forItemAtIndexPath:(NSIndexPath*)indexPath {
+    (void)collectionView; (void)cell;
     if(_selectedTab==ZFLPickerTabGif&&indexPath.item+3>=(NSInteger)_gifs.count&&
        [self.delegate respondsToSelector:@selector(mediaPickerDidRequestNextGifPage:)])
         [self.delegate mediaPickerDidRequestNextGifPage:self];
 }
 
+- (void)collectionView:(UICollectionView *)collectionView didEndDisplayingCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath {
+    (void)cell;
+    if (_selectedTab == ZFLPickerTabStickers || _selectedTab == ZFLPickerTabGif) {
+        NSArray<NSIndexPath *> *visIdx = [collectionView indexPathsForVisibleItems];
+        NSMutableArray *visKeys = [NSMutableArray arrayWithCapacity:visIdx.count];
+        for (NSIndexPath *vp in visIdx) [visKeys addObject:[NSString stringWithFormat:@"p:%ld", (long)vp.item]];
+        NSString *goneKey = [NSString stringWithFormat:@"p:%ld", (long)indexPath.item];
+        [ZFLCoreBridge memoryBudgetCheck:@{
+            @"entries": @[@{@"key": goneKey, @"bytes": @(65536), @"animated": @YES}],
+            @"visible_keys": @[goneKey],
+            @"next_visible_keys": visKeys,
+            @"memory_warning": @NO,
+        }];
+    }
+}
+
 - (void)collectionView:(UICollectionView *)collectionView didSelectItemAtIndexPath:(NSIndexPath *)indexPath {
+    (void)collectionView;
     if (_selectedTab == ZFLPickerTabEmoji) {
         [self.delegate mediaPicker:self didSelectEmoji:_emojis[(NSUInteger)indexPath.item]];
     } else if (_selectedTab == ZFLPickerTabGif) {

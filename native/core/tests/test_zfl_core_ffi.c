@@ -118,6 +118,89 @@ int main(void) {
     assert(strstr((const char *)buf, "\"healed_from_empty_slot\":true") != NULL);
     assert(strstr((const char *)buf, "slot-02") != NULL);
 
+    /* 12. 15 newly wired parity FFI exports */
+    uint8_t big[8192];
+    const char *chats_in =
+        "{\"chip\":\"All\",\"chats\":[{\"dialog_id\":\"a\",\"is_group\":false,\"is_favorite\":false,\"is_archived\":false,\"is_locked\":false,\"pinned_rank\":null,\"unread_count\":1,\"label_ids\":[\"l1\"],\"last_timestamp\":20},"
+        "{\"dialog_id\":\"locked\",\"is_group\":false,\"is_favorite\":false,\"is_archived\":false,\"is_locked\":true,\"pinned_rank\":null,\"unread_count\":3,\"label_ids\":[],\"last_timestamp\":99}]}";
+    assert(zfl_core_filter_chats_json((const uint8_t *)chats_in, (uint32_t)strlen(chats_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"dialog_ids\":[\"a\"]") != NULL);
+
+    const char *lbl_in = "{\"op\":\"add\",\"id\":\"l1\",\"name\":\"Work\",\"color_hex\":\"#00a884\",\"labels\":[]}";
+    assert(zfl_core_label_catalog_op_json((const uint8_t *)lbl_in, (uint32_t)strlen(lbl_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"ok\":true") != NULL && strstr((const char *)big, "\"Work\"") != NULL);
+
+    const char *pin_in = "{\"op\":\"pin\",\"msg_id\":\"m4\",\"pinned_ids\":[\"m3\",\"m2\",\"m1\"],\"active_index\":0}";
+    assert(zfl_core_pin_banner_op_json((const uint8_t *)pin_in, (uint32_t)strlen(pin_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "[\"m4\",\"m3\",\"m2\"]") != NULL);
+
+    const char *cal_in = "{\"messages\":[{\"id\":\"m1\",\"ts\":1700000000},{\"id\":\"m2\",\"ts\":1700000100}]}";
+    assert(zfl_core_build_calendar_index_json((const uint8_t *)cal_in, (uint32_t)strlen(cal_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"first_msg_id\":\"m1\"") != NULL);
+
+    const char *tr_in = "{\"copied\":\"hi\\nyo\",\"rows\":[{\"header\":\"[1] A: \",\"body\":\"hi\"},{\"header\":\"[2] B: \",\"body\":\"yo\"}]}";
+    assert(zfl_core_format_transcript_json((const uint8_t *)tr_in, (uint32_t)strlen(tr_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "[1] A: hi") != NULL);
+
+    const char *mnt_in = "{\"text\":\"hey @todos\",\"alias\":\"todos\",\"query\":\"tó\"}";
+    assert(zfl_core_mentions_rewrite_json((const uint8_t *)mnt_in, (uint32_t)strlen(mnt_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"text\":\"hey @all\"") != NULL && strstr((const char *)big, "\"has_everyone\":true") != NULL && strstr((const char *)big, "\"query_matches\":true") != NULL);
+
+    const char *poll_in = "{\"title\":\"Lunch?\",\"options\":[\"Tacos\",\"Sushi\"],\"selectable_count\":1}";
+    assert(zfl_core_poll_creation_json((const uint8_t *)poll_in, (uint32_t)strlen(poll_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"sha256_hex\"") != NULL && strstr((const char *)big, "\"Lunch?\"") != NULL);
+
+    const char *alb_in = "{\"count\":6,\"same_sender\":true,\"prev_ts\":100,\"next_ts\":115,\"is_media\":true,\"current_group_len\":2}";
+    assert(zfl_core_layout_album_json((const uint8_t *)alb_in, (uint32_t)strlen(alb_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"overflow_count\":2") != NULL && strstr((const char *)big, "\"can_group\":true") != NULL);
+
+    const char *crop_in = "{\"op\":\"rotate_cw\",\"state\":{\"left\":0.0,\"top\":0.0,\"right\":1.0,\"bottom\":1.0,\"quarter_turns\":1}}";
+    assert(zfl_core_crop_image_state_json((const uint8_t *)crop_in, (uint32_t)strlen(crop_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"quarter_turns\":2") != NULL);
+
+    const char *stk_in = "{\"query\":\"frog\",\"recent\":[\"/s/frog.webp\"],\"emojis\":{\"/s/frog.webp\":[\"🐸\"]}}";
+    assert(zfl_core_sticker_search_json((const uint8_t *)stk_in, (uint32_t)strlen(stk_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "/s/frog.webp") != NULL);
+
+    const char *vrate_in1 = "{\"call_id\":\"c-ffi-1\",\"event\":\"loss\",\"elapsed_ms\":1000,\"fraction_lost\":128}";
+    assert(zfl_core_video_rate_step_json((const uint8_t *)vrate_in1, (uint32_t)strlen(vrate_in1), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"changed\":true") != NULL);
+    const char *vrate_in2 = "{\"call_id\":\"c-ffi-1\",\"event\":\"send_drops\",\"elapsed_ms\":2000}";
+    assert(zfl_core_video_rate_step_json((const uint8_t *)vrate_in2, (uint32_t)strlen(vrate_in2), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"tier_name\":\"480p\"") != NULL);
+
+    const char *mb_in = "{\"texture_limit\":1000,\"animation_limit\":500,\"entries\":[{\"key\":\"a\",\"bytes\":600,\"animated\":false},{\"key\":\"b\",\"bytes\":600,\"animated\":false}],\"visible_keys\":[\"b\"]}";
+    assert(zfl_core_memory_budget_check_json((const uint8_t *)mb_in, (uint32_t)strlen(mb_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"texture_used\":600") != NULL);
+
+    const char *priv_in = "{\"op\":\"apply_fetch\",\"fetched\":{\"last\":\"contacts\",\"profile\":\"all\"}}";
+    assert(zfl_core_privacy_snapshot_json((const uint8_t *)priv_in, (uint32_t)strlen(priv_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"editable\":true") != NULL && strstr((const char *)big, "\"value_wire\":\"contacts\"") != NULL);
+
+    const char *set_in = "{\"op\":\"migrate\",\"settings_json\":{\"theme\":\"WhatsApp Dark\"}}";
+    assert(zfl_core_settings_migration_json((const uint8_t *)set_in, (uint32_t)strlen(set_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "\"whatsapp_dark\"") != NULL && strstr((const char *)big, "\"schema_version\":1") != NULL);
+
+    const char *tgt_in = "https://wa.me/15551234567?text=hello%20world";
+    assert(zfl_core_resolve_target_json((const uint8_t *)tgt_in, (uint32_t)strlen(tgt_in), big, sizeof(big), &written) == 0);
+    big[written] = '\0';
+    assert(strstr((const char *)big, "15551234567@s.whatsapp.net") != NULL && strstr((const char *)big, "hello world") != NULL);
+
     printf("PASS: zfl_core C99 FFI positive and negative assertions\n");
     return 0;
 }

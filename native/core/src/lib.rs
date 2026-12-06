@@ -6,6 +6,7 @@ pub mod chat_ops;
 pub mod dir_migration;
 pub mod dto;
 pub mod ffi;
+pub mod ffi_parity;
 pub mod giphy;
 pub mod geo;
 pub mod markup_parser;

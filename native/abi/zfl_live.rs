@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::Path, sync::{Arc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 
-pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 24]> =
+pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 39]> =
     std::sync::LazyLock::new(|| [
         zfl_core::ffi::zfl_core_abi_version as *const () as usize,
         zfl_core::ffi::zfl_core_build_identity_json as *const () as usize,
@@ -32,6 +32,21 @@ pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 24]
         zfl_core::ffi::zfl_core_redact_log as *const () as usize,
         zfl_core::ffi::zfl_core_evaluate_cold_start_json as *const () as usize,
         zfl_core::ffi::zfl_core_reconcile_accounts_json as *const () as usize,
+        zfl_core::ffi::zfl_core_filter_chats_json as *const () as usize,
+        zfl_core::ffi::zfl_core_label_catalog_op_json as *const () as usize,
+        zfl_core::ffi::zfl_core_pin_banner_op_json as *const () as usize,
+        zfl_core::ffi::zfl_core_build_calendar_index_json as *const () as usize,
+        zfl_core::ffi::zfl_core_format_transcript_json as *const () as usize,
+        zfl_core::ffi::zfl_core_mentions_rewrite_json as *const () as usize,
+        zfl_core::ffi::zfl_core_poll_creation_json as *const () as usize,
+        zfl_core::ffi::zfl_core_layout_album_json as *const () as usize,
+        zfl_core::ffi::zfl_core_crop_image_state_json as *const () as usize,
+        zfl_core::ffi::zfl_core_sticker_search_json as *const () as usize,
+        zfl_core::ffi::zfl_core_video_rate_step_json as *const () as usize,
+        zfl_core::ffi::zfl_core_memory_budget_check_json as *const () as usize,
+        zfl_core::ffi::zfl_core_privacy_snapshot_json as *const () as usize,
+        zfl_core::ffi::zfl_core_settings_migration_json as *const () as usize,
+        zfl_core::ffi::zfl_core_resolve_target_json as *const () as usize,
     ]);
 
 #[unsafe(no_mangle)]
@@ -4896,7 +4911,7 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                             emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
                                         }
                                     }
-                                    GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::SetSubject | GroupAdminAction::LeaveGroup => {
+                                    GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::SetSubject | GroupAdminAction::LeaveGroup | GroupAdminAction::SetEphemeral => {
                                         let res_ok = match op {
                                             GroupAdminAction::SetLocked => tokio::time::timeout(Duration::from_secs(15), g.set_locked(jid, flag)).await.is_ok_and(|r| r.is_ok()),
                                             GroupAdminAction::SetAnnounce => tokio::time::timeout(Duration::from_secs(15), g.set_announce(jid, flag)).await.is_ok_and(|r| r.is_ok()),
@@ -4906,12 +4921,44 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                                 } else { false }
                                             }
                                             GroupAdminAction::LeaveGroup => tokio::time::timeout(Duration::from_secs(15), g.leave(jid)).await.is_ok_and(|r| r.is_ok()),
+                                            GroupAdminAction::SetEphemeral => {
+                                                let secs = text.as_deref().and_then(|s| s.parse::<u32>().ok()).unwrap_or(0);
+                                                tokio::time::timeout(Duration::from_secs(15), g.set_ephemeral(jid, secs)).await.is_ok_and(|r| r.is_ok())
+                                            }
                                             _ => unreachable!(),
                                         };
                                         if res_ok {
                                             emit(&tx, &stop, json!({"kind":"group_updated","dialog":dialog}));
                                         } else {
                                             emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_action"}));
+                                        }
+                                    }
+                                    GroupAdminAction::GetMetadata => {
+                                        if let Some(m) = meta.as_ref() {
+                                            let is_self_admin = GroupMembershipPolicy::from_metadata(m, snapshot.pn.as_ref(), snapshot.lid.as_ref()).is_admin;
+                                            let parts: Vec<Value> = m.participants.iter().map(|p| json!({
+                                                "jid": p.jid.to_non_ad_string(),
+                                                "is_admin": p.is_admin(),
+                                                "is_super_admin": p.participant_type == crate::features::ParticipantType::SuperAdmin,
+                                            })).collect();
+                                            emit(&tx, &stop, json!({
+                                                "kind": "group_metadata",
+                                                "dialog": dialog,
+                                                "subject": m.subject.clone().unwrap_or_default(),
+                                                "description": m.description.clone().unwrap_or_default(),
+                                                "is_locked": m.is_locked,
+                                                "is_announcement": m.is_announcement,
+                                                "ephemeral_seconds": m.ephemeral.as_ref().and_then(|e| e.expiration).unwrap_or(0),
+                                                "is_admin": is_self_admin,
+                                                "participant_count": m.participant_count.unwrap_or(m.participants.len() as u32),
+                                                "participants": parts,
+                                            }));
+                                        }
+                                    }
+                                    GroupAdminAction::GetInviteLink => {
+                                        match tokio::time::timeout(Duration::from_secs(15), g.get_invite_link(jid, flag)).await {
+                                            Ok(Ok(link)) => emit(&tx, &stop, json!({"kind":"group_invite_link","dialog":dialog,"link":link,"reset":flag})),
+                                            _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"group_invite_link"})),
                                         }
                                     }
                                 }
@@ -5484,6 +5531,154 @@ async fn session(path: String, phone: Option<String>, allow_direct: bool, cmds: 
                                 emit(&tx, &stop, json!({"kind":"action_refused","reason":err_reason}));
                             }
                             None => emit(&tx, &stop, json!({"kind":"action_refused","reason":"internal"})),
+                        }
+                    }
+                    ChatActionCommand::CreatePoll { dialog, title, options, selectable_count } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        if let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) {
+                            let opt_refs: Vec<&str> = options.iter().map(String::as_str).collect();
+                            let dto = zfl_core::dto::PollCreationDto::build(&title, &opt_refs, selectable_count, None);
+                            let eff_count = dto.as_ref().map(|d| d.selectable_count).unwrap_or(1);
+                            match tokio::time::timeout(
+                                Duration::from_secs(20),
+                                client.polls().create(jid, &title, &options, eff_count),
+                            ).await {
+                                Ok(Ok(created)) => {
+                                    let msg_id = created.send_result().message_id.as_str().to_owned();
+                                    let creator = created.creator().to_non_ad_string();
+                                    let secret_bytes = created.secret().as_bytes();
+                                    if let Ok(mut pc) = act_polls.lock() {
+                                        pc.insert(&dialog, &msg_id, creator, secret_bytes);
+                                    }
+                                    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs()).unwrap_or(0);
+                                    emit(&tx, &stop, json!({
+                                        "kind": "poll_created",
+                                        "dialog": dialog,
+                                        "id": msg_id,
+                                        "title": title,
+                                        "options": options,
+                                        "selectable_count": eff_count,
+                                        "dto": dto,
+                                        "from_me": true,
+                                        "timestamp": now,
+                                    }));
+                                }
+                                _ => emit(&tx, &stop, json!({"kind":"action_refused","reason":"create_poll"})),
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
+                        }
+                    }
+                    ChatActionCommand::PrivacyOp { op, category, value } => {
+                        use wacore::iq::privacy::{PrivacyCategory, PrivacyValue};
+                        if op == "fetch" {
+                            match tokio::time::timeout(Duration::from_secs(15), client.fetch_privacy_settings()).await {
+                                Ok(Ok(resp)) => {
+                                    let mut map = serde_json::Map::new();
+                                    for setting in &resp.settings {
+                                        map.insert(setting.category.as_str().to_owned(), json!(setting.value.as_str()));
+                                    }
+                                    emit(&tx, &stop, json!({"kind":"privacy_snapshot","ok":true,"settings":Value::Object(map)}));
+                                }
+                                _ => emit(&tx, &stop, json!({"kind":"privacy_snapshot","ok":false,"settings":{}})),
+                            }
+                        } else if op == "set" {
+                            let parse_cat = |s: &str| -> Option<PrivacyCategory> {
+                                match s {
+                                    "last" => Some(PrivacyCategory::Last),
+                                    "online" => Some(PrivacyCategory::Online),
+                                    "profile" => Some(PrivacyCategory::Profile),
+                                    "status" => Some(PrivacyCategory::Status),
+                                    "groupadd" => Some(PrivacyCategory::GroupAdd),
+                                    "readreceipts" => Some(PrivacyCategory::ReadReceipts),
+                                    "calladd" => Some(PrivacyCategory::CallAdd),
+                                    _ => None,
+                                }
+                            };
+                            let parse_val = |s: &str| -> Option<PrivacyValue> {
+                                match s {
+                                    "all" => Some(PrivacyValue::All),
+                                    "contacts" => Some(PrivacyValue::Contacts),
+                                    "none" => Some(PrivacyValue::None),
+                                    "match_last_seen" => Some(PrivacyValue::MatchLastSeen),
+                                    "known" => Some(PrivacyValue::Known),
+                                    _ => None,
+                                }
+                            };
+                            if let (Some(cs), Some(vs)) = (category.as_deref(), value.as_deref()) {
+                                if let (Some(cat), Some(val)) = (parse_cat(cs), parse_val(vs)) {
+                                    if cat.is_valid_value(&val) {
+                                        let ok = tokio::time::timeout(Duration::from_secs(15), client.set_privacy_setting(cat, val))
+                                            .await
+                                            .is_ok_and(|r| r.is_ok());
+                                        if ok {
+                                            emit(&tx, &stop, json!({"kind":"privacy_updated","ok":true,"category":cs,"value":vs}));
+                                        } else {
+                                            emit(&tx, &stop, json!({"kind":"privacy_failed","ok":false,"category":cs,"rollback":true}));
+                                        }
+                                    } else {
+                                        emit(&tx, &stop, json!({"kind":"privacy_failed","ok":false,"category":cs,"reason":"invalid_value","rollback":true}));
+                                    }
+                                } else {
+                                    emit(&tx, &stop, json!({"kind":"privacy_failed","ok":false,"category":cs,"reason":"unsupported","rollback":true}));
+                                }
+                            }
+                        }
+                    }
+                    ChatActionCommand::LookupPicture { dialog, full_size } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        if let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) {
+                            let target = if canonical_group(&dialog) {
+                                crate::ProfilePictureTarget::Group(&jid)
+                            } else {
+                                crate::ProfilePictureTarget::Contact(&jid)
+                            };
+                            let ptype = if full_size { crate::ProfilePictureType::Full } else { crate::ProfilePictureType::Preview };
+                            let req = crate::ProfilePictureRequest::new(target, ptype);
+                            match tokio::time::timeout(Duration::from_secs(15), client.pictures().lookup(req)).await {
+                                Ok(Ok(crate::ProfilePictureLookup::Found(pic))) => {
+                                    let safe_url = zfl_core::safety::link_preview_url(&pic.url);
+                                    if let Some(ref u) = safe_url {
+                                        let _ = act_contacts.lock().map(|mut dir| dir.upsert(&dialog, None, None, Some(u.as_str())));
+                                    }
+                                    emit(&tx, &stop, json!({
+                                        "kind": "picture_lookup",
+                                        "dialog": dialog,
+                                        "status": if safe_url.is_some() { "found" } else { "rejected_url" },
+                                        "url": safe_url,
+                                        "id": pic.id,
+                                    }));
+                                }
+                                Ok(Ok(crate::ProfilePictureLookup::Unchanged)) => {
+                                    emit(&tx, &stop, json!({"kind":"picture_lookup","dialog":dialog,"status":"unchanged"}));
+                                }
+                                Ok(Ok(crate::ProfilePictureLookup::NotFound)) => {
+                                    emit(&tx, &stop, json!({"kind":"picture_lookup","dialog":dialog,"status":"not_found"}));
+                                }
+                                Ok(Ok(crate::ProfilePictureLookup::NotAuthorized)) => {
+                                    emit(&tx, &stop, json!({"kind":"picture_lookup","dialog":dialog,"status":"not_authorized"}));
+                                }
+                                _ => {
+                                    emit(&tx, &stop, json!({"kind":"picture_lookup","dialog":dialog,"status":"error"}));
+                                }
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"picture_lookup","dialog":dialog,"status":"invalid_route"}));
+                        }
+                    }
+                    ChatActionCommand::SetChatEphemeral { dialog, seconds } => {
+                        let dest = if dialog == "self" { snapshot.pn.as_ref().and_then(pn_dialog) } else { Some(dialog.clone()) };
+                        if let Some(jid) = dest.and_then(|r| r.parse::<crate::Jid>().ok()) {
+                            let ok = tokio::time::timeout(Duration::from_secs(15), client.set_chat_disappearing_timer(jid, seconds))
+                                .await
+                                .is_ok_and(|r| r.is_ok());
+                            if ok {
+                                emit(&tx, &stop, json!({"kind":"ephemeral_updated","dialog":dialog,"seconds":seconds,"ok":true}));
+                            } else {
+                                emit(&tx, &stop, json!({"kind":"action_refused","reason":"ephemeral_timer"}));
+                            }
+                        } else {
+                            emit(&tx, &stop, json!({"kind":"action_refused","reason":"route"}));
                         }
                     }
                 }
@@ -9009,6 +9204,25 @@ enum ChatActionCommand {
         device_id: u32,
         confirmed: bool,
     },
+    CreatePoll {
+        dialog: String,
+        title: String,
+        options: Vec<String>,
+        selectable_count: u32,
+    },
+    PrivacyOp {
+        op: String,
+        category: Option<String>,
+        value: Option<String>,
+    },
+    LookupPicture {
+        dialog: String,
+        full_size: bool,
+    },
+    SetChatEphemeral {
+        dialog: String,
+        seconds: u32,
+    },
 }
 
 fn valid_op_id(s: &str) -> bool {
@@ -9036,9 +9250,12 @@ impl ChatActionCommand {
                     | GroupAdminAction::PromoteMember
                     | GroupAdminAction::DemoteMember => target.as_deref().is_some_and(canonical_participant),
                     GroupAdminAction::SetSubject => text.as_deref().is_some_and(|s| safe_push_name(s).is_some() && s.len() <= 100),
-                    GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::LeaveGroup => {
-                        target.is_none()
-                    }
+                    GroupAdminAction::SetLocked
+                    | GroupAdminAction::SetAnnounce
+                    | GroupAdminAction::LeaveGroup
+                    | GroupAdminAction::GetMetadata
+                    | GroupAdminAction::GetInviteLink => target.is_none(),
+                    GroupAdminAction::SetEphemeral => target.is_none() && text.as_deref().and_then(|s| s.parse::<u32>().ok()).is_some(),
                 }
             }
             Self::CreateGroup { subject, participants, confirmed } => {
@@ -9116,6 +9333,24 @@ impl ChatActionCommand {
                 direct && (canonical_account(dialog) || canonical_group(dialog))
             }
             Self::AccountControl { op_code, .. } => (1..=5).contains(op_code),
+            Self::CreatePoll { dialog, title, options, selectable_count } => {
+                let opt_refs: Vec<&str> = options.iter().map(String::as_str).collect();
+                (dialog == "self" || (direct && (canonical_account(dialog) || canonical_group(dialog))))
+                    && zfl_core::dto::PollCreationDto::build(title, &opt_refs, *selectable_count, None).is_some()
+            }
+            Self::PrivacyOp { op, category, value } => {
+                match op.as_str() {
+                    "fetch" => true,
+                    "set" => category.as_deref().is_some() && value.as_deref().is_some(),
+                    _ => false,
+                }
+            }
+            Self::LookupPicture { dialog, .. } => {
+                dialog == "self" || canonical_account(dialog) || canonical_group(dialog)
+            }
+            Self::SetChatEphemeral { dialog, .. } => {
+                dialog == "self" || (direct && canonical_account(dialog))
+            }
         }
     }
 }
@@ -9284,6 +9519,9 @@ pub(crate) enum GroupAdminAction {
     SetAnnounce,
     SetSubject,
     LeaveGroup,
+    GetMetadata,
+    GetInviteLink,
+    SetEphemeral,
 }
 
 impl GroupAdminAction {
@@ -9297,6 +9535,9 @@ impl GroupAdminAction {
             6 => Some(Self::SetAnnounce),
             7 => Some(Self::SetSubject),
             8 => Some(Self::LeaveGroup),
+            9 => Some(Self::GetMetadata),
+            10 => Some(Self::GetInviteLink),
+            11 => Some(Self::SetEphemeral),
             _ => None,
         }
     }
@@ -9371,14 +9612,16 @@ impl GroupMembershipPolicy {
             return false;
         }
         match action {
-            GroupAdminAction::LeaveGroup => true,
+            GroupAdminAction::LeaveGroup | GroupAdminAction::GetMetadata => true,
             GroupAdminAction::AddMember
             | GroupAdminAction::RemoveMember
             | GroupAdminAction::PromoteMember
             | GroupAdminAction::DemoteMember
             | GroupAdminAction::SetLocked
             | GroupAdminAction::SetAnnounce
-            | GroupAdminAction::SetSubject => self.is_admin,
+            | GroupAdminAction::SetSubject
+            | GroupAdminAction::GetInviteLink
+            | GroupAdminAction::SetEphemeral => self.is_admin,
         }
     }
 }
@@ -9422,12 +9665,16 @@ pub unsafe extern "C" fn zfl_live_group_action(
         None
     };
     let (target, text) = match op {
-        GroupAdminAction::SetSubject => (None, arg_str),
+        GroupAdminAction::SetSubject | GroupAdminAction::SetEphemeral => (None, arg_str),
         GroupAdminAction::AddMember
         | GroupAdminAction::RemoveMember
         | GroupAdminAction::PromoteMember
         | GroupAdminAction::DemoteMember => (arg_str, None),
-        GroupAdminAction::SetLocked | GroupAdminAction::SetAnnounce | GroupAdminAction::LeaveGroup => {
+        GroupAdminAction::SetLocked
+        | GroupAdminAction::SetAnnounce
+        | GroupAdminAction::LeaveGroup
+        | GroupAdminAction::GetMetadata
+        | GroupAdminAction::GetInviteLink => {
             if arg_str.is_some() { return -1; }
             (None, None)
         }
@@ -12511,6 +12758,133 @@ pub unsafe extern "C" fn zfl_live_vote_poll(
         dialog: dialog.into(),
         poll_msg_id: poll_msg_id.into(),
         options,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_create_poll(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    title: *const u8,
+    tlen: u32,
+    options_csv: *const u8,
+    opt_len: u32,
+    selectable_count: u32,
+) -> i32 {
+    let Some(h) = live_borrow(h) else { return -1; };
+    if dialog.is_null() || title.is_null() || options_csv.is_null()
+        || m == 0 || m > 256 || tlen == 0 || tlen > 512 || opt_len == 0 || opt_len > 4096
+    {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let Ok(title) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(title, tlen as usize) }) else { return -1; };
+    let Ok(csv) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(options_csv, opt_len as usize) }) else { return -1; };
+    let options: Vec<String> = csv.split('\n').map(str::trim).filter(|s| !s.is_empty()).map(str::to_owned).collect();
+    let cmd = ChatActionCommand::CreatePoll {
+        dialog: dialog.into(),
+        title: title.into(),
+        options,
+        selectable_count: selectable_count.max(1),
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_privacy_op(
+    h: *mut Live,
+    op: *const u8,
+    op_len: u32,
+    category: *const u8,
+    cat_len: u32,
+    value: *const u8,
+    val_len: u32,
+) -> i32 {
+    let Some(h) = live_borrow(h) else { return -1; };
+    if op.is_null() || op_len == 0 || op_len > 32 || cat_len > 64 || val_len > 64 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(op_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(op, op_len as usize) }) else { return -1; };
+    let cat_str = if cat_len > 0 && !category.is_null() {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(category, cat_len as usize) }) else { return -1; };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let val_str = if val_len > 0 && !value.is_null() {
+        let Ok(s) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(value, val_len as usize) }) else { return -1; };
+        Some(s.to_owned())
+    } else {
+        None
+    };
+    let cmd = ChatActionCommand::PrivacyOp {
+        op: op_str.into(),
+        category: cat_str,
+        value: val_str,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_lookup_picture(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    full_size: u32,
+) -> i32 {
+    let Some(h) = live_borrow(h) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 || full_size > 1 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let cmd = ChatActionCommand::LookupPicture {
+        dialog: dialog.into(),
+        full_size: full_size == 1,
+    };
+    if !cmd.valid(h.allow_direct) {
+        return -1;
+    }
+    if h.action_tx.try_send(cmd).is_ok() { 0 } else { 2 }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_set_chat_ephemeral(
+    h: *mut Live,
+    dialog: *const u8,
+    m: u32,
+    seconds: u32,
+) -> i32 {
+    let Some(h) = live_borrow(h) else { return -1; };
+    if dialog.is_null() || m == 0 || m > 256 {
+        return -1;
+    }
+    if h.stop.load(Ordering::Acquire) || !h.ready.load(Ordering::Acquire) {
+        return -2;
+    }
+    let Ok(dialog) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(dialog, m as usize) }) else { return -1; };
+    let cmd = ChatActionCommand::SetChatEphemeral {
+        dialog: dialog.into(),
+        seconds,
     };
     if !cmd.valid(h.allow_direct) {
         return -1;
@@ -16467,9 +16841,15 @@ mod agy_fix_01_tests {
         use wacore::net::HttpClient as _;
 
         // IMP-001/002: Verify zfl_core FFI table survives and C ABI calls execute from zfl_live
-        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 24);
+        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 39);
         assert!(ZFL_CORE_RETAINED_FFI_SYMBOLS.iter().all(|&ptr| ptr != 0));
         assert_eq!(zfl_core::ffi::zfl_core_abi_version(), 1);
+        unsafe {
+            assert_eq!(zfl_live_create_poll(std::ptr::null_mut(), std::ptr::null(), 0, std::ptr::null(), 0, std::ptr::null(), 0, 1), -1);
+            assert_eq!(zfl_live_privacy_op(std::ptr::null_mut(), std::ptr::null(), 0, std::ptr::null(), 0, std::ptr::null(), 0), -1);
+            assert_eq!(zfl_live_lookup_picture(std::ptr::null_mut(), std::ptr::null(), 0, 0), -1);
+            assert_eq!(zfl_live_set_chat_ephemeral(std::ptr::null_mut(), std::ptr::null(), 0, 0), -1);
+        }
 
         // IMP-004: PendingOlder NEVER sets answered=true when 0 matching eligible rows remain
         let req = OlderRequest {

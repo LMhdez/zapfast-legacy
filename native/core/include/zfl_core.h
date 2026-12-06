@@ -72,6 +72,51 @@ int32_t zfl_core_evaluate_cold_start_json(
 int32_t zfl_core_reconcile_accounts_json(
     const uint8_t *roster_ptr, uint32_t roster_len, uint8_t *out, uint32_t cap, uint32_t *written);
 
+int32_t zfl_core_filter_chats_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_label_catalog_op_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_pin_banner_op_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_build_calendar_index_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_format_transcript_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_mentions_rewrite_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_poll_creation_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_layout_album_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_crop_image_state_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_sticker_search_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_video_rate_step_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_memory_budget_check_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_privacy_snapshot_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_settings_migration_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_resolve_target_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
 #ifdef __cplusplus
 }
 #endif

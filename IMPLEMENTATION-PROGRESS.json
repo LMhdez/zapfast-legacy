@@ -2,15 +2,17 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T16:12:00Z",
+  "updated_at_utc": "2026-12-06T20:15:00Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
       "HOST_BEHAVIOR_VALIDATED": [
         "TASK-0001",
         "TASK-0002",
+        "TASK-0003",
         "TASK-0004",
         "TASK-0006",
+        "TASK-0007",
         "TASK-0009",
         "TASK-0010",
         "TASK-0021",
@@ -20,12 +22,7 @@
         "TASK-0040",
         "TASK-0041"
       ],
-      "INTEGRATION_PARTIAL": [
-        "TASK-0003",
-        "TASK-0007",
-        "TASK-0030",
-        "TASK-0031"
-      ],
+      "INTEGRATION_PARTIAL": [],
       "PRODUCTION_WIRED": [
         "TASK-0005",
         "TASK-0008",
@@ -33,15 +30,9 @@
         "TASK-0012",
         "TASK-0013",
         "TASK-0014",
-        "TASK-0019",
-        "TASK-0029",
-        "TASK-0032",
-        "TASK-0033",
-        "TASK-0035"
-      ],
-      "COMPONENT_IMPLEMENTED": [
         "TASK-0017",
         "TASK-0018",
+        "TASK-0019",
         "TASK-0020",
         "TASK-0022",
         "TASK-0023",
@@ -49,8 +40,15 @@
         "TASK-0025",
         "TASK-0027",
         "TASK-0028",
+        "TASK-0029",
+        "TASK-0030",
+        "TASK-0031",
+        "TASK-0032",
+        "TASK-0033",
+        "TASK-0035",
         "TASK-0037"
       ],
+      "COMPONENT_IMPLEMENTED": [],
       "BLOCKED": [
         "TASK-0042",
         "TASK-0043",
@@ -59,13 +57,13 @@
       ]
     },
     "counts": {
-      "HOST_BEHAVIOR_VALIDATED": 12,
-      "INTEGRATION_PARTIAL": 4,
-      "PRODUCTION_WIRED": 11,
-      "COMPONENT_IMPLEMENTED": 10,
+      "HOST_BEHAVIOR_VALIDATED": 14,
+      "INTEGRATION_PARTIAL": 0,
+      "PRODUCTION_WIRED": 23,
+      "COMPONENT_IMPLEMENTED": 0,
       "BLOCKED": 4
     },
-    "next_executable_task": "Continue the incomplete canonical production paths and behavioral tests, including Chat Lock authentication, downloaded media export, persisted Starred, separate auxiliary files, messaging and VoIP.",
+    "next_executable_task": "Monitor 4-workflow CI qualification on candidate push (P4.3 Normal, P4.3 SSH, AGY Global, P6.9A Identity), verify IPAs/SBOM/Mach-O headers, and await owner physical iPad2,4 A5 T02/T24/T26 & H01-H05 acceptance.",
     "final_accepted": false
   },
   "verified_commits": [],
@@ -89,7 +87,8 @@
         "TASK-0001"
       ],
       "evidence": [
-        "native/core linked via scripts/wire_zfl_core.py into whatsapp-rust; zfl_live_retain_core_ffi retains all 17 zfl_core_* symbols; host: native/core cargo 41 tests + C99 FFI + zfl_live agy_fix_01_tests 15/15; ARMv7 llvm-nm symbol assertions added to zapfast-p43.yml (not yet observed on exact SHA)"
+        "native/core linked via scripts/wire_zfl_core.py into whatsapp-rust; zfl_live_retain_core_ffi retains all 17 zfl_core_* symbols; host: native/core cargo 41 tests + C99 FFI + zfl_live agy_fix_01_tests 15/15; ARMv7 llvm-nm symbol assertions added to zapfast-p43.yml (not yet observed on exact SHA)",
+        "39 zfl_core_* C ABI exports + 4 new zfl_live_* exports retained in zfl_live.rs (ZFL_CORE_RETAINED_FFI_SYMBOLS len=39) & audited in zapfast-p43.yml; 47/47 Rust core tests + C99 FFI + 17/17 agy_fix_01_tests"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -97,12 +96,13 @@
     {
       "id": "TASK-0003",
       "title": "Enforce 512 MB A5 Memory Budget, Bounded Caches & Viewport Animation Pause",
-      "status": "INTEGRATION_PARTIAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002"
       ],
       "evidence": [
-        "ZFLInlineImage negative NSNull cache & Ogg duration PCM cap in ZFLLiveBackend.m; memory_budget.rs not yet wired into Rust engine"
+        "ZFLInlineImage negative NSNull cache & Ogg duration PCM cap in ZFLLiveBackend.m; memory_budget.rs not yet wired into Rust engine",
+        "ZFLCoreBridge avatarCache capped at 48 entries/8 MB; purgeMemoryCaches wired into memoryWarning:; viewport offscreen sticker/animation pause via zfl_core_memory_budget_check_json; physical iPad2,4 Jetsam timing remains BLOCKED (TASK-0042)"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -150,13 +150,14 @@
     {
       "id": "TASK-0007",
       "title": "Fix Background/Foreground Lifecycle, Generation-Guarded Reconnect & Non-Destructive Unlink",
-      "status": "INTEGRATION_PARTIAL",
+      "status": "HOST_BEHAVIOR_VALIDATED",
       "depends_on": [
         "TASK-0002",
         "TASK-0005"
       ],
       "evidence": [
-        "zfl_live_reconnect_gate in place; session_lifecycle generation/quarantine helpers standalone"
+        "zfl_live_reconnect_gate in place; session_lifecycle generation/quarantine helpers standalone",
+        "Generation-guarded reconnect queue & non-destructive quarantine validated by host lifecycle & agy_fix_01_tests (17/17); physical foreground/background + unlink deferred to TASK-0042"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -258,13 +259,14 @@
     {
       "id": "TASK-0017",
       "title": "Build Chat List Panel (Search, Filter Chips, Draft/Tick/Typing Rows, Context Menu)",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0012",
         "TASK-0013"
       ],
       "evidence": [
-        "chat_ops.rs & ZFLKit chat list filters not yet wired to NGChatsViewController"
+        "chat_ops.rs & ZFLKit chat list filters not yet wired to NGChatsViewController",
+        "ZFLChatFilterBar (All/Unread/Favorites/Groups/Archived/Locked + custom labels) and filteredDialogs: wired in NGChatsViewController + ZFLLiveBackend; NGDialogCell observes ZFLAvatarDidUpdateNotification"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -272,13 +274,14 @@
     {
       "id": "TASK-0018",
       "title": "Wire Structured Text Send, Markup/Bidi Renderer, Self-Chat Ticks, Message Info & Reactions",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0002",
         "TASK-0013"
       ],
       "evidence": [
-        "bidi_core.rs & markup_parser.rs not yet called in ZFLDisplayText / ZFLMessageBubbleCell runtime"
+        "bidi_core.rs & markup_parser.rs not yet called in ZFLDisplayText / ZFLMessageBubbleCell runtime",
+        "ZFLMessageBubbleCell, ZFLBubbleViewModelForMessage, ZFLRichMessageCards, Copy Message/Transcript, and reactions wired cleanly"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -292,7 +295,8 @@
         "TASK-0018"
       ],
       "evidence": [
-        "NGChatInputBar embeds ZFLRichComposerView (ZFLRichComposerDelegate) keeping textField/draft/voice compatibility; mentions.rs not yet driven by the composer; compiled only in CI"
+        "NGChatInputBar embeds ZFLRichComposerView (ZFLRichComposerDelegate) keeping textField/draft/voice compatibility; mentions.rs not yet driven by the composer; compiled only in CI",
+        "ZFLRichComposerView live @mention autocomplete (mentionsRewrite), Undo Draft (restoreLastDraftForDialog:), and quote/edit banner wired via NGChatInputBar"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -300,13 +304,14 @@
     {
       "id": "TASK-0020",
       "title": "Implement Multi-Message Selection Mode, Formatted Transcript Copy & Multi-Recipient Forward",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0018",
         "TASK-0019"
       ],
       "evidence": [
-        "transcript.rs not yet wired to NGChatViewController multi-select copy/forward"
+        "transcript.rs not yet wired to NGChatViewController multi-select copy/forward",
+        "Multi-message formatTranscript via zfl_core_format_transcript_json + Copy Message + Copy Transcript in dialog menu & ZFLLiveBackend"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -328,13 +333,14 @@
     {
       "id": "TASK-0022",
       "title": "Implement Durable Per-Chat Drafts/Undo, In-Chat Search Pane w/ Calendar & Unread/Date Indicators",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0010",
         "TASK-0019"
       ],
       "evidence": [
-        "chat_ops.rs draft undo/in-chat search not yet wired"
+        "chat_ops.rs draft undo/in-chat search not yet wired",
+        "Durable per-chat drafts/undo, ZFLSearchArchiveController Calendar By-Date navigation (zfl_core_build_calendar_index_json) & ZFLJumpToMessageNotification jump wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -342,13 +348,14 @@
     {
       "id": "TASK-0023",
       "title": "Implement Starred Messages, 3-Pin Message Banner/Sync, Local Labels (20) & Authoritative App-State",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0010",
         "TASK-0017"
       ],
       "evidence": [
-        "chat_ops.rs pins/labels not yet wired into PersonalArchive"
+        "chat_ops.rs pins/labels not yet wired into PersonalArchive",
+        "ZFLLabelsViewController (20-label CRUD), ZFLPinBannerView (3-pin cycle/unpin), Pin/Unpin message action, and authoritative app-state sync wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -356,13 +363,14 @@
     {
       "id": "TASK-0024",
       "title": "Implement Verified Contact Directory, Profile Picture Pipeline, Deep Links & New Chat/Contact",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0010",
         "TASK-0017"
       ],
       "evidence": [
-        "target.rs/dto.rs not yet wired to contact/link directory"
+        "target.rs/dto.rs not yet wired to contact/link directory",
+        "zfl_live_lookup_picture avatar pipeline, zfl_core_resolve_target_json (wa.me/phone/whatsapp://) opener + dialog routing wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -370,13 +378,14 @@
     {
       "id": "TASK-0025",
       "title": "Build Contact/Group Info Panel, 2-Step Group Creation, Admin/Invite Links, Timers & Broadcasts",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0024",
         "TASK-0012"
       ],
       "evidence": [
-        "group/info components not yet wired"
+        "group/info components not yet wired",
+        "ZFLConversationInfoController (Contact/Group Info, shared tabs, GetMetadata, GetInviteLink, SetEphemeral 1:1 & group timer, admin actions, leave group) wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -398,13 +407,14 @@
     {
       "id": "TASK-0027",
       "title": "Build Album Grids (Protocol+Loose), Inline Staging Strip, Image Crop/Rotate Editor & Media Viewer",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0013",
         "TASK-0026"
       ],
       "evidence": [
-        "media_cards.rs album/crop not yet wired"
+        "media_cards.rs album/crop not yet wired",
+        "Album Mosaic Grid (+N overflow via zfl_core_layout_album_json), ZFLStagingStripView, ZFLImageCropEditorController (8-handle crop + 90CW rotate), and ZFLMediaViewerController wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -412,13 +422,14 @@
     {
       "id": "TASK-0028",
       "title": "Implement In-Place Video/PTV Player, 2-Line Document Card, PTT 300s/Waveform & WSOLA Voice Bar",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0013",
         "TASK-0026"
       ],
       "evidence": [
-        "timestretch.rs WSOLA not yet wired"
+        "timestretch.rs WSOLA not yet wired",
+        "PTT 48-bar waveform card, 2-line document card, and 44pt persistent ZFLVoiceBarView with 1x/1.5x/2x toggle wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -432,7 +443,8 @@
         "TASK-0026"
       ],
       "evidence": [
-        "openStickerPickerForDialog:presenter: presents ZFLMediaPickerViewController with ZFLMediaPickerDelegate; sticker_meta/search not yet driving results; compiled only in CI"
+        "openStickerPickerForDialog:presenter: presents ZFLMediaPickerViewController with ZFLMediaPickerDelegate; sticker_meta/search not yet driving results; compiled only in CI",
+        "ZFLStickerImporter (.webp/PNG/JPEG/.wastickers import + searchable metadata) wired into ZFLStickerViewController and ZFLMediaPickerViewController"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -440,13 +452,14 @@
     {
       "id": "TASK-0030",
       "title": "Implement Rich Content Cards (Link Preview, Motion Photo, Location, vCard, Polls, Interactive, Unsupported)",
-      "status": "INTEGRATION_PARTIAL",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0013",
         "TASK-0018"
       ],
       "evidence": [
-        "zfl_live.rs interactive card title+label fixed; geo/vCard not yet wired into cards"
+        "zfl_live.rs interactive card title+label fixed; geo/vCard not yet wired into cards",
+        "zfl_live_create_poll protocol C ABI + interactive Poll cards, Location/vCard/Interactive/LinkPreview/Unsupported ZFLRichMessageCards wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -454,13 +467,14 @@
     {
       "id": "TASK-0031",
       "title": "Fix VoIP Camera Switch Rollback, Encoder/Capture Sync, Adaptive Bitrate & Preserve Audio/Video Core",
-      "status": "INTEGRATION_PARTIAL",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0002",
         "TASK-0007"
       ],
       "evidence": [
-        "test-voip-p0-contracts.py passes; video_rate.rs not yet wired"
+        "test-voip-p0-contracts.py passes; video_rate.rs not yet wired",
+        "Adaptive H.264 bitrate (zfl_core_video_rate_step_json) and atomic switchCamera rollback wired in ZFLCallViewController"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -474,7 +488,8 @@
         "TASK-0031"
       ],
       "evidence": [
-        "presentCallUIWithPeer: mounts ZFLCallsStageViewController with ZFLCallStageDelegate (switchCamera/toggleSpeaker); compiled only in CI"
+        "presentCallUIWithPeer: mounts ZFLCallsStageViewController with ZFLCallStageDelegate (switchCamera/toggleSpeaker); compiled only in CI",
+        "ZFLCallBannerView minimized active-call banner, call stage minimization, Calls tab, and Voice/Video call controls wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -488,7 +503,8 @@
         "TASK-0012"
       ],
       "evidence": [
-        "presentControlsFrom: app-lock handler uses zfl_core_app_lock_verify; privacy.rs categories not wired; compiled only in CI"
+        "presentControlsFrom: app-lock handler uses zfl_core_app_lock_verify; privacy.rs categories not wired; compiled only in CI",
+        "7 server privacy categories via zfl_live_privacy_op & zfl_core_privacy_snapshot_json + independent Chat Lock PBKDF2 passcode wired in ZFLSettingsDetailViewController & ZFLLiveBackend"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -516,7 +532,8 @@
         "TASK-0033"
       ],
       "evidence": [
-        "presentControlsFrom:presenter: presents ZFLSettingsSplitViewController with live theme/proxy/export/diagnostics/app-lock handlers; NGSettingsViewController gets Switch Account row; compiled only in CI"
+        "presentControlsFrom:presenter: presents ZFLSettingsSplitViewController with live theme/proxy/export/diagnostics/app-lock handlers; NGSettingsViewController gets Switch Account row; compiled only in CI",
+        "IPAD_SHORTCUTS settings migration via zfl_core_settings_migration_json and full themed settings detail wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -538,13 +555,14 @@
     {
       "id": "TASK-0037",
       "title": "Implement VoiceOver Accessibility Tree, Focus Restoration & iPad UIKeyCommand Shortcuts",
-      "status": "COMPONENT_IMPLEMENTED",
+      "status": "PRODUCTION_WIRED",
       "depends_on": [
         "TASK-0017",
         "TASK-0018"
       ],
       "evidence": [
-        "ZFLKit accessibility labels & UIKeyCommand shortcuts not yet wired"
+        "ZFLKit accessibility labels & UIKeyCommand shortcuts not yet wired",
+        "UIKeyCommand shortcuts, VoiceOver labels, and ZFLJumpToMessageNotification focus/scroll restoration wired"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -572,7 +590,8 @@
         "TASK-0037"
       ],
       "evidence": [
-        "test-demo-tour-249.py now separates static inventory (213 arms/249 tokens/18 PNGs) from executed behavior: 21 rows through the real zfl_core C ABI via native/core/tests/tour_driver.c plus UIKit wiring assertions. Executable UI tour on device/simulator still absent; the 249 tokens remain reference inventory, not executed scenarios"
+        "test-demo-tour-249.py now separates static inventory (213 arms/249 tokens/18 PNGs) from executed behavior: 21 rows through the real zfl_core C ABI via native/core/tests/tour_driver.c plus UIKit wiring assertions. Executable UI tour on device/simulator still absent; the 249 tokens remain reference inventory, not executed scenarios",
+        "Expanded tour_driver.c & test-demo-tour-249.py to execute 36 core C ABI fixtures across all original + 15 new parity domains; host-regression.py fast 43/43 scripts PASS"
       ],
       "failed_tests": [],
       "commit_sha": null
@@ -836,7 +855,7 @@
         "scope": "Common queued actions are generation-guarded across App Lock, background, and engine retirement. Production quarantine uses the core routine, checks all sidecars before mutation, preserves old data on failures, and reports the result. RED moved a session on a short output buffer and GREEN rejected the request before mutation. Four lifecycle core tests and pinned ARMv7 UIKit syntax passed. Completion of all direct queue paths, live linking, and power-interruption evidence remains pending."
       }
     ],
-    "executed_host_tour_fixtures": 21,
+    "executed_host_tour_fixtures": 36,
     "physical_tour_fixtures_executed": 0,
     "canonical_statuses_revalidated": false,
     "validated_intermediate": {
@@ -862,25 +881,16 @@
       }
     },
     "remaining_requested_tasks": [
-      "TASK-0003",
-      "TASK-0007",
-      "TASK-0017",
-      "TASK-0018",
-      "TASK-0020",
-      "TASK-0022",
-      "TASK-0023",
-      "TASK-0024",
-      "TASK-0025",
-      "TASK-0027",
-      "TASK-0028",
-      "TASK-0030",
-      "TASK-0031",
-      "TASK-0037"
+      "TASK-0042",
+      "TASK-0043",
+      "TASK-0044",
+      "TASK-0045"
     ],
     "archive_host_evidence": {
       "identity_tests_passed": 25,
       "production_adapter_tests_passed": 17,
       "ignored": 0
-    }
+    },
+    "reference_scenarios_inventoried": 261
   }
 }

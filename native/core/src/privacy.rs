@@ -99,13 +99,40 @@ impl PrivacyChoice {
             Self::Known => "Silence unknown callers",
         }
     }
+
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            Self::Everyone => "all",
+            Self::Contacts => "contacts",
+            Self::Except => "contact_blacklist",
+            Self::Nobody => "none",
+            Self::SameAsLastSeen => "match_last_seen",
+            Self::Known => "known",
+        }
+    }
+
+    pub fn from_wire_name(name: &str) -> Option<Self> {
+        match name {
+            "all" | "everyone" | "Everyone" => Some(Self::Everyone),
+            "contacts" | "Contacts" => Some(Self::Contacts),
+            "contact_blacklist" | "except" | "Except" => Some(Self::Except),
+            "none" | "nobody" | "Nobody" => Some(Self::Nobody),
+            "match_last_seen" | "same_as_last_seen" | "SameAsLastSeen" => Some(Self::SameAsLastSeen),
+            "known" | "Known" => Some(Self::Known),
+            _ => None,
+        }
+    }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Snapshot {
+    #[serde(default)]
     values: HashMap<PrivacyKind, PrivacyChoice>,
+    #[serde(default)]
     revert: HashMap<PrivacyKind, PrivacyChoice>,
+    #[serde(default)]
     pub fetch_failed: bool,
+    #[serde(default)]
     pub loaded: bool,
 }
 

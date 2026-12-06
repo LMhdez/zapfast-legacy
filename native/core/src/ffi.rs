@@ -414,3 +414,190 @@ pub unsafe extern "C" fn zfl_core_reconcile_accounts_json(
     unsafe { write_out(&json, out, cap, written) }
 }
 
+unsafe fn run_json_bridge(
+    input_ptr: *const u8,
+    input_len: u32,
+    max_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+    f: fn(&str) -> Result<String, i32>,
+) -> i32 {
+    if input_len > max_len {
+        return -1;
+    }
+    let Some(raw) = (unsafe { read_utf8(input_ptr, input_len) }) else {
+        return -1;
+    };
+    match f(raw) {
+        Ok(json) => unsafe { write_out(&json, out, cap, written) },
+        Err(code) => code,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_filter_chats_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 262_144, out, cap, written, crate::ffi_parity::filter_chats_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_label_catalog_op_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 65_536, out, cap, written, crate::ffi_parity::label_catalog_op_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_pin_banner_op_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 16_384, out, cap, written, crate::ffi_parity::pin_banner_op_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_build_calendar_index_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 262_144, out, cap, written, crate::ffi_parity::build_calendar_index_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_format_transcript_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 262_144, out, cap, written, crate::ffi_parity::format_transcript_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_mentions_rewrite_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 65_536, out, cap, written, crate::ffi_parity::mentions_rewrite_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_poll_creation_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 32_768, out, cap, written, crate::ffi_parity::poll_creation_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_layout_album_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 8_192, out, cap, written, crate::ffi_parity::layout_album_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_crop_image_state_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 8_192, out, cap, written, crate::ffi_parity::crop_image_state_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_sticker_search_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 262_144, out, cap, written, crate::ffi_parity::sticker_search_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_video_rate_step_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 8_192, out, cap, written, crate::ffi_parity::video_rate_step_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_memory_budget_check_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 131_072, out, cap, written, crate::ffi_parity::memory_budget_check_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_privacy_snapshot_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 32_768, out, cap, written, crate::ffi_parity::privacy_snapshot_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_settings_migration_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 131_072, out, cap, written, crate::ffi_parity::settings_migration_json) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_resolve_target_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    unsafe { run_json_bridge(input_ptr, input_len, 16_384, out, cap, written, crate::ffi_parity::resolve_target_json) }
+}
+
+

@@ -472,6 +472,109 @@ pub fn round_trip(last_sender_report: u32, delay_since: u32, now: u32) -> Option
     Some(Duration::from_micros(u64::from(units) * 1_000_000 / 65_536))
 }
 
+#[derive(Clone, Debug, serde::Deserialize)]
+pub struct RateStepInput {
+    pub call_id: String,
+    #[serde(default)]
+    pub event: String,
+    #[serde(default)]
+    pub elapsed_ms: u64,
+    #[serde(default)]
+    pub fraction_lost: u8,
+    #[serde(default)]
+    pub rtt_ms: u64,
+    #[serde(default)]
+    pub estimate_bps: u32,
+    #[serde(default)]
+    pub sent_bytes: usize,
+    #[serde(default)]
+    pub fec_total_bytes: u64,
+}
+
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct RateStepOutput {
+    pub bitrate: u32,
+    pub encoder_bitrate: u32,
+    pub tier_index: usize,
+    pub tier_name: &'static str,
+    pub long_side: usize,
+    pub short_side: usize,
+    pub fps: u32,
+    pub video_share: f64,
+    pub changed: bool,
+}
+
+struct SessionEntry {
+    t0: Instant,
+    share: Arc<RateShare>,
+    ctrl: RateControl,
+}
+
+static RATE_SESSIONS: std::sync::OnceLock<std::sync::Mutex<std::collections::BTreeMap<String, SessionEntry>>> =
+    std::sync::OnceLock::new();
+
+pub fn step_rate_session(input: &RateStepInput) -> RateStepOutput {
+    let map_lock = RATE_SESSIONS.get_or_init(|| std::sync::Mutex::new(std::collections::BTreeMap::new()));
+    let mut map = map_lock.lock().unwrap_or_else(|p| p.into_inner());
+    if input.event == "reset" {
+        map.remove(&input.call_id);
+    }
+    let entry = map.entry(input.call_id.clone()).or_insert_with(|| {
+        let share = Arc::new(RateShare::default());
+        let ctrl = RateControl::new(Arc::clone(&share));
+        SessionEntry {
+            t0: Instant::now(),
+            share,
+            ctrl,
+        }
+    });
+    if input.sent_bytes > 0 {
+        entry.share.note_sent(input.sent_bytes);
+    }
+    let now = entry.t0 + Duration::from_millis(input.elapsed_ms);
+    let mut changed = false;
+    match input.event.as_str() {
+        "loss" => changed = entry.ctrl.on_loss(input.fraction_lost, now).is_some(),
+        "rtt" => changed = entry.ctrl.on_round_trip(Duration::from_millis(input.rtt_ms), now).is_some(),
+        "send_drops" => changed = entry.ctrl.on_send_drops(now).is_some(),
+        "capture_drops" => changed = entry.ctrl.on_capture_drops(now).is_some(),
+        "estimate" => changed = entry.ctrl.on_estimate(input.estimate_bps, now).is_some(),
+        "fec" => changed = entry.ctrl.on_fec_sent(input.fec_total_bytes).is_some(),
+        "end" => {
+            let s = entry.ctrl.setting();
+            let t = s.tier();
+            let enc = entry.share.encoder_bitrate(s);
+            let vs = entry.share.video_share();
+            map.remove(&input.call_id);
+            return RateStepOutput {
+                bitrate: s.bitrate,
+                encoder_bitrate: enc,
+                tier_index: s.tier,
+                tier_name: t.name,
+                long_side: t.long_side,
+                short_side: t.short_side,
+                fps: t.fps,
+                video_share: vs,
+                changed: false,
+            };
+        }
+        _ => {}
+    }
+    let s = entry.ctrl.setting();
+    let t = s.tier();
+    RateStepOutput {
+        bitrate: s.bitrate,
+        encoder_bitrate: entry.share.encoder_bitrate(s),
+        tier_index: s.tier,
+        tier_name: t.name,
+        long_side: t.long_side,
+        short_side: t.short_side,
+        fps: t.fps,
+        video_share: entry.share.video_share(),
+        changed,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

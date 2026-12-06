@@ -70,7 +70,7 @@ pub fn filter_chats<'a>(
     out
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LabelCatalog {
     labels: Vec<LocalLabel>,
 }
@@ -95,13 +95,23 @@ impl LabelCatalog {
         Ok(())
     }
 
+    pub fn remove_label(&mut self, id: &str) -> bool {
+        let before = self.labels.len();
+        self.labels.retain(|l| l.id != id);
+        self.labels.len() != before
+    }
+
+    pub fn labels(&self) -> &[LocalLabel] {
+        &self.labels
+    }
+
     pub fn len(&self) -> usize {
         self.labels.len()
     }
 }
 
 /// Manages up to 3 pinned messages per chat with cycling index (TASK-0023).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PinBannerState {
     pub pinned_ids: Vec<String>,
     pub active_index: usize,

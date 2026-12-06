@@ -1,4 +1,5 @@
 #import "ZFLSettingsDetailViewController.h"
+#import "ZFLCoreBridge.h"
 
 @implementation ZFLSettingsDetailViewController {
     NSArray<NSDictionary *> *_sections;
@@ -102,19 +103,28 @@
         }];
     } else if ([sid isEqualToString:@"privacy"]) {
         self.title = @"Privacy";
-        NSArray *cats = @[
-            @{@"key": @"last_seen", @"label": @"Last Seen"},
-            @{@"key": @"online", @"label": @"Online Status"},
-            @{@"key": @"profile_photo", @"label": @"Profile Photo"},
-            @{@"key": @"about", @"label": @"About"},
-            @{@"key": @"status", @"label": @"Status Updates"},
-            @{@"key": @"groups", @"label": @"Group Invites"},
-            @{@"key": @"read_receipts", @"label": @"Read Receipts"},
-        ];
+        NSDictionary *snapState = [state[@"privacySnapshot"] isKindOfClass:[NSDictionary class]] ? state[@"privacySnapshot"] : nil;
+        NSDictionary *resp = snapState
+            ? [ZFLCoreBridge privacySnapshotOp:@{@"op": @"catalog", @"snapshot": snapState}]
+            : [ZFLCoreBridge privacySnapshotOp:@{@"op": @"apply_fetch", @"fetched": privacy, @"failed": @(privacy.count == 0 && [state[@"privacyFetchFailed"] boolValue])}];
+        NSArray *cats = [resp[@"categories"] isKindOfClass:[NSArray class]] ? resp[@"categories"] : @[];
         NSMutableArray *rows = [NSMutableArray array];
+        [rows addObject:@{
+            @"title": ([state[@"privacyLoaded"] boolValue] ? @"Refresh Server Privacy Settings" : @"Fetch Server Privacy Settings"),
+            @"subtitle": ([state[@"privacyFetchFailed"] boolValue] ? @"Last fetch failed — tap to retry" : @"Sync 7 WhatsApp privacy categories"),
+            @"action": @"privacy_refresh",
+        }];
         for (NSDictionary *c in cats) {
-            NSString *val = privacy[c[@"key"]] ?: @"contacts";
-            [rows addObject:@{@"title": c[@"label"], @"subtitle": [NSString stringWithFormat:@"Current: %@", val], @"action": [NSString stringWithFormat:@"privacy:%@", c[@"key"]]}];
+            NSString *wire = [c[@"wire"] isKindOfClass:[NSString class]] ? c[@"wire"] : @"last";
+            NSString *label = [c[@"label"] isKindOfClass:[NSString class]] ? c[@"label"] : wire;
+            NSString *vlabel = [c[@"value_label"] isKindOfClass:[NSString class]] ? c[@"value_label"] : @"Loading…";
+            BOOL pending = [c[@"pending"] boolValue];
+            [rows addObject:@{
+                @"title": label,
+                @"subtitle": (pending ? [NSString stringWithFormat:@"%@ (updating…)", vlabel] : vlabel),
+                @"action": [NSString stringWithFormat:@"privacy:%@", wire],
+                @"choices": ([c[@"choices"] isKindOfClass:[NSArray class]] ? c[@"choices"] : @[]),
+            }];
         }
         [rows addObject:@{@"title": @"Blocked Contacts", @"subtitle": state[@"blockedSummary"] ?: @"Manage blocked JIDs", @"action": @"blocked_contacts"}];
         [secs addObject:@{@"title": @"Server Privacy Settings", @"rows": rows}];
@@ -128,11 +138,12 @@
             ]
         }];
     } else if ([sid isEqualToString:@"applock"]) {
-        self.title = @"App Lock";
+        self.title = @"App Lock & Chat Lock";
         [secs addObject:@{
-            @"title": @"Device Passcode Protection",
+            @"title": @"Device & Chat Passcode Protection",
             @"rows": @[
                 @{@"title": @"App Lock Passcode & Timeout", @"subtitle": state[@"appLockSummary"] ?: @"Configure PBKDF2 lock & idle timeout", @"action": @"applock"},
+                @{@"title": @"Locked Chats Passcode Gate", @"subtitle": state[@"chatLockSummary"] ?: @"Independent PBKDF2 gate for Locked Chats filter", @"action": @"chatlock"},
             ]
         }];
     } else if ([sid isEqualToString:@"export"]) {
@@ -165,13 +176,18 @@
         }];
     } else if ([sid isEqualToString:@"shortcuts"]) {
         self.title = @"Keyboard Shortcuts";
+        NSDictionary *scRes = [ZFLCoreBridge settingsMigrationOp:@{@"op": @"shortcuts"}];
+        NSArray *items = [scRes[@"shortcuts"] isKindOfClass:[NSArray class]] ? scRes[@"shortcuts"] : @[];
+        NSMutableArray *rows = [NSMutableArray array];
+        for (NSDictionary *sc in items) {
+            NSString *mod = [sc[@"modifiers"] isKindOfClass:[NSString class]] ? sc[@"modifiers"] : @"";
+            NSString *k = [sc[@"key"] isKindOfClass:[NSString class]] ? [sc[@"key"] uppercaseString] : @"";
+            NSString *combo = mod.length ? [NSString stringWithFormat:@"%@ + %@", mod, k] : k;
+            [rows addObject:@{@"title": combo, @"subtitle": sc[@"title"] ?: @"", @"action": @"none"}];
+        }
         [secs addObject:@{
-            @"title": @"Hardware Keyboard",
-            @"rows": @[
-                @{@"title": @"Cmd + F", @"subtitle": @"Search chats and messages", @"action": @"none"},
-                @{@"title": @"Cmd + Shift + C / R / M", @"subtitle": @"Jump to Chats, Calls, or Settings", @"action": @"none"},
-                @{@"title": @"Cmd + [ / ]", @"subtitle": @"Previous / Next chat in master list", @"action": @"none"},
-            ]
+            @"title": @"iPad Hardware Keyboard Shortcuts",
+            @"rows": rows,
         }];
     } else {
         self.title = @"Diagnostics";
@@ -258,19 +274,45 @@
         m[@"wallpaper"] = next;
         _snapshotState = m;
         [self.delegate settingsDetail:self didSelectWallpaperName:next];
+    } else if ([action isEqualToString:@"privacy_refresh"]) {
+        if ([self.delegate respondsToSelector:@selector(settingsDetailDidRequestRefreshPrivacy:)]) {
+            [self.delegate settingsDetailDidRequestRefreshPrivacy:self];
+        }
+        return;
     } else if ([action hasPrefix:@"privacy:"]) {
         NSString *cat = [action substringFromIndex:8];
-        NSDictionary *priv = [_snapshotState[@"privacy"] isKindOfClass:[NSDictionary class]] ? _snapshotState[@"privacy"] : @{};
-        NSString *cur = priv[cat] ?: @"contacts";
-        NSArray *vals = [cat isEqualToString:@"read_receipts"] ? @[@"all", @"none"] : @[@"all", @"contacts", @"nobody"];
-        NSUInteger idx = [vals indexOfObject:cur];
-        NSString *next = vals[(idx == NSNotFound) ? 0 : ((idx + 1) % vals.count)];
-        NSMutableDictionary *m = [_snapshotState mutableCopy] ?: [NSMutableDictionary dictionary];
-        NSMutableDictionary *mp = [priv mutableCopy];
-        mp[cat] = next;
-        m[@"privacy"] = mp;
-        _snapshotState = m;
-        [self.delegate settingsDetail:self didUpdatePrivacyCategory:cat value:next];
+        NSArray *choices = [row[@"choices"] isKindOfClass:[NSArray class]] ? row[@"choices"] : @[];
+        if (!choices.count) {
+            choices = @[
+                @{@"wire": @"all", @"label": @"Everyone"},
+                @{@"wire": @"contacts", @"label": @"My contacts"},
+                @{@"wire": @"none", @"label": @"Nobody"},
+            ];
+        }
+        UIAlertController *sheet = [UIAlertController alertControllerWithTitle:row[@"title"]
+                                                                       message:@"Synced with WhatsApp privacy settings"
+                                                                preferredStyle:UIAlertControllerStyleActionSheet];
+        for (NSDictionary *ch in choices) {
+            NSString *wireVal = [ch[@"wire"] isKindOfClass:[NSString class]] ? ch[@"wire"] : @"";
+            NSString *lbl = [ch[@"label"] isKindOfClass:[NSString class]] ? ch[@"label"] : wireVal;
+            if (!wireVal.length) continue;
+            [sheet addAction:[UIAlertAction actionWithTitle:lbl style:UIAlertActionStyleDefault handler:^(UIAlertAction *act) {
+                (void)act;
+                NSMutableDictionary *m = [_snapshotState mutableCopy] ?: [NSMutableDictionary dictionary];
+                NSMutableDictionary *mp = [_snapshotState[@"privacy"] isKindOfClass:[NSDictionary class]] ? [_snapshotState[@"privacy"] mutableCopy] : [NSMutableDictionary dictionary];
+                mp[cat] = wireVal;
+                m[@"privacy"] = mp;
+                _snapshotState = m;
+                [self.delegate settingsDetail:self didUpdatePrivacyCategory:cat value:wireVal];
+                [self rebuildRows];
+                [self.tableView reloadData];
+            }]];
+        }
+        [sheet addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+        sheet.popoverPresentationController.sourceView = self.tableView;
+        sheet.popoverPresentationController.sourceRect = [self.tableView rectForRowAtIndexPath:indexPath];
+        [self presentViewController:sheet animated:YES completion:nil];
+        return;
     } else if ([action isEqualToString:@"blocked_contacts"]) {
         [self.delegate settingsDetailDidRequestBlockedContacts:self];
     } else if ([action isEqualToString:@"toggle_notif"]) {
@@ -295,6 +337,10 @@
         [self.delegate settingsDetail:self didSetAutoReconnect:next];
     } else if ([action isEqualToString:@"applock"]) {
         [self.delegate settingsDetailDidRequestAppLockSettings:self];
+    } else if ([action isEqualToString:@"chatlock"]) {
+        if ([self.delegate respondsToSelector:@selector(settingsDetailDidRequestChatLockSettings:)]) {
+            [self.delegate settingsDetailDidRequestChatLockSettings:self];
+        }
     } else if ([action isEqualToString:@"export_zip"]) {
         [self.delegate settingsDetailDidRequestExportChatsZip:self];
     } else if ([action isEqualToString:@"export_settings"]) {

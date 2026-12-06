@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TileRect {
     pub x: f32,
     pub y: f32,
@@ -45,7 +45,7 @@ pub fn can_group_into_album(
     same_sender && is_media && current_group_len < 10 && (next_ts - prev_ts).abs() <= 30
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ImageEditState {
     /// Normalised crop box `[0..1]` in oriented image space.
     pub left: f32,

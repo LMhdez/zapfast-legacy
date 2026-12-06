@@ -5,7 +5,7 @@
 #include <string.h>
 
 int main(void) {
-    char line[1024];
+    char line[4096];
     int executed = 0, failed = 0;
     while (fgets(line, sizeof line, stdin)) {
         size_t n = strlen(line);
@@ -29,7 +29,7 @@ int main(void) {
         }
         const uint8_t *in = (const uint8_t *)t2;
         uint32_t len = (uint32_t)strlen(t2);
-        uint8_t out[2048];
+        uint8_t out[4096];
         uint32_t w = 0;
         double a = 0, b = 0;
         int rc = -99;
@@ -44,6 +44,21 @@ int main(void) {
         else if (!strcmp(dom, "attach")) rc = zfl_core_can_open_attachment(in, len);
         else if (!strcmp(dom, "redact")) rc = zfl_core_redact_log(in, len, out, sizeof out, &w);
         else if (!strcmp(dom, "deeplink")) rc = zfl_core_parse_deep_link(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "filter_chats")) rc = zfl_core_filter_chats_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "label_catalog")) rc = zfl_core_label_catalog_op_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "pin_banner")) rc = zfl_core_pin_banner_op_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "calendar_index")) rc = zfl_core_build_calendar_index_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "transcript")) rc = zfl_core_format_transcript_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "mentions")) rc = zfl_core_mentions_rewrite_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "poll_create")) rc = zfl_core_poll_creation_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "album_layout")) rc = zfl_core_layout_album_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "crop_image")) rc = zfl_core_crop_image_state_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "sticker_search")) rc = zfl_core_sticker_search_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "video_rate")) rc = zfl_core_video_rate_step_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "memory_budget")) rc = zfl_core_memory_budget_check_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "privacy_snap")) rc = zfl_core_privacy_snapshot_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "settings_migr")) rc = zfl_core_settings_migration_json(in, len, out, sizeof out, &w);
+        else if (!strcmp(dom, "resolve_target")) rc = zfl_core_resolve_target_json(in, len, out, sizeof out, &w);
         executed++;
         int ok = rc == expect;
         if (!ok) failed++;

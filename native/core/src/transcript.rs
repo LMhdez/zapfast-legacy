@@ -1,14 +1,20 @@
 //! Multi-message transcript copy formatter (crmne/zapfast src/transcript.rs).
 
+use serde::{Deserialize, Serialize};
+
 pub const PLACEHOLDER: char = '\u{FFFC}';
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Row {
     pub header: String,
     pub body: String,
+    #[serde(default)]
     pub placements: Vec<String>,
+    #[serde(default)]
     pub marker: Option<String>,
+    #[serde(default)]
     pub reactions: String,
+    #[serde(default)]
     pub quote: Option<String>,
 }
 

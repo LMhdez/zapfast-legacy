@@ -22,6 +22,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)settingsDetailDidRequestConfigureProxy:(ZFLSettingsDetailViewController *)vc;
 - (void)settingsDetailDidRequestAccountManagement:(ZFLSettingsDetailViewController *)vc;
 - (void)settingsDetailDidRequestTechnicalDiagnostics:(ZFLSettingsDetailViewController *)vc;
+@optional
+- (void)settingsDetailDidRequestRefreshPrivacy:(ZFLSettingsDetailViewController *)vc;
+- (void)settingsDetailDidRequestChatLockSettings:(ZFLSettingsDetailViewController *)vc;
 @end
 
 /// Authoritative detail controller for the unified Settings destination (A14-001 / A14-006 / A14-008).

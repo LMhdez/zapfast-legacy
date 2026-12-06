@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)richComposerDidTapVoiceButton:(ZFLRichComposerView *)composer;
 - (void)richComposerDidDismissBanner:(ZFLRichComposerView *)composer;
 - (void)richComposer:(ZFLRichComposerView *)composer didChangeText:(NSString *)text;
+@optional
+- (void)richComposerDidTapRestoreDraft:(ZFLRichComposerView *)composer;
 @end
 
 /// Pill multiline composer replacing Ninegram's 79-line single-line UITextField NGChatInputBar
@@ -21,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) BOOL enterSendsMessage;
 @property (nonatomic, assign, getter=isReadOnlyBannerActive) BOOL readOnlyBannerActive;
 @property (nonatomic, copy) NSString *text;
+@property (nonatomic, copy) NSArray<NSDictionary *> *mentionCandidates; // [{"id": ..., "name": ...}]
+@property (nonatomic, assign) BOOL canRestoreDraft;
 
 - (void)setReplyBannerTitle:(nullable NSString *)title preview:(nullable NSString *)preview isEdit:(BOOL)isEdit;
 - (void)setReadOnlyReason:(nullable NSString *)reason;

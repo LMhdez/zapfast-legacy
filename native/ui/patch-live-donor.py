@@ -93,8 +93,12 @@ patch("UI/Chats/NGChatsViewController.m", [
 extern void ZFLPersonalChatsMenu(id,UIViewController *);
 extern void ZFLPersonalOpenSearch(id,UIViewController *,NSString *);
 extern void ZFLPersonalOpenAccountSwitcher(id,UIBarButtonItem *,UIViewController *);
+extern NSArray *ZFLPersonalFilterDialogs(id,NSArray *);
+extern UIView *ZFLPersonalFilterBar(id);
 
 static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
+    ('@property (nonatomic, copy) NSArray *dialogs;', '''@property (nonatomic, copy) NSArray *dialogs;
+@property (nonatomic, strong) UIView *zflFilterBar;'''),
     ('    self.view.backgroundColor = [NGTheme backgroundColor];', '    self.view.backgroundColor = [NGTheme surfaceColor];'),
     ('    self.tableView.rowHeight = 72.0;', '    self.tableView.rowHeight = [NGTheme dialogRowHeight];\n    self.tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];'),
     ('    [self.view addSubview:self.tableView];', '''    [self.view addSubview:self.tableView];
@@ -103,6 +107,11 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:)
         name:@"ZFLAppearanceDidChangeNotification" object:nil];
     if(ZFLPersonalIsBackend(self.backend)){
+        self.zflFilterBar = ZFLPersonalFilterBar(self.backend);
+        if (self.zflFilterBar) {
+            self.zflFilterBar.frame = CGRectMake(0.0, 0.0, CGRectGetWidth(self.view.bounds), 44.0);
+            [self.view addSubview:self.zflFilterBar];
+        }
         UIBarButtonItem *menuBtn=[[UIBarButtonItem alloc]initWithTitle:@"Menu"
             style:UIBarButtonItemStylePlain target:self action:@selector(zflChatsMenu)];
         UIBarButtonItem *acctBtn=[[UIBarButtonItem alloc]initWithTitle:@"Accounts"
@@ -110,6 +119,13 @@ static NSString * const NGDialogCellIdentifier = @"NGDialogCell";'''),
         self.navigationItem.rightBarButtonItems=@[menuBtn, acctBtn];
         self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc]initWithBarButtonSystemItem:UIBarButtonSystemItemSearch target:self action:@selector(zflOpenSearch)];
     }'''),
+    ('    self.tableView.frame = self.view.bounds;', '''    if (self.zflFilterBar) {
+        self.zflFilterBar.frame = CGRectMake(0.0, 0.0, CGRectGetWidth(self.view.bounds), 44.0);
+        self.tableView.frame = CGRectMake(0.0, 44.0, CGRectGetWidth(self.view.bounds), MAX(0.0, CGRectGetHeight(self.view.bounds) - 44.0));
+    } else {
+        self.tableView.frame = self.view.bounds;
+    }'''),
+    ('        weakSelf.dialogs = dialogs;', '        weakSelf.dialogs = ZFLPersonalFilterDialogs(weakSelf.backend, dialogs);'),
     ('- (void)reloadDialogs {', '''- (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
@@ -167,6 +183,13 @@ extern NSString *ZFLPersonalHistoryStatus(id,NSString *);
 extern void ZFLPersonalHistoryLoad(id,NSString *);
 extern BOOL ZFLPersonalHistoryCanRequestPhone(id,NSString *);
 extern void ZFLPersonalHistoryRequestPhone(id,NSString *);
+extern UIView *ZFLPersonalPinBanner(id,NSString *);
+extern UIView *ZFLPersonalStagingStrip(id);
+extern void ZFLPersonalOpenInfo(id,NSString *,UIViewController *);
+extern void ZFLPersonalCreatePoll(id,NSString *,UIViewController *);
+extern void ZFLPersonalStartCall(id,NSString *,BOOL,UIViewController *);
+extern void ZFLPersonalCopyTranscript(id,NSString *);
+extern NSString *ZFLPersonalRestoreDraft(id,NSString *);
 
 static NSString * const NGMessageCellIdentifier'''),
     ('    [self.view addSubview:self.inputBar];', '''    [self.view addSubview:self.inputBar];
@@ -175,15 +198,33 @@ static NSString * const NGMessageCellIdentifier'''),
     UILongPressGestureRecognizer *lp=[[UILongPressGestureRecognizer alloc]initWithTarget:self action:@selector(zflLongPress:)];
     [self.tableView addGestureRecognizer:lp];
     if(ZFLPersonalIsBackend(self.backend)){
+        self.zflPinBanner=ZFLPersonalPinBanner(self.backend,self.dialog.identifier);
+        if(self.zflPinBanner)[self.view addSubview:self.zflPinBanner];
+        self.zflStagingStrip=ZFLPersonalStagingStrip(self.backend);
+        if(self.zflStagingStrip)[self.view addSubview:self.zflStagingStrip];
         __weak typeof(self) weakChat=self;
         ZFLPersonalLoadDraft(self.backend,self.dialog.identifier,^(NSString *draft){
             if(weakChat&&draft.length)[weakChat.inputBar setDraftTextIfEmpty:draft];
         });
         [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflInsertEmojiNote:) name:@"ZFLInsertComposerEmoji" object:nil];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflJumpToMessageNote:) name:@"ZFLJumpToMessageNotification" object:nil];
     }'''),
     ('    [super viewDidAppear:animated];', '''    [super viewDidAppear:animated];
     ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,YES);'''),
     ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
+    ('    self.inputBar.frame = CGRectMake(0.0, inputOriginY, CGRectGetWidth(bounds), inputHeight);\n    self.tableView.frame = CGRectMake(0.0, 0.0, CGRectGetWidth(bounds), inputOriginY);', '''    CGFloat topY = 0.0;
+    if (self.zflPinBanner && !self.zflPinBanner.hidden) {
+        self.zflPinBanner.frame = CGRectMake(0.0, 0.0, CGRectGetWidth(bounds), 46.0);
+        topY = 46.0;
+    }
+    CGFloat bottomEdge = inputOriginY;
+    if (self.zflStagingStrip && !self.zflStagingStrip.hidden && !self.inputBar.hidden) {
+        CGFloat stripH = 76.0;
+        bottomEdge = MAX(topY, inputOriginY - stripH);
+        self.zflStagingStrip.frame = CGRectMake(0.0, bottomEdge, CGRectGetWidth(bounds), stripH);
+    }
+    self.inputBar.frame = CGRectMake(0.0, inputOriginY, CGRectGetWidth(bounds), inputHeight);
+    self.tableView.frame = CGRectMake(0.0, topY, CGRectGetWidth(bounds), MAX(0.0, bottomEdge - topY));'''),
 
     ('    self.tableView.backgroundColor = [UIColor clearColor];',
      '    self.tableView.backgroundColor = [NGTheme backgroundColor];'),
@@ -201,7 +242,8 @@ static NSString * const NGMessageCellIdentifier'''),
             style:UIBarButtonItemStylePlain target:self action:@selector(zflLoadOlder)];
         self.navigationItem.rightBarButtonItems=@[self.navigationItem.rightBarButtonItem,
             [[UIBarButtonItem alloc]initWithTitle:@"Actions" style:UIBarButtonItemStylePlain target:self action:@selector(zflDialogMenu)],
-            [[UIBarButtonItem alloc]initWithTitle:@"Attach" style:UIBarButtonItemStylePlain target:self action:@selector(zflAttach)]];
+            [[UIBarButtonItem alloc]initWithTitle:@"Attach" style:UIBarButtonItemStylePlain target:self action:@selector(zflAttach)],
+            [[UIBarButtonItem alloc]initWithTitle:@"Info" style:UIBarButtonItemStylePlain target:self action:@selector(zflOpenInfo)]];
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
     }
@@ -214,7 +256,9 @@ static NSString * const NGMessageCellIdentifier'''),
     [self.tableView reloadData];
 }'''),
     ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
-@property (nonatomic, assign) NSUInteger reloadGeneration;'''),
+@property (nonatomic, assign) NSUInteger reloadGeneration;
+@property (nonatomic, strong) UIView *zflPinBanner;
+@property (nonatomic, strong) UIView *zflStagingStrip;'''),
     ('- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {', '''- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:NO];
     if(indexPath.section>=self.sectionedMessages.count)return;
@@ -229,6 +273,13 @@ static NSString * const NGMessageCellIdentifier'''),
     if(em.length&&(!dlg.length||[dlg isEqual:self.dialog.identifier])){
         [self.inputBar appendComposerText:em];
     }
+}
+- (void)zflJumpToMessageNote:(NSNotification *)note {
+    NSString *mid=[note.userInfo[@"messageId"] isKindOfClass:[NSString class]]?note.userInfo[@"messageId"]:@"";
+    NSString *dlg=[note.userInfo[@"dialog"] isKindOfClass:[NSString class]]?note.userInfo[@"dialog"]:@"";
+    if(!mid.length||(dlg.length&&![dlg isEqual:self.dialog.identifier]))return;
+    NSIndexPath *ip=[self zflIndexPathForIdentifier:mid];
+    if(ip)[self.tableView scrollToRowAtIndexPath:ip atScrollPosition:UITableViewScrollPositionMiddle animated:YES];
 }
 - (void)liveChanged:(NSNotification *)note {
     if(ZFLArchiveDemoIsBackend(self.backend)){
@@ -246,7 +297,12 @@ static NSString * const NGMessageCellIdentifier'''),
             if(dialog&&[dialog.identifier isEqual:self.dialog.identifier])self.title=dialog.title;
         }];
         BOOL hidden=!ZFLPersonalCanSend(self.backend,self.dialog.identifier);
-        if(self.inputBar.hidden!=hidden){self.inputBar.hidden=hidden;[self.view setNeedsLayout];}
+        if(self.inputBar.hidden!=hidden){self.inputBar.hidden=hidden;}
+        self.zflPinBanner = ZFLPersonalPinBanner(self.backend, self.dialog.identifier);
+        if(self.zflPinBanner && self.zflPinBanner.superview != self.view)[self.view addSubview:self.zflPinBanner];
+        self.zflStagingStrip = ZFLPersonalStagingStrip(self.backend);
+        if(self.zflStagingStrip && self.zflStagingStrip.superview != self.view)[self.view addSubview:self.zflStagingStrip];
+        [self.view setNeedsLayout];
         [self.inputBar setVoiceRecording:ZFLPersonalIsRecording(self.backend,self.dialog.identifier)];
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
@@ -261,6 +317,7 @@ static NSString * const NGMessageCellIdentifier'''),
     self.navigationItem.rightBarButtonItem.title=phone?@"From phone":@"Older";
     if(self.navigationItem.rightBarButtonItems.count>2)self.navigationItem.rightBarButtonItems[2].enabled=ZFLPersonalCanAttach(self.backend,self.dialog.identifier);
 }
+- (void)zflOpenInfo { ZFLPersonalOpenInfo(self.backend,self.dialog.identifier,self); }
 - (void)zflDialogMenu { ZFLPersonalDialogMenu(self.backend,self.dialog.identifier,self); }
 - (void)zflLongPress:(UILongPressGestureRecognizer *)gr {
     if(gr.state!=UIGestureRecognizerStateBegan||!ZFLPersonalIsBackend(self.backend))return;
@@ -274,6 +331,11 @@ static NSString * const NGMessageCellIdentifier'''),
 - (void)chatInputBarDidTapAttach:(NGChatInputBar *)inputBar { [self zflAttach]; }
 - (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar { ZFLPersonalToggleVoice(self.backend,self.dialog.identifier,self); }
 - (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar { ZFLPersonalOpenStickers(self.backend,self.dialog.identifier,self); }
+- (void)chatInputBarDidTapRestoreDraft:(NGChatInputBar *)inputBar {
+    if(!ZFLPersonalIsBackend(self.backend))return;
+    NSString *restored=ZFLPersonalRestoreDraft(self.backend,self.dialog.identifier);
+    if(restored.length)[self.inputBar setDraftTextIfEmpty:restored];
+}
 - (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text {
     if(!ZFLPersonalIsBackend(self.backend))return;
     ZFLPersonalSaveDraft(self.backend,text,self.dialog.identifier);
@@ -430,7 +492,7 @@ static NSString * const NGMessageCellIdentifier'''),
 ])
 patch("UI/Chat/NGChatInputBar.h", [
     ('- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;',
-     '- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;\n@optional\n- (void)chatInputBarDidTapAttach:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar;\n- (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text;'),
+     '- (void)chatInputBar:(NGChatInputBar *)inputBar didSendText:(NSString *)text;\n@optional\n- (void)chatInputBarDidTapAttach:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapVoice:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapStickers:(NGChatInputBar *)inputBar;\n- (void)chatInputBarDidTapRestoreDraft:(NGChatInputBar *)inputBar;\n- (void)chatInputBar:(NGChatInputBar *)inputBar didChangeText:(NSString *)text;'),
     ('@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;',
      '@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;\n- (void)restoreDraftIfEmpty:(NSString *)text;\n- (void)setDraftTextIfEmpty:(NSString *)text;\n- (void)appendComposerText:(NSString *)addition;\n- (void)setVoiceRecording:(BOOL)recording;'),
 ])
@@ -492,6 +554,9 @@ patch("UI/Chat/NGChatInputBar.m", [
 - (void)richComposerDidTapStickerPicker:(ZFLRichComposerView *)composer { [self stickerButtonPressed]; }
 - (void)richComposerDidTapVoiceButton:(ZFLRichComposerView *)composer { [self voiceButtonPressed]; }
 - (void)richComposerDidDismissBanner:(ZFLRichComposerView *)composer { [composer setReplyBannerTitle:nil preview:nil isEdit:NO]; }
+- (void)richComposerDidTapRestoreDraft:(ZFLRichComposerView *)composer {
+    if([self.delegate respondsToSelector:@selector(chatInputBarDidTapRestoreDraft:)])[self.delegate chatInputBarDidTapRestoreDraft:self];
+}
 - (void)richComposer:(ZFLRichComposerView *)composer didChangeText:(NSString *)text {
     self.textField.text=text?:@"";
     if([self.delegate respondsToSelector:@selector(chatInputBar:didChangeText:)])[self.delegate chatInputBar:self didChangeText:text?:@""];
@@ -805,8 +870,32 @@ patch("Core/Utilities/NGDateFormatting.m", [
      '+ (NSString *)chatSectionTitleForDate:(NSDate *)date {\n    if (!date || [date timeIntervalSince1970] <= 0.0) {\n        return @"";\n    }'),
 ])
 patch("UI/Chats/NGDialogCell.m", [
+    ('@interface NGDialogCell ()', '''#import "../ZFLKit/ZFLCoreBridge.h"
+
+@interface NGDialogCell ()
+
+@property (nonatomic, copy) NSString *zflDialogId;'''),
+    ('        _badgeView = [[NGBadgeView alloc] initWithFrame:CGRectZero];\n        [self.contentView addSubview:_badgeView];', '''        _badgeView = [[NGBadgeView alloc] initWithFrame:CGRectZero];
+        [self.contentView addSubview:_badgeView];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAvatarDidUpdate:) name:@"ZFLAvatarDidUpdateNotification" object:nil];'''),
+    ('- (void)prepareForReuse {', '''- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
+- (void)zflAvatarDidUpdate:(NSNotification *)note {
+    NSString *dlg = [note.userInfo[@"dialog"] isKindOfClass:[NSString class]] ? note.userInfo[@"dialog"] : nil;
+    NSString *url = [note.userInfo[@"url"] isKindOfClass:[NSString class]] ? note.userInfo[@"url"] : nil;
+    if (dlg.length && [dlg isEqualToString:self.zflDialogId] && url.length) {
+        UIImage *img = [[ZFLCoreBridge avatarCache] objectForKey:url];
+        if (img) self.avatarView.image = img;
+    }
+}
+
+- (void)prepareForReuse {
+    self.zflDialogId = nil;'''),
     ('- (void)configureWithDialog:(NGDialog *)dialog avatarProvider:(id<NGAvatarProviding>)avatarProvider {',
      '''- (void)configureWithDialog:(NGDialog *)dialog avatarProvider:(id<NGAvatarProviding>)avatarProvider {
+    self.zflDialogId = dialog.identifier;
     self.backgroundColor = [NGTheme surfaceColor];
     self.contentView.backgroundColor = [NGTheme surfaceColor];
     if (!self.selectedBackgroundView || [self.selectedBackgroundView isMemberOfClass:[UIView class]]) {
