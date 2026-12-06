@@ -16,6 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol ZFLAccountSwitcherDelegate <NSObject>
 - (void)accountSwitcher:(ZFLAccountSwitcherPopover *)vc didSelectAccountId:(NSString *)accountId;
 - (void)accountSwitcherDidRequestAddAccount:(ZFLAccountSwitcherPopover *)vc;
+@optional
+- (void)accountSwitcherDidRequestManageActiveAccount:(ZFLAccountSwitcherPopover *)vc;
 @end
 
 /// 280pt Multi-Account Switcher Popover (TASK-0008 / VIS-0005).

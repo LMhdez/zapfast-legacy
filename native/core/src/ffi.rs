@@ -365,3 +365,52 @@ pub unsafe extern "C" fn zfl_core_redact_log(
     let clean = crate::settings_export::redact_diagnostic_log(raw);
     unsafe { write_out(&clean, out, cap, written) }
 }
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_evaluate_cold_start_json(
+    input_ptr: *const u8,
+    input_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    if input_len > 16_384 {
+        return -1;
+    }
+    let Some(raw) = (unsafe { read_utf8(input_ptr, input_len) }) else {
+        return -1;
+    };
+    let Ok(input) = serde_json::from_str::<crate::session_lifecycle::ColdStartInput>(raw) else {
+        return 1;
+    };
+    let decision = crate::session_lifecycle::evaluate_cold_start(&input);
+    let Ok(json) = serde_json::to_string(&decision) else {
+        return -3;
+    };
+    unsafe { write_out(&json, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_reconcile_accounts_json(
+    roster_ptr: *const u8,
+    roster_len: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    if roster_len > 65_536 {
+        return -1;
+    }
+    let Some(raw) = (unsafe { read_utf8(roster_ptr, roster_len) }) else {
+        return -1;
+    };
+    let Ok(slots) = serde_json::from_str::<Vec<crate::multi_account::AccountRosterSlot>>(raw) else {
+        return 1;
+    };
+    let result = crate::multi_account::reconcile_account_roster(&slots);
+    let Ok(json) = serde_json::to_string(&result) else {
+        return -3;
+    };
+    unsafe { write_out(&json, out, cap, written) }
+}
+

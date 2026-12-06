@@ -98,6 +98,92 @@ impl AccountRegistry {
     }
 }
 
+/// Roster entry for non-destructive cold-start reconciliation (A14-004).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AccountRosterSlot {
+    pub slot: String,
+    pub label: String,
+    pub active: bool,
+    pub session_status: i32,
+    #[serde(default)]
+    pub subtitle: Option<String>,
+    #[serde(default)]
+    pub direct_consent: bool,
+    #[serde(default)]
+    pub auto_connect_authorized: bool,
+    #[serde(default)]
+    pub unlinked_confirmed: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RosterReconcileResult {
+    pub active_slot: String,
+    pub healed_from_empty_slot: bool,
+    pub slots: Vec<AccountRosterSlot>,
+}
+
+/// Ensures an empty secondary slot never silently displaces a valid linked primary account,
+/// while preserving all existing secondary slots in the roster without deleting them.
+pub fn reconcile_account_roster(input: &[AccountRosterSlot]) -> RosterReconcileResult {
+    let mut slots = input.to_vec();
+    if slots.is_empty() {
+        slots.push(AccountRosterSlot {
+            slot: "primary".to_owned(),
+            label: "Primary Account".to_owned(),
+            active: true,
+            session_status: 0,
+            subtitle: None,
+            direct_consent: false,
+            auto_connect_authorized: false,
+            unlinked_confirmed: false,
+        });
+        return RosterReconcileResult {
+            active_slot: "primary".to_owned(),
+            healed_from_empty_slot: false,
+            slots,
+        };
+    }
+
+    let current_active_idx = slots.iter().position(|s| s.active);
+    let primary_linked_idx = slots
+        .iter()
+        .position(|s| s.slot == "primary" && s.session_status == 1);
+    let any_linked_idx = slots.iter().position(|s| s.session_status == 1);
+    let primary_idx = slots.iter().position(|s| s.slot == "primary");
+
+    let mut healed = false;
+    let chosen_idx = match current_active_idx {
+        Some(idx) => {
+            let active_slot = &slots[idx];
+            if active_slot.slot != "primary" && active_slot.session_status == 0 {
+                if let Some(p_idx) = primary_linked_idx.or(any_linked_idx) {
+                    healed = true;
+                    p_idx
+                } else {
+                    idx
+                }
+            } else {
+                idx
+            }
+        }
+        None => primary_linked_idx
+            .or(any_linked_idx)
+            .or(primary_idx)
+            .unwrap_or(0),
+    };
+
+    for (i, s) in slots.iter_mut().enumerate() {
+        s.active = i == chosen_idx;
+    }
+
+    let active_slot = slots[chosen_idx].slot.clone();
+    RosterReconcileResult {
+        active_slot,
+        healed_from_empty_slot: healed,
+        slots,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,5 +219,45 @@ mod tests {
         assert_eq!(reg.total_unread_other_accounts(), 5);
         assert_eq!(reg.switch_active("acct_2").unwrap().display_name, "Work");
         assert_eq!(reg.total_unread_other_accounts(), 2);
+    }
+
+    #[test]
+    fn empty_secondary_slot_never_displaces_valid_primary_and_is_not_deleted() {
+        let roster = vec![
+            AccountRosterSlot {
+                slot: "primary".into(),
+                label: "Primary Account".into(),
+                active: false,
+                session_status: 1,
+                subtitle: Some("15550001111@s.whatsapp.net".into()),
+                direct_consent: true,
+                auto_connect_authorized: true,
+                unlinked_confirmed: false,
+            },
+            AccountRosterSlot {
+                slot: "slot-deadbeef".into(),
+                label: "Account 2".into(),
+                active: true,
+                session_status: 0,
+                subtitle: None,
+                direct_consent: false,
+                auto_connect_authorized: false,
+                unlinked_confirmed: false,
+            },
+        ];
+        let res = reconcile_account_roster(&roster);
+        assert!(res.healed_from_empty_slot);
+        assert_eq!(res.active_slot, "primary");
+        // Secondary slot MUST NOT be deleted automatically
+        assert_eq!(res.slots.len(), 2);
+        assert!(res.slots[0].active);
+        assert!(!res.slots[1].active);
+
+        // Linked secondary slot remains active when intentionally selected and linked
+        let mut linked_secondary = roster.clone();
+        linked_secondary[1].session_status = 1;
+        let res2 = reconcile_account_roster(&linked_secondary);
+        assert!(!res2.healed_from_empty_slot);
+        assert_eq!(res2.active_slot, "slot-deadbeef");
     }
 }

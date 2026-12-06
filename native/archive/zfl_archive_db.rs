@@ -734,27 +734,31 @@ fn has_session_sidecars(path: &Path) -> bool {
 /// running migrations. Distinguishes missing, paired (`device.pn` non-empty),
 /// incomplete/unpaired, and corrupt/orphaned-sidecar states.
 pub fn probe_session_db_status(path: &Path) -> SessionDbStatus {
+    probe_session_db_identity(path).0
+}
+
+pub fn probe_session_db_identity(path: &Path) -> (SessionDbStatus, Option<String>) {
     let Ok(meta) = path.symlink_metadata() else {
         return if has_session_sidecars(path) {
-            SessionDbStatus::Corrupt
+            (SessionDbStatus::Corrupt, None)
         } else {
-            SessionDbStatus::Missing
+            (SessionDbStatus::Missing, None)
         };
     };
     if !meta.file_type().is_file() || meta.len() == 0 {
-        return SessionDbStatus::Corrupt;
+        return (SessionDbStatus::Corrupt, None);
     }
     let uri = session_ro_uri(path);
     let Ok(mut db) = SqliteConnection::establish(&uri) else {
-        return SessionDbStatus::Corrupt;
+        return (SessionDbStatus::Corrupt, None);
     };
     let Ok(qc) = diesel::sql_query("PRAGMA quick_check(1)")
         .get_result::<QuickCheckRow>(&mut db)
     else {
-        return SessionDbStatus::Corrupt;
+        return (SessionDbStatus::Corrupt, None);
     };
     if qc.quick_check != "ok" {
-        return SessionDbStatus::Corrupt;
+        return (SessionDbStatus::Corrupt, None);
     }
     let has_device = diesel::sql_query(
         "SELECT name AS val FROM sqlite_master WHERE type='table' AND name='device' LIMIT 1",
@@ -763,16 +767,18 @@ pub fn probe_session_db_status(path: &Path) -> SessionDbStatus {
     .map(|rows| !rows.is_empty())
     .unwrap_or(false);
     if !has_device {
-        return SessionDbStatus::Unpaired;
+        return (SessionDbStatus::Unpaired, None);
     }
     let Ok(rows) = diesel::sql_query("SELECT COALESCE(pn,'') AS val FROM device ORDER BY id ASC LIMIT 1")
         .load::<ProbeText>(&mut db)
     else {
-        return SessionDbStatus::Corrupt;
+        return (SessionDbStatus::Corrupt, None);
     };
     match rows.first() {
-        Some(row) if !row.val.trim().is_empty() => SessionDbStatus::Paired,
-        _ => SessionDbStatus::Unpaired,
+        Some(row) if !row.val.trim().is_empty() => {
+            (SessionDbStatus::Paired, Some(row.val.trim().to_owned()))
+        }
+        _ => (SessionDbStatus::Unpaired, None),
     }
 }
 

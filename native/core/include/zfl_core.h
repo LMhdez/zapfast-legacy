@@ -66,6 +66,12 @@ int32_t zfl_core_parse_vcard_json(
 int32_t zfl_core_redact_log(
     const uint8_t *log_ptr, uint32_t log_len, uint8_t *out, uint32_t cap, uint32_t *written);
 
+int32_t zfl_core_evaluate_cold_start_json(
+    const uint8_t *input_ptr, uint32_t input_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+int32_t zfl_core_reconcile_accounts_json(
+    const uint8_t *roster_ptr, uint32_t roster_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
 #ifdef __cplusplus
 }
 #endif

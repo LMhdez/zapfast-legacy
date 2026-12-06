@@ -90,6 +90,14 @@ class ZFLCoreAndKitTests(unittest.TestCase):
             "ZFLCallsStageViewController.m",
             "ZFLSettingsSplitViewController.h",
             "ZFLSettingsSplitViewController.m",
+            "ZFLSettingsDetailViewController.h",
+            "ZFLSettingsDetailViewController.m",
+            "ZFLCallsListController.h",
+            "ZFLCallsListController.m",
+            "ZFLAccountDetailViewController.h",
+            "ZFLAccountDetailViewController.m",
+            "ZFLStatePlaceholderView.h",
+            "ZFLStatePlaceholderView.m",
         ]
         for fname in required_files:
             p = KIT_DIR / fname

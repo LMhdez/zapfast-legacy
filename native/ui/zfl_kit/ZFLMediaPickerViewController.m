@@ -55,6 +55,14 @@
     [self.view addSubview:_importButton];
 
     [self applyTheme];
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(applyTheme)
+                                                 name:ZFLThemeDidChangeNotification
+                                               object:nil];
+}
+
+- (void)dealloc {
+    [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
 - (void)applyTheme {
@@ -63,8 +71,23 @@
     _tabs.tintColor = p.accentColor;
     _searchField.backgroundColor = p.surfaceColor;
     _searchField.textColor = p.textColor;
+    _searchField.tintColor = p.accentColor;
+    _searchField.keyboardAppearance = [ZFLThemeManager sharedManager].keyboardAppearance;
+    _searchField.borderStyle = UITextBorderStyleNone;
+    _searchField.layer.cornerRadius = 8.0;
+    _searchField.layer.borderWidth = 1.0;
+    _searchField.layer.borderColor = p.outlineColor.CGColor;
+    if (!_searchField.leftView) {
+        _searchField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 10.0, 1.0)];
+        _searchField.leftViewMode = UITextFieldViewModeAlways;
+    }
+    _searchField.attributedPlaceholder = [[NSAttributedString alloc]
+        initWithString:@"Search emoji, GIFs, or sticker tags…"
+            attributes:@{NSForegroundColorAttributeName: p.dimColor}];
     _grid.backgroundColor = p.overlayColor;
+    _gifStatus.textColor = p.secondaryColor;
     [_importButton setTitleColor:p.accentColor forState:UIControlStateNormal];
+    [_grid reloadData];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -133,8 +156,12 @@
 - (UICollectionViewCell *)collectionView:(UICollectionView *)collectionView cellForItemAtIndexPath:(NSIndexPath *)indexPath {
     UICollectionViewCell *cell = [collectionView dequeueReusableCellWithReuseIdentifier:@"item" forIndexPath:indexPath];
     for (UIView *sub in cell.contentView.subviews) [sub removeFromSuperview];
+    ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
+    cell.backgroundColor = p.overlayColor;
+    cell.contentView.backgroundColor = p.overlayColor;
     UILabel *lbl = [[UILabel alloc] initWithFrame:cell.contentView.bounds];
     lbl.textAlignment = NSTextAlignmentCenter;
+    lbl.textColor = p.textColor;
     if (_selectedTab == ZFLPickerTabEmoji) {
         lbl.text = _emojis[(NSUInteger)indexPath.item];
         lbl.font = [UIFont systemFontOfSize:26.0];
@@ -144,7 +171,7 @@
         lbl.numberOfLines=3;
         cell.accessibilityLabel=[NSString stringWithFormat:@"Preview GIF: %@",lbl.text];
         lbl.font = [UIFont systemFontOfSize:11.0 weight:UIFontWeightSemibold];
-        lbl.textColor = [ZFLThemeManager sharedManager].currentPalette.accentColor;
+        lbl.textColor = p.accentColor;
     } else {
         NSDictionary *st = _stickers[(NSUInteger)indexPath.item];
         lbl.text = [st[@"emoji"] isKindOfClass:[NSString class]] ? st[@"emoji"] : @"🧩";

@@ -229,6 +229,137 @@ pub fn quarantine_session_atomic(session_db: &Path, stamp: u64) -> Result<PathBu
     Ok(destination)
 }
 
+/// Cold-start and lifecycle connection state machine (A14-003).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ColdStartState {
+    AppLocked,
+    ServerConfirmedUnlink,
+    IncompleteOrCorrupt,
+    Unlinked,
+    StoredLinked,
+    DisconnectedLinked,
+    Reconnecting,
+    NetworkUnavailable,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ColdStartInput {
+    pub app_locked: bool,
+    pub session_status: i32,
+    #[serde(default)]
+    pub server_unlinked: bool,
+    #[serde(default)]
+    pub network_unavailable: bool,
+    #[serde(default)]
+    pub reconnecting: bool,
+    #[serde(default)]
+    pub auto_connect_authorized: bool,
+    #[serde(default)]
+    pub direct_consent: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ColdStartDecision {
+    pub state: ColdStartState,
+    pub restore_history: bool,
+    pub auto_connect: bool,
+    pub allow_direct: bool,
+    pub can_reconnect: bool,
+    pub requires_quarantine: bool,
+    pub status_text: String,
+}
+
+pub fn evaluate_cold_start(input: &ColdStartInput) -> ColdStartDecision {
+    if input.app_locked {
+        return ColdStartDecision {
+            state: ColdStartState::AppLocked,
+            restore_history: false,
+            auto_connect: false,
+            allow_direct: false,
+            can_reconnect: false,
+            requires_quarantine: false,
+            status_text: "Application locked — unlock to restore session".to_owned(),
+        };
+    }
+    if input.server_unlinked {
+        return ColdStartDecision {
+            state: ColdStartState::ServerConfirmedUnlink,
+            restore_history: false,
+            auto_connect: false,
+            allow_direct: false,
+            can_reconnect: false,
+            requires_quarantine: input.session_status != 0,
+            status_text: "Session unlinked by WhatsApp — Quarantine & Reset to link again".to_owned(),
+        };
+    }
+    if input.session_status == 2 || input.session_status < 0 {
+        return ColdStartDecision {
+            state: ColdStartState::IncompleteOrCorrupt,
+            restore_history: false,
+            auto_connect: false,
+            allow_direct: false,
+            can_reconnect: false,
+            requires_quarantine: true,
+            status_text: "Session incomplete or corrupt — Quarantine & Reset to link again".to_owned(),
+        };
+    }
+    if input.session_status != 1 {
+        return ColdStartDecision {
+            state: ColdStartState::Unlinked,
+            restore_history: false,
+            auto_connect: false,
+            allow_direct: false,
+            can_reconnect: false,
+            requires_quarantine: false,
+            status_text: "Not linked — open Account to link this iPad".to_owned(),
+        };
+    }
+    let allow_direct = input.direct_consent;
+    if input.reconnecting {
+        return ColdStartDecision {
+            state: ColdStartState::Reconnecting,
+            restore_history: true,
+            auto_connect: false,
+            allow_direct,
+            can_reconnect: false,
+            requires_quarantine: false,
+            status_text: "Reconnecting…".to_owned(),
+        };
+    }
+    if input.network_unavailable {
+        return ColdStartDecision {
+            state: ColdStartState::NetworkUnavailable,
+            restore_history: true,
+            auto_connect: false,
+            allow_direct,
+            can_reconnect: true,
+            requires_quarantine: false,
+            status_text: "Network unavailable — tap Reconnect when online".to_owned(),
+        };
+    }
+    if input.auto_connect_authorized {
+        return ColdStartDecision {
+            state: ColdStartState::StoredLinked,
+            restore_history: true,
+            auto_connect: true,
+            allow_direct,
+            can_reconnect: true,
+            requires_quarantine: false,
+            status_text: "Restoring session & connecting…".to_owned(),
+        };
+    }
+    ColdStartDecision {
+        state: ColdStartState::DisconnectedLinked,
+        restore_history: true,
+        auto_connect: false,
+        allow_direct,
+        can_reconnect: true,
+        requires_quarantine: false,
+        status_text: "Session saved — tap Reconnect to connect".to_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,5 +437,59 @@ mod tests {
         assert_eq!(fs::read(&wal).unwrap(),b"original wal");
         assert!(!dir.join("quarantine-42").exists());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn cold_start_state_machine_covers_all_eight_states() {
+        let base = ColdStartInput {
+            app_locked: false,
+            session_status: 1,
+            server_unlinked: false,
+            network_unavailable: false,
+            reconnecting: false,
+            auto_connect_authorized: false,
+            direct_consent: false,
+        };
+        // 1. AppLocked blocks restore and auto-connect
+        let locked = evaluate_cold_start(&ColdStartInput { app_locked: true, auto_connect_authorized: true, direct_consent: true, ..base });
+        assert_eq!(locked.state, ColdStartState::AppLocked);
+        assert!(!locked.restore_history && !locked.auto_connect && !locked.allow_direct);
+
+        // 2. ServerConfirmedUnlink refuses auto-connect and requires quarantine
+        let unlinked_srv = evaluate_cold_start(&ColdStartInput { server_unlinked: true, auto_connect_authorized: true, ..base });
+        assert_eq!(unlinked_srv.state, ColdStartState::ServerConfirmedUnlink);
+        assert!(!unlinked_srv.auto_connect && unlinked_srv.requires_quarantine);
+
+        // 3. IncompleteOrCorrupt (status 2 or -2)
+        for bad_st in [2, -2] {
+            let corrupt = evaluate_cold_start(&ColdStartInput { session_status: bad_st, auto_connect_authorized: true, ..base });
+            assert_eq!(corrupt.state, ColdStartState::IncompleteOrCorrupt);
+            assert!(!corrupt.restore_history && !corrupt.auto_connect && corrupt.requires_quarantine);
+        }
+
+        // 4. Unlinked (status 0)
+        let unlinked = evaluate_cold_start(&ColdStartInput { session_status: 0, auto_connect_authorized: true, ..base });
+        assert_eq!(unlinked.state, ColdStartState::Unlinked);
+        assert!(!unlinked.restore_history && !unlinked.auto_connect && !unlinked.requires_quarantine);
+
+        // 5. StoredLinked with explicit auto_connect_authorized + direct_consent preserved (never fabricated)
+        let stored_auto = evaluate_cold_start(&ColdStartInput { auto_connect_authorized: true, direct_consent: true, ..base });
+        assert_eq!(stored_auto.state, ColdStartState::StoredLinked);
+        assert!(stored_auto.restore_history && stored_auto.auto_connect && stored_auto.allow_direct);
+
+        // 6. DisconnectedLinked (manual policy, no silent direct_consent grant)
+        let disc = evaluate_cold_start(&base);
+        assert_eq!(disc.state, ColdStartState::DisconnectedLinked);
+        assert!(disc.restore_history && !disc.auto_connect && !disc.allow_direct && disc.can_reconnect);
+
+        // 7. Reconnecting
+        let reconn = evaluate_cold_start(&ColdStartInput { reconnecting: true, auto_connect_authorized: true, ..base });
+        assert_eq!(reconn.state, ColdStartState::Reconnecting);
+        assert!(reconn.restore_history && !reconn.auto_connect);
+
+        // 8. NetworkUnavailable
+        let net = evaluate_cold_start(&ColdStartInput { network_unavailable: true, auto_connect_authorized: true, ..base });
+        assert_eq!(net.state, ColdStartState::NetworkUnavailable);
+        assert!(net.restore_history && !net.auto_connect && net.can_reconnect);
     }
 }

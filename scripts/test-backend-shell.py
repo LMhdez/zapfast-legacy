@@ -63,9 +63,26 @@ class DonorShellTests(unittest.TestCase):
             "UI/Common/NGTheme.m",
             "reloadGeneration",
             "Connect to send",
-            "Manage in Account tab",
+            "ZFLInstallProductShell",
+            "Manage in Account",
         ):
             self.assertIn(target, src, f"Missing donor integration target/anchor: {target}")
+        self.assertEqual(src.count("ZFLInstallProductShell"), 2)
+        self.assertNotIn("ZFLAttachAccount(self.tabBarController)", src)
+        backend_src = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()
+        for a14_sym in (
+            "ZFLInstallProductShell",
+            "ZFLAccountDetailViewController",
+            "ZFLCallsListController",
+            "ZFLSettingsDetailViewController",
+            "ZFLStatePlaceholderView",
+            "zfl_live_session_probe_json",
+            "zfl_core_evaluate_cold_start_json",
+            "zfl_core_reconcile_accounts_json",
+            "finalizeSwitchToSlot:",
+            "beginTransactionalAddAccountFrom:",
+        ):
+            self.assertIn(a14_sym, backend_src, f"Missing A14 wiring in ZFLLiveBackend.m: {a14_sym}")
 
     def test_p43_independent_bundle_and_ios9_flags(self):
         p43 = WORKFLOW_P43.read_text()

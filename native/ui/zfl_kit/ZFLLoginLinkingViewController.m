@@ -101,6 +101,21 @@
     _subtitleLabel.font = [p bodyFont];
     _subtitleLabel.textColor = p.secondaryColor;
     _modeSegment.tintColor = p.accentColor;
+    _phoneField.backgroundColor = p.surfaceColor;
+    _phoneField.textColor = p.textColor;
+    _phoneField.tintColor = p.accentColor;
+    _phoneField.keyboardAppearance = [ZFLThemeManager sharedManager].keyboardAppearance;
+    _phoneField.borderStyle = UITextBorderStyleNone;
+    _phoneField.layer.cornerRadius = 8.0;
+    _phoneField.layer.borderWidth = 1.0;
+    _phoneField.layer.borderColor = p.outlineColor.CGColor;
+    if (!_phoneField.leftView) {
+        _phoneField.leftView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 10.0, 1.0)];
+        _phoneField.leftViewMode = UITextFieldViewModeAlways;
+    }
+    _phoneField.attributedPlaceholder = [[NSAttributedString alloc]
+        initWithString:@"+1 555 000 0000"
+            attributes:@{NSForegroundColorAttributeName: p.dimColor}];
     _primaryButton.backgroundColor = p.accentColor;
     [_primaryButton setTitleColor:p.onAccentColor forState:UIControlStateNormal];
     [_startOverButton setTitleColor:p.dangerColor forState:UIControlStateNormal];
@@ -108,6 +123,12 @@
     _statusLabel.font = [p smallFont];
     _statusLabel.textColor = p.secondaryColor;
     _syncProgress.progressTintColor = p.accentColor;
+}
+
+- (void)configureAccountContextTitle:(nullable NSString *)title subtitle:(nullable NSString *)subtitle cancelTitle:(nullable NSString *)cancelTitle {
+    _titleLabel.text = title.length > 0 ? title : @"Link with WhatsApp";
+    _subtitleLabel.text = subtitle.length > 0 ? subtitle : @"Open WhatsApp on your phone → Linked Devices → Link a Device";
+    [_startOverButton setTitle:(cancelTitle.length > 0 ? cancelTitle : @"Start Over") forState:UIControlStateNormal];
 }
 
 - (void)viewDidLayoutSubviews {
@@ -145,10 +166,12 @@
     _mode = ZFLLinkingModeQR;
     _modeSegment.selectedSegmentIndex = 0;
     [self updateModeVisibility];
+    _syncProgress.hidden = YES;
     _qrImageView.image = [ZFLIcons qrCodeImageFromMatrixJSON:matrix
                                                  dimension:210.0
                                                    darkHex:[UIColor blackColor]
                                                   lightHex:[UIColor whiteColor]];
+    _statusLabel.textColor = [ZFLThemeManager sharedManager].currentPalette.secondaryColor;
     _statusLabel.text = statusText;
 }
 
@@ -157,12 +180,15 @@
     _modeSegment.selectedSegmentIndex = 1;
     _codeDisplayLabel.text = eightCharCode;
     [self updateModeVisibility];
+    _syncProgress.hidden = YES;
+    _statusLabel.textColor = [ZFLThemeManager sharedManager].currentPalette.secondaryColor;
     _statusLabel.text = statusText;
 }
 
 - (void)displaySyncProgress:(float)fraction label:(NSString *)label {
     _syncProgress.hidden = NO;
     _syncProgress.progress = fminf(1.0f, fmaxf(0.0f, fraction));
+    _statusLabel.textColor = [ZFLThemeManager sharedManager].currentPalette.secondaryColor;
     _statusLabel.text = label;
 }
 

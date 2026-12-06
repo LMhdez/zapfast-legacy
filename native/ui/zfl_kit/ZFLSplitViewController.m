@@ -96,10 +96,16 @@ static NSArray<UIKeyCommand *> *ZFLProductKeyCommands(BOOL handlesBareKeys) {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    return [ZFLThemeManager sharedManager].preferredStatusBarStyle;
+}
+
 - (void)applyTheme {
     ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
     self.view.backgroundColor = p.windowColor;
     _masterDivider.backgroundColor = p.outlineColor;
+    [[ZFLThemeManager sharedManager] applyThemeToToolbar:_compactBottomBar];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 
 - (void)viewDidLayoutSubviews {

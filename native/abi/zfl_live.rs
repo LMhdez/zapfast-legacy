@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::Path, sync::{Arc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 
-pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 22]> =
+pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 24]> =
     std::sync::LazyLock::new(|| [
         zfl_core::ffi::zfl_core_abi_version as *const () as usize,
         zfl_core::ffi::zfl_core_build_identity_json as *const () as usize,
@@ -30,6 +30,8 @@ pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 22]
         zfl_core::ffi::zfl_core_quarantine_session_atomic as *const () as usize,
         zfl_core::ffi::zfl_core_parse_vcard_json as *const () as usize,
         zfl_core::ffi::zfl_core_redact_log as *const () as usize,
+        zfl_core::ffi::zfl_core_evaluate_cold_start_json as *const () as usize,
+        zfl_core::ffi::zfl_core_reconcile_accounts_json as *const () as usize,
     ]);
 
 #[unsafe(no_mangle)]
@@ -836,6 +838,41 @@ pub unsafe extern "C" fn zfl_live_session_status(path: *const u8, n: u32) -> i32
         return -1;
     }
     whatsapp_rust_sqlite_storage::zfl_archive_db::probe_session_db_status(p) as i32
+}
+
+/// Non-mutating JSON probe returning {"status": i32, "account": "<digits>@s.whatsapp.net"|null}.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_live_session_probe_json(
+    path: *const u8,
+    n: u32,
+    out: *mut u8,
+    cap: u32,
+    written: *mut u32,
+) -> i32 {
+    if path.is_null() || n == 0 || n > 1024 || written.is_null() {
+        return -1;
+    }
+    let Ok(path_str) = std::str::from_utf8(unsafe { std::slice::from_raw_parts(path, n as usize) }) else {
+        return -1;
+    };
+    if path_str.contains('\0') {
+        return -1;
+    }
+    let p = Path::new(path_str);
+    if !p.is_absolute() || p.file_name().and_then(|s| s.to_str()) != Some("zfl-session.sqlite") {
+        return -1;
+    }
+    let (st, raw_pn) = whatsapp_rust_sqlite_storage::zfl_archive_db::probe_session_db_identity(p);
+    let account = raw_pn
+        .as_deref()
+        .and_then(|pn| pn.parse::<crate::Jid>().ok())
+        .and_then(|jid| pn_dialog(&jid));
+    let payload = serde_json::json!({
+        "status": st as i32,
+        "account": account,
+    })
+    .to_string();
+    copy_json_out(payload.as_bytes(), out, cap, written)
 }
 
 fn thumbnail(data: Option<&[u8]>) -> Option<String> {
@@ -15251,6 +15288,15 @@ mod agy_fix_01_tests {
             wacore::store::traits::DeviceStore::save(&store, &dev).await.unwrap();
         });
         assert_eq!(unsafe { zfl_live_session_status(db_s.as_ptr(), db_s.len() as u32) }, 1);
+        let mut pbuf = [0u8; 512];
+        let mut plen: u32 = 0;
+        assert_eq!(
+            unsafe { zfl_live_session_probe_json(db_s.as_ptr(), db_s.len() as u32, pbuf.as_mut_ptr(), pbuf.len() as u32, &mut plen) },
+            0
+        );
+        let pval: Value = serde_json::from_slice(&pbuf[..plen as usize]).unwrap();
+        assert_eq!(pval["status"], 1);
+        assert_eq!(pval["account"], "15550100999@s.whatsapp.net");
         // Check helper remove_unpaired_session_files deletes db and sidecars cleanly.
         std::fs::write(&wal, b"w").unwrap();
         remove_unpaired_session_files(&db);
@@ -16421,7 +16467,7 @@ mod agy_fix_01_tests {
         use wacore::net::HttpClient as _;
 
         // IMP-001/002: Verify zfl_core FFI table survives and C ABI calls execute from zfl_live
-        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 22);
+        assert_eq!(ZFL_CORE_RETAINED_FFI_SYMBOLS.len(), 24);
         assert!(ZFL_CORE_RETAINED_FFI_SYMBOLS.iter().all(|&ptr| ptr != 0));
         assert_eq!(zfl_core::ffi::zfl_core_abi_version(), 1);
 

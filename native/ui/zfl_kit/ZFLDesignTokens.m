@@ -375,6 +375,135 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
     return self;
 }
 
+- (UIKeyboardAppearance)keyboardAppearance {
+    return _currentPalette.isDark ? UIKeyboardAppearanceDark : UIKeyboardAppearanceDefault;
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    return _currentPalette.isDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault;
+}
+
+- (void)applyThemeToNavigationBar:(UINavigationBar *)bar {
+    if (!bar) return;
+    ZFLThemePalette *p = _currentPalette;
+    bar.barStyle = p.isDark ? UIBarStyleBlack : UIBarStyleDefault;
+    bar.barTintColor = p.panelColor;
+    bar.tintColor = p.accentColor;
+    bar.translucent = NO;
+    [bar setTitleTextAttributes:@{
+        NSForegroundColorAttributeName: p.textColor,
+        NSFontAttributeName: [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold],
+    }];
+}
+
+- (void)applyThemeToToolbar:(UIToolbar *)toolbar {
+    if (!toolbar) return;
+    ZFLThemePalette *p = _currentPalette;
+    toolbar.barStyle = p.isDark ? UIBarStyleBlack : UIBarStyleDefault;
+    toolbar.barTintColor = p.panelColor;
+    toolbar.tintColor = p.accentColor;
+    toolbar.translucent = NO;
+}
+
+- (void)applyThemeToSearchBar:(UISearchBar *)searchBar {
+    if (!searchBar) return;
+    ZFLThemePalette *p = _currentPalette;
+    searchBar.barStyle = p.isDark ? UIBarStyleBlack : UIBarStyleDefault;
+    searchBar.barTintColor = p.panelColor;
+    searchBar.tintColor = p.accentColor;
+    searchBar.backgroundColor = p.panelColor;
+    searchBar.keyboardAppearance = self.keyboardAppearance;
+    for (UIView *sub in searchBar.subviews) {
+        for (UIView *child in sub.subviews) {
+            if ([child isKindOfClass:[UITextField class]]) {
+                UITextField *tf = (UITextField *)child;
+                tf.backgroundColor = p.surfaceColor;
+                tf.textColor = p.textColor;
+                tf.keyboardAppearance = self.keyboardAppearance;
+                if (searchBar.placeholder.length) {
+                    tf.attributedPlaceholder = [[NSAttributedString alloc] initWithString:searchBar.placeholder
+                                                                               attributes:@{NSForegroundColorAttributeName: p.dimColor}];
+                }
+            }
+        }
+    }
+}
+
+- (void)applyThemeToTableView:(UITableView *)tableView grouped:(BOOL)grouped empty:(BOOL)empty {
+    if (!tableView) return;
+    ZFLThemePalette *p = _currentPalette;
+    tableView.backgroundColor = grouped ? p.windowColor : p.panelColor;
+    tableView.separatorColor = p.outlineColor;
+    tableView.separatorStyle = empty ? UITableViewCellSeparatorStyleNone : UITableViewCellSeparatorStyleSingleLine;
+    if (!tableView.tableFooterView) {
+        tableView.tableFooterView = [[UIView alloc] initWithFrame:CGRectZero];
+    }
+}
+
+- (void)applyThemeToCell:(UITableViewCell *)cell grouped:(BOOL)grouped {
+    if (!cell) return;
+    ZFLThemePalette *p = _currentPalette;
+    UIColor *bg = grouped ? p.panelColor : p.panelColor;
+    cell.backgroundColor = bg;
+    cell.contentView.backgroundColor = bg;
+    cell.textLabel.textColor = p.textColor;
+    cell.detailTextLabel.textColor = p.secondaryColor;
+    cell.tintColor = p.accentColor;
+    if (!cell.selectedBackgroundView || cell.selectedBackgroundView.tag != 9401) {
+        UIView *sel = [[UIView alloc] init];
+        sel.tag = 9401;
+        cell.selectedBackgroundView = sel;
+    }
+    cell.selectedBackgroundView.backgroundColor = p.surfaceHoverColor;
+}
+
+- (void)zflApplyRecursivelyToController:(UIViewController *)vc visited:(NSMutableSet<NSValue *> *)visited {
+    if (!vc) return;
+    NSValue *ptr = [NSValue valueWithPointer:(__bridge const void *)vc];
+    if ([visited containsObject:ptr]) return;
+    [visited addObject:ptr];
+
+    if ([vc isKindOfClass:[UINavigationController class]]) {
+        UINavigationController *nav = (UINavigationController *)vc;
+        [self applyThemeToNavigationBar:nav.navigationBar];
+        [self applyThemeToToolbar:nav.toolbar];
+    }
+    if ([vc respondsToSelector:@selector(applyTheme)]) {
+        [(id)vc performSelector:@selector(applyTheme)];
+    } else if ([vc respondsToSelector:@selector(reloadTheme)]) {
+        [(id)vc performSelector:@selector(reloadTheme)];
+    } else if (vc.isViewLoaded) {
+        vc.view.backgroundColor = _currentPalette.windowColor;
+    }
+    if ([vc isKindOfClass:[UITableViewController class]] && vc.isViewLoaded) {
+        UITableView *tv = ((UITableViewController *)vc).tableView;
+        [self applyThemeToTableView:tv grouped:(tv.style == UITableViewStyleGrouped) empty:NO];
+        [tv reloadData];
+    }
+    [vc setNeedsStatusBarAppearanceUpdate];
+    for (UIViewController *child in vc.childViewControllers) {
+        [self zflApplyRecursivelyToController:child visited:visited];
+    }
+    if (vc.presentedViewController) {
+        [self zflApplyRecursivelyToController:vc.presentedViewController visited:visited];
+    }
+}
+
+- (void)propagateThemeToWindow:(UIWindow *)window {
+    if (!window) window = [UIApplication sharedApplication].keyWindow;
+    if (!window) return;
+    window.backgroundColor = _currentPalette.windowColor;
+    window.tintColor = _currentPalette.accentColor;
+    NSMutableSet<NSValue *> *visited = [NSMutableSet set];
+    [self zflApplyRecursivelyToController:window.rootViewController visited:visited];
+}
+
+- (void)zflPostThemeNotifications {
+    [[NSNotificationCenter defaultCenter] postNotificationName:ZFLThemeDidChangeNotification object:self];
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAppearanceDidChangeNotification" object:nil];
+    [self propagateThemeToWindow:[UIApplication sharedApplication].keyWindow];
+}
+
 - (void)applyBuiltInTheme:(ZFLBuiltInTheme)theme {
     if (_hasBuiltInTheme && _currentBuiltInTheme == theme && _currentCustomJSON == nil) {
         return;
@@ -383,7 +512,7 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
     _currentBuiltInTheme = theme;
     _currentCustomJSON = nil;
     _currentPalette = [ZFLThemePalette paletteForBuiltInTheme:theme];
-    [[NSNotificationCenter defaultCenter] postNotificationName:ZFLThemeDidChangeNotification object:self];
+    [self zflPostThemeNotifications];
 }
 
 - (BOOL)applyCustomThemeJSON:(NSData *)data error:(NSError **)error {
@@ -395,7 +524,7 @@ static UIColor *ZFLEnsureContrast(UIColor *fg, UIColor *bg, CGFloat minRatio, BO
     _hasBuiltInTheme = NO;
     _currentCustomJSON = [data copy];
     _currentPalette = p;
-    [[NSNotificationCenter defaultCenter] postNotificationName:ZFLThemeDidChangeNotification object:self];
+    [self zflPostThemeNotifications];
     return YES;
 }
 

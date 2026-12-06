@@ -18,63 +18,75 @@ patch("Core/Utilities/NGMessageLayoutCache.h", [
     ('#import <Foundation/Foundation.h>', '#import <Foundation/Foundation.h>\n#import <CoreGraphics/CoreGraphics.h>'),
 ])
 patch("App/NGAppCoordinator.m", [
-    ('@interface NGAppCoordinator ()', '#import "../ZFLKit/ZFLSplitViewController.h"\nextern void ZFLAttachAccount(UITabBarController *);\nextern void ZFLAttachAppLock(UIWindow *);\n\n@interface NGAppCoordinator ()'),
-    ('    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:nil tag:1];',
-     '    UIImage *settingsIcon = [[UIImage imageNamed:@"tab-settings"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:settingsIcon tag:1];'),
-    ('        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
-     '        UIImage *chatsIcon = [[UIImage imageNamed:@"tab-chats"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:chatsIcon tag:0];\n        splitViewController.edgesForExtendedLayout = UIRectEdgeNone;\n        splitViewController.view.backgroundColor = [NGTheme backgroundColor];'),
-    ('        self.phoneChatsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
-     '        UIImage *chatsIcon = [[UIImage imageNamed:@"tab-chats"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n        self.phoneChatsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:chatsIcon tag:0];'),
-    ('    self.window.rootViewController = self.tabBarController;', '''    ZFLAttachAccount(self.tabBarController);
-    self.tabBarController.tabBar.barTintColor = [NGTheme surfaceColor];
-    self.tabBarController.tabBar.tintColor = [NGTheme accentColor];
+    ('@interface NGAppCoordinator ()', '''#import "../ZFLKit/ZFLSplitViewController.h"
+#import "../ZFLKit/ZFLDesignTokens.h"
+extern ZFLSplitViewController *ZFLInstallProductShell(UIWindow *, UIViewController *, UIViewController *);
+extern void ZFLAttachAppLock(UIWindow *);
+
+@interface NGAppCoordinator ()'''),
+    ('@property (nonatomic, strong) UINavigationController *splitDetailNavigationController;',
+     '@property (nonatomic, strong) UINavigationController *splitDetailNavigationController;\n@property (nonatomic, strong) ZFLSplitViewController *zflSplitViewController;'),
+    ('''    NGSettingsViewController *settingsViewController = [[NGSettingsViewController alloc] initWithServiceContainer:self.services];
+    UINavigationController *settingsNavigationController = [[UINavigationController alloc] initWithRootViewController:settingsViewController];
+    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:nil tag:1];
+
+    self.tabBarController = [[UITabBarController alloc] init];
+    self.tabBarController.view.backgroundColor = [NGTheme backgroundColor];
+
+    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+        UINavigationController *masterNavigationController = [[UINavigationController alloc] initWithRootViewController:chatsViewController];
+        UIViewController *placeholderViewController = [[NGChatPlaceholderViewController alloc] init];
+        self.splitDetailNavigationController = [[UINavigationController alloc] initWithRootViewController:placeholderViewController];
+
+        UISplitViewController *splitViewController = [[UISplitViewController alloc] init];
+        splitViewController.viewControllers = @[masterNavigationController, self.splitDetailNavigationController];
+        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];
+
+        if ([splitViewController respondsToSelector:@selector(setPreferredDisplayMode:)]) {
+            splitViewController.preferredDisplayMode = UISplitViewControllerDisplayModeAllVisible;
+        }
+
+        self.tabBarController.viewControllers = @[splitViewController, settingsNavigationController];
+    } else {
+        self.phoneChatsNavigationController = [[UINavigationController alloc] initWithRootViewController:chatsViewController];
+        self.phoneChatsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];
+        self.tabBarController.viewControllers = @[self.phoneChatsNavigationController, settingsNavigationController];
+    }
+
+    self.window.rootViewController = self.tabBarController;''', '''    (void)[NGSettingsViewController class];
+    UINavigationController *masterNavigationController = [[UINavigationController alloc] initWithRootViewController:chatsViewController];
+    UIViewController *placeholderViewController = [[NGChatPlaceholderViewController alloc] init];
+    self.splitDetailNavigationController = [[UINavigationController alloc] initWithRootViewController:placeholderViewController];
+    self.phoneChatsNavigationController = masterNavigationController;
+    self.zflSplitViewController = ZFLInstallProductShell(self.window, masterNavigationController, self.splitDetailNavigationController);
+    [[ZFLThemeManager sharedManager] propagateThemeToWindow:self.window];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
-    self.window.rootViewController = self.tabBarController;
     UIWindow *appWindow = self.window;
     dispatch_async(dispatch_get_main_queue(), ^{ ZFLAttachAppLock(appWindow); });'''),
-    ('        [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];', """        [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];
-        UIViewController *pane=self.tabBarController.viewControllers.firstObject;
-        if([pane isKindOfClass:[ZFLSplitViewController class]]){
-            [(ZFLSplitViewController*)pane showDetailViewController:self.splitDetailNavigationController sender:self];
-        }"""),
-    ('        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];\n    }\n}\n\n@end\n', '''        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];
+    ('''    if (UI_USER_INTERFACE_IDIOM() == UIUserInterfaceIdiomPad) {
+        [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];
+    } else {
+        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];
     }
+}
+
+@end''', '''    [self.splitDetailNavigationController setViewControllers:@[chatViewController] animated:NO];
+    if (self.zflSplitViewController.navigationRail.selectedDestination != ZFLRailDestinationChats) {
+        [self.zflSplitViewController selectDestination:ZFLRailDestinationChats];
+    }
+    [self.zflSplitViewController showDetailViewController:self.splitDetailNavigationController sender:self];
 }
 
 - (void)zflAppearanceChanged:(NSNotification *)note {
     [NGTheme applyGlobalAppearance];
-    self.window.backgroundColor = [NGTheme backgroundColor];
-    self.window.tintColor = [NGTheme accentColor];
-    self.tabBarController.view.backgroundColor = [NGTheme backgroundColor];
-    self.tabBarController.tabBar.barTintColor = [NGTheme surfaceColor];
-    self.tabBarController.tabBar.tintColor = [NGTheme accentColor];
-    for (UIViewController *vc in self.tabBarController.viewControllers) {
-        if ([vc isKindOfClass:[UINavigationController class]]) {
-            UINavigationBar *bar = ((UINavigationController *)vc).navigationBar;
-            bar.barTintColor = [NGTheme surfaceColor];
-            bar.tintColor = [NGTheme accentColor];
-            [bar setTitleTextAttributes:@{NSForegroundColorAttributeName:[NGTheme primaryTextColor], NSFontAttributeName:[NGTheme navigationTitleFont]}];
-        } else if ([vc isKindOfClass:[UISplitViewController class]] || [vc isKindOfClass:[ZFLSplitViewController class]]) {
-            vc.view.backgroundColor = [NGTheme backgroundColor];
-            NSArray *subs = [vc isKindOfClass:[UISplitViewController class]] ? ((UISplitViewController *)vc).viewControllers : ((ZFLSplitViewController *)vc).viewControllers;
-            for (UIViewController *sub in subs) {
-                if ([sub isKindOfClass:[UINavigationController class]]) {
-                    UINavigationBar *bar = ((UINavigationController *)sub).navigationBar;
-                    bar.barTintColor = [NGTheme surfaceColor];
-                    bar.tintColor = [NGTheme accentColor];
-                    [bar setTitleTextAttributes:@{NSForegroundColorAttributeName:[NGTheme primaryTextColor], NSFontAttributeName:[NGTheme navigationTitleFont]}];
-                }
-            }
-        }
-    }
+    [[ZFLThemeManager sharedManager] propagateThemeToWindow:self.window];
 }
 
 - (void)dealloc {
     [[NSNotificationCenter defaultCenter] removeObserver:self];
 }
 
-@end
-'''),
+@end'''),
 ])
 patch("UI/Chats/NGChatsViewController.m", [
     ('static NSString * const NGDialogCellIdentifier = @"NGDialogCell";', '''extern BOOL ZFLPersonalIsBackend(id);
@@ -173,8 +185,12 @@ static NSString * const NGMessageCellIdentifier'''),
     ZFLPersonalNotificationVisible(self.backend,self.dialog.identifier,YES);'''),
     ('    CGFloat inputHeight = 52.0;', '    CGFloat inputHeight = self.inputBar.hidden?0.0:52.0;'),
 
+    ('    self.tableView.backgroundColor = [UIColor clearColor];',
+     '    self.tableView.backgroundColor = [NGTheme backgroundColor];'),
     ('    [self reloadMessages];\n}', '''    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(liveChanged:)
         name:@"ZFLLiveMessagesChanged" object:self.backend];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:)
+        name:@"ZFLAppearanceDidChangeNotification" object:nil];
     [self reloadMessages];
     if(ZFLArchiveDemoIsBackend(self.backend)){
         self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc]initWithTitle:@"Older"
@@ -189,6 +205,13 @@ static NSString * const NGMessageCellIdentifier'''),
         ZFLPersonalHistoryOpen(self.backend,self.dialog.identifier);
         [self zflRefreshHistoryButton];
     }
+}
+- (void)zflAppearanceChanged:(NSNotification *)note {
+    self.view.backgroundColor = [NGTheme backgroundColor];
+    self.tableView.backgroundColor = [NGTheme backgroundColor];
+    self.tableView.separatorColor = [NGTheme separatorColor];
+    [self.layoutCache removeAllHeights];
+    [self.tableView reloadData];
 }'''),
     ('@property (nonatomic, assign) BOOL hasScrolledToBottom;', '''@property (nonatomic, assign) BOOL hasScrolledToBottom;
 @property (nonatomic, assign) NSUInteger reloadGeneration;'''),
@@ -555,10 +578,10 @@ patch("UI/Settings/NGSettingsViewController.m", [
     NSString *buildVer = [[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleVersion"];
     NSString *verBase = shortVer.length ? shortVer : @"2.0";
     NSString *version = buildVer.length ? [NSString stringWithFormat:@"%@ (%@)", verBase, buildVer] : verBase;'''),
-    ('@"Mock account"', '@"Manage in Account tab"'),
+    ('@"Mock account"', '@"Manage in Account"'),
     ('@"+000 000 0000"', '@"Not displayed"'),
-    ('@{@"title": @"Session", @"value": @"Manage in Account tab"},',
-     '@{@"title": @"Session", @"value": @"Manage in Account tab"},\n                @{@"title": @"Switch Account", @"value": @"", @"action": @"zfl-accounts"},\n                @{@"title": @"Privacy, Account & Calls", @"value": @"", @"action": @"zfl-controls"},'),
+    ('@{@"title": @"Session", @"value": @"Manage in Account"},',
+     '@{@"title": @"Session", @"value": @"Manage in Account"},\n                @{@"title": @"Switch Account", @"value": @"", @"action": @"zfl-accounts"},\n                @{@"title": @"Settings", @"value": @"", @"action": @"zfl-controls"},'),
     ('@{@"title": @"Theme", @"value": @"Classic Light"},',
      '@{@"title": @"Theme", @"value": [NGTheme currentThemeName], @"action": @"pick-theme"},'),
     ('@{@"title": @"Density", @"value": @"Compact"}',
@@ -786,6 +809,11 @@ patch("UI/Chats/NGDialogCell.m", [
      '''- (void)configureWithDialog:(NGDialog *)dialog avatarProvider:(id<NGAvatarProviding>)avatarProvider {
     self.backgroundColor = [NGTheme surfaceColor];
     self.contentView.backgroundColor = [NGTheme surfaceColor];
+    if (!self.selectedBackgroundView || [self.selectedBackgroundView isMemberOfClass:[UIView class]]) {
+        UIView *selBg = self.selectedBackgroundView ?: [[UIView alloc] init];
+        selBg.backgroundColor = [NGTheme inputFieldBackgroundColor];
+        self.selectedBackgroundView = selBg;
+    }
     self.titleLabel.textColor = [NGTheme primaryTextColor];
     self.previewLabel.textColor = [NGTheme secondaryTextColor];
     self.timestampLabel.textColor = [NGTheme secondaryTextColor];'''),

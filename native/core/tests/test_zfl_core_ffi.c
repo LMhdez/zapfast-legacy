@@ -101,6 +101,23 @@ int main(void) {
     assert(strstr((const char *)buf, "15550001111") == NULL);
     assert(strstr((const char *)buf, "[REDACTED]") != NULL);
 
+    /* 11. Cold-start state machine & account roster reconciliation (A14-003/004) */
+    const char *cs_in = "{\"app_locked\":false,\"session_status\":1,\"auto_connect_authorized\":true,\"direct_consent\":false}";
+    assert(zfl_core_evaluate_cold_start_json((const uint8_t *)cs_in, (uint32_t)strlen(cs_in), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "\"stored_linked\"") != NULL);
+    assert(strstr((const char *)buf, "\"restore_history\":true") != NULL);
+    assert(strstr((const char *)buf, "\"auto_connect\":true") != NULL);
+    assert(strstr((const char *)buf, "\"allow_direct\":false") != NULL);
+
+    const char *roster_in = "[{\"slot\":\"primary\",\"label\":\"Primary\",\"active\":false,\"session_status\":1},"
+                            "{\"slot\":\"slot-02\",\"label\":\"Account 2\",\"active\":true,\"session_status\":0}]";
+    assert(zfl_core_reconcile_accounts_json((const uint8_t *)roster_in, (uint32_t)strlen(roster_in), buf, sizeof(buf), &written) == 0);
+    buf[written] = '\0';
+    assert(strstr((const char *)buf, "\"active_slot\":\"primary\"") != NULL);
+    assert(strstr((const char *)buf, "\"healed_from_empty_slot\":true") != NULL);
+    assert(strstr((const char *)buf, "slot-02") != NULL);
+
     printf("PASS: zfl_core C99 FFI positive and negative assertions\n");
     return 0;
 }

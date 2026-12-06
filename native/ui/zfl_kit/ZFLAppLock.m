@@ -1,4 +1,5 @@
 #import "ZFLAppLock.h"
+#import "ZFLDesignTokens.h"
 #import <Security/Security.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <math.h>
@@ -133,19 +134,31 @@ static BOOL SaveLockRecord(NSDictionary *record, BOOL isNew) {
     UIWindow *shield = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     shield.windowLevel = UIWindowLevelAlert + 10;
     UIViewController *screen = [[UIViewController alloc] init];
-    screen.view.backgroundColor = [UIColor colorWithWhite:0.11 alpha:1];
+    ZFLThemePalette *p = [ZFLThemeManager sharedManager].currentPalette;
+    screen.view.backgroundColor = p.windowColor;
     screen.view.accessibilityViewIsModal = YES;
 
     UILabel *title = [[UILabel alloc] init];
     title.text = @"ZapFast is locked";
-    title.textColor = UIColor.whiteColor;
+    title.textColor = p.textColor;
     title.textAlignment = NSTextAlignmentCenter;
     title.font = [UIFont boldSystemFontOfSize:24];
     title.accessibilityTraits |= UIAccessibilityTraitHeader;
     _password = [[UITextField alloc] init];
     _password.secureTextEntry = YES;
-    _password.borderStyle = UITextBorderStyleRoundedRect;
-    _password.placeholder = @"App Lock password";
+    _password.borderStyle = UITextBorderStyleNone;
+    _password.backgroundColor = p.surfaceColor;
+    _password.textColor = p.textColor;
+    _password.tintColor = p.accentColor;
+    _password.keyboardAppearance = [ZFLThemeManager sharedManager].keyboardAppearance;
+    _password.layer.cornerRadius = 8.0;
+    _password.layer.borderWidth = 1.0;
+    _password.layer.borderColor = p.outlineColor.CGColor;
+    _password.leftView = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 12.0, 1.0)];
+    _password.leftViewMode = UITextFieldViewModeAlways;
+    _password.attributedPlaceholder = [[NSAttributedString alloc]
+        initWithString:@"App Lock password"
+            attributes:@{NSForegroundColorAttributeName: p.dimColor}];
     _password.autocorrectionType = UITextAutocorrectionTypeNo;
     _password.autocapitalizationType = UITextAutocapitalizationTypeNone;
     _password.accessibilityLabel = @"App Lock password";
@@ -153,12 +166,16 @@ static BOOL SaveLockRecord(NSDictionary *record, BOOL isNew) {
     _message = [[UILabel alloc] init];
     _message.numberOfLines = 0;
     _message.textAlignment = NSTextAlignmentCenter;
-    _message.textColor = UIColor.whiteColor;
+    _message.textColor = p.secondaryColor;
     _unlock = [UIButton buttonWithType:UIButtonTypeSystem];
     [_unlock setTitle:@"Unlock" forState:UIControlStateNormal];
+    _unlock.backgroundColor = p.accentColor;
+    [_unlock setTitleColor:p.onAccentColor forState:UIControlStateNormal];
+    _unlock.layer.cornerRadius = 8.0;
     [_unlock addTarget:self action:@selector(unlock) forControlEvents:UIControlEventTouchUpInside];
     _forgot = [UIButton buttonWithType:UIButtonTypeSystem];
     [_forgot setTitle:@"Forgot password?" forState:UIControlStateNormal];
+    [_forgot setTitleColor:p.dangerColor forState:UIControlStateNormal];
     [_forgot addTarget:self action:@selector(forgot) forControlEvents:UIControlEventTouchUpInside];
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[title,_password,_unlock,_message,_forgot]];
     stack.axis = UILayoutConstraintAxisVertical;

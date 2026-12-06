@@ -25,6 +25,7 @@ typedef NS_ENUM(NSInteger, ZFLLinkingMode) {
 - (void)displayPhonePairingCode:(NSString *)eightCharCode statusText:(NSString *)statusText;
 - (void)displaySyncProgress:(float)fraction label:(NSString *)label;
 - (void)displayErrorMessage:(NSString *)friendlyMessage;
+- (void)configureAccountContextTitle:(nullable NSString *)title subtitle:(nullable NSString *)subtitle cancelTitle:(nullable NSString *)cancelTitle;
 
 @end
 

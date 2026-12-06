@@ -103,8 +103,16 @@ extern const CGFloat ZFLMetricSlideSeconds;
 
 + (instancetype)sharedManager;
 @property (nonatomic, strong, readonly) ZFLThemePalette *currentPalette;
+@property (nonatomic, assign, readonly) UIKeyboardAppearance keyboardAppearance;
+@property (nonatomic, assign, readonly) UIStatusBarStyle preferredStatusBarStyle;
 - (void)applyBuiltInTheme:(ZFLBuiltInTheme)theme;
 - (BOOL)applyCustomThemeJSON:(NSData *)data error:(NSError **)error;
+- (void)applyThemeToNavigationBar:(nullable UINavigationBar *)bar;
+- (void)applyThemeToToolbar:(nullable UIToolbar *)toolbar;
+- (void)applyThemeToSearchBar:(nullable UISearchBar *)searchBar;
+- (void)applyThemeToTableView:(nullable UITableView *)tableView grouped:(BOOL)grouped empty:(BOOL)empty;
+- (void)applyThemeToCell:(nullable UITableViewCell *)cell grouped:(BOOL)grouped;
+- (void)propagateThemeToWindow:(nullable UIWindow *)window;
 
 @end
 

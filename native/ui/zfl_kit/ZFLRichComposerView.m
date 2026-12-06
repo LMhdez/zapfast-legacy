@@ -123,6 +123,8 @@
     _pillView.layer.borderColor = p.outlineColor.CGColor;
     _textView.font = [p bodyFont];
     _textView.textColor = p.textColor;
+    _textView.tintColor = p.accentColor;
+    _textView.keyboardAppearance = [ZFLThemeManager sharedManager].keyboardAppearance;
     _placeholderLabel.font = [p bodyFont];
     _placeholderLabel.textColor = p.dimColor;
     _bannerView.backgroundColor = p.surfaceColor;
