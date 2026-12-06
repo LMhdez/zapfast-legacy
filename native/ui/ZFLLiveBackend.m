@@ -1138,6 +1138,8 @@ NSString *ZFLAccessibleMessageText(NGMessage *message) {
     return ZFLDisplayText(message);
 }
 
+extern id<NGMessagingBackend> ZFLApplicationBackend(void);
+
 ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     ZFLMessageBubbleViewModel *vm=[[ZFLMessageBubbleViewModel alloc]init];
     if(!message)return vm;
@@ -1195,7 +1197,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
             else if([m.delivery hasPrefix:@"Server accepted"]||[m.delivery hasPrefix:@"Own "])vm.receiptState=ZFLReceiptVisualSent;
             else if([m.delivery hasPrefix:@"Submitted"])vm.receiptState=ZFLReceiptVisualPending;
         }
-        id<ZFLRichCardActionDelegate> cardDel = (id<ZFLRichCardActionDelegate>)[ZFLLiveBackend shared];
+        id<ZFLRichCardActionDelegate> cardDel = (id<ZFLRichCardActionDelegate>)(id)ZFLApplicationBackend();
         if (m.rich) {
             NSMutableDictionary *richCopy = [m.rich mutableCopy];
             if (m.pollTallies.count) richCopy[@"votes"] = [m.pollTallies copy];
@@ -1460,6 +1462,12 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)copyTranscriptForDialog:(NSString*)dialog;
 - (nullable NSString*)restoreLastDraftForDialog:(NSString*)dialog;
 - (void)showVoiceBarForDialog:(NSString*)dialog messageId:(NSString*)messageId title:(NSString*)title playing:(BOOL)playing progress:(float)progress;
+- (NSMutableArray<NSDictionary*>*)parityLabelCatalog;
+- (NSMutableDictionary<NSString*,NSMutableSet<NSString*>*>*)parityChatLabels;
+- (NSMutableDictionary<NSString*,NSDictionary*>*)parityPinStates;
+- (NSMutableDictionary<NSString*,NSDictionary*>*)parityGroupMeta;
+- (NSMutableArray<NSDictionary*>*)parityStaged;
+- (NSDictionary<NSString*,NSString*>*)pinPreviewsForDialog:(NSString*)dialog pinnedIds:(NSArray<NSString*>*)pinnedIds;
 @end
 
 @interface ZFLCallViewController : UIViewController
@@ -7967,7 +7975,7 @@ static NSString *ZFLSha256HexBytes(const void *bytes, size_t len) {
             NSDictionary *entry=[ZFLStickerImporter importStickerAtURL:url intoPacksRoot:[dir stringByAppendingPathComponent:@"stickers"] emojis:@"⭐" error:&impErr];
             if(entry){
                 [self reloadOp:0 hash:nil webpHead:nil byteLen:0];
-                [self showAlert:@"Sticker Imported" msg:[NSString stringWithFormat:@"Imported %@",entry[@"filename"]?:@"sticker"]];
+                [self showAlert:@"Sticker Imported" msg:[NSString stringWithFormat:@"Imported %@",entry[@"name"]?:@"sticker"]];
                 return;
             }
             if(impErr){[self showAlert:@"Sticker Maker" msg:impErr.localizedDescription];return;}

@@ -140,6 +140,9 @@ class ZFLCoreAndKitTests(unittest.TestCase):
         self.assertNotIn("s.st_size*12ULL", backend)
         self.assertIn('[s isEqual:@"Own played event"])return 2;', backend)
         self.assertIn("NSNull null", backend)
+        iface_pos = backend.find("@interface ZFLLiveBackend")
+        self.assertGreater(iface_pos, 0)
+        self.assertNotIn("ZFLLiveBackend", backend[:iface_pos], "ZFLLiveBackend referenced before @interface ZFLLiveBackend")
 
         zfl_live = (ROOT / "native" / "abi" / "zfl_live.rs").read_text()
         self.assertIn('"title": label, "label": label', zfl_live)

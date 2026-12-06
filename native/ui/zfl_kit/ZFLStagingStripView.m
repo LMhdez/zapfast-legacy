@@ -132,7 +132,7 @@
     for (UIView *c in _cards) {
         c.backgroundColor = p.surfaceColor;
         c.layer.borderColor = p.outlineColor.CGColor;
-        UILabel *lbl = [c viewWithTag:99];
+        UILabel *lbl = (UILabel *)[c viewWithTag:99];
         if ([lbl isKindOfClass:[UILabel class]]) lbl.textColor = p.textColor;
     }
 }
