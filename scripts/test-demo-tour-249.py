@@ -75,6 +75,22 @@ class SyntheticTour249Tests(unittest.TestCase):
             self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n", f"Invalid PNG header: {png.name}")
 
 
+
+def zfl_core_build_ready(core_dir):
+    """True only when the pinned 1.100.0 toolchain can resolve native/core offline; else the host
+    gate (no Rust toolchain/registry cache) skips the executable layer. The Rust/ARMv7 jobs build and
+    run this crate; this skip is reported by unittest, never silently passed."""
+    if not shutil.which("cargo"):
+        return False
+    probe = subprocess.run(
+        ["cargo", "+1.100.0", "metadata", "--offline", "--locked", "--format-version", "1", "--no-deps"],
+        cwd=core_dir, capture_output=True)
+    if probe.returncode != 0:
+        return False
+    full = subprocess.run(
+        ["cargo", "+1.100.0", "fetch", "--offline", "--locked"], cwd=core_dir, capture_output=True)
+    return full.returncode == 0
+
 # (domain, expected_rc, input) -> each row is executed through the real zfl_core C ABI.
 TOUR_ROWS = [
     ("rtl", 1, "\u0645\u0631\u062d\u0628\u0627"),
@@ -105,9 +121,9 @@ class ExecutableTourTests(unittest.TestCase):
     def test_tour_rows_execute_through_real_core_c_abi(self):
         cargo = shutil.which("cargo")
         cc = shutil.which("clang") or shutil.which("gcc")
-        if not cargo or not cc:
-            self.skipTest("cargo and a C compiler are required for the executable tour")
         core = ROOT / "native" / "core"
+        if not cargo or not cc or not zfl_core_build_ready(core):
+            self.skipTest("pinned Rust 1.100.0 toolchain + offline registry + C compiler required for the executable tour")
         subprocess.run(["cargo", "+1.100.0", "build", "--offline", "--release"], cwd=core, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory(prefix="zfl-tour-") as td:
