@@ -1341,7 +1341,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 @class ZFLControlsViewController;
 @class ZFLSearchArchiveController;
 
-@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate,UIDocumentPickerDelegate,UIImagePickerControllerDelegate,UINavigationControllerDelegate,UIPopoverPresentationControllerDelegate,AVAudioRecorderDelegate,ZFLMediaPickerDelegate,ZFLAccountSwitcherDelegate,ZFLLoginLinkingDelegate,ZFLCallStageDelegate,ZFLNavigationRailDelegate,ZFLAccountDetailDelegate,ZFLCallsListDelegate,ZFLSettingsDetailDelegate,ZFLChatFilterBarDelegate,ZFLLabelsDelegate,ZFLPinBannerViewDelegate,ZFLConversationInfoDelegate,ZFLRichCardActionDelegate,ZFLVoiceBarDelegate,ZFLStagingStripDelegate,ZFLImageCropEditorDelegate,ZFLCallBannerDelegate>
+@interface ZFLLiveBackend : NSObject <NGMessagingBackend,UIDocumentInteractionControllerDelegate,UIDocumentPickerDelegate,UIImagePickerControllerDelegate,UINavigationControllerDelegate,UIPopoverPresentationControllerDelegate,AVAudioRecorderDelegate,ZFLMediaPickerDelegate,ZFLAccountSwitcherDelegate,ZFLLoginLinkingDelegate,ZFLCallStageDelegate,ZFLNavigationRailDelegate,ZFLAccountDetailDelegate,ZFLCallsListDelegate,ZFLSettingsDetailDelegate>
 @property(nonatomic,readonly) NSString *status;
 @property(nonatomic,readonly) NSString *code;
 @property(nonatomic,readonly) BOOL active;
@@ -1448,7 +1448,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)setProductSplitView:(ZFLSplitViewController*)splitView;
 @end
 
-@interface ZFLLiveBackend (ZFLParitySuite)
+@interface ZFLLiveBackend (ZFLParitySuite) <ZFLChatFilterBarDelegate,ZFLLabelsDelegate,ZFLPinBannerViewDelegate,ZFLConversationInfoDelegate,ZFLRichCardActionDelegate,ZFLVoiceBarDelegate,ZFLStagingStripDelegate,ZFLImageCropEditorDelegate,ZFLCallBannerDelegate>
 - (void)createPollInDialog:(NSString*)dialog title:(NSString*)title options:(NSArray<NSString*>*)options selectableCount:(uint32_t)selectableCount;
 - (void)presentCreatePollForDialog:(NSString*)dialog presenter:(UIViewController*)presenter;
 - (void)presentLabelsManagerForDialog:(nullable NSString*)dialog presenter:(UIViewController*)presenter;
