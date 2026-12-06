@@ -14,8 +14,11 @@ patch("Core/Services/NGServiceContainer.m", [
     ('@interface NGServiceContainer ()', 'extern id<NGMessagingBackend> ZFLApplicationBackend(void);\n\n@interface NGServiceContainer ()'),
     ('_backend = [[NGMockMessagingBackend alloc] init];', '_backend = ZFLApplicationBackend();'),
 ])
+patch("Core/Utilities/NGMessageLayoutCache.h", [
+    ('#import <Foundation/Foundation.h>', '#import <Foundation/Foundation.h>\n#import <CoreGraphics/CoreGraphics.h>'),
+])
 patch("App/NGAppCoordinator.m", [
-    ('@interface NGAppCoordinator ()', '#import "../ZFLKit/ZFLSplitViewController.h"\nextern void ZFLAttachAccount(UITabBarController *);\n\n@interface NGAppCoordinator ()'),
+    ('@interface NGAppCoordinator ()', '#import "../ZFLKit/ZFLSplitViewController.h"\nextern void ZFLAttachAccount(UITabBarController *);\nextern void ZFLAttachAppLock(UIWindow *);\n\n@interface NGAppCoordinator ()'),
     ('    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:nil tag:1];',
      '    UIImage *settingsIcon = [[UIImage imageNamed:@"tab-settings"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];\n    settingsNavigationController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Settings" image:settingsIcon tag:1];'),
     ('        splitViewController.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Chats" image:nil tag:0];',
@@ -26,7 +29,9 @@ patch("App/NGAppCoordinator.m", [
     self.tabBarController.tabBar.barTintColor = [NGTheme surfaceColor];
     self.tabBarController.tabBar.tintColor = [NGTheme accentColor];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(zflAppearanceChanged:) name:@"ZFLAppearanceDidChangeNotification" object:nil];
-    self.window.rootViewController = self.tabBarController;'''),
+    self.window.rootViewController = self.tabBarController;
+    UIWindow *appWindow = self.window;
+    dispatch_async(dispatch_get_main_queue(), ^{ ZFLAttachAppLock(appWindow); });'''),
     ('        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];\n    }\n}\n\n@end\n', '''        [self.phoneChatsNavigationController pushViewController:chatViewController animated:YES];
     }
 }
@@ -375,8 +380,10 @@ patch("UI/Chat/NGChatInputBar.h", [
      '@property (nonatomic, weak) id<NGChatInputBarDelegate> delegate;\n- (void)restoreDraftIfEmpty:(NSString *)text;\n- (void)setDraftTextIfEmpty:(NSString *)text;\n- (void)appendComposerText:(NSString *)addition;\n- (void)setVoiceRecording:(BOOL)recording;'),
 ])
 patch("UI/Chat/NGChatInputBar.m", [
+    ('@interface NGChatInputBar ()',
+     '#import "../ZFLKit/ZFLRichComposerView.h"\n\n@interface NGChatInputBar () <ZFLRichComposerDelegate>'),
     ('@property (nonatomic, strong) UIButton *sendButton;',
-     '#import "../ZFLKit/ZFLRichComposerView.h"\n@interface NGChatInputBar (ZFLRich) <ZFLRichComposerDelegate>\n@end\n@property (nonatomic, strong) UIButton *sendButton;\n@property (nonatomic, strong) UIButton *voiceButton;\n@property (nonatomic, strong) UIButton *stickerButton;\n@property (nonatomic, strong) ZFLRichComposerView *richComposer;'),
+     '@property (nonatomic, strong) UIButton *sendButton;\n@property (nonatomic, strong) UIButton *voiceButton;\n@property (nonatomic, strong) UIButton *stickerButton;\n@property (nonatomic, strong) ZFLRichComposerView *richComposer;'),
     ('        _textField.delegate = self;',
      '        _textField.delegate = self;\n        [_textField addTarget:self action:@selector(textFieldChanged) forControlEvents:UIControlEventEditingChanged];'),
     ('        [self addSubview:_sendButton];', '''        [self addSubview:_sendButton];
@@ -476,7 +483,7 @@ static CGFloat const NGBubbleHorizontalPadding'''),
     self.messageLabel.textColor=pal.textColor;
     self.zflTimestampLabel.text=vm.timestampText?:@"";
     self.zflTimestampLabel.textColor=pal.secondaryColor;
-    self.zflTickView.image=(vm.outgoing && vm.receiptState!=ZFLReceiptVisualNone)?[ZFLIcons receiptTickImageForState:vm.receiptState color:(vm.receiptState>=ZFLReceiptVisualRead?pal.readColor:pal.secondaryColor)]:nil;
+    self.zflTickView.image=vm.outgoing?[ZFLIcons receiptTickImageForState:vm.receiptState normalTint:pal.secondaryColor readTint:pal.readColor]:nil;
     self.zflTickView.hidden=(self.zflTickView.image==nil);'''),
     ('    CGFloat textWidth = ceil(textBounds.size.width);',
      '''    CGFloat preview=self.inlineImageView.image?ZFLInlineHeight(self.message):0;

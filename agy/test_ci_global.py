@@ -68,6 +68,31 @@ class GlobalCI(unittest.TestCase):
         self.meta["run"]["head_branch"]=self.branch
         self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
         with self.assertRaises(ValueError):self.verify()
+    def test_parity_requires_exact_steps_and_executed_behavior(self):
+        self.branch=g.PARITY_BRANCH
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        with self.assertRaisesRegex(ValueError,"required step failed/skipped"):
+            self.verify()
+        step=dict(name="Prepare pinned parity host dependencies",status="completed",conclusion="success")
+        self.meta["jobs"][0]["steps"].append(step)
+        agy=AGY_MARKER+json.dumps(sorted(REQUIRED)).encode()+b"\n"
+        self.log=agy+self.log
+        self.m.update(schema=3,parity_baseline=g.PARITY_BASELINE,
+                      parity_behavior={"core_unit_and_c99":True,"executed_core_tour_fixtures":21},
+                      required_agy_tests=sorted(REQUIRED),log_sha256=g.digest(self.log))
+        with self.assertRaisesRegex(ValueError,"missing mandatory parity"):
+            self.verify()
+        self.log=g.PARITY_CORE+b"\nPASS: parity tour executed 21 core ABI fixtures\n"+self.log
+        self.m["log_sha256"]=g.digest(self.log)
+        self.assertEqual(self.verify()[0],self.log)
+        self.m["parity_baseline"]="b"*40
+        with self.assertRaisesRegex(ValueError,"parity evidence mismatch"):
+            self.verify()
+        step["conclusion"]="skipped"
+        with self.assertRaisesRegex(ValueError,"required step failed/skipped"):
+            self.verify()
     def test_wrong_attempt(self):
         self.m["attempt"]=1
         with self.assertRaises(ValueError):self.verify()

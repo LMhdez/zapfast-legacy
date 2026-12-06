@@ -22,10 +22,21 @@ MARKER=b"PASS: global host (fast + identity + all native contracts + upstream cr
 LIMIT=64*1024*1024
 BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
 RESIDUAL_BASELINE="4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
+PARITY_BRANCH="implementation/full-product-parity"
+PARITY_BASELINE="5717cff752685c9d0567b179ce270db50c76fced"
+PARITY_CORE=b"PASS: parity Rust unit tests and C99 core ABI"
+PARITY_TOUR=rb"PASS: parity tour executed ([1-9][0-9]*) core ABI fixtures"
 require=ce.require
 
 def residual_required(branch,commit):
     return branch=="fix/agy-audit-01" and commit!=RESIDUAL_BASELINE
+
+def parity_evidence(log):
+    lines=log.splitlines()
+    tour=[m for line in lines if (m:=re.fullmatch(PARITY_TOUR,line))]
+    require(lines.count(PARITY_CORE)==1 and len(tour)==1 and int(tour[0][1])>=21,
+            "missing mandatory parity behavioral test results")
+    return {"core_unit_and_c99":True,"executed_core_tour_fixtures":int(tour[0][1])}
 
 def digest(raw): return hashlib.sha256(raw).hexdigest()
 def canonical(value): return json.dumps(value,sort_keys=True,separators=(",",":")).encode()
@@ -37,7 +48,8 @@ def private_read(path,limit=LIMIT):
     return path.read_bytes()
 
 def provenance(meta,commit,branch,run_id,artifact_id):
-    require(branch in BRANCHES and re.fullmatch(r"[a-f0-9]{40}",commit) and pos(run_id) and pos(artifact_id),"invalid CI identity")
+    require((branch in BRANCHES or branch==PARITY_BRANCH)
+            and re.fullmatch(r"[a-f0-9]{40}",commit) and pos(run_id) and pos(artifact_id),"invalid CI identity")
     require(set(meta)=={"run","jobs","artifact"},"invalid CI metadata fields")
     run,jobs,art=meta["run"],meta["jobs"],meta["artifact"]
     attempt=run.get("run_attempt")
@@ -49,7 +61,10 @@ def provenance(meta,commit,branch,run_id,artifact_id):
     require(pos(job.get("id")) and job.get("run_id")==run_id and job.get("run_attempt")==attempt
             and job.get("name")=="global" and success(job),"CI global job failed/skipped")
     steps=job.get("steps",[])
-    for name in ("Execute exact global capture","Upload exact global evidence"):
+    steps_required=("Execute exact global capture","Upload exact global evidence")
+    if branch==PARITY_BRANCH:
+        steps_required+=("Prepare pinned parity host dependencies",)
+    for name in steps_required:
         matches=[s for s in steps if s.get("name")==name]
         require(len(matches)==1 and success(matches[0]),"CI required step failed/skipped: "+name)
     origin=art.get("workflow_run") or {}
@@ -71,18 +86,24 @@ def verified_zip(meta,raw,commit,branch,run_id,artifact_id):
         manifest=load(z.read("capture.json").decode("utf-8"))
         log=z.read("global.log")
     fields={"schema","repository","workflow","branch","commit","run_id","attempt","command","exit_code","log_sha256","elapsed_ms"}
-    residual=residual_required(branch,commit)
-    if residual:
+    parity=branch==PARITY_BRANCH
+    attested=parity or residual_required(branch,commit)
+    if attested:
         fields.add("required_agy_tests")
+    if parity:
+        fields.update(("parity_baseline","parity_behavior"))
     require(set(manifest)==fields,"CI manifest schema")
-    require(manifest["schema"]==(2 if residual else 1) and manifest["repository"]==REPO and manifest["workflow"]==WORKFLOW
+    require(manifest["schema"]==(3 if parity else 2 if attested else 1) and manifest["repository"]==REPO and manifest["workflow"]==WORKFLOW
             and manifest["branch"]==branch and manifest["commit"]==commit and manifest["run_id"]==run_id
             and manifest["attempt"]==attempt and manifest["command"]==COMMAND
             and type(manifest["exit_code"]) is int and manifest["exit_code"]==0 and pos(manifest["elapsed_ms"])
             and manifest["log_sha256"]==digest(log),"CI capture manifest mismatch")
     require(log.splitlines()[-1:]==[MARKER] and b"FAIL: host regression" not in log,"CI full global success marker missing")
-    if residual:
+    if attested:
         require(manifest["required_agy_tests"]==evidence_from_log(log),"CI required AGY test results mismatch")
+    if parity:
+        require(manifest["parity_baseline"]==PARITY_BASELINE
+                and manifest["parity_behavior"]==parity_evidence(log),"CI parity evidence mismatch")
     return log,manifest
 
 def verify_saved(directory,info,branch):
@@ -143,7 +164,11 @@ def produce(directory):
     import checkpoint as c
     branch=os.environ["GITHUB_REF_NAME"]; commit=os.environ["GITHUB_SHA"]
     require(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_EVENT_NAME"]=="push"
-            and branch in BRANCHES and c.head()==commit,"not exact CI source")
+            and (branch in BRANCHES or branch==PARITY_BRANCH) and c.head()==commit,"not exact CI source")
+    if branch==PARITY_BRANCH:
+        require(commit!=PARITY_BASELINE and subprocess.run(
+            ["git","merge-base","--is-ancestor",PARITY_BASELINE,commit],cwd=c.ROOT,
+        ).returncode==0,"parity baseline ancestry mismatch")
     c.clean()
     directory=c.outside(directory);directory.mkdir(mode=0o700,parents=True,exist_ok=False)
     path=directory/"global.log";t0=time.monotonic()
@@ -157,7 +182,11 @@ def produce(directory):
                   run_id=int(os.environ["GITHUB_RUN_ID"]),attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
                   command=COMMAND,exit_code=result.returncode,log_sha256=digest(log),
                   elapsed_ms=max(1,round((time.monotonic()-t0)*1000)))
-    if residual_required(branch,commit):
+    if branch==PARITY_BRANCH:
+        manifest.update(schema=3,parity_baseline=PARITY_BASELINE,parity_behavior={},required_agy_tests=[])
+        if result.returncode==0:
+            manifest.update(parity_behavior=parity_evidence(log),required_agy_tests=evidence_from_log(log))
+    elif residual_required(branch,commit):
         manifest.update(schema=2,required_agy_tests=[])
         if result.returncode==0:
             manifest["required_agy_tests"]=evidence_from_log(log)

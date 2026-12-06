@@ -216,10 +216,31 @@ pub unsafe extern "C" fn zfl_core_app_lock_verify(
     pass_ptr: *const u8,
     pass_len: u32,
 ) -> i32 {
+    if verifier_len > 128 || pass_len as usize > app_lock::MAX_PASSWORD_BYTES {
+        return 0;
+    }
     let (Some(stored), Some(pass)) = (unsafe { read_utf8(verifier_ptr, verifier_len) }, unsafe { read_utf8(pass_ptr, pass_len) }) else {
         return 0;
     };
-    i32::from(app_lock::verifies(stored, pass))
+    i32::from(app_lock::verifies_local(stored, pass))
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn zfl_core_app_lock_create(
+    pass_ptr: *const u8, pass_len: u32, out: *mut u8, cap: u32, written: *mut u32,
+) -> i32 {
+    if written.is_null() || pass_len as usize > app_lock::MAX_PASSWORD_BYTES {
+        return -1;
+    }
+    unsafe { *written = 0 };
+    let Some(password) = (unsafe { read_utf8(pass_ptr, pass_len) }) else { return -1; };
+    let Some(verifier) = app_lock::create_local_verifier(password) else { return -1; };
+    unsafe { write_out(&verifier, out, cap, written) }
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn zfl_core_app_lock_wait_seconds(failures: u32) -> u32 {
+    app_lock::wait_after(failures).as_secs() as u32
 }
 
 #[unsafe(no_mangle)]

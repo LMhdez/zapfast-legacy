@@ -39,8 +39,14 @@ int32_t zfl_core_ogg_reserve_bytes(
 int32_t zfl_core_migrate_account_dir(
     const uint8_t *root_ptr, uint32_t root_len, const uint8_t *account_ptr, uint32_t account_len);
 
+/* Exactly 1 denotes a matching production verifier. Invalid input returns 0. */
 int32_t zfl_core_app_lock_verify(
     const uint8_t *verifier_ptr, uint32_t verifier_len, const uint8_t *pass_ptr, uint32_t pass_len);
+
+int32_t zfl_core_app_lock_create(
+    const uint8_t *pass_ptr, uint32_t pass_len, uint8_t *out, uint32_t cap, uint32_t *written);
+
+uint32_t zfl_core_app_lock_wait_seconds(uint32_t failures);
 
 int32_t zfl_core_wsola_speed_up_f32(
     const float *in_ptr, uint32_t in_len, float factor, float *out_ptr, uint32_t out_cap, uint32_t *written);

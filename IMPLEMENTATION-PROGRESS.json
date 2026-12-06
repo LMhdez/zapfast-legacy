@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "branch": "implementation/full-product-parity",
   "spec_baseline_sha": "b3e85fc401059dd5d5eac7101a8650317c1b8177",
-  "updated_at_utc": "2026-12-06T15:09:10Z",
+  "updated_at_utc": "2026-12-06T15:34:20Z",
   "summary": {
     "total_tasks": 41,
     "by_state": {
@@ -65,7 +65,7 @@
       "COMPONENT_IMPLEMENTED": 10,
       "BLOCKED": 4
     },
-    "next_executable_task": "Observe ARMv7 CI on exact pushed candidate; then wire remaining COMPONENT_IMPLEMENTED/INTEGRATION_PARTIAL tasks (0003,0007,0017,0018,0020,0022-0025,0027,0028,0030,0031,0037)",
+    "next_executable_task": "Implement IMP-014/015/016 and close IMP-017 integrity gaps. Continue canonical acceptance task-by-task.",
     "final_accepted": false
   },
   "verified_commits": [],
@@ -645,5 +645,66 @@
     "ARMV7_CI_VALIDATED",
     "PHYSICAL_VALIDATED",
     "BLOCKED"
-  ]
+  ],
+  "resume_checkpoint": {
+    "starting_sha": "5717cff752685c9d0567b179ce270db50c76fced",
+    "final_accepted": false,
+    "ci_recovery": [
+      {
+        "sha": "6ab18869dd7145e88690d847827a85fe3cc046fa",
+        "runs": [
+          47665371886,
+          47665371924,
+          47665372029,
+          47665371856
+        ],
+        "failure": "Executable tour failed Cargo offline without prefetched lockfile inputs. Exact global branch provenance rejected the ref."
+      },
+      {
+        "sha": "9dfde4fd7c0d3d8d663581500d9c49564c021e70",
+        "runs": [
+          47665522043,
+          47665522000,
+          47665522007,
+          47665521985
+        ],
+        "failure": "Both ARMv7 previews failed at the donor rich-composer import inside an Objective-C class extension. Executable cases were skipped in the P4.3 gate. Exact global branch provenance rejected the ref."
+      }
+    ],
+    "current_evidence": [
+      {
+        "id": "IMP-013",
+        "tasks": [
+          "TASK-0033"
+        ],
+        "requirements": [
+          "REQ-0081"
+        ],
+        "tests": [
+          "TEST-0049"
+        ],
+        "scope": "Host C99 positive/negative verifier and retry policy. Pinned ARMv7 Objective-C syntax in both profiles. Keychain/UI and unlink lifecycle require further qualification. Full TASK-0033 includes separate privacy criteria."
+      },
+      {
+        "id": "IMP-018",
+        "tasks": [
+          "TASK-0040",
+          "TASK-0041"
+        ],
+        "requirements": [
+          "REQ-0090",
+          "REQ-0091"
+        ],
+        "tests": [
+          "TEST-0001",
+          "TEST-0052",
+          "TEST-0054"
+        ],
+        "scope": "Exact-branch evidence schema, descendant policy and fail-closed synthetic provenance tests. Live GitHub qualification is recorded against completed exact SHAs."
+      }
+    ],
+    "executed_host_tour_fixtures": 21,
+    "physical_tour_fixtures_executed": 0,
+    "canonical_statuses_revalidated": false
+  }
 }

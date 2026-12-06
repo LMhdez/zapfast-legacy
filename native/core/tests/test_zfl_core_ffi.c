@@ -62,6 +62,22 @@ int main(void) {
     /* 7. App lock verifier rejection */
     const char *bad_ver = "pbkdf2-sha256$99999999$00$00";
     assert(zfl_core_app_lock_verify((const uint8_t *)bad_ver, (uint32_t)strlen(bad_ver), (const uint8_t *)"pw", 2) == 0);
+    const uint8_t password[] = "fixture-secret";
+    const uint8_t wrong[] = "fixture-wrong";
+    uint8_t first[128], second[128];
+    uint32_t first_len = 0, second_len = 0;
+    assert(zfl_core_app_lock_create(password, sizeof(password) - 1, first, sizeof(first), &first_len) == 0);
+    assert(zfl_core_app_lock_create(password, sizeof(password) - 1, second, sizeof(second), &second_len) == 0);
+    assert(first_len == second_len && memcmp(first, second, first_len) != 0);
+    assert(zfl_core_app_lock_verify(first, first_len, password, sizeof(password) - 1) == 1);
+    assert(zfl_core_app_lock_verify(first, first_len, wrong, sizeof(wrong) - 1) == 0);
+    assert(zfl_core_app_lock_verify(first, first_len - 1, password, sizeof(password) - 1) == 0);
+    assert(zfl_core_app_lock_verify(NULL, first_len, password, sizeof(password) - 1) == 0);
+    assert(zfl_core_app_lock_create(wrong, 5, second, sizeof(second), &second_len) == -1 && second_len == 0);
+    assert(zfl_core_app_lock_wait_seconds(2) == 0);
+    assert(zfl_core_app_lock_wait_seconds(3) == 1);
+    assert(zfl_core_app_lock_wait_seconds(4) == 2);
+    assert(zfl_core_app_lock_wait_seconds(UINT32_MAX) == 30);
 
     /* 8. Proxy redaction & invalid scheme rejection */
     const char *proxy = "socks5h://u:topsecret@127.0.0.1:1080";

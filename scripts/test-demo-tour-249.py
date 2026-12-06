@@ -10,11 +10,12 @@ Two clearly separated layers (SPEC-005):
 """
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+from zfl_core_test_support import build_core
 
 sys.dont_write_bytecode = True
 
@@ -76,21 +77,6 @@ class SyntheticTour249Tests(unittest.TestCase):
 
 
 
-def zfl_core_build_ready(core_dir):
-    """True only when the pinned 1.100.0 toolchain can resolve native/core offline; else the host
-    gate (no Rust toolchain/registry cache) skips the executable layer. The Rust/ARMv7 jobs build and
-    run this crate; this skip is reported by unittest, never silently passed."""
-    if not shutil.which("cargo"):
-        return False
-    probe = subprocess.run(
-        ["cargo", "+1.100.0", "metadata", "--offline", "--locked", "--format-version", "1", "--no-deps"],
-        cwd=core_dir, capture_output=True)
-    if probe.returncode != 0:
-        return False
-    full = subprocess.run(
-        ["cargo", "+1.100.0", "fetch", "--offline", "--locked"], cwd=core_dir, capture_output=True)
-    return full.returncode == 0
-
 # (domain, expected_rc, input) -> each row is executed through the real zfl_core C ABI.
 TOUR_ROWS = [
     ("rtl", 1, "\u0645\u0631\u062d\u0628\u0627"),
@@ -119,23 +105,19 @@ TOUR_ROWS = [
 
 class ExecutableTourTests(unittest.TestCase):
     def test_tour_rows_execute_through_real_core_c_abi(self):
-        cargo = shutil.which("cargo")
-        cc = shutil.which("clang") or shutil.which("gcc")
         core = ROOT / "native" / "core"
-        if not cargo or not cc or not zfl_core_build_ready(core):
-            self.skipTest("pinned Rust 1.100.0 toolchain + offline registry + C compiler required for the executable tour")
-        subprocess.run(["cargo", "+1.100.0", "build", "--offline", "--release"], cwd=core, check=True,
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with tempfile.TemporaryDirectory(prefix="zfl-tour-") as td:
             exe = Path(td) / "tour"
+            cc, lib = build_core(core, Path(td))
             subprocess.run([cc, "-std=c99", "-Wall", "-Wextra", "-Werror", "-I", str(core / "include"),
-                            str(core / "tests" / "tour_driver.c"), str(core / "target" / "release" / "libzfl_core.a"),
+                            str(core / "tests" / "tour_driver.c"), str(lib),
                             "-lpthread", "-ldl", "-lm", "-o", str(exe)], check=True)
             payload = "".join(f"{d}\t{rc}\t{text}\n" for d, rc, text in TOUR_ROWS)
             res = subprocess.run([str(exe)], input=payload, capture_output=True, text=True)
             self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
             self.assertIn(f"TOUR executed={len(TOUR_ROWS)} failed=0", res.stdout)
             self.assertEqual(res.stdout.count(" ok\n"), len(TOUR_ROWS))
+            print(f"PASS: parity tour executed {len(TOUR_ROWS)} core ABI fixtures", flush=True)
 
     def test_uikit_surfaces_are_wired_into_production_paths_not_just_compiled(self):
         backend = (ROOT / "native" / "ui" / "ZFLLiveBackend.m").read_text()

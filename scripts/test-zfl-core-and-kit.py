@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Wave 1 behavioral & structural tests for native/core, C99 FFI, ZFLKit design tokens & UIKit fixes."""
 import json
-import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+
+from zfl_core_test_support import build_core
 
 sys.dont_write_bytecode = True
 
@@ -17,40 +17,10 @@ KIT_DIR = ROOT / "native" / "ui" / "zfl_kit"
 
 
 
-def zfl_core_build_ready(core_dir):
-    """True only when the pinned 1.100.0 toolchain can resolve native/core offline; else the host
-    gate (no Rust toolchain/registry cache) skips the executable layer. The Rust/ARMv7 jobs build and
-    run this crate; this skip is reported by unittest, never silently passed."""
-    if not shutil.which("cargo"):
-        return False
-    probe = subprocess.run(
-        ["cargo", "+1.100.0", "metadata", "--offline", "--locked", "--format-version", "1", "--no-deps"],
-        cwd=core_dir, capture_output=True)
-    if probe.returncode != 0:
-        return False
-    full = subprocess.run(
-        ["cargo", "+1.100.0", "fetch", "--offline", "--locked"], cwd=core_dir, capture_output=True)
-    return full.returncode == 0
-
-
 class ZFLCoreAndKitTests(unittest.TestCase):
     def test_cargo_unit_tests_and_c99_ffi_behavior(self):
-        if not zfl_core_build_ready(CORE_DIR):
-            self.skipTest("pinned Rust 1.100.0 toolchain + offline registry not available on this host")
-        subprocess.run(
-            ["cargo", "+1.100.0", "test", "--offline"],
-            cwd=CORE_DIR,
-            check=True,
-        )
-        subprocess.run(
-            ["cargo", "+1.100.0", "build", "--offline", "--release"],
-            cwd=CORE_DIR,
-            check=True,
-        )
-        lib = CORE_DIR / "target" / "release" / "libzfl_core.a"
-        cc = shutil.which("clang") or shutil.which("gcc")
-        self.assertIsNotNone(cc, "C compiler required")
         with tempfile.TemporaryDirectory(prefix="zfl-ffi-test-") as td:
+            cc, lib = build_core(CORE_DIR, Path(td), unit_tests=True)
             exe = Path(td) / "test_zfl_core_ffi"
             subprocess.run(
                 [
@@ -73,6 +43,7 @@ class ZFLCoreAndKitTests(unittest.TestCase):
             )
             res = subprocess.run([str(exe)], check=True, capture_output=True, text=True)
             self.assertIn("PASS: zfl_core C99 FFI", res.stdout)
+            print("PASS: parity Rust unit tests and C99 core ABI", flush=True)
 
     def test_design_tokens_match_specification_hex_values(self):
         spec = json.loads((ROOT / "DESIGN-TOKENS.json").read_text())

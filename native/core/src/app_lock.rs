@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 use crate::text_util::{hex, unhex};
 
 pub const MIN_PASSWORD_CHARS: usize = 6;
+pub const MAX_PASSWORD_BYTES: usize = 256;
 pub const ROUNDS: u32 = 600_000;
 const SCHEME: &str = "pbkdf2-sha256";
 const FREE_TRIES: u32 = 3;
@@ -17,9 +18,13 @@ pub fn verifier(password: &str) -> String {
 }
 
 pub fn verifier_with_rounds(password: &str, rounds: u32) -> String {
+    try_verifier_with_rounds(password, rounds).expect("system RNG unavailable")
+}
+
+fn try_verifier_with_rounds(password: &str, rounds: u32) -> Option<String> {
     let rounds = std::num::NonZeroU32::new(rounds.max(1)).expect("at least one round");
     let salt: [u8; 16] = ring::rand::generate(&ring::rand::SystemRandom::new())
-        .expect("system RNG unavailable")
+        .ok()?
         .expose();
     let mut hash = [0u8; 32];
     ring::pbkdf2::derive(
@@ -29,10 +34,28 @@ pub fn verifier_with_rounds(password: &str, rounds: u32) -> String {
         password.as_bytes(),
         &mut hash,
     );
-    format!("{SCHEME}${rounds}${}${}", hex(&salt), hex(&hash))
+    Some(format!("{SCHEME}${rounds}${}${}", hex(&salt), hex(&hash)))
 }
 
 pub fn verifies(stored: &str, password: &str) -> bool {
+    verifies_at_minimum(stored, password, 1)
+}
+
+pub fn create_local_verifier(password: &str) -> Option<String> {
+    if password.len() > MAX_PASSWORD_BYTES || password.chars().count() < MIN_PASSWORD_CHARS {
+        return None;
+    }
+    try_verifier_with_rounds(password, ROUNDS)
+}
+
+pub fn verifies_local(stored: &str, password: &str) -> bool {
+    password.len() <= MAX_PASSWORD_BYTES && verifies_at_minimum(stored, password, ROUNDS)
+}
+
+fn verifies_at_minimum(stored: &str, password: &str, minimum: u32) -> bool {
+    if stored.len() > 128 {
+        return false;
+    }
     let mut parts = stored.split('$');
     let (Some(SCHEME), Some(rounds), Some(salt), Some(expected), None) = (
         parts.next(),
@@ -46,7 +69,7 @@ pub fn verifies(stored: &str, password: &str) -> bool {
     let Some(rounds) = rounds
         .parse::<u32>()
         .ok()
-        .filter(|rounds| *rounds <= 10 * ROUNDS)
+        .filter(|rounds| (minimum..=10 * ROUNDS).contains(rounds))
         .and_then(std::num::NonZeroU32::new)
     else {
         return false;
@@ -54,6 +77,9 @@ pub fn verifies(stored: &str, password: &str) -> bool {
     let (Some(salt), Some(expected)) = (unhex(salt), unhex(expected)) else {
         return false;
     };
+    if salt.len() != 16 || expected.len() != 32 {
+        return false;
+    }
     ring::pbkdf2::verify(
         ring::pbkdf2::PBKDF2_HMAC_SHA256,
         rounds,

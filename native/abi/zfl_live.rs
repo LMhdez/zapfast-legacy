@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::{path::Path, sync::{Arc, atomic::{AtomicBool, Ordering}}, thread, time::Duration};
 
-pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 18]> =
+pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 20]> =
     std::sync::LazyLock::new(|| [
         zfl_core::ffi::zfl_core_abi_version as *const () as usize,
         zfl_core::ffi::zfl_core_build_identity_json as *const () as usize,
@@ -21,6 +21,8 @@ pub(crate) static ZFL_CORE_RETAINED_FFI_SYMBOLS: std::sync::LazyLock<[usize; 18]
         zfl_core::ffi::zfl_core_ogg_reserve_bytes as *const () as usize,
         zfl_core::ffi::zfl_core_migrate_account_dir as *const () as usize,
         zfl_core::ffi::zfl_core_app_lock_verify as *const () as usize,
+        zfl_core::ffi::zfl_core_app_lock_create as *const () as usize,
+        zfl_core::ffi::zfl_core_app_lock_wait_seconds as *const () as usize,
         zfl_core::ffi::zfl_core_wsola_speed_up_f32 as *const () as usize,
         zfl_core::ffi::zfl_core_validate_proxy_redacted as *const () as usize,
         zfl_core::ffi::zfl_core_quarantine_session_atomic as *const () as usize,

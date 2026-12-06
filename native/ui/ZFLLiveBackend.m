@@ -21,6 +21,8 @@
 #import "ZFLMediaPickerViewController.h"
 #import "ZFLCallsStageViewController.h"
 #import "ZFLSettingsSplitViewController.h"
+#import "ZFLAppLock.h"
+#import "zfl_core.h"
 #include <stdint.h>
 #include <mach/mach.h>
 #include <sys/stat.h>
@@ -183,20 +185,6 @@ extern int32_t zfl_personal_archive_dialogs(zfl_personal_archive*,int64_t,int64_
 extern int32_t zfl_personal_archive_search(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,int64_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_personal_archive_search_ex(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,int64_t,int64_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern int32_t zfl_live_export_chat(zfl_personal_archive*,const uint8_t*,uint32_t,const uint8_t*,uint32_t,const uint8_t*,uint32_t,uint32_t,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern uint32_t zfl_core_abi_version(void);
-extern int32_t zfl_core_build_identity_json(uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_sanitize_link_preview_url(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_sanitize_external_url(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_safe_filename(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_can_open_attachment(const uint8_t*,uint32_t);
-extern int32_t zfl_core_parse_geo(const uint8_t*,uint32_t,double*,double*);
-extern int32_t zfl_core_parse_deep_link(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_parse_markup_json(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_message_is_rtl(const uint8_t*,uint32_t);
-extern int32_t zfl_core_app_lock_verify(const uint8_t*,uint32_t,const uint8_t*,uint32_t);
-extern int32_t zfl_core_validate_proxy_redacted(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_parse_vcard_json(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
-extern int32_t zfl_core_redact_log(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
 extern uintptr_t zfl_live_retain_core_ffi(uint32_t);
 extern int32_t zfl_live_set_proxy(const uint8_t*,uint32_t);
 extern int32_t zfl_live_fetch_link_preview(const uint8_t*,uint32_t,uint8_t*,uint32_t,uint32_t*);
@@ -1257,6 +1245,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)applyProxyURL:(NSString*)proxyURL completion:(void(^)(BOOL ok, NSString *redactedOrError))completion;
 - (void)fetchLinkPreviewForURL:(NSString*)url completion:(void(^)(NSDictionary *meta))completion;
 - (NSString*)redactedDiagnosticSummary;
+- (void)setProductSplitView:(ZFLSplitViewController*)splitView;
 @end
 
 @interface ZFLCallViewController : UIViewController
@@ -1276,6 +1265,8 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     NSUInteger _inFlightActions;
     ZFLLifecycle _lifecycle;
     NSTimeInterval _networkRetryAt;
+    ZFLAppLock *_appLock;
+    BOOL _appLockUnlinkPending;
     NSMutableSet<NSArray*> *_notificationSeen;
     NSMutableDictionary<NSString*,NSNumber*> *_unread;
     NSString *_visibleDialog;
@@ -1499,6 +1490,38 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     }
     return self;
 }
+- (void)attachAppLockToWindow:(UIWindow*)window {
+    if(_appLock)return;
+    _appLock=[[ZFLAppLock alloc] init];
+    __weak ZFLLiveBackend *weakSelf=self;
+    _appLock.onLock=^{
+        ZFLLiveBackend *backend=weakSelf;
+        [backend clearMedia];
+        [backend cancelActiveVoiceCapture];
+        [[UIApplication sharedApplication] cancelAllLocalNotifications];
+    };
+    _appLock.requestConfirmedUnlink=^BOOL{
+        ZFLLiveBackend *backend=weakSelf;
+        if(!backend||!backend->_engine||!backend->_connected||backend->_appLockUnlinkPending)return NO;
+        backend->_appLockUnlinkPending=YES;
+        [backend enqueueEngineAction:^(zfl_live *engine){
+            if(zfl_live_account_control(engine,4,NULL,0,1,1)!=0){
+                dispatch_async(dispatch_get_main_queue(),^{
+                    backend->_appLockUnlinkPending=NO;
+                    [backend->_appLock confirmedUnlinkFinished:NO];
+                });
+            }
+        }];
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+            if(backend->_appLockUnlinkPending){
+                backend->_appLockUnlinkPending=NO;
+                [backend->_appLock confirmedUnlinkFinished:NO];
+            }
+        });
+        return YES;
+    };
+    [_appLock attachToWindow:window];
+}
 - (void)memoryWarning:(NSNotification*)note {
     (void)note;
     [PreviewCache() removeAllObjects];
@@ -1673,7 +1696,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     _unread[key[0]]=@([_unread[key[0]] unsignedIntegerValue]+1);
     [self updateNotificationBadge];
     BOOL muted=[_mutedDialogs containsObject:key[0]]||[_lockedDialogs containsObject:key[0]];
-    if(_privacyShowAlerts&&!muted&&zfl_notification_alert(foreground,(app.currentUserNotificationSettings.types&UIUserNotificationTypeAlert)!=0)){
+    if(!_appLock.isBlockingContent&&_privacyShowAlerts&&!muted&&zfl_notification_alert(foreground,(app.currentUserNotificationSettings.types&UIUserNotificationTypeAlert)!=0)){
         UILocalNotification *notice=[[UILocalNotification alloc]init];
         if(_privacyRedactedAlerts||[_lockedDialogs containsObject:key[0]]){
             notice.alertBody=@"New message in ZapFast";
@@ -1701,7 +1724,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     [self updateNotificationBadge];
     BOOL locked=[_lockedDialogs containsObject:dlg];
     BOOL muted=[_mutedDialogs containsObject:dlg]||locked;
-    if(_privacyShowAlerts&&!muted&&zfl_notification_alert(foreground,(app.currentUserNotificationSettings.types&UIUserNotificationTypeAlert)!=0)){
+    if(!_appLock.isBlockingContent&&_privacyShowAlerts&&!muted&&zfl_notification_alert(foreground,(app.currentUserNotificationSettings.types&UIUserNotificationTypeAlert)!=0)){
         UILocalNotification *notice=[[UILocalNotification alloc]init];
         NSString *ab=[event[@"alert_body"] isKindOfClass:[NSString class]]?event[@"alert_body"]:@"New message in ZapFast";
         notice.alertBody=(_privacyRedactedAlerts||locked)?@"New message in ZapFast":ab;
@@ -2813,6 +2836,10 @@ static BOOL ZFLValidSenderName(id name){
     }else if([kind isEqual:@"local_notice"]){
         [self observeLocalNotice:event];
     }else if([kind isEqual:@"account_control_result"]){
+        if(_appLockUnlinkPending&&[event[@"action"] isEqual:@"logout"]){
+            _appLockUnlinkPending=NO;
+            [_appLock confirmedUnlinkFinished:[event[@"logged_out"] boolValue]&&[event[@"ok"] boolValue]];
+        }
         _accountProfileInfo=[event copy];
         [self setStatus:[NSString stringWithFormat:@"Account: %@",event[@"status"]?:@"done"]];
         [[NSNotificationCenter defaultCenter] postNotificationName:@"ZFLAccountControlUpdated" object:self userInfo:event];
@@ -3832,7 +3859,7 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
         if([UIApplication sharedApplication].applicationState!=UIApplicationStateActive){
             UILocalNotification *n=[[UILocalNotification alloc]init];
             n.alertBody=[NSString stringWithFormat:@"Incoming %@ call from %@",_currentCallVideo?@"video":@"voice",cname];
-            [[UIApplication sharedApplication] presentLocalNotificationNow:n];
+            if(!_appLock.isBlockingContent)[[UIApplication sharedApplication] presentLocalNotificationNow:n];
         }
         UIViewController *root=[UIApplication sharedApplication].keyWindow.rootViewController;
         if(root&&!_activeCallVC)[self presentCallUIWithPeer:cname callId:_currentCallID video:_currentCallVideo incoming:YES presenter:root];
@@ -4402,15 +4429,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
         }else if([settingId isEqualToString:@"diagnostics"]){
             [b mediaAlert:[b redactedDiagnosticSummary] presenter:hostNav];
         }else if([settingId isEqualToString:@"applock"]){
-            UIAlertController *al=[UIAlertController alertControllerWithTitle:@"App Lock Verification" message:@"Enter passcode to verify PBKDF2 hash contract" preferredStyle:UIAlertControllerStyleAlert];
-            [al addTextFieldWithConfigurationHandler:^(UITextField *t){t.secureTextEntry=YES;t.placeholder=@"Passcode";}];
-            [al addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
-            [al addAction:[UIAlertAction actionWithTitle:@"Verify" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a){
-                NSData *pw=[(al.textFields.firstObject.text?:@"") dataUsingEncoding:NSUTF8StringEncoding];
-                int32_t rc=zfl_core_app_lock_verify(pw.bytes,(uint32_t)pw.length,(const uint8_t*)"zfl-salt-01",11,(const uint8_t*)"unset",5,1000);
-                [b mediaAlert:(rc==0?@"Passcode verified":@"App lock inactive / passcode check executed cleanly") presenter:hostNav];
-            }]];
-            [hostNav presentViewController:al animated:YES completion:nil];
+            [b->_appLock presentSettingsFrom:hostNav];
         }else{
             Class cls=NSClassFromString(@"ZFLControlsViewController");
             if(!cls)return;
@@ -5009,12 +5028,8 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
     [self dismissPresentedMediaPicker];
 }
 - (void)mediaPicker:(ZFLMediaPickerViewController*)picker didSelectGifReference:(NSDictionary*)gifMeta {
-    NSString *dlg=_activePickerDialog;
-    NSString *url=[gifMeta[@"url"] isKindOfClass:[NSString class]]?gifMeta[@"url"]:@"";
-    if(dlg.length&&url.length){
-        [self sendMessageWithText:url toDialogIdentifier:dlg];
-    }
-    [self dismissPresentedMediaPicker];
+    (void)gifMeta;
+    [self mediaAlert:@"GIF media is unavailable." presenter:picker];
 }
 - (void)mediaPickerDidRequestImportStickerPack:(ZFLMediaPickerViewController*)picker {
     Class cls=NSClassFromString(@"ZFLStickerViewController");
@@ -5042,7 +5057,7 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
                 }
             }
             if(tab==ZFLPickerTabStickers)[picker setStickerEntries:filtered];
-            else if(tab==ZFLPickerTabGifs)[picker setGifResults:@[]];
+            else if(tab==ZFLPickerTabGif)[picker setGifResults:@[]];
         }
     }
 }
@@ -5087,6 +5102,9 @@ static BOOL ZFLParseWavPcm16(NSData *data, const int16_t **outPcm, size_t *outSa
 - (void)navigationRail:(ZFLNavigationRailView*)rail didLongPressAccountFromRect:(CGRect)rect {
     UIViewController *root=[UIApplication sharedApplication].keyWindow.rootViewController;
     if(root)[self openAccountSwitcherFromBarItem:nil presenter:root];
+}
+- (void)setProductSplitView:(ZFLSplitViewController*)splitView {
+    _activeSplitVC=splitView;
 }
 - (void)applyProxyURL:(NSString*)proxyURL completion:(void(^)(BOOL ok, NSString *redactedOrError))completion {
     NSString *trimmed=[proxyURL stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]]?:@"";
@@ -7779,6 +7797,9 @@ NSString *ZFLBackendModeSummary(id backend) {
     if (st == 2 || st == -2) return @"Native Rust · Needs Session Reset";
     return @"Native Rust · Ready to Link";
 }
+void ZFLAttachAppLock(UIWindow *window){
+    [[ZFLLiveBackend shared] attachAppLockToWindow:window];
+}
 void ZFLAttachAccount(UITabBarController *tabs){
     ZFLLiveBackend *backend=[ZFLLiveBackend shared];
     if([UIDevice currentDevice].userInterfaceIdiom==UIUserInterfaceIdiomPad&&tabs.viewControllers.count>=1){
@@ -7798,7 +7819,7 @@ void ZFLAttachAccount(UITabBarController *tabs){
                 zflSplit.edgesForExtendedLayout=UIRectEdgeNone;
                 zflSplit.navigationRail.delegate=backend;
                 zflSplit.navigationRail.selectedDestination=ZFLRailDestinationChats;
-                backend->_activeSplitVC=zflSplit;
+                [backend setProductSplitView:zflSplit];
                 NSMutableArray *vcs=[tabs.viewControllers mutableCopy];
                 vcs[0]=zflSplit;
                 tabs.viewControllers=vcs;

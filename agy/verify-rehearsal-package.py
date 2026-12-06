@@ -20,6 +20,7 @@ spec_m.loader.exec_module(vm)
 MARKERS=(b"ZFL_SSH_QUALIFICATION_STATUS_V1",b"zfl-ssh-qualification-request.plist",
          b"zfl-ssh-qualification-response.plist",b"zfl-ssh-qualification-ledger")
 ALLOWED_BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
+PARITY_BRANCH="implementation/full-product-parity"
 FIX_AUDIT_EXTRA_FILES={"SBOM.spdx.json","Rust-THIRD-PARTY-NOTICES.txt","whatsapp-rust-LICENSE.txt",*vm.EXPECTED_ASSETS}
 RESIDUAL_BASELINE="4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
 INVENTORY_FILES={"Build-Inventory.json","SBOM.spdx.json","Rust-THIRD-PARTY-NOTICES.txt","Rust-License-Texts.zip"}
@@ -34,7 +35,7 @@ def verify_mode(info,binary,mode):
 
 def main(argv):
     archive,metadata,artifact_id,digest,head,run,branch,mode=argv
-    v.require(branch in ALLOWED_BRANCHES and mode in ("0","1"),"unauthorized audit branch/mode")
+    v.require((branch in ALLOWED_BRANCHES or branch==PARITY_BRANCH) and mode in ("0","1"),"unauthorized audit branch/mode")
     expected_name="zapfast-p43-ssh-qualification-evidence" if mode=="1" else "zapfast-p43-evidence"
     a=json.loads(Path(metadata).read_text())
     artifact_id=int(artifact_id);run=int(run)
@@ -60,7 +61,7 @@ def main(argv):
         ipa=z.read(filename)
         v.require(z.read("PREVIEW-SHA256SUMS").decode().split()==[v.sha(ipa),filename],"IPA checksum mismatch")
         has_inventory="Build-Inventory.json" in z.namelist()
-        if branch=="fix/agy-audit-01" and head!=RESIDUAL_BASELINE:
+        if branch==PARITY_BRANCH or (branch=="fix/agy-audit-01" and head!=RESIDUAL_BASELINE):
             v.require(has_inventory,"missing uploaded build inventory")
         if has_inventory:
             bundled_evidence={name:z.read(name) for name in UPLOADED_NOTICE_FILES}

@@ -1,0 +1,10 @@
+#import <UIKit/UIKit.h>
+
+@interface ZFLAppLock : NSObject
+@property(nonatomic, readonly, getter=isBlockingContent) BOOL blockingContent;
+@property(nonatomic, copy) void (^onLock)(void);
+@property(nonatomic, copy) BOOL (^requestConfirmedUnlink)(void);
+- (void)attachToWindow:(UIWindow *)window;
+- (void)presentSettingsFrom:(UIViewController *)presenter;
+- (void)confirmedUnlinkFinished:(BOOL)success;
+@end

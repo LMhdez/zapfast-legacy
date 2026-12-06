@@ -28,6 +28,7 @@ CURRENT_REQUIRED = REQUIRED + (
     "test-ui-residual-contracts.py",
     "test-voip-p0-contracts.py",
 )
+PARITY_REQUIRED = {"test-demo-tour-249.py", "test-zfl-core-and-kit.py"}
 WORKFLOW = ".github/workflows/zapfast-p69-identity.yml"
 NAMES = (
     "Prepare exact existing archive adapter and identity tests",
@@ -59,6 +60,8 @@ def inventory(source, baseline=False):
     paths = sorted((source / "scripts").glob("test-*.py"))
     require(all(p.is_file() and not p.is_symlink() for p in paths), "invalid test path")
     expected = set(REQUIRED) - {"test-p69-media-package.py"} if baseline else set(CURRENT_REQUIRED)
+    if not baseline and (source / "native/core/Cargo.lock").is_file():
+        expected.update(PARITY_REQUIRED)
     missing = expected - {p.name for p in paths}
     require(not missing, "missing required tests: " + ", ".join(sorted(missing)))
     return paths
@@ -83,13 +86,17 @@ def fast(source, baseline=False):
     tests = inventory(source, baseline)
     print("HOST INVENTORY: " + ", ".join(p.name for p in tests), flush=True)
     with tempfile.TemporaryDirectory(prefix="zfl-host-fast-") as temp:
-        env = dict(os.environ, PYTHONPYCACHEPREFIX=str(Path(temp) / "pycache"))
+        env = dict(os.environ, PYTHONPYCACHEPREFIX=str(Path(temp) / "pycache"),
+                   CARGO_TARGET_DIR=str(Path(temp) / "cargo-target"))
         run([sys.executable, "-m", "py_compile", *syntax_paths(source, baseline)], source, env)
         run(["bash", "-n", "scripts/checkpoint-batch.sh"], source, env)
         for test in tests:
             run([sys.executable, test], source, env)
         if not baseline:
             run([sys.executable, "-B", "agy/qualify_residual.py"], source, env)
+            if (source / "native/core/Cargo.lock").is_file():
+                run([sys.executable, "-B", "-m", "unittest",
+                     "test_ci_global.GlobalCI.test_parity_requires_exact_steps_and_executed_behavior"], source / "agy", env)
     print(f"PASS: {'historical baseline audit' if baseline else 'current fast host'} ({len(tests)} scripts)", flush=True)
 
 def block(text, name):
