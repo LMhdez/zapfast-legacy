@@ -1439,6 +1439,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 - (void)cancelActiveVoiceCapture;
 - (NSString*)nextOpId;
 - (void)flushDiagnostics;
+- (NSArray<ZFLLiveMessage*>*)matchingMessagesDialog:(NSString*)dialog rawId:(NSString*)rawId participant:(NSString*)part;
 - (NSString*)activeAccountSlotId;
 - (NSArray<ZFLAccountSummaryItem*>*)accountSummaryItems;
 - (BOOL)switchAccountToSlot:(NSString*)slotId;
@@ -3109,6 +3110,28 @@ static BOOL ZFLValidSenderName(id name){
     named[@"sender_name"]=@"New";named[@"timestamp"]=@101;[self record:named submitted:NO];
     ok=ok&&[gma.senderName isEqual:@"New"]&&!ZFLValidSenderName(@"Bad\nname")&&
         !ZFLValidSenderName([@"x" stringByPaddingToLength:129 withString:@"x" startingAtIndex:0]);
+    // ZFL-RECONNECT-01: mutation lookup with the real live store and optional
+    // history buffer. Synthetic fixtures only; no session/archive writes.
+    NSMutableArray<ZFLLiveMessage*> *savedOlderRows=_olderRows;
+    _olderRows=nil;
+    NSArray *liveHits=[self matchingMessagesDialog:g rawId:@"same" participant:@"123@lid"];
+    BOOL mutationOK=gma&&gmb&&liveHits.count==1&&liveHits.firstObject==gma&&
+        [self matchingMessagesDialog:g rawId:@"missing" participant:nil].count==0&&
+        [self matchingMessagesDialog:g rawId:@"same" participant:@"999@lid"].count==0;
+    ZFLLiveMessage *olderFixture=[[ZFLLiveMessage alloc]initWithIdentifier:@"older-fixture" dialogIdentifier:g text:@"Older fixture" date:[NSDate date] outgoing:NO];
+    olderFixture.participant=@"126@lid";
+    olderFixture.routeKey=@[g,@"same",@"126@lid"];
+    _olderRows=[NSMutableArray arrayWithObject:olderFixture];
+    NSArray *olderHits=[self matchingMessagesDialog:g rawId:@"same" participant:@"126@lid"];
+    NSArray *allHits=[self matchingMessagesDialog:g rawId:@"same" participant:nil];
+    mutationOK=mutationOK&&olderHits.count==1&&olderHits.firstObject==olderFixture&&
+        allHits.count==3&&[allHits containsObject:gma]&&[allHits containsObject:gmb]&&[allHits containsObject:olderFixture];
+    _olderRows=nil;
+    NSArray *closedHits=[self matchingMessagesDialog:g rawId:@"same" participant:@"123@lid"];
+    mutationOK=mutationOK&&closedHits.count==1&&closedHits.firstObject==gma&&
+        [self matchingMessagesDialog:g rawId:@"same" participant:@"126@lid"].count==0;
+    _olderRows=savedOlderRows;
+    ok=ok&&mutationOK;
     [_historyNames removeAllObjects];[_groupNames removeAllObjects];[_senderNames removeAllObjects];[_dialogSummaries removeAllObjects];
     [_messages removeAllObjects];[_early removeAllObjects];_allowDirect=saved;
     return ok;
@@ -4212,7 +4235,9 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
 - (NSArray<ZFLLiveMessage*>*)matchingMessagesDialog:(NSString*)dialog rawId:(NSString*)rawId participant:(NSString*)part {
     if(!dialog.length||!rawId.length)return @[];
     NSMutableArray<ZFLLiveMessage*> *hits=[NSMutableArray array];
-    for(NSMutableArray *list in @[_messages,_olderRows]){
+    // History is optional until openHistory: and becomes nil again on close.
+    // Never construct an NSArray literal containing a nil history buffer.
+    for(NSArray *list in @[_messages ?: @[],_olderRows ?: @[]]){
         for(ZFLLiveMessage *m in list){
             if([m.dialogIdentifier isEqual:dialog]&&m.routeKey.count>=2&&[m.routeKey[1] isEqual:rawId]){
                 if(!part.length||[m.participant isEqual:part]||(!m.participant.length&&m.isOutgoing)){
@@ -4248,8 +4273,8 @@ static NSDictionary *ZFLFileAVInfo(NSURL *url,BOOL video){
                     rep.exportPlan=m.exportPlan;rep.renderRoute=m.renderRoute;rep.edited=YES;rep.starred=m.starred;
                     rep.pinned=m.pinned;rep.viewOnce=m.viewOnce;rep.isForwarded=m.isForwarded;rep.myPollVotes=m.myPollVotes;
                     rep.pollTallies=m.pollTallies;rep.pollVoterChoices=m.pollVoterChoices;rep.pollUnknownCount=m.pollUnknownCount;
-                    NSUInteger i1=[_messages indexOfObjectIdenticalTo:m];if(i1!=NSNotFound)_messages[i1]=rep;
-                    NSUInteger i2=[_olderRows indexOfObjectIdenticalTo:m];if(i2!=NSNotFound)_olderRows[i2]=rep;
+                    NSUInteger i1=_messages?[_messages indexOfObjectIdenticalTo:m]:NSNotFound;if(i1!=NSNotFound)_messages[i1]=rep;
+                    NSUInteger i2=_olderRows?[_olderRows indexOfObjectIdenticalTo:m]:NSNotFound;if(i2!=NSNotFound)_olderRows[i2]=rep;
                 }
             }
             if(dialog.length&&mid.length){

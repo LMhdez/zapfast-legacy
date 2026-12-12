@@ -52,6 +52,29 @@ class BackendLifecycleTests(unittest.TestCase):
         # Keep the real startup presentation check wired; do not make it pass by omission.
         self.assertIn("@(PresentationContract()&&ZFLArchiveKeyPolicyContract()", m)
 
+    def test_mutation_matching_accepts_absent_history(self):
+        # ZFL-RECONNECT-01: source guard plus native offline fixture wiring.
+        m = BACKEND_M.read_text()
+        matcher = m.split("- (NSArray<ZFLLiveMessage*>*)matchingMessagesDialog:", 2)[-1]
+        matcher = matcher.split("\n- (ZFLLiveMessage*)findByDialog:", 1)[0]
+        self.assertIn("@[_messages ?: @[],_olderRows ?: @[]]", matcher)
+        self.assertNotIn("@[_messages,_olderRows]", matcher)
+        self.assertIn("_olderRows?[_olderRows indexOfObjectIdenticalTo:m]:NSNotFound", m)
+        fixture = m.split("- (BOOL)offlineRoutingStoreContract {", 1)[1]
+        fixture = fixture.split("\n- (void)event:", 1)[0]
+        for snippet in (
+            "NSMutableArray<ZFLLiveMessage*> *savedOlderRows=_olderRows;",
+            "NSArray *liveHits=[self matchingMessagesDialog:",
+            "NSArray *olderHits=[self matchingMessagesDialog:",
+            "NSArray *allHits=[self matchingMessagesDialog:",
+            "NSArray *closedHits=[self matchingMessagesDialog:",
+            "_olderRows=savedOlderRows;",
+            "ok=ok&&mutationOK;",
+        ):
+            self.assertIn(snippet, fixture)
+        self.assertGreaterEqual(fixture.count("_olderRows=nil;"), 2)
+        self.assertIn("[self offlineRoutingStoreContract]", m)
+
     def test_live_lifecycle_contract_wired(self):
         live = ZFL_LIVE.read_text()
         self.assertIn("pub(crate) fn offline_live_lifecycle_contract() -> bool", live)
