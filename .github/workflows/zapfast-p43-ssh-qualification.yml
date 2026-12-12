@@ -1,7 +1,7 @@
 name: ZapFast Legacy P4.3 - SSH qualification
 on:
   push:
-    branches: [fix/agy-audit-01, implementation/full-product-parity]
+    branches: [fix/agy-audit-01, implementation/full-product-parity, fix/startup-singleton-deadlock]
     paths:
       - 'native/**'
       - 'scripts/**'

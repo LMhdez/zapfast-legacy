@@ -98,6 +98,13 @@ class GlobalCI(unittest.TestCase):
         step["conclusion"]="skipped"
         with self.assertRaisesRegex(ValueError,"required step failed/skipped"):
             self.verify()
+    def test_startup_fix_branch_requires_parity_steps(self):
+        self.branch="fix/startup-singleton-deadlock"
+        self.m["branch"]=self.branch
+        self.meta["run"]["head_branch"]=self.branch
+        self.meta["artifact"]["workflow_run"]["head_branch"]=self.branch
+        with self.assertRaisesRegex(ValueError,"required step failed/skipped"):
+            self.verify()
     def test_wrong_attempt(self):
         self.m["attempt"]=1
         with self.assertRaises(ValueError):self.verify()

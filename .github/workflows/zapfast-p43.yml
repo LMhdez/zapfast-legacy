@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity]
+    branches: [main, qualification/p68-recovery, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity, fix/startup-singleton-deadlock]
     paths:
       - 'native/**'
       - 'scripts/**'
@@ -2202,7 +2202,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Verify uploaded rehearsal artifact bytes and exact Preview package
-        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-final-offline' || github.ref == 'refs/heads/fix/agy-audit-01' || github.ref == 'refs/heads/implementation/full-product-parity')
+        if: success() && (github.ref == 'refs/heads/prep/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-oneshot' || github.ref == 'refs/heads/implementation/agy-final-offline' || github.ref == 'refs/heads/fix/agy-audit-01' || github.ref == 'refs/heads/implementation/full-product-parity' || github.ref == 'refs/heads/fix/startup-singleton-deadlock')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

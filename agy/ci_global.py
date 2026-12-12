@@ -23,6 +23,7 @@ LIMIT=64*1024*1024
 BRANCHES={"prep/agy-oneshot","implementation/agy-oneshot","implementation/agy-final-offline","fix/agy-audit-01"}
 RESIDUAL_BASELINE="4c12ee84583f15aaec8ccb8250683f70a8a7c6cf"
 PARITY_BRANCH="implementation/full-product-parity"
+PARITY_BRANCHES={PARITY_BRANCH,"fix/startup-singleton-deadlock"}
 PARITY_BASELINE="5717cff752685c9d0567b179ce270db50c76fced"
 PARITY_CORE=b"PASS: parity Rust unit tests and C99 core ABI"
 PARITY_TOUR=rb"PASS: parity tour executed ([1-9][0-9]*) core ABI fixtures"
@@ -55,7 +56,7 @@ def private_read(path,limit=LIMIT):
     return path.read_bytes()
 
 def provenance(meta,commit,branch,run_id,artifact_id):
-    require((branch in BRANCHES or branch==PARITY_BRANCH)
+    require((branch in BRANCHES or branch in PARITY_BRANCHES)
             and re.fullmatch(r"[a-f0-9]{40}",commit) and pos(run_id) and pos(artifact_id),"invalid CI identity")
     require(set(meta)=={"run","jobs","artifact"},"invalid CI metadata fields")
     run,jobs,art=meta["run"],meta["jobs"],meta["artifact"]
@@ -69,7 +70,7 @@ def provenance(meta,commit,branch,run_id,artifact_id):
             and job.get("name")=="global" and success(job),"CI global job failed/skipped")
     steps=job.get("steps",[])
     steps_required=("Execute exact global capture","Upload exact global evidence")
-    if branch==PARITY_BRANCH:
+    if branch in PARITY_BRANCHES:
         steps_required+=("Prepare pinned parity host dependencies",)
     for name in steps_required:
         matches=[s for s in steps if s.get("name")==name]
@@ -93,7 +94,7 @@ def verified_zip(meta,raw,commit,branch,run_id,artifact_id):
         manifest=load(z.read("capture.json").decode("utf-8"))
         log=z.read("global.log")
     fields={"schema","repository","workflow","branch","commit","run_id","attempt","command","exit_code","log_sha256","elapsed_ms"}
-    parity=branch==PARITY_BRANCH
+    parity=branch in PARITY_BRANCHES
     attested=parity or residual_required(branch,commit)
     if attested:
         fields.add("required_agy_tests")
@@ -171,8 +172,8 @@ def produce(directory):
     import checkpoint as c
     branch=os.environ["GITHUB_REF_NAME"]; commit=os.environ["GITHUB_SHA"]
     require(os.environ["GITHUB_REPOSITORY"]==REPO and os.environ["GITHUB_EVENT_NAME"]=="push"
-            and (branch in BRANCHES or branch==PARITY_BRANCH) and c.head()==commit,"not exact CI source")
-    if branch==PARITY_BRANCH:
+            and (branch in BRANCHES or branch in PARITY_BRANCHES) and c.head()==commit,"not exact CI source")
+    if branch in PARITY_BRANCHES:
         require(commit!=PARITY_BASELINE and subprocess.run(
             ["git","merge-base","--is-ancestor",PARITY_BASELINE,commit],cwd=c.ROOT,
         ).returncode==0,"parity baseline ancestry mismatch")
@@ -189,7 +190,7 @@ def produce(directory):
                   run_id=int(os.environ["GITHUB_RUN_ID"]),attempt=int(os.environ["GITHUB_RUN_ATTEMPT"]),
                   command=COMMAND,exit_code=result.returncode,log_sha256=digest(log),
                   elapsed_ms=max(1,round((time.monotonic()-t0)*1000)))
-    if branch==PARITY_BRANCH:
+    if branch in PARITY_BRANCHES:
         manifest.update(schema=3,parity_baseline=PARITY_BASELINE,parity_behavior={},required_agy_tests=[])
         if result.returncode==0:
             manifest.update(parity_behavior=parity_evidence(log),required_agy_tests=evidence_from_log(log))

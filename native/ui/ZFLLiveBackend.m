@@ -1138,7 +1138,10 @@ NSString *ZFLAccessibleMessageText(NGMessage *message) {
     return ZFLDisplayText(message);
 }
 
-extern id<NGMessagingBackend> ZFLApplicationBackend(void);
+// Rendering must not construct the application backend: the startup presentation
+// contract configures a cell while the singleton's dispatch_once is still active.
+// Publish a non-owning delegate only after init returns; offline fixtures use nil.
+static __weak id<ZFLRichCardActionDelegate> ZFLPublishedRichCardDelegate;
 
 ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
     ZFLMessageBubbleViewModel *vm=[[ZFLMessageBubbleViewModel alloc]init];
@@ -1197,7 +1200,7 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
             else if([m.delivery hasPrefix:@"Server accepted"]||[m.delivery hasPrefix:@"Own "])vm.receiptState=ZFLReceiptVisualSent;
             else if([m.delivery hasPrefix:@"Submitted"])vm.receiptState=ZFLReceiptVisualPending;
         }
-        id<ZFLRichCardActionDelegate> cardDel = (id<ZFLRichCardActionDelegate>)(id)ZFLApplicationBackend();
+        id<ZFLRichCardActionDelegate> cardDel = ZFLPublishedRichCardDelegate;
         if (m.rich) {
             NSMutableDictionary *richCopy = [m.rich mutableCopy];
             if (m.pollTallies.count) richCopy[@"votes"] = [m.pollTallies copy];
@@ -1647,7 +1650,10 @@ ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {
 + (instancetype)shared {
     static ZFLLiveBackend *b;
     static dispatch_once_t once;
-    dispatch_once(&once,^{b=[[self alloc]init];});
+    dispatch_once(&once,^{
+        b=[[self alloc]init];
+        ZFLPublishedRichCardDelegate=(id<ZFLRichCardActionDelegate>)b;
+    });
     return b;
 }
 - (NSString*)sessionDirectoryForSlot:(NSString*)slotId {

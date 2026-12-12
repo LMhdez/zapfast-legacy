@@ -31,6 +31,27 @@ class BackendLifecycleTests(unittest.TestCase):
         ):
             self.assertIn(snippet, m, f"Missing lifecycle/generation guard: {snippet}")
 
+    def test_startup_presentation_does_not_reenter_backend_singleton(self):
+        # ZFL-STARTUP-01: symbolicated iOS 9 watchdog on ead9daf.
+        # This is a source contract, not execution of UIKit on the host.
+        m = BACKEND_M.read_text()
+        vm = m.split("ZFLMessageBubbleViewModel *ZFLBubbleViewModelForMessage(NGMessage *message) {", 1)[1]
+        vm = vm.split("\n@interface ZFLRailListController", 1)[0]
+        self.assertNotIn("ZFLApplicationBackend(", vm)
+        self.assertNotIn("[ZFLLiveBackend shared]", vm)
+        self.assertIn("id<ZFLRichCardActionDelegate> cardDel = ZFLPublishedRichCardDelegate;", vm)
+        self.assertIn("static __weak id<ZFLRichCardActionDelegate> ZFLPublishedRichCardDelegate;", m)
+        shared = m.split("+ (instancetype)shared {", 1)[1]
+        shared = shared.split("\n- (NSString*)sessionDirectoryForSlot:", 1)[0]
+        self.assertIn("dispatch_once(&once,", shared)
+        self.assertIn("b=[[self alloc]init];", shared)
+        self.assertIn("ZFLPublishedRichCardDelegate=(id<ZFLRichCardActionDelegate>)b;", shared)
+        self.assertLess(shared.index("b=[[self alloc]init];"),
+                        shared.index("ZFLPublishedRichCardDelegate="))
+        self.assertEqual(m.count("ZFLPublishedRichCardDelegate="), 1)
+        # Keep the real startup presentation check wired; do not make it pass by omission.
+        self.assertIn("@(PresentationContract()&&ZFLArchiveKeyPolicyContract()", m)
+
     def test_live_lifecycle_contract_wired(self):
         live = ZFL_LIVE.read_text()
         self.assertIn("pub(crate) fn offline_live_lifecycle_contract() -> bool", live)

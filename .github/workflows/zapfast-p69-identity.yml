@@ -1,7 +1,7 @@
 name: P6.9A archive identity laboratory
 on:
   push:
-    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity]
+    branches: [main, qualification/p69-archive-identity, prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity, fix/startup-singleton-deadlock]
     paths:
       - 'native/archive/**'
       - 'native/core/**'

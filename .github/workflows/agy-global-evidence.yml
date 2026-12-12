@@ -1,7 +1,7 @@
 name: AGY global evidence
 on:
   push:
-    branches: [prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity]
+    branches: [prep/agy-oneshot, implementation/agy-oneshot, implementation/agy-final-offline, fix/agy-audit-01, implementation/full-product-parity, fix/startup-singleton-deadlock]
     paths:
       - 'agy/implementation-evidence.json'
       - 'agy/offline-engineering-evidence.json'
@@ -36,7 +36,7 @@ jobs:
           set -euo pipefail
           if ! command -v ffmpeg || ! command -v ffprobe; then sudo apt-get update -qq; sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Prepare pinned parity host dependencies
-        if: github.ref == 'refs/heads/implementation/full-product-parity'
+        if: github.ref == 'refs/heads/implementation/full-product-parity' || github.ref == 'refs/heads/fix/startup-singleton-deadlock'
         shell: bash
         run: |
           set -euo pipefail
